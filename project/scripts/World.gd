@@ -1389,6 +1389,10 @@ func build_lake() -> void:
 	add_child(wt)
 	for i in 13:
 		var x := 10250.0+i*430.0
+		# only where there is ice to stand on, never over open water
+		for s in seg.size()-1:
+			if x > seg[s][1]-190.0 and x < seg[s+1][0]+190.0:
+				x = seg[s][1]-190.0 if x < (seg[s][1]+seg[s+1][0])*.5 else seg[s+1][0]+190.0
 		prop(["rocks_a","log","tree_c","rocks_b","stump"][i%5],x,-522,rng_(i,.4,.62),-8,i%2==0,0.0,.8)
 	fogq(self,9150,16800,-330,420,.75,Color(.13,.080,.105),Color(.30,.080,.090),2.2,-7)
 	fogq(self,9150,16800,-250,300,.5,Color(.12,.075,.10),Color(.27,.075,.085),2.6,11)

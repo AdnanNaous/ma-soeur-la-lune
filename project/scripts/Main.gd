@@ -583,8 +583,8 @@ func _process(dt: float) -> void:
 	ps.set_shader_parameter("wave_c",wc)
 	ps.set_shader_parameter("wave_r",wr)
 	ps.set_shader_parameter("wave_a",wv)
-	ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.8,0,1))
-	ps.set_shader_parameter("ab",hurtv*.012+wv*.002)
+	ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.6,0,1))
+	ps.set_shader_parameter("ab",hurtv*hurtv*.006+wv*.002)
 	ps.set_shader_parameter("black",darkv)
 	var cur: World = world if world and world.visible else (cine.st if cine.st else title)
 	if cur and is_instance_valid(cur) and cur.moon_s:
