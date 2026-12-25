@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 global uniform float wind;
+global uniform float lq;
 uniform vec4 fog_col : source_color = vec4(0.2,0.28,0.45,1.0);
 uniform float fog = 0.5;
 uniform float fog_low = 0.0;
@@ -17,7 +18,7 @@ void fragment(){
 	vec4 c = textureLod(TEXTURE, uv, lod);
 	if (blur > 0.0) { vec2 b = TEXTURE_PIXEL_SIZE*blur; vec4 s = c*2.0; s += textureLod(TEXTURE,uv+b*vec2(1.0,0.2),lod)+textureLod(TEXTURE,uv+b*vec2(-0.9,0.5),lod)+textureLod(TEXTURE,uv+b*vec2(0.3,1.0),lod)+textureLod(TEXTURE,uv+b*vec2(-0.2,-1.0),lod)+textureLod(TEXTURE,uv+b*vec2(0.7,-0.7),lod)+textureLod(TEXTURE,uv+b*vec2(-0.7,-0.6),lod); c = s/8.0; }
 	vec3 col = c.rgb*tint*bright;
-	if (rim > 0.0) { vec3 n = texture(nrm, uv).rgb*2.0-1.0; col += c.rgb*fog_col.rgb*rim*3.0*clamp(dot(n.xy, vec2(-0.55,0.75)),0.0,1.0); }
+	if (rim > 0.0 && lq > 1.5) { vec3 n = texture(nrm, uv).rgb*2.0-1.0; col += c.rgb*fog_col.rgb*rim*3.0*clamp(dot(n.xy, vec2(-0.55,0.75)),0.0,1.0); }
 	float f = clamp(fog + fog_low*uv.y*uv.y, 0.0, 1.0);
 	COLOR = vec4(mix(col, fog_col.rgb, f), c.a)*vec4(1.0,1.0,1.0,COLOR.a);
 }

@@ -135,12 +135,22 @@ func layer(f: float, z: int, fy := -1.0) -> Node2D:
 	return n
 func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, flip := false) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = FX.tex(n)
+	# out-of-focus things in front of the lens use a baked soft copy at a quarter the size
+	var soft: bool = u.get("blur",0.0) > 2.0 and ResourceLoader.exists("res://tex/%s_b.png" % n)
+	s.texture = FX.tex(n+"_b" if soft else n)
 	s.centered = false
 	var m := meta(n)
+	if soft:
+		u["blur"] = 0.0
+		u["lod"] = maxf(0.0,u.get("lod",0.0)-2.2)
+		u["rim"] = 0.0
+	elif u.has("blur"):
+		u["blur"] = 0.0
+		u["lod"] = u.get("lod",0.0)+.6
 	if META.has(n):
-		s.offset = -Vector2(m.ox, m.oy)
-		s.scale = Vector2.ONE*(100.0/m.ppm*sc)
+		var kx: float = float(m.w)/s.texture.get_width() if soft else 1.0
+		s.offset = -Vector2(m.ox, m.oy)/kx
+		s.scale = Vector2.ONE*(100.0/m.ppm*sc)*kx
 	else:
 		s.offset = Vector2(0,-s.texture.get_height())
 		s.scale = Vector2.ONE*sc
@@ -168,6 +178,16 @@ var fogs: Array = []
 func lite(on: bool) -> void:
 	for i in fogs.size():
 		fogs[i].visible = not on or i%3 == 0
+	for L in layers:
+		if L.f > 1.6:
+			L["off"] = on
+		elif L.f < 1.0 and L.n.get_child_count() > 14:
+			var i := 0
+			for c in L.n.get_children():
+				i += 1
+				if c is Sprite2D and i%3 == 0:
+					c.visible = not on
+		# the leaves closest to the lens are the first thing a slow phone can lose
 func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.95,.26,.20)) -> void:
 	var r := ColorRect.new()
 	r.size = Vector2(wd, ln)
@@ -259,7 +279,7 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 	var poly := Polygon2D.new()
 	var pp := PackedVector2Array()
 	for v in p:
-		pp.append(Vector2(v.x, v.y+320))
+		pp.append(Vector2(v.x, v.y+235))   # tucked well under the textured strip, whose depth varies
 	pp.append(Vector2(p[n-1].x, 2600))
 	pp.append(Vector2(p[0].x, 2600))
 	poly.polygon = pp
@@ -1917,7 +1937,7 @@ func update_view(_dt: float) -> void:
 	var ins := zone in ["crypt","house","inn","cistern"]
 	sky.visible = not ins
 	for L in layers:
-		L.n.visible = (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
+		L.n.visible = not L.get("off",false) and (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
 		L.n.position = Vector2(c.x*(1.0-L.f) - G.main.tilt.x*46.0*(1.0-L.f), (c.y+200.0)*(1.0-L.fy))
 	var vs := view/cam_z
 	sky.position = c-vs*.55

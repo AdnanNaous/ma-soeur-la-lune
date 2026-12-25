@@ -47,8 +47,36 @@ func go(m) -> void:
 		elif ex == "strike":
 			m.world.enemy(x+150,x-300,x+400,"shade")
 		await w(N)
+		if ex == "bench":
+			await bench(m,q)
+			continue
 		if ex == "strike":
 			m.world.pl.att_buf = .2
 			await w(3)
 		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
+
+## --do=bench: average frame time here, then again with one group hidden at a time, to see what a picture costs
+func ms(n := 4) -> float:
+	await get_tree().process_frame
+	var t := Time.get_ticks_usec()
+	for i in n:
+		await get_tree().process_frame
+	return (Time.get_ticks_usec()-t)/1000.0/n
+func bench(m, q: String) -> void:
+	var W: World = m.world
+	W.process_mode = Node.PROCESS_MODE_DISABLED
+	var all := await ms()
+	print("BENCH ",q," all ",int(all))
+	var g := {"fog":W.fogs,"foreground":W.layers.filter(func(l): return l.n.z_index >= 30).map(func(l): return l.n),"backdrop":W.layers.filter(func(l): return l.n.z_index < 0).map(func(l): return l.n),
+		"near blur plane":W.layers.filter(func(l): return l.f > 1.6).map(func(l): return l.n),"weeds plane":W.layers.filter(func(l): return absf(l.f-1.1) < .01).map(func(l): return l.n),
+		"shafts":W.get_children().filter(func(c): return c is ColorRect and c.material is ShaderMaterial and c.material.shader.resource_path.ends_with("shaft.gdshader")),
+		"lights":W.find_children("*","PointLight2D",true,false),"ground+grass":W.get_children().filter(func(c): return c is MeshInstance2D),"hud":[m.hud],"world":[W]}
+	for k in g:
+		var on: Array = g[k].filter(func(n): return n.visible)
+		for n in on:
+			n.visible = false
+		print("BENCH   without ",k," saves ",int(all-(await ms())))
+		for n in on:
+			n.visible = true
+	W.process_mode = Node.PROCESS_MODE_INHERIT
