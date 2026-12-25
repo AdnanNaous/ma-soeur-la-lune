@@ -113,7 +113,9 @@ func _physics_process(dt: float) -> void:
 			m.dlg.next_.emit()
 		return
 	if m.qte_ui.live:
-		if randf() < dt*2.2:
+		# the song is played in real time: a hand that only hammers, or one that does not listen
+		var r := dt/maxf(.001,Engine.time_scale) if m.qte_ui.st.live else dt
+		if randf() < r*(2.2 if not m.qte_ui.st.live else {"mash":9.0,"pogo":4.0,"corner":3.0}.get(mode,2.2)):
 			m.qte_ui.hit()
 		return
 	for c in m.ui.get_children():

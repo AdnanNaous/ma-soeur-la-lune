@@ -74,3 +74,7 @@ static func quality(d: float, ease := 1.0) -> int:
 	## d: seconds away from the beat. 3 perfect, 2 good, 1 weak, 0 not this one
 	d = absf(d)/maxf(.1,ease)
 	return 3 if d <= PERFECT else (2 if d <= GOOD else (1 if d <= WEAK else 0))
+func until(x: float) -> void:
+	## waits for a moment of the song, in real time
+	while is_inside_tree() and pos < x:
+		await get_tree().process_frame

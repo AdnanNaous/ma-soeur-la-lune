@@ -326,6 +326,10 @@ func _physics_process(dt: float) -> void:
 	mv = 0.0
 	var rdt := dt/maxf(.05,Engine.time_scale)
 	# story beats: read at a human pace, solve puzzles after a human pause
+	if m.qte_ui.live and m.qte_ui.st.live:
+		sing(m.qte_ui.st)
+		release()
+		return
 	if m.qte_ui.live:
 		qt += rdt
 		if qt > .34/skill:
@@ -690,56 +694,114 @@ func combat(e: Shade) -> void:
 	if p.light > .95 and ad < 260 and G.flag("flare") and w.alive_near(p.position.x,300) > 1 and use_cd < 0:
 		use_cd = 2.0
 		press_once("flare")
+var sung := [0,0,0,0]
+func sing(st: Strophe) -> void:
+	## taps like a hand does: near the beat, a little early or late, and now and then not at all
+	for n in st.all_():
+		if n.q >= 0 or n.on:
+			continue
+		if not n.has("plan"):
+			var z := 1.0-skill
+			n["plan"] = randfn(.006,lerpf(.030,.128,z/.6)) if randf() > z*.28 else 9.0
+			if n.has("fin"):
+				n["plan"] = randf_range(-.05,.3)
+		var e: float = st.beat.pos-float(n.t)
+		if e >= float(n.plan):
+			var q0: int = n.q
+			st.poke()
+			n["plan"] = 9.0
+			if n.q != q0:
+				sung[clampi(n.q,0,3)] += 1
+			elif n.on:
+				sung[clampi(int(n.q0),0,3)] += 1
+		return
 func boss() -> void:
 	var k = w.keeper
 	if k == null or not is_instance_valid(k):
 		return
 	stuck = 0
-	if fmod(T,8.0) < .017:
-		say("   boss ts %.2f x%d kx%d busy %s ctl %s %s hp %d guard %d mine %d" % [Engine.time_scale,p.position.x,k.position.x,m.busy,p.ctl,k.mode,k.hp,k.guard,G.d.hp])
+	if k.mode != kmode:
+		if k.mode in ["song","blow","turn","dead"] or kmode == "song":
+			say("   keeper %s -> %s, third %d, left %d, guard %.0f, hearts %d, notes %s" % [kmode,k.mode,k.phase()+1,k.hp,k.guard,G.d.hp,sung])
+		kmode = k.mode
+		react = randf_range(.02,.12)/skill+(randf_range(.1,.5) if randf() > skill+.12 else 0.0)   # how late she sees it this time
+		calm = randf()
 	var dx = k.position.x-p.position.x
+	var s := signf(dx)
+	var out := -s if absf(p.position.x-s*90.0-13870) < 760 else s
 	for q in k.waves:
 		if absf(q.x-p.position.x) < 150 and signf(p.position.x-q.x) == q.d:
 			jump_now(.35)
-	if k.exposed:
-		if absf(dx) > 170:
-			mv = signf(dx)
+	for h in w.get_children():
+		if h is World.Hand and absf(h.position.x-p.position.x) < 84 and h.t > react:
+			mv = -signf(h.position.x-p.position.x+.01)
+			if h.t > .34:
+				jump_now(.35)
+			return
+		if h is Keeper.Spear and absf(h.position.x-p.position.x) < 96 and h.t > .2+react and h.t < .95:
+			mv = -signf(h.position.x-p.position.x+.01)
+			return
+	if k.opening() or k.mode == "stagger":
+		if absf(dx) > 175:
+			mv = s
 		else:
 			face_to(k.position.x)
-			if p.light > .36 and use_cd < 0:
+			if k.exposed and p.light > .36 and use_cd < 0:
 				use_cd = 1.2
 				press_once("flare")
 			swing()
-	elif k.opening():
-		# his blow has gone past: now
-		if absf(dx) > 175:
-			mv = signf(dx)
-		else:
-			face_to(k.position.x)
-			swing()
-	elif k.mode == "shrug":
-		mv = -signf(dx)
-		if k.t > .20 and p.is_on_floor():
-			jump_now(.42)
-	elif k.mode in ["swipe","slam","reach"] and k.t < 1.1:
-		# get out from under the arm: away, or over it with both jumps
-		mv = -signf(dx) if absf(p.position.x-13870) < 700 else signf(dx)
-		if k.t > (.30 if k.mode != "reach" else .70) and p.is_on_floor():
-			jump_now(.42)
-		elif p.velocity.y > -120 and p.can_dj and jt < -.03 and not p.is_on_floor():
-			jump_now(.42)
-	elif k.mode == "walk" and k.cd < .45:
-		if absf(dx) < 400:
-			mv = -signf(dx) if absf(p.position.x-13870) < 640 else 0.0
-	elif absf(dx) > 300:
-		mv = signf(dx)
-	elif k.mode == "walk" and k.cd > .5 and absf(dx) < 190 and hv <= 0 and sc < 0 and randf() < .02:
-		face_to(k.position.x)
-		hv = 1.05
-		sc = 1.6
-	elif absf(dx) < 210 and k.mode == "walk":
-		mv = -signf(dx) if absf(p.position.x-13870) < 640 else 0.0
+		return
+	var tt: float = k.T-k.t-react             # what is left of his warning
+	match k.mode:
+		"sweep","reach":
+			if tt < .10 and tt > -.30 and p.is_on_floor():
+				jump_now(.42)
+			elif p.velocity.y > -120 and p.can_dj and jt < -.03 and not p.is_on_floor() and k.t < k.T+.3:
+				jump_now(.42)
+		"slam":
+			# out of the first ring, then back into it
+			var d1: float = k.position.x+k.dir*185.0
+			var d2: float = k.position.x+k.dir*450.0
+			if k.t < react:
+				pass
+			elif k.seq == 0:
+				if absf(p.position.x-d1) < 215:
+					mv = -s if p.position.x*k.dir > (d1-30)*k.dir and absf(p.position.x+k.dir*200-13870) < 850 else s
+					if mv == s and absf(dx) < 150 and G.has("brooch") and p.can_dash:
+						press_once("dash")
+			elif k.seq == 1 and absf(p.position.x-d2) < 205:
+				mv = s
+		"charge":
+			if k.t > react and absf(dx) < 420.0 and k.t > k.T-.1 and p.is_on_floor():
+				jump_now(.5)
+			elif p.velocity.y > -160 and p.can_dj and not p.is_on_floor() and jt < -.03 and k.t < k.T+1.0:
+				jump_now(.42)
+		"shrug":
+			mv = -s
+			if tt < .22 and p.is_on_floor():
+				jump_now(.42)
+		"gone":
+			if absf(dx) < 200.0:
+				mv = out
+		"summon":
+			if absf(dx) > 200.0:
+				mv = s*.8
+		"walk":
+			if k.cd < .5 or k.nx != "" or k.left_ <= 0:
+				mv = out if absf(dx) < 260.0 else 0.0
+			elif absf(dx) > 330.0:
+				mv = s
+			elif calm < .15 and absf(dx) < 190 and hv <= 0 and sc < 0:
+				face_to(k.position.x)
+				hv = 1.05
+				sc = 1.6
+			elif absf(dx) < 210:
+				mv = out
+var kmode := ""
+var react := .1
+var calm := 0.0
 func finish() -> void:
 	say("blows %s" % str(p.n_used))
+	say("song: missed %d, weak %d, good %d, clean %d" % sung)
 	say("CREDITS. total %.1f min, deaths %d, hearts lost %d, swings %d, siege time %.0fs, gazes %d, shards %d, lamps %d, feathers %d" % [T/60.0,deaths,hits,swings,fights,gazes,G.d.shards.size(),G.d.lamps.size(),int(G.d.crows)])
 	get_tree().quit()
