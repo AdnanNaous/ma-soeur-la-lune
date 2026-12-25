@@ -146,7 +146,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if m.qte_ui and m.qte_ui.live:
-				m.qte_ui.touch(e.position,true)
+				m.qte_ui.touch(e.position,true,e.index)
 				return
 			m.lens.wipe(e.position/size,6.0)
 			if not active():
@@ -168,7 +168,7 @@ func _input(e: InputEvent) -> void:
 				wipers[e.index] = e.position
 		else:
 			if m.qte_ui and m.qte_ui.live:
-				m.qte_ui.touch(e.position,false)
+				m.qte_ui.touch(e.position,false,e.index)
 			wipers.erase(e.index)
 			if e.index == stick_id:
 				stick_id = -1
@@ -179,7 +179,7 @@ func _input(e: InputEvent) -> void:
 					press(k,false)
 	elif e is InputEventScreenDrag:
 		if m.qte_ui and m.qte_ui.live:
-			m.qte_ui.drag(e.position,e.relative)
+			m.qte_ui.drag(e.position,e.relative,e.index)
 		if e.index == stick_id:
 			sp = e.position
 			var R: float = 92.0*G.cfg.scale
@@ -507,7 +507,7 @@ func _draw() -> void:
 	if bossv > 0 and not m.qte_ui.live:
 		var w := size.x*.36
 		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)
-		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"The Keeper of the Lake" if bmax == 3 else "Everyone the Water Took",44,Color(1,.9,.88,bossv),12)
+		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"The Keeper of the Lake" if m.world == null or m.world.zlock != "black" else "Everyone the Water Took",44,Color(1,.9,.88,bossv),12)
 		# each wound still to give is a small light; it goes out when it is given
 		for i in bmax:
 			var bo := Vector2(size.x/2+(i-(bmax-1)/2.0)*64,o.y+6)

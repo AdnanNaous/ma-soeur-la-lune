@@ -73,7 +73,7 @@ const ZN := {
 	"keep":{"n":"The Stair of Nine Nights","x":[59900.0,67700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.40,.38,.52),"moon":Color(.62,.50,.62),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[59960.0,67540.0]},
 	"under":{"n":"The Road Under the Road","x":[69900.0,75700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.46,.64),"moon":Color(.38,.52,.80),"mus":"memory","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.2,.9),"gobo":.0,"cam":[70010.0,75560.0]},
 	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
-	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
+	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"keeper2","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
 const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
@@ -3010,7 +3010,6 @@ func start_boss() -> void:
 		G.set_flag("boss_seen")
 	focus = null
 	lock(false)
-	Snd.music("boss",.5)
 	kbar = true
 	G.main.hud.boss(true)
 	keeper.fight()
@@ -3067,8 +3066,7 @@ func last_fight(again := false) -> void:
 		await G.main.dlg.play("last")
 	focus = null
 	lock(false)
-	Snd.music("boss",.4)
-	G.main.hud.boss(true,4)
+	G.main.hud.boss(true)
 	keeper.fight()
 func last_done() -> void:
 	G.main.hud.boss(false)
