@@ -46,6 +46,8 @@ var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
 var crate: Crate
 var plate_on := false
+var crypt: Crypt
+var duet: Duet
 var lk := {}
 var npcs := {}
 var amb_l: Array = []
@@ -730,7 +732,7 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 	for q in traps:
 		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
 			q.snap(false)
-	if road.strike(c,half,mv,float(m.wt)):
+	if road.strike(c,half,mv,float(m.wt)) or (zone == "crypt" and crypt.struck(c,half,mv)):
 		got = true
 	if deep.strike(c,half):
 		Blade.impact(self,c,"flesh",m.wt,who.face,mv)
@@ -740,6 +742,8 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 	return got
 func quake(p: Vector2, r: float, dmg: int, who: Player) -> void:
 	## everything with its feet on this ground is thrown off them
+	if zone == "crypt":
+		crypt.shaken(p,1.0)
 	for e in enemies.duplicate():
 		if is_instance_valid(e) and e.alive and not e.hang and not e.st in ["drop","grab"] and e.up <= 0 and absf(e.position.x-p.x) < r and absf(e.position.y-p.y) < 70:
 			e.struck(dmg,who.position,false,"quake")
@@ -753,6 +757,7 @@ func rearm() -> void:
 	if crate and not plate_on:
 		crate.position = Vector2(20800,-1)
 		crate.velocity = Vector2.ZERO
+	crypt.rearm()
 	if fight != null:
 		fight.close_()
 	gaze.stop()
@@ -1427,7 +1432,11 @@ func build_crypt() -> void:
 	shrine("crypt",20350)
 	lamp("crypt",22860,-4)
 	enemy(21100,20480,21690,"crawler",true)
-	enemy(23350,22420,23960,"weeper")
+	crypt = Crypt.new()
+	crypt.w = self
+	add_child(crypt)
+	crypt.her = enemy(23350,22420,23960,"weeper")
+	crypt.her.undying = true
 	crate = Crate.new()
 	crate.position = Vector2(20800,-1)
 	crate.w = self
@@ -1440,7 +1449,6 @@ func build_crypt() -> void:
 	add_child(crypt_gate)
 	prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,crypt_gate)
 	crypt_gate_b = wall(21900,-1400,30,36)
-	inter("plate", Vector2(21660,0), 90, "Look", func(): await read_note("plate"), func(): return not plate_on)
 	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.044,.059,.085),1.0,-1)
 	# moonbeam and mirrors
 	plat("p_brick",23130,-345,150)
@@ -1454,7 +1462,7 @@ func build_crypt() -> void:
 	column(23970,-323,0.72,-8)
 	plat("p_stone_s",22820,-190,88)
 	column(22820,-168,0.62,-8)
-	var init := [1,2,0,1]
+	var init := [3,3,0,2]
 	var pos := [Vector2(22600,-112),Vector2(23260,-112),Vector2(23260,-470),Vector2(23800,-470)]
 	for i in 4:
 		prop("mirror_base",pos[i].x,pos[i].y+(118 if pos[i].y > -200 else 122),1.0,-1,false,0.0,1.9)
@@ -1463,6 +1471,9 @@ func build_crypt() -> void:
 		mirrors.append({"s":m,"k":init[i],"p":pos[i],"a":init[i]*45.0})
 		m.rotation_degrees = init[i]*45.0+90.0
 		var ii := i
+		if i == 1:   # nobody stands here: she left (Crypt)
+			m.visible = false
+			continue
 		inter("mir%d" % i, Vector2(pos[i].x-20*(1 if i>1 else 0),0 if pos[i].y > -200 else -345), 100, "Turn", func(): turn_mirror(ii), func(): return not G.flag("beam"))
 	var eg := FX.glow(Color(.55,.75,1,.35),120)
 	eg.position = Vector2(23800,-96)
@@ -1494,6 +1505,7 @@ func build_crypt() -> void:
 	lamp_light(24290,-200,420,.9,Color(1,.62,.32),false)
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
 	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
+	crypt.build()
 	shaft(self,24400,-900,260,900,.04,.45,6,Color(.62,.74,1.0))
 	shaft(self,22480,-900,240,900,.0,.5,-4,Color(.55,.7,1.0))
 	redraw_beam()
@@ -1975,7 +1987,7 @@ func touch_world(uv: Vector2) -> bool:
 		return true
 	if zone == "crypt" and not G.flag("beam"):
 		for i in 4:
-			if mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 1300:
+			if i != 1 and mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 430:
 				turn_mirror(i)
 				FX.burst("petal",fxroot,mirrors[i].p,20,8)
 				return true
@@ -2197,6 +2209,7 @@ func apply_state() -> void:
 		redraw_beam()
 		lk.cgate2.position.y = -330
 		lk.cgate2b.collision_layer = 0
+	crypt.restore()
 	if G.flag("millopen"):
 		lk.door_glow.modulate.a = .8
 	if G.flag("sheet"):
@@ -2396,7 +2409,6 @@ func _process(dt: float) -> void:
 	update_view(dt)
 	update_inter()
 	update_trigs()
-	mirror_help(dt)
 	stillness(dt)
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
 	for i in amb_l.size():
@@ -2437,8 +2449,8 @@ func _process(dt: float) -> void:
 	if veil and veil.visible:
 		veil.modulate.a = .55+.25*sin(FX.t*1.7)
 		veil.rotation += dt*.1
-	if crate and not plate_on and absf(crate.position.x-21660) < 46:
-		press_plate()
+	if crate and not plate_on:
+		crypt.weigh()
 func update_view(_dt: float) -> void:
 	var sh := Vector2.ZERO
 	var rot := 0.0
@@ -2663,6 +2675,8 @@ func flare_at(p: Vector2, r: float, dmg: int) -> void:
 			light_lamp(id)
 	hit_enemies(p,r,dmg*2,pl)
 	deep.flared(p,r)
+	if zone == "crypt":
+		crypt.shaken(p,.5)
 	if keeper and is_instance_valid(keeper):
 		keeper.flared(p,r)
 func hit_enemies(p: Vector2, r: float, dmg: int, _src) -> void:
@@ -2688,7 +2702,7 @@ func mill_door() -> void:
 		return
 	lock()
 	pl.act.play("interact",26,false)
-	await G.main.dlg.play("mill" if not G.flag("saw_mill") else "mill2")
+	await Pz.tell("mill" if not G.flag("saw_mill") else ("mill2" if G.flag("read_stone_1") and G.flag("read_stone_4") and G.flag("read_stone_6") else "mill0"))
 	G.set_flag("saw_mill")
 	if G.qstep("main") >= 3:
 		G.quest("main",5)
@@ -2718,9 +2732,6 @@ func go_crypt() -> void:
 	G.save()
 func press_plate() -> void:
 	plate_on = true
-	Snd.play("lever")
-	FX.shake(.25)
-	lk.plate.position.y += 6
 	crate.locked = true
 	G.set_flag("plate")
 	await get_tree().create_timer(.3).timeout
@@ -2741,27 +2752,9 @@ func turn_mirror(i: int) -> void:
 	Snd.play("mirror",-3,1.0+i*.05)
 	pl.act.play("interact",34,false)
 	FX.buzz(14,.4)
-	mt = 0.0
+	crypt.h_beam.t = minf(crypt.h_beam.t,20.0)
 	redraw_beam()
 const MSOL := [1,3,3,1]
-var mt := 0.0
-func mirror_help(dt: float) -> void:
-	## the light rests on every mirror that is right; after a while the next wrong one begins to breathe
-	if zone != "crypt" or G.flag("beam") or mirrors.is_empty() or not plate_on:
-		return
-	if absf(pl.position.x-23200.0) < 900.0:
-		mt += dt
-	var first := true
-	for i in 4:
-		var ok: bool = mirrors[i].k == MSOL[i]
-		var g := 1.0
-		if ok and first:
-			g = 1.35
-		elif first:
-			first = false
-			if mt > 9.0:
-				g = 1.15+.55*sin(FX.t*4.0)
-		mirrors[i].s.modulate = mirrors[i].s.modulate.lerp(Color(g,g,g*1.08),1.0-exp(-dt*6.0))
 func redraw_beam() -> void:
 	var p := Vector2(22600,-760)
 	var d := Vector2(0,1)
@@ -2774,7 +2767,7 @@ func redraw_beam() -> void:
 		var best := 1e9
 		var bi := -2
 		for i in 4:
-			if i in used and i == used[-1]:
+			if (i in used and i == used[-1]) or (i == 1 and not crypt.held):
 				continue
 			var r: Vector2 = mirrors[i].p-p
 			var t := r.dot(d)
@@ -2787,6 +2780,8 @@ func redraw_beam() -> void:
 			best = et
 			bi = 9
 		var L := best if bi > -2 else 620.0
+		if d.x > .5 and bi == -2 and p.y > -200.0:
+			L = 840.0   # over the empty plinth and into the dark
 		if d.y > .5 and bi == -2:
 			L = minf(L, maxf(20.0, -p.y))
 		beam_nodes[n].set_seg(p, p+d*L, bi == -2)

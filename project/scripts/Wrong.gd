@@ -120,9 +120,7 @@ func _physics_process(dt: float) -> void:
 		if c is LetterPz:
 			c.finish()
 		elif c is Moonlock:
-			for i in 3:
-				c.ang[i] = -c.GOAL[i]*TAU/8
-			c.check()
+			c.solve()
 		elif is_instance_of(c,load("res://scripts/Main.gd").Ability):
 			c.end = true
 	rules()

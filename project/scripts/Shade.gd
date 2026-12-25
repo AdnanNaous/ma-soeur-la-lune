@@ -4,6 +4,7 @@ const HP := {"shade":4,"crawler":2,"weeper":7,"listener":6}
 var wake := false            # drops and hunts at once
 var temp := false            # called up by an ambush: never comes back
 var bound := Vector2.ZERO
+var undying := false         # she cannot be put down until she is back in her place
 var tgt := 0.0
 var pace := 1.0
 var ear := 0.0
@@ -768,8 +769,15 @@ func die() -> void:
 		w.fxroot.add_child(em)
 	await get_tree().create_timer(1.1).timeout
 	visible = false
-	if kind == "weeper":
+	if kind == "weeper" and not undying:
 		gone = true
+	if undying:
+		# whoever cries that long does not stop because of a lantern
+		await get_tree().create_timer(5.0).timeout
+		if is_inside_tree() and st == "dead" and w.pl.st != "dead":
+			reset()
+			Snd.at("sob",position,0,.9)
+		return
 	if temp:
 		w.enemies.erase(self)
 		queue_free()

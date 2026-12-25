@@ -360,13 +360,11 @@ func _physics_process(dt: float) -> void:
 	for c in m.ui.get_children():
 		if c is LetterPz or c is Moonlock or is_instance_of(c,AB):
 			rd += rdt
-			if c is LetterPz and rd > 26.0 and not c.fin:
+			if c is LetterPz and rd > 45.0 and not c.fin:
 				c.finish()
 				rd = 0
-			elif c is Moonlock and rd > 30.0 and not c.solved:
-				for i in 3:
-					c.ang[i] = -c.GOAL[i]*TAU/8
-				c.check()
+			elif c is Moonlock and rd > 40.0 and not c.solved:
+				c.solve()
 				rd = 0
 			elif is_instance_of(c,AB) and rd > 5.0:
 				c.end = true

@@ -194,6 +194,8 @@ func quest(id: String, step: int) -> void:
 	if step > 0 or id != "main":
 		toast.emit("quest", QUESTS[id].n, QUESTS[id].s[step])
 func goal() -> String:
+	if Pz.goal != "":
+		return Pz.goal
 	if not has("key") and flag("oil_ask"):
 		if has("oil"):
 			return "Take the oil to Monsieur Vautrin, up the street."
