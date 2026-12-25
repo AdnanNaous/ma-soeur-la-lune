@@ -62,7 +62,8 @@ jobs:
           mkdir -p out; $RUNNER_TEMP/godot --headless --path project --export-release Android $GITHUB_WORKSPACE/out/MaSoeurLaLune.apk 2>&1 | tee $RUNNER_TEMP/e.log | tail -20
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
           test -s out/MaSoeurLaLune.apk || { echo "::error::no APK was written"; exit 1; }
-          S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk; ls -la out
+          S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk
+          $S/aapt dump badging out/MaSoeurLaLune.apk > $RUNNER_TEMP/b.txt; grep -E "sdkVersion|native-code|^package" $RUNNER_TEMP/b.txt; grep -q "sdkVersion:'30'" $RUNNER_TEMP/b.txt; ls -la out
       - name: Release
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |

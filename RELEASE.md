@@ -1,4 +1,4 @@
-Test build. Install MaSoeurLaLune.apk (allow installs from this source). Android 7 or newer.
+Test build. Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit) or newer.
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 

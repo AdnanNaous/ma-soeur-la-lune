@@ -10,7 +10,7 @@ A short 2.5D horror adventure for Android. Your sister is gone, and the moon has
 
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/latest/download/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game (APK)"></a>
 
-**Android 7 or newer · 20 to 40 minutes · Adults only: blood and horror**
+**Android 11 or newer · Made for flagship phones · 20 to 40 minutes · Adults only: blood and horror**
 
 </div>
 
