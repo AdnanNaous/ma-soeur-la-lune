@@ -72,3 +72,14 @@ jobs:
           # main becomes the download on the front page; any other branch is a test build
           if [ "$GITHUB_REF_NAME" = main ]; then K=--latest; else K=--prerelease; fi
           gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" $K --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
+      - name: Newest download
+        # one address that never changes: every build, pre-release or not, replaces the file behind it
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          N="The newest build of the game, replaced by every update. This is version $VER.
+
+          Download: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/newest/MaSoeurLaLune.apk"
+          N=$(printf '%s' "$N" | sed 's/^ *//')
+          if gh release view newest > /dev/null 2>&1; then gh release edit newest --title "Newest build ($VER)" --notes "$N"
+          else gh release create newest --target "$GITHUB_SHA" --prerelease --title "Newest build ($VER)" --notes "$N"; fi
+          gh release upload newest out/MaSoeurLaLune.apk --clobber

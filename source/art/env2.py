@@ -50,7 +50,7 @@ def rep(f,n,step):
 # ---------------- interior
 @asset
 def iwall():
-    dam=pbr('quatrefoil_jacquard_fabric',.625,(.66,.27,.31),.80,.72,.5,name='dam'); mulimg(dam,'env2_paper_d',P,4.9); pl=pbr('damaged_plaster',.3125,(.50,.47,.52),.62,.4,1.2,name='plA'); bk=flat('pback',(.16,.12,.11),.95)
+    dam=pbr('quatrefoil_jacquard_fabric',.625,(.50,.57,.62),.80,.16,.9,name='dam'); mulimg(dam,'env2_paper_d',P,4.9); pl=pbr('damaged_plaster',.3125,(.50,.47,.52),.62,.4,1.2,name='plA'); bk=flat('pback',(.16,.12,.11),.95)
     box((0,.5,2.45),(P*3,1,4.9),dam,bevel=0)
     def edge(a,cx,k): 
         c,s_=math.cos(a),math.sin(a); return 1+.38*noise.noise(V(c*1.3,s_*1.3,cx+k*.02))+.20*noise.noise(V(c*4,s_*4,cx+3))+.10*noise.noise(V(c*13,s_*13,cx+5))+k*.05*(1+noise.noise(V(c*9,s_*9,cx+7+k)))
@@ -69,7 +69,7 @@ def iwall():
     shot('iwall',(0,0,2.45),P,4.9,130,elev=0,samples=18)
 @asset
 def ibeam():
-    fls=[pbr('wood_floor_worn',.625,(.62*q,.54*q,.56*q),.75,.6,1.4,name='flb%d'%i) for i,q in enumerate((.62,.74,.86))]; w=dkw(); w2=wd(); rnd=random.Random(3); T=[(rnd.uniform(-.006,.006),rnd.uniform(-.03,.03)) for _ in range(64)]
+    fls=[pbr('dark_wood',.42,(.62*q,.48*q,.38*q),1.25,.75,1.2,name='flb%d'%i) for i,q in enumerate((.62,.74,.86))]; w=dkw(); w2=wd(); rnd=random.Random(3); T=[(rnd.uniform(-.006,.006),rnd.uniform(-.03,.03)) for _ in range(64)]
     for k in(-1,0,1):
         for i in range(64): z,y=T[i]; box((k*P-P/2+.2*(i+.5),.25,-.03+z),(.192,2.5,.06),fls[(i*7+i//3)%3],bevel=.006)
         box((k*P,-.72,-.18),(P,.22,.24),w,bevel=0); box((k*P,-.62,-.44),(P,.22,.20),w,bevel=0); box((k*P,.3,-.52),(P,2,.05),w2,bevel=0)
@@ -79,13 +79,13 @@ def ibeam():
 def flamesat(o_,n=1): pass
 @asset
 def iwindow():
-    w=dkw(); g=glow('redpane',(1.0,.075,.045),.62,(.20,.02,.02)); box((0,.05,1.2),(1.3,.04,2.2),g,bevel=0)
+    w=dkw(); g=glow('coldpane',(.42,.60,1.0),.55,(.05,.07,.12)); box((0,.05,1.2),(1.3,.04,2.2),g,bevel=0)
     for sx in(-1,1): box((sx*.70,-.04,1.2),(.12,.18,2.5),w)
     for z in(-.0,2.4): box((0,-.05,z),(1.62,.24,.13),w)
     box((0,-.10,-.06),(1.8,.36,.08),w); box((0,-.0,1.2),(.07,.09,2.3),w)
     for z in(.6,1.2,1.75): box((0,.0,z),(1.35,.07,.045),w)
     for sx in(-1,1): box((sx*.33,.01,1.2),(.03,.05,2.3),w)
-    vel=cloth_blood('curt','velour_velvet',.9,(.42,.10,.13),.9,.8,-.08)
+    vel=cloth_blood('curt','velour_velvet',.9,(.24,.11,.14),.9,.5,-.12)
     for sx in(-1,1):
         v=[];f=[];nx,nz=40,16
         for j in range(nz+1):
@@ -99,7 +99,7 @@ def iwindow():
     shot('iwindow',(0,0,1.28),2.4,3.0,150,elev=3,samples=20)
 @asset
 def bed():
-    b=lib('GothicBed_01')[0]; put(b,(0,0,0),1.25,90); sh=cloth_blood('sheet','rough_linen',.9,(.72,.72,.78),1.0,.2,.05,1.3); v=[];f=[];nx,ny=70,46; LX,LY=2.28,1.62; h=.80
+    b=lib('GothicBed_01')[0]; put(b,(0,0,0),1.25,90); sh=cloth_blood('sheet','rough_linen',.9,(.66,.67,.74),1.0,.2,-.01,1.3); v=[];f=[];nx,ny=70,46; LX,LY=2.28,1.62; h=.80
     for i in range(nx+1):
         for j in range(ny+1):
             x=-LX/2+LX*i/nx+.03; y=-LY/2-.25+(LY+.3)*j/ny; e=max(0,(-LY/2+.10)-y)/.35; z=h+.05*noise.noise(V(x*2.1,y*2.1,2))+.025*noise.noise(V(x*6,y*6,4))-.55*min(1,e)**1.2; z+=.10*math.exp(-((y-.05)/.28)**2)*(1 if -.75<x<.8 else .2); v.append((x,y if e==0 else -LY/2+.06-.03*math.sin(x*22),z))
@@ -226,12 +226,6 @@ def istairs():
 def cellar_door():
     st=M('stone2'); e=gltf('large_castle_door',1.0)
     for sx in(-1,1):
-<<<<<<< HEAD
-        for k in range(7): box((sx*1.32,.05,.20+k*.40),(.62+.10*(k%2),.8,.385),st,(0,0,random.Random(k+sx*3).uniform(-1,1)),.03)
-    for i in range(9): a=math.radians(180-i*22.5); box((math.cos(a)*1.28,.05,2.92+math.sin(a)*.62),(.50,.8,.50),st,(0,90-math.degrees(a),0),.035)
-    box((0,.45,1.65),(2.5,.05,3.3),M("dark"),bevel=0); box((0,-.40,.05),(3.1,.7,.12),st,bevel=.03)
-    br=M('brass'); y=-.17; z0=1.55; ge=glow('lock',COLD,3.6,(.7,.85,1)); lathe=blobm((0,y+.03,z0),.36,flat('lk',(.05,.05,.07),.4,metal=.8)); lathe.scale=(1,.14,1)
-=======
         for k in range(6): rb(random.Random(k*7+sx+50),(sx*1.32,.05,.20+k*.40),(.62+.10*(k%2),.8,.385),st,(0,0,random.Random(k+sx*3).uniform(-1,1)),.03)
     nv=11; zc=2.40; el=lambda a,A,B:(math.cos(a)*A,zc+math.sin(a)*B); rv=random.Random(4)
     for i in range(nv):
@@ -239,7 +233,6 @@ def cellar_door():
         o=mesh('vs',[(x,y_,z) for y_ in ys for x,z in q],[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],st); mo=o.modifiers.new('b','BEVEL'); mo.width=.028; mo.segments=2
     q=[(-1.2,0),(1.2,0)]+[el(math.pi*i/20,1.2,.8) for i in range(21)]; mesh('bk',[(x,.44,z) for x,z in q],[tuple(range(len(q)))],M('dark')); box((0,-.40,.05),(3.1,.7,.12),st,bevel=.03)
     br=M('brass'); y=-.17; z0=1.55; ge=glow('lock',(.30,.62,1.0),.95,(.35,.6,.9)); lathe=blobm((0,y+.03,z0),.36,flat('lk',(.05,.05,.07),.4,metal=.8)); lathe.scale=(1,.14,1)
->>>>>>> origin/main
     for R_,ph,an in((.33,1,20),(.235,4,150),(.14,6,-80)):
         m=MB(); m.tube([V(math.cos(a)*R_,y-.02,z0+math.sin(a)*R_) for a in [2*math.pi*i/50 for i in range(51)]],lambda u:.030,9); m.obj('rn',br)
         for q in range(8): a=math.radians(an+45*q); S=moonshape((ph+q)%8 or 4,.026); mesh('ms',[(math.cos(a)*R_+x,y-.056,z0+math.sin(a)*R_+z) for x,z in S],[tuple(range(len(S)))],ge)

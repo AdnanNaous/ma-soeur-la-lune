@@ -54,9 +54,9 @@ func build() -> void:
 	w.wall(39720,-2600,200)
 	w.wall(38800,-2600,-430,80)   # the shaft's west wall, open at the foot
 	w.shrine("cistern",34200)
-	w.lamp_light(36260,-330,420,.55,Color(.55,.72,1))
-	w.lamp_light(37500,-330,420,.55,Color(.55,.72,1))
-	w.lamp_light(38260,-300,480,.45,Color(1,.35,.25))
+	w.lamp_light(36260,-330,420,.55,Color(.55,.72,1),false)
+	w.lamp_light(37500,-330,420,.55,Color(.55,.72,1),false)
+	w.lamp_light(38260,-300,480,.45,Color(1,.45,.32),false)
 	w.shaft(w,36180,-900,260,900,.02,.55,-4,Color(.55,.70,1.0))
 	w.shaft(w,39300,-2500,420,2400,.0,.75,-4,Color(.95,.30,.22))
 	# the gallery of the deaf: two valves, both loud
@@ -174,7 +174,7 @@ func start_flood() -> void:
 	Snd.music("boss",.5)
 	FX.shake(1.0)
 	FX.buzz(260,1.0)
-	G.main.hud.big("CLIMB")
+	G.main.hud.big("Climb.")
 	await get_tree().create_timer(.1).timeout
 func calm() -> void:
 	## after a death: the water has gone back down to wait

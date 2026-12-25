@@ -28,6 +28,17 @@ func go(m) -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
 	G.changed.emit()
+	if ex.begins_with("cine:"):
+		# --do=cine:memory1 : one picture every --frames frames while the scene plays
+		G.bot = false
+		m.busy = true
+		m.cine.play(ex.substr(5))
+		await get_tree().create_timer(1.0).timeout
+		for i in 6:
+			await w(N)
+			await snap("at_cine_%s_%d" % [ex.substr(5),i])
+		get_tree().quit()
+		return
 	for q in pts:
 		var xy: PackedStringArray = q.split(":")
 		var x := float(xy[0])

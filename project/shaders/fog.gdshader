@@ -19,9 +19,9 @@ void fragment(){
 		p += (texture(noise_tex,p*0.9+vec2(t*0.5,-t*0.3)).gb-0.5)*0.16;
 		n = texture(noise_tex, p+vec2(-t*1.5,t*0.10)).r*0.55 + texture(noise_tex, p*2.4+vec2(-t*2.7,-t*0.2)).g*0.29 + texture(noise_tex, p*5.7+vec2(-t*4.3,t*0.4)).r*0.16;
 	} else { n = texture(noise_tex, p+vec2(-t*1.5,t*0.10)).r*0.62 + texture(noise_tex, p*2.7+vec2(-t*2.7,-t*0.2)).g*0.38; }
-	float v = smoothstep(0.0,0.55,UV.y)*smoothstep(1.0,0.72,UV.y); float e = smoothstep(0.0,0.10,UV.x)*smoothstep(1.0,0.90,UV.x);
+	float v = smoothstep(0.0,0.55,UV.y)*smoothstep(1.0,0.72,UV.y); float e = smoothstep(0.0,0.30,UV.x)*smoothstep(1.0,0.70,UV.x);
 	float den = clamp(smoothstep(0.30,0.78,n)*v*e*density,0.0,1.0);
 	vec3 c = mix(col.rgb, col2.rgb, smoothstep(0.42,0.85,n)*(0.35+0.4*(1.0-UV.y)));
-	float d = distance(wpos, lan.xy)/300.0; c += vec3(1.0,0.52,0.20)*lan.z*exp(-d*d*1.6)*0.85*lit;
+	float d = distance(wpos, lan.xy)/300.0; c += vec3(1.0,0.52,0.20)*lan.z*exp(-d*d*1.6)*0.55*lit;
 	COLOR = vec4(c, den*COLOR.a);
 }

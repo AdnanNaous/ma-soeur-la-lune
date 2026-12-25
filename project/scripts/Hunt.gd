@@ -231,7 +231,7 @@ class Siege extends Node2D:
 		FX.shake(.6)
 		FX.buzz(160,1.0)
 		Snd.music("boss",.6)
-		G.main.hud.big("SURVIVE")
+		G.main.hud.big("They heard you.")
 	func _process(dt: float) -> void:
 		if done:
 			return

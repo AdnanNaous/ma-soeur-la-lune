@@ -83,8 +83,8 @@ func add_lantern(lit := true) -> void:
 	lan_spr = Sprite2D.new()
 	lan_spr.texture = FX.tex("lantern")
 	lan_spr.material = FX.mat("lit", {"use_nrm":0.0,"gain":1.6})
-	lan_spr.scale = Vector2.ONE*0.27
-	lan_spr.offset = Vector2(0, 112)
+	lan_spr.scale = Vector2.ONE*0.27*151.0/lan_spr.texture.get_width()   # sized in the world, whatever the resolution of the art
+	lan_spr.offset = Vector2(0, .445*lan_spr.texture.get_height())
 	lan.add_child(lan_spr)
 	var e := Sprite2D.new()
 	e.texture = FX.tex("lantern_e")

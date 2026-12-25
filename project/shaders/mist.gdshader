@@ -16,7 +16,7 @@ void fragment(){
 	vec2 w = (texture(noise_tex,q*vec2(0.0011,0.0031)+vec2(t,-t*0.6)).gb-0.5)*0.10;
 	float n = texture(noise_tex,q*vec2(0.0009,0.0036)+w+vec2(-t*1.7,t*0.2)).r*0.55+texture(noise_tex,q*vec2(0.0024,0.0088)+w*1.6+vec2(-t*2.8,-t*0.4)).g*0.30+texture(noise_tex,q*vec2(0.0062,0.019)+vec2(-t*4.6,t)).r*0.15;
 	float body = smoothstep(0.0,0.62,UV.y)*smoothstep(1.0,0.70,UV.y)*smoothstep(0.0,0.22,UV.x)*smoothstep(1.0,0.78,UV.x);
-	float a = smoothstep(0.34-0.20*UV.y,0.80,n)*body*density*(1.0-0.80*near);
-	float l = distance(wpos,lan.xy); vec3 c = col.rgb*(0.8+0.5*n)+moon.rgb*0.05*n+vec3(1.0,0.50,0.20)*lan.z*exp(-l*l/60000.0)*0.55;
+	float a = smoothstep(0.34-0.20*UV.y,0.80,n)*body*density*(1.0-0.93*near);
+	float l = distance(wpos,lan.xy); vec3 c = col.rgb*(0.8+0.5*n)+moon.rgb*0.05*n+vec3(1.0,0.50,0.20)*lan.z*exp(-l*l/60000.0)*0.34;
 	COLOR = vec4(c,clamp(a,0.0,1.0));
 }

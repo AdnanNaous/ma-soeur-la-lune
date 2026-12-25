@@ -17,8 +17,15 @@ func wait(s: float) -> bool:
 func shot(f: Callable, fade := .5) -> void:
 	if skip:
 		return
-	m.black(1.0,fade)
-	await wait(fade)
+	# between two shots the old picture dissolves into the new one, brightest parts last
+	var diss: bool = st != null and m.blkt < .5 and DisplayServer.get_name() != "headless"
+	if diss:
+		await RenderingServer.frame_post_draw
+		m.pm.set_shader_parameter("prev",ImageTexture.create_from_image(m.vp.get_texture().get_image()))
+		m.pm.set_shader_parameter("xf",1.0)
+	else:
+		m.black(1.0,fade)
+		await wait(fade)
 	if st:
 		st.queue_free()
 		st = null
@@ -29,6 +36,9 @@ func shot(f: Callable, fade := .5) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	m.black(0.0,fade)
+	if diss:
+		var tw := create_tween()
+		tw.tween_method(func(v: float): m.pm.set_shader_parameter("xf",v),1.0,0.0,1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 func play(n: String) -> void:
 	on = true
 	skip = false
@@ -47,6 +57,7 @@ func play(n: String) -> void:
 			await memory2()
 		"memory3":
 			await memory3()
+	m.pm.set_shader_parameter("xf",0.0)
 	m.dlg.caption("",0)
 	m.skip_btn.visible = false
 	m.black(1.0,.4)
@@ -111,7 +122,7 @@ func intro() -> void:
 		return
 func memory1() -> void:
 	Snd.music("memory",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.30,.34),420,"village"); s.forest(-2,7,.7,500); s.hill("village"); var h := s.prop("house_b",190,-22,1.05,-14); s.emis("house_b",h,1.1); s.lamp_light(60,-170,420,1.0); s.actor("e","elodie",60,-1,"idle",10); s.actor("m","margaux",-60,1,"interact",9,false,6); s.fx("dust"); s.start_cam(Vector2(-10,-190),1.45); s.zv = .03)
+	await shot(func(s: Stage): s.base(Vector2(.30,.34),420,"village"); s.forest(-2,7,.7,500); s.hill("village"); var h := s.prop("house_b",190,-22,1.05,-14); s.emis("house_b",h,1.1); s.lamp_light(60,-170,420,1.0,Color(1,.62,.32),false); s.actor("e","elodie",60,-1,"idle",10); s.actor("m","margaux",-60,1,"interact",9,false,6); s.fx("dust"); s.start_cam(Vector2(-10,-190),1.45); s.zv = .03)
 	cap("Six notes, every night, until she slept.",3.0)
 	if await wait(1.2):
 		return
@@ -161,7 +172,7 @@ func mourners(s: Stage) -> void:
 	s.A["elodie96"].play("kneel",10,false)
 func memory3() -> void:
 	Snd.music("chapel",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.34,.30),520,"chapel"); s.forest(-2,27,.7,700); s.hill(); var h := s.prop("chapel",420,-26,.92,-15); s.emis("chapel",h,1.2); s.lamp_light(420,-600,700,.7,Color(.55,.72,1)); s.grass(-1600,1600,34,22,60,4,0,8,.4,.6); s.prop("cross",0,-6,1.0,-3); mourners(s); s.fx("leaf",Vector2(300,-560)); s.start_cam(Vector2(0,-230),1.12); s.zv = .05)
+	await shot(func(s: Stage): s.base(Vector2(.34,.30),520,"chapel"); s.forest(-2,27,.7,700); s.hill(); var h := s.prop("chapel",420,-26,.92,-15); s.emis("chapel",h,1.2); s.lamp_light(420,-600,700,.7,Color(.55,.72,1),false); s.grass(-1600,1600,34,22,60,4,0,8,.4,.6); s.prop("cross",0,-6,1.0,-3); mourners(s); s.fx("leaf",Vector2(300,-560)); s.start_cam(Vector2(0,-230),1.12); s.zv = .05)
 	Snd.play("bell_1",2,.8,0)
 	cap("The chapel bell rang nine strokes.",2.8)
 	if await wait(2.6):

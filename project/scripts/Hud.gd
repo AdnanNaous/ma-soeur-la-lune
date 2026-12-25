@@ -247,7 +247,7 @@ func hint(s: String, i: String) -> void:
 	hint_t = 5.5
 func big(s: String) -> void:
 	big_s = s
-	big_t = 1.6
+	big_t = 2.6
 	FX.buzz(80,1.0)
 func pop(s: String, at: Vector2) -> void:
 	pops.append([s,at,0.0])
@@ -318,12 +318,9 @@ func _draw() -> void:
 			var qa := a*minf(1,quest_t)
 			var st: int = G.qstep("main")
 			var qh := UI.fb.get_multiline_string_size(G.QUESTS.main.s[st],0,540,30,3)
-			var qb := StyleBoxFlat.new()
-			qb.bg_color = Color(.010,.013,.026,.66*qa)
-			qb.set_corner_radius_all(10)
-			qb.shadow_color = Color(.010,.013,.026,.42*qa)
-			qb.shadow_size = 22
-			draw_style_box(qb,Rect2(L+2,T+84,qh.x+40,qh.y+62))
+			# a soft pool of darkness behind the words, not a box
+			for e in 2:
+				draw_texture_rect(FX.tex("dot"),Rect2(L-190,T+6,qh.x+420,qh.y+210),false,Color(.006,.008,.018,.92*qa))
 			draw_line(Vector2(L+4,T+94),Vector2(L+4,T+136+qh.y),Color(.92,.26,.22,qa),3.0,true)
 			UI.txt(self,UI.fi,Vector2(L+22,T+118),G.QUESTS.main.n,34,Color(.96,.40,.36,qa))
 			draw_multiline_string(UI.fb,Vector2(L+22,T+154),G.QUESTS.main.s[st],0,540,30,3,Color(.95,.95,.99,qa))
@@ -466,8 +463,14 @@ func _draw() -> void:
 		for i in 4:
 			draw_circle(o+Vector2(w*i/3.0,0),5,Color(.9,.9,.96,bossv),true,-1,true)
 	if big_t > 0:
-		var u := minf(1,big_t*2)
-		var fs := int(170+(1.6-big_t)*46)
-		var w := UI.ftw.get_string_size(big_s,0,-1,fs).x
-		draw_string_outline(UI.ftw,Vector2(size.x/2-w/2,size.y*.58),big_s,0,-1,fs,22,Color(.03,0,.005,u*.8))
-		draw_string(UI.ftw,Vector2(size.x/2-w/2,size.y*.58),big_s,0,-1,fs,Color(.95,.10,.10,u))
+		# quiet, small and pale: the danger is in the picture, not in the lettering
+		var u := smoothstep(0,.9,big_t)*smoothstep(0,.35,2.6-big_t)
+		var tr := 3.0+(2.6-big_t)*2.2
+		var w := 0.0
+		for ch in big_s:
+			w += UI.fi.get_string_size(ch,0,-1,64).x+tr
+		var x := size.x/2-w/2
+		for ch in big_s:
+			draw_string_outline(UI.fi,Vector2(x,size.y*.30),ch,0,-1,64,14,Color(.004,.005,.012,u*.55))
+			draw_string(UI.fi,Vector2(x,size.y*.30),ch,0,-1,64,Color(.93,.93,.98,u))
+			x += UI.fi.get_string_size(ch,0,-1,64).x+tr

@@ -4,6 +4,8 @@ uniform sampler2D world : filter_linear, repeat_disable;
 uniform sampler2D b1 : filter_linear, repeat_disable;
 uniform sampler2D b2 : filter_linear, repeat_disable;
 uniform sampler2D rays : filter_linear, repeat_disable;
+uniform sampler2D prev : filter_linear, repeat_disable;
+uniform float xf = 0.0; // dissolve from the last shot of a cutscene
 uniform float bloom = 1.0;
 uniform float ray = 0.7;
 uniform float vig = 0.42;
@@ -26,6 +28,7 @@ void fragment(){
 	if (wave_a > 0.001) { vec2 q=(uv-wave_c)*vec2(asp,1.0); float d=length(q); float w=smoothstep(0.10,0.0,abs(d-wave_r)); uv -= normalize(q+1e-5)/vec2(asp,1.0)*w*wave_a*0.035; }
 	float k = ab + fear*0.0035 + 0.0006; vec2 o = cc*k*2.0;
 	vec3 c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b);
+	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
 	vec3 bl = texture(b1,uv).rgb*0.55 + texture(b2,uv).rgb*0.85;
 	c += bl*bloom; c += texture(rays,uv).rgb*vec3(1.10,0.72,0.70)*ray;
 	c *= expo;

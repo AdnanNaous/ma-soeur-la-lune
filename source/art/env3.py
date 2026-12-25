@@ -58,7 +58,7 @@ def thorns():
 @asset
 def ifloor():
     """boards that really recede: back edge meets the wall, front edge is a cut beam"""
-    fl=pbr('wood_floor_worn',.625,(.60,.52,.50),.85,.55,1.5,name='flr'); w=dkw(); rnd=random.Random(9); D0,D1=1.25,-1.45; n=9; bw=(D0-D1)/n
+    fl=pbr('dark_wood',.42,(.60,.46,.36),1.25,.75,1.0,name='flr'); w=dkw(); [q.inputs['Rotation'].__setattr__('default_value',(0,0,math.pi/2)) for q in fl.node_tree.nodes if q.type=='MAPPING']; rnd=random.Random(9); D0,D1=1.45,-1.45; n=9; bw=(D0-D1)/n
     for k in(-1,0,1):
         r2=random.Random(4)
         for i in range(n):
