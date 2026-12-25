@@ -6,6 +6,20 @@ import fig3,core,cast,bpy,mathutils,urllib.request
 import air
 from air import V,Cam
 HERE=os.path.dirname(os.path.abspath(__file__)); SET=HERE+'/set/'
+# ------------------------------------------------------------------ memory: a film has up to nine figures at once, so their painted skins are kept small
+DRY=bool(os.environ.get('DRY')); BIG=1.
+def image(name,a,cs='Non-Color'):
+    """colour in 8 bit, relief and eyes as half-size float"""
+    if a.ndim==2: a=np.stack([a]*3,-1)
+    k=name[-1]; H,W=a.shape[:2]; w=int((1024 if k=='c' else 512 if k=='h' else 768)*BIG); w=min(w,W); 
+    if DRY: w=16
+    if w<W: a=cv2.resize(a.astype(np.float32),(w,max(4,H*w//W)),interpolation=cv2.INTER_AREA)
+    H,W=a.shape[:2]
+    if a.shape[2]==3: a=np.concatenate([a,np.ones((H,W,1),np.float32)],-1)
+    a=np.ascontiguousarray(a,np.float32)
+    if k=='c': a[...,:3]=air.srgb(a[...,:3])
+    im=bpy.data.images.new(name,W,H,alpha=True,float_buffer=k!='c'); im.colorspace_settings.name='sRGB' if k=='c' else 'Non-Color'; im.alpha_mode='CHANNEL_PACKED'; im.pixels.foreach_set(a[::-1].ravel()); im.update(); return im
+fig3.image=image
 # ------------------------------------------------------------------ models from Poly Haven
 def need(a,res='1k'):
     for d in('/home/claude/work/ph/',os.environ.get('PH',os.path.expanduser('~/ph/'))):
@@ -189,13 +203,28 @@ def fir(seed=1,H=9.,link=True,snow=1.,dense=1.,name='fir'):
     return A if not link else [put(q) if isinstance(q,bpy.types.Mesh) else put(q) for q in A]
 # ------------------------------------------------------------------ a figure in the scene
 class Actor(Stage):
-    """one figure inside a scene that already exists"""
-    def __init__(s,who,per=160,rad=.0013):
-        s.who=who; s.sc=bpy.context.scene; s.per,s.rad=per,rad; s.mats={}; s.fig=CAST[who](); s.obs=[]
+    """one figure inside a scene that already exists. near: how many metres to the lens, decides how thick a hair must be to be seen"""
+    def __init__(s,who,per=100,rad=.0024,edge=.35):
+        s.who=who; s.sc=bpy.context.scene; s.per,s.rad=per,rad; s.mats={}; s.fig=CAST[who](); s.obs=[]; s.edge=edge; s.col=bpy.data.collections.get('cast') or bpy.data.collections.new('cast')
+    def mat(s,k,p,par,i):
+        n=len(s.mats); m=super().mat(k,p,par,i)
+        if len(s.mats)>n and p['kind'] in('cloth','skin','leather','bone','felt'):      # the airy edge of the game figures would eat thin fingers here
+            for q in m.node_tree.nodes:
+                if q.type=='MAP_RANGE': q.inputs['To Max'].default_value*=s.edge if p['kind']=='cloth' else 0.
+        return m
     def show(s,mo,i,par,deform=None,extra=()):
-        s.clear(); P=shapes(s.fig,mo,i,par)+list(extra)
+        s.clear(); P=shapes(s.fig,mo,i,par)
+        for sd in 'lr':     # wrist and ball of the thumb: one piece of flesh from sleeve to fingertip
+            H,E,Mi,Ix,Pk,Th=[mo.pos(q+'_'+sd,i) for q in('hand','lowerarm','middle_01','index_01','pinky_01','thumb_02')]; hp=[q for q in P if q.get('part')=='hand']
+            if hp: P.append(dict(g=core.join([core.tube([E*.22+H*.78,H,H*.5+Mi*.5,Mi],[.021,.022,.025,.019],12,9,.72,side=Ix-Pk),core.tube([H*.85+Mi*.15,H*.55+Th*.45,Th,Th+(Th-H)*.28],[.018,.016,.0125,.008],10,8),core.tube([H*.4+Ix*.6,Ix],[.016,.013],8,5),core.tube([H*.4+Pk*.6,Pk],[.015,.012],8,5)]),c=hp[0]['c'],kind=hp[0].get('kind','skin'),part='hand'))
+        for q in P:         # skirts fall in long soft folds
+            if q.get('part')=='skirt' and 'grid' in q:
+                nv=q['grid'].shape[0]; X=q['g'][0].reshape(nv,-1,3); w=X.shape[1]; wrap=not q['ggap']; Y=np.concatenate([X[:,-7:-1],X,X[:,1:7]],1) if wrap else X; Y=np.stack([cv2.GaussianBlur(Y[...,k].astype(np.float32),(0,0),sigmaX=1.5,sigmaY=2.2,borderType=cv2.BORDER_REPLICATE) for k in range(3)],-1); Y=Y[:,6:6+w] if wrap else Y; u=np.linspace(0,1,nv)[:,None,None]; k=np.clip(np.minimum(u/.10,1),0,1); q['g']=((X*(1-k)+Y*k).reshape(-1,3),q['g'][1],q['g'][2])
+        P+=list(extra)
         if deform: P=deform(P)
-        s.add(P,par,i); s.parts=P; return s.box
+        s.add(P,par,i); s.parts=P
+        for o in s.obs: s.col.objects.link(o)
+        return s.box
 PAR={'spine_01':'pelvis','spine_02':'spine_01','spine_03':'spine_02','neck_01':'spine_03','Head':'neck_01'}
 for sd in 'lr': PAR.update({f'clavicle_{sd}':'spine_03',f'upperarm_{sd}':f'clavicle_{sd}',f'lowerarm_{sd}':f'upperarm_{sd}',f'hand_{sd}':f'lowerarm_{sd}',f'middle_01_{sd}':f'hand_{sd}',f'middle_03_{sd}':f'middle_01_{sd}',f'thumb_02_{sd}':f'hand_{sd}',f'index_01_{sd}':f'hand_{sd}',f'pinky_01_{sd}':f'hand_{sd}',f'thigh_{sd}':'pelvis',f'calf_{sd}':f'thigh_{sd}',f'foot_{sd}':f'calf_{sd}',f'ball_{sd}':f'foot_{sd}'})
 ORD=['pelvis','spine_01','spine_02','spine_03','neck_01','Head']+[b for sd in 'lr' for b in(f'clavicle_{sd}',f'upperarm_{sd}',f'lowerarm_{sd}',f'hand_{sd}',f'middle_01_{sd}',f'middle_03_{sd}',f'thumb_02_{sd}',f'index_01_{sd}',f'pinky_01_{sd}')]+[b for sd in 'lr' for b in(f'thigh_{sd}',f'calf_{sd}',f'foot_{sd}',f'ball_{sd}')]
@@ -268,7 +297,7 @@ def key(t,*K,ease=True):
 # ------------------------------------------------------------------ the scene
 class Scene:
     def __init__(s,W=1280,H=720,spp=48,seed=0,threads=0,bounces=4):
-        _lib.clear(); _im.clear(); _mt.clear(); bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; sc.render.engine='CYCLES'; c=sc.cycles; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=.02; c.adaptive_min_samples=12; c.use_denoising=True; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'; c.max_bounces=bounces; c.transparent_max_bounces=16; c.diffuse_bounces=2; c.glossy_bounces=2; c.transmission_bounces=3; c.caustics_reflective=False; c.caustics_refractive=False; c.sample_clamp_indirect=4.; c.pixel_filter_type='BLACKMAN_HARRIS'; c.filter_width=1.7
+        _lib.clear(); _im.clear(); _mt.clear(); bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; bpy.data.collections.new('cast'); sc.render.engine='CYCLES'; c=sc.cycles; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=.02; c.adaptive_min_samples=12; c.use_denoising=True; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'; c.max_bounces=bounces; c.transparent_max_bounces=16; c.diffuse_bounces=2; c.glossy_bounces=2; c.transmission_bounces=3; c.caustics_reflective=False; c.caustics_refractive=False; c.sample_clamp_indirect=4.; c.pixel_filter_type='BLACKMAN_HARRIS'; c.filter_width=1.7
         if threads: sc.render.threads_mode='FIXED'; sc.render.threads=threads
         s.W,s.H=W,H; sc.render.resolution_x,sc.render.resolution_y=W,H; sc.render.film_transparent=True; sc.render.use_persistent_data=True; vl=sc.view_layers[0]; vl.use_pass_mist=True; im=sc.render.image_settings
         if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
@@ -285,16 +314,21 @@ class Scene:
     def area(s,p,to,e,col,size=2.,name=None,shape='DISK'):
         q=bpy.data.lights.new('a','AREA'); q.energy=e; q.color=col; q.size=size; q.shape=shape; o=bpy.data.objects.new('a',q); s.sc.collection.objects.link(o); o.location=p; o.rotation_euler=mathutils.Vector(np.asarray(p,float)-np.asarray(to,float)).to_track_quat('Z','Y').to_euler(); s.lamps[name or len(s.lamps)]=o; return o
     def point(s,p,e,col,r=.04,name=None): q=bpy.data.lights.new('p','POINT'); q.energy=e; q.color=col; q.shadow_soft_size=r; o=bpy.data.objects.new('p',q); s.sc.collection.objects.link(o); o.location=p; s.lamps[name or len(s.lamps)]=o; return o
+    def only(s,o):
+        """this lamp is for the figures: the rim that lifts them out of the night"""
+        c=bpy.data.collections.get('cast') or bpy.data.collections.new('cast'); o.light_linking.receiver_collection=c; return o
     def lens(s,cam,focus=None,fst=2.8):
         M=np.eye(4); M[:3,0],M[:3,1],M[:3,2]=cam.B[0],cam.B[1],-cam.B[2]; M[:3,3]=cam.C; s.camo.matrix_world=mathutils.Matrix(M.tolist()); d=s.camo.data; d.type='PERSP'; d.lens=cam.lens; d.dof.use_dof=focus is not None
         if focus is not None: d.dof.focus_distance=focus; d.dof.aperture_fstop=fst; d.dof.aperture_blades=0
         s.cam,s.focus,s.fst=cam,focus,fst
     def render(s,path):
+        if DRY: return np.full((s.H,s.W,3),.1,np.float32),np.ones((s.H,s.W),np.float32),np.full((s.H,s.W),6.,np.float32)
         s.sc.render.filepath=path; bpy.ops.render.render(write_still=True); import OpenEXR
         with OpenEXR.File(path,separate_channels=True) as f: ch={(q.name() or '')+'|'+k:np.asarray(v.pixels,np.float32) for q in f.parts for k,v in q.channels.items()}
         g=lambda *e: next(ch[k] for k in ch if any(k.endswith(x) for x in e)); c=np.stack([g('Combined.R'),g('Combined.G'),g('Combined.B')],-1); a=g('Combined.A').clip(0,1); m=g('Mist.Z','Mist.V','Mist.X','Mist'); os.remove(path); seen=np.maximum(1-m,0); q=1-seen/np.maximum(a,1e-3); d=np.where(a>.01,np.clip(q,0,1)**2*s.far,s.far*3); return c,a,np.maximum(d,.05)
     def shade(s,d,centre,size,depth=60.,res=768,hide=(),blur=1.2,hard=14.,out=1.,least=0.):
         """what the light at direction d cannot reach: one quick picture from where it stands. Returns (map, matrix) for air.py"""
+        if DRY: return np.full((res,res),depth*9,np.float32),np.eye(4)
         import mathutils as mu; sc=s.sc; d=unit(d); R=np.array(mu.Vector(d).to_track_quat('Z','Y').to_matrix()); C=np.asarray(centre,float)+d*depth*.5; keep=(sc.camera,sc.render.resolution_x,sc.render.resolution_y,sc.cycles.samples,sc.cycles.use_denoising,s.w.mist_settings.depth,s.w.mist_settings.falloff,sc.cycles.max_bounces); cd=bpy.data.cameras.new('sm'); cd.type='ORTHO'; cd.ortho_scale=size; cd.clip_end=depth*1.2; cd.clip_start=.01; co=bpy.data.objects.new('sm',cd); sc.collection.objects.link(co); M=np.eye(4); M[:3,:3]=R; M[:3,3]=C; co.matrix_world=mu.Matrix(M.tolist()); sc.camera=co; sc.render.resolution_x=sc.render.resolution_y=res; sc.cycles.samples=2; sc.cycles.use_denoising=False; s.w.mist_settings.depth=depth; s.w.mist_settings.falloff='LINEAR'; sc.cycles.max_bounces=0
         for o in hide: o.hide_render=True
         f0=s.far; s.far=depth; p='/tmp/sm_%d.exr'%os.getpid(); sc.render.filepath=p; bpy.ops.render.render(write_still=True); import OpenEXR
