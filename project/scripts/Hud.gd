@@ -333,12 +333,12 @@ func _draw() -> void:
 		if quest_t > 0:
 			var qa := a*minf(1,quest_t)
 			var st: int = G.qstep("main")
-			var qh := UI.fb.get_multiline_string_size(G.QUESTS.main.s[st],0,540,30,3)
+			var qh := UI.fb.get_multiline_string_size(G.goal(),0,540,30,3)
 			# a soft pool of darkness behind the words, not a box
 			for e in 2:
 				draw_texture_rect(FX.tex("dot"),Rect2(L-190,T+6,qh.x+420,qh.y+210),false,Color(.006,.008,.018,.92*qa))
 			UI.txt(self,UI.fi,Vector2(L+22,T+118),G.QUESTS.main.n,34,Color(.66,.80,1.0,qa))
-			draw_multiline_string(UI.fb,Vector2(L+22,T+154),G.QUESTS.main.s[st],0,540,30,3,Color(.95,.95,.99,qa))
+			draw_multiline_string(UI.fb,Vector2(L+22,T+154),G.goal(),0,540,30,3,Color(.95,.95,.99,qa))
 		# stick
 		var g: float = G.cfg.scale
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clo84e3h4j4dv"
-path="res://.godot/imported/po_margauxw_fear.png-d088411f0e57a9af601b8526cabd64b8.ctex"
+path.bptc="res://.godot/imported/po_margauxw_fear.png-d088411f0e57a9af601b8526cabd64b8.bptc.ctex"
+path.astc="res://.godot/imported/po_margauxw_fear.png-d088411f0e57a9af601b8526cabd64b8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/po_margauxw_fear.png"
-dest_files=["res://.godot/imported/po_margauxw_fear.png-d088411f0e57a9af601b8526cabd64b8.ctex"]
+dest_files=["res://.godot/imported/po_margauxw_fear.png-d088411f0e57a9af601b8526cabd64b8.bptc.ctex", "res://.godot/imported/po_margauxw_fear.png-d088411f0e57a9af601b8526cabd64b8.astc.ctex"]
 
 [params]
 

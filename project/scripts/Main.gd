@@ -272,7 +272,7 @@ func load_world() -> void:
 		title.process_mode = Node.PROCESS_MODE_DISABLED
 	world.cam.make_current()
 	var keep := [world.pl.position,world.zone]
-	var pts := [-200,700,1700,2700,3300,4300,5500,6400,7400,8300,8900,10300,12000,14000,15600,20400,21700,23200,24400,27500,28500,30600,31600,34600,36400,38200,39400]
+	var pts := [-200,700,1700,2700,3300,4300,5500,6400,7400,8300,8900,10300,12000,14000,15600,20400,21700,23200,24400,27500,28500,30600,31600,34600,36400,38200,39400,42600,46600,48900,52700,53900,54900,56400]
 	if "--fast" in OS.get_cmdline_user_args():
 		pts = [900]
 	for k in ["blood","flare","shard","moth","ice","petal","step","smoke"]:

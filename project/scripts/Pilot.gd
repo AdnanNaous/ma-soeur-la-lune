@@ -36,7 +36,9 @@ const PRE := {
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
 	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]],
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
-	"lake":["lake",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]]}
+	"spirit":["spirit",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in"]],
+	"castle":["castle",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white"]],
+	"lake":["lake",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","candles","castle_done"]]}
 static func preset() -> bool:
 	## --from=wood writes a save at that point of the story and continues it
 	for a in OS.get_cmdline_user_args():
@@ -116,6 +118,16 @@ func goal() -> Dictionary:
 			return {"k":"attic_win"} if G.flag("lan") else {"k":"attic_lan"}
 		"black":
 			return {"boss":true}
+		"spirit":
+			return {"k":"sp_door"} if w.deep.heard() >= 3 else {"dark":true}
+		"castle":
+			if not G.flag("candles"):
+				return {"k":"cand0"} if not w.deep.cand[0].on else {"k":"cand3"}
+			if p.position.x < 54940 and p.position.y > -60:
+				return {"x":54960.0}
+			return {"climb":true}
+		"roof":
+			return {"k":"roof_out"} if G.flag("see_light") else {"x":57060.0}
 		"village":
 			if not G.has("key"):
 				return {"k":"vautrin"}
@@ -372,9 +384,12 @@ func act(g: Dictionary, dt: float) -> void:
 		if p.is_on_floor() or ctgt == Vector2.ZERO:
 			var P: Array = []
 			for c in w.get_children():
-				if c is World.Plat and c.position.x > 38900 and c.position.y < p.position.y-24:
+				if c is World.Plat and absf(c.position.x-p.position.x) < 700 and c.position.y < p.position.y-24:
 					P.append(c.position)
 			if P.is_empty():
+				ctgt = p.position+Vector2(420,-200)
+				mv = 1.0
+				jump_now(.42)
 				return
 			P.sort_custom(func(a,b): return a.y > b.y)
 			ctgt = P[0]
@@ -398,6 +413,11 @@ func act(g: Dictionary, dt: float) -> void:
 							tap("use")
 				else:
 					walk(i.p.x,.55 if g.has("soft") and ground_ahead(signf(i.p.x-x),130) and x > 35700 else 1.0)
+	elif g.has("dark"):
+		if p.light > .6 and w.deep.reveal < .1 and use_cd < 0:
+			use_cd = 1.0
+			press_once("flare")
+		walk(49300.0,1.0)
 	elif g.has("push"):
 		mv = 1.0
 	elif g.has("over"):

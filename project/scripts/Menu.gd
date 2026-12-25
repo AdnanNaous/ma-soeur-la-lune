@@ -118,8 +118,8 @@ func quests() -> void:
 	head("Journal")
 	put(Dot.new(true),Vector2(0,120),Vector2(24,30))
 	put(UI.label(G.QUESTS.main.n,UI.fi,44,Color(.68,.82,1.0)),Vector2(34,100))
-	put(UI.para(S[st],UI.fb,46),Vector2(34,160),Vector2(w,60))
-	var y: float = 176.0+UI.fb.get_multiline_string_size(S[st],0,w,46).y
+	put(UI.para(G.goal(),UI.fb,46),Vector2(34,160),Vector2(w,60))
+	var y: float = 176.0+UI.fb.get_multiline_string_size(G.goal(),0,w,46).y
 	put(UI.label("Lamps relit  %d of 4     Black feathers  %d of 3" % [mini(4,G.d.lamps.size()),mini(3,int(G.d.crows))],UI.fi,36,UI.AMB),Vector2(34,y))
 	y += 84
 	if G.d.shards.size() > 0:

@@ -570,3 +570,98 @@ class Prints extends Node2D:
 			if not q[2]:
 				draw_arc(Vector2(0,-1),8.0,PI*1.1,PI*1.8,8,Color(.95,.45,.42,.35*a),2.2,true)
 		draw_set_transform(Vector2.ZERO)
+class Behind extends Node2D:
+	## she is standing where you just were. Turn round and the lantern stutters; each time it comes back, she is nearer
+	var w: World
+	var a: Actor
+	var st := 0
+	var t := 0.0
+	var seen := 0
+	func _ready() -> void:
+		z_index = 3
+		a = Actor.new("weeper",1.05)
+		add_child(a)
+		a.play("idle",0.001)
+		a.mat.set_shader_parameter("gain",.62)
+		a.mat.set_shader_parameter("rimk",1.0)
+		position = Vector2(w.pl.position.x-w.pl.face*620.0,0)
+		position.y = w.gy(position.x,w.pl.position.y)
+		Snd.at("creak",position,-4,.6)
+	func _process(dt: float) -> void:
+		t += dt
+		var pl := w.pl
+		if pl == null or w.fight != null or G.main.busy:
+			queue_free()
+			return
+		var dx := position.x-pl.position.x
+		a.face = -signf(dx)
+		var look := signf(pl.face) == signf(dx)
+		if st == 0:
+			# unseen, she keeps her distance and never makes a sound
+			if absf(dx) > 700.0:
+				position.x = pl.position.x+signf(dx)*700.0
+				position.y = w.gy(position.x,pl.position.y)
+			if look:
+				seen += 1
+				st = 1
+				t = 0
+				Snd.play("sting" if seen == 1 else "whisper_0",-7 if seen == 1 else 0,1.0)
+				FX.fear = 1.0
+			elif t > 26.0:
+				queue_free()
+		elif st == 1:
+			a.position.x = sin(FX.t*49.0)*1.6
+			if t > .75:
+				st = 2
+				t = 0
+				pl.act.lantern_on = false
+				visible = false
+				Snd.play("flare_empty",-4)
+				FX.buzz(60,.8)
+		elif st == 2 and t > .55:
+			if seen >= 3:
+				pl.act.lantern_on = true
+				Snd.play("whisper_1",4,.7)
+				G.main.scare("weeper")
+				queue_free()
+				return
+			position.x = pl.position.x+pl.face*[420.0,190.0][seen-1]
+			position.y = w.gy(position.x,pl.position.y)
+			if absf(position.y-pl.position.y) > 150.0:
+				pl.act.lantern_on = true
+				queue_free()
+				return
+			visible = true
+			pl.act.lantern_on = true
+			Snd.at("sob",position,0,.8)
+			seen += 1
+			st = 1
+			t = 0
+class Under extends Node2D:
+	## two eyes under the bed. They blink when you do not look, and they are never there when you do
+	var w: World
+	var t := 0.0
+	var gone := false
+	func _ready() -> void:
+		z_index = -7
+		light_mask = 0
+		material = FX.add_mat()
+	func _process(dt: float) -> void:
+		t += dt
+		if gone or w.zone != "attic" or not G.flag("lan"):
+			visible = false
+			return
+		visible = true
+		if absf(w.pl.position.x-position.x) < 150.0:
+			gone = true
+			Snd.at("step_wood_2",position,0,.6)
+		queue_redraw()
+	func _draw() -> void:
+		var bl := 1.0 if fposmod(t,3.7) > .16 else .06
+		var lk := clampf((w.pl.position.x-position.x)/300.0,-1,1)*2.2
+		for k in [-1.0,1.0]:
+			draw_set_transform(Vector2(k*11.0,0),0.0,Vector2(1.0,bl))
+			draw_circle(Vector2.ZERO,5.2,Color(.70,.74,.80,.55),true,-1,true)
+			draw_circle(Vector2(lk,0),2.0,Color(0,0,0,1),true,-1,true)
+			draw_texture_rect(FX.tex("dot"),Rect2(-13,-13,26,26),false,Color(.62,.72,.95,.16))
+		draw_set_transform(Vector2.ZERO)

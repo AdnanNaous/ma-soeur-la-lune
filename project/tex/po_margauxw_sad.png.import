@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgh41msq2ka8o"
-path="res://.godot/imported/po_margauxw_sad.png-faabd6dabb853893133aa70a36763d4e.ctex"
+path.bptc="res://.godot/imported/po_margauxw_sad.png-faabd6dabb853893133aa70a36763d4e.bptc.ctex"
+path.astc="res://.godot/imported/po_margauxw_sad.png-faabd6dabb853893133aa70a36763d4e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/po_margauxw_sad.png"
-dest_files=["res://.godot/imported/po_margauxw_sad.png-faabd6dabb853893133aa70a36763d4e.ctex"]
+dest_files=["res://.godot/imported/po_margauxw_sad.png-faabd6dabb853893133aa70a36763d4e.bptc.ctex", "res://.godot/imported/po_margauxw_sad.png-faabd6dabb853893133aa70a36763d4e.astc.ctex"]
 
 [params]
 

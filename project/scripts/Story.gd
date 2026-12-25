@@ -112,6 +112,18 @@ static func get_(id: String) -> Array:
 			return [["k","GO, THEN. LOOK DOWN."],["k","SHE COMES EVERY NIGHT. SHE BRINGS YOU A LIGHT."]]
 		"cross":
 			return [["s","A cross in the ice. A red scarf is tied to it."],["m","That is my scarf.","fear"],["s","MARGAUX AUBERT.  1873 – 1893."]]
+		"spirit_in":
+			return [["m","The candles went out.","fear"],["s","There is no wall. There is no chapel. Somewhere below you, there may be a floor."],["m","Élodie hated the dark. I always said there was nothing in it.","sad"],["?","There is."]]
+		"sp_door":
+			return [["s","The door is listening. It has not heard enough of her voice."]]
+		"castle_in":
+			return [["m","This is not my coat.","fear"],["m","It is a white dress. It is the one from the box.","sad"],["s","Red light falls through tall windows. High above, something shakes out its wings."]]
+		"cas_gate":
+			return [["s","Four candle stands, and a gate that wants them all burning. Each candle talks to the ones next to it."]]
+		"see_light":
+			return [["m","There. On the lake. A small light.","sad"],["m","She is out there again. She is walking on the ice.","fear"],["s","The light stops. It lifts, the way somebody lifts a lantern to look at a window."]]
+		"castle_out":
+			return [["m","I am coming, Élodie.",""],["s","The cliff is close. Now you weigh almost nothing."]]
 		"last":
 			return [["k","YOU KNOW NOW. AND STILL YOU PULL AT HER HAND."],["k","IF SHE HOLDS ON, SHE FALLS IN. EVERY ONE OF US WAS HELD BY SOMEBODY."],["m","Let me go up. Only to say goodbye.","sad"],["k","THAT IS WHAT WE ALL SAID."]]
 		"last_after":

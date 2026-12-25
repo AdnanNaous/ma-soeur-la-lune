@@ -162,6 +162,13 @@ func quest(id: String, step: int) -> void:
 	changed.emit()
 	if step > 0 or id != "main":
 		toast.emit("quest", QUESTS[id].n, QUESTS[id].s[step])
+func goal() -> String:
+	## what to do now, in one line
+	if flag("spirit_in") and not flag("white"):
+		return "Find three pieces of her voice in the dark."
+	if flag("white") and not flag("castle_done"):
+		return "Get out of the Red House." if flag("candles") else "Light all four candles at the same time."
+	return QUESTS.main.s[clampi(qstep("main"),0,QUESTS.main.s.size()-1)]
 func qstep(id: String) -> int:
 	return int(d.q.get(id, -1))
 func shard(id: String) -> void:

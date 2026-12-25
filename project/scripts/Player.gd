@@ -78,7 +78,7 @@ func _unused() -> void:
 func ipos() -> Vector2:
 	return pp.lerp(pc, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
 func refresh() -> void:
-	act.lan_radius = 560.0 if G.skill("l1") else 430.0
+	act.lan_radius = (560.0 if G.skill("l1") else 430.0)*(.62 if w and w.zone == "spirit" else 1.0)
 func _on_frame(a: String, i: int) -> void:
 	if not is_on_floor():
 		return

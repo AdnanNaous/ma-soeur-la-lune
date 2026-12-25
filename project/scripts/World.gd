@@ -36,6 +36,7 @@ var gate_b: StaticBody2D
 var veil: Sprite2D
 var keeper: Keeper
 var attic: Attic
+var deep: Deep
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
@@ -62,9 +63,12 @@ const ZN := {
 	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.460,.560,.860),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
 	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.36,.44,.60),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
 	"attic":{"n":"Your Room","x":[41500.0,44500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.20,.24,.38),"moon":Color(.460,.560,.860),"mus":"","am":"amb_wood","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[42000.0,43500.0]},
+	"spirit":{"n":"The Dark","x":[45500.0,50500.0],"sky":[Color(.002,.003,.006),Color(.002,.003,.006),Color(.002,.003,.006)],"amb":Color(.012,.016,.030),"moon":Color(.03,.04,.07),"mus":"","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.4,.7),"gobo":.0,"cam":[46000.0,49760.0]},
+	"castle":{"n":"The Red House","x":[51500.0,55440.0],"sky":[Color(.010,.004,.010),Color(.014,.006,.012),Color(.030,.010,.018)],"amb":Color(.34,.27,.38),"moon":Color(.70,.40,.46),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[52000.0,55420.0]},
+	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
+const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -542,6 +546,10 @@ func build(prog: Callable) -> void:
 	attic.w = self
 	add_child(attic)
 	attic.build()
+	deep = Deep.new()
+	deep.w = self
+	add_child(deep)
+	deep.build()
 	cist = Cistern.new()
 	cist.w = self
 	cist.build()
@@ -693,6 +701,8 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool) -> bool
 	for q in traps:
 		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
 			q.snap(false)
+	if deep.strike(c,half):
+		got = true
 	if got:
 		who.light = minf(1.0,who.light+.07)
 		FX.hitstop(.13 if fin else .07,.03)
@@ -1629,6 +1639,12 @@ func writing(x: float, y: float, txt: String, sz := 44, rot := 0.0) -> void:
 	l.z_index = -4
 	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":2.4})
 	add_child(l)
+func behind() -> void:
+	if fight != null or G.main.busy or gaze.ph > 0:
+		return
+	var b := Hunt.Behind.new()
+	b.w = self
+	add_child(b)
 func hand(x: float, y := -480.0) -> void:
 	## arms burst through the ice and close on whatever stands there
 	var h := Hand.new()
@@ -1753,6 +1769,11 @@ func build_horror() -> void:
 	trig("dark",22480,22700,func(): await weeper_intro(),func(): return not G.flag("weeper"))
 	trig("inn1",31200,31500,func(): inn_wakes(),func(): return pl.position.y > -200)
 	trig("inn2",30300,30700,func(): inn_wakes(),func(): return pl.position.y > -200)
+	trig("behind1",2920,3080,func(): behind(),func(): return G.has("key") and G.flag("home_in"))
+	trig("behind2",6000,6160,func(): behind())
+	trig("behind3",20900,21060,func(): behind())
+	trig("behind4",37560,37700,func(): behind())
+	trig("behind5",48960,49060,func(): behind())
 	trig("face",7900,8150,func(): G.main.scare("mask"),func(): return not G.has("feather"))
 	for x in [10560,11350,12020,12380,12700]:
 		var xx: float = x
@@ -2108,9 +2129,9 @@ func breathe(p: Vector2) -> void:
 		cist.wy = maxf(cist.wy,p.y+420.0)
 func recover(p: Vector2) -> Vector2:
 	return p
-const INDOOR := ["crypt","house","inn","cistern","attic"]
+const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle"]
 var zlock := ""
-const BLOOD := {"village":.06,"wood":.08,"chapel":.16,"lake":.55,"black":1.0,"spirit":.0,"castle":.85}
+const BLOOD := {"village":.06,"wood":.08,"chapel":.16,"lake":.55,"black":1.0,"spirit":.0,"castle":.85,"roof":.9}
 var moon_red := .06
 var kick := 0.0      # the lens jumps toward a blow that lands
 func zone_at(x: float) -> String:
@@ -2128,7 +2149,7 @@ func set_zone(z: String, instant := false) -> void:
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
 	Snd.set_space(z in INDOOR)
-	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood"}.get(z,"grass")
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
@@ -2153,7 +2174,7 @@ func set_zone(z: String, instant := false) -> void:
 	pfx.snow.emitting = z in ["lake","black"]
 	pfx.dust.emitting = true
 	pfx.bokeh.emitting = true
-	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05,"attic":.06,"black":.8}[z]
+	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05,"attic":.06,"black":.8,"spirit":.0,"castle":.05,"roof":.7}[z]
 	if z == "chapel" and G.qstep("main") == 8 and not touring and G.main.playing:
 		G.quest("main",9)
 	if not first and G.main.playing:
@@ -2409,7 +2430,7 @@ func kneel(id: String) -> void:
 	zoom_t = 1.12
 	lock(false)
 ## each shrine gives something once, the first time she kneels there
-const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it. You will find the moth soon, or you have it already.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
+const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it. You will find the moth soon, or you have it already.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"castle":["m3","Steady Hands","You keep one more breath of light in the lantern.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
 func teach(id: String) -> void:
 	var q = GIFTS.get(id)
 	if q == null or G.skill(String(q[0]).split(",")[0]):
@@ -2473,6 +2494,7 @@ func flare_at(p: Vector2, r: float, dmg: int) -> void:
 		if Vector2(lamps[id].p.x-p.x,(lamps[id].p.y-p.y)*.5).length() < r:
 			light_lamp(id)
 	hit_enemies(p,r,dmg*2,pl)
+	deep.flared(p,r)
 	if keeper and is_instance_valid(keeper):
 		keeper.flared(p,r)
 func hit_enemies(p: Vector2, r: float, dmg: int, _src) -> void:
@@ -2735,8 +2757,7 @@ func feather() -> void:
 	G.shard("m3")
 	G.quest("main",10)
 	await G.main.ability("Silver Feather","Press jump again in the air.","jump")
-	lock(false)
-	G.save()
+	await deep.enter_dark()
 # ------------------------------------------------------------------ finale
 func start_chase() -> void:
 	lock()

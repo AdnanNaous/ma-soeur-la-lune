@@ -74,6 +74,10 @@ func build() -> void:
 	w.inter("attic_win",Vector2(42960,0),86,"Climb out",func(): await leave(),func(): return G.flag("lan"))
 	w.inter("attic_bed",Vector2(BED.x,0),80,"Look",func(): await w.read_note("attic_bed"),func(): return G.flag("lan"))
 	w.fogq(w,41900,43600,60,170,.40,Color(.05,.06,.09),Color(.06,.08,.12),.6,6)
+	var u := Hunt.Under.new()
+	u.w = w
+	u.position = Vector2(BED.x+30.0,-20)
+	w.add_child(u)
 	refresh()
 func refresh() -> void:
 	var on: bool = not G.flag("lan")
