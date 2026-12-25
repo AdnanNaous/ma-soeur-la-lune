@@ -26,6 +26,7 @@ var rage := 1.0
 var seq := 0
 var dir := 1.0
 var chest := 0
+var mercy := 0.0
 var fr := 2.0                # until he stops moving altogether
 var fz := 0.0
 var lur := 0.0               # and then moves too far at once
@@ -81,7 +82,10 @@ func fight() -> void:
 	visible = true
 	t = 0
 	full = 4 if last else 3
-	rage = 1.22 if last else 1.0
+	# he tires of killing her: after each defeat he is a little slower and his hand a little lighter. Nobody is told
+	mercy = clampf(float(G.d.get("ld" if last else "kd",0))/4.0,0,1)
+	rage = lerpf(1.22 if last else 1.0,.96,mercy)
+	guard = 9 if mercy < .5 else 7
 	hp = clampi(int(G.d.get("lhp",4)),1,4) if last else clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
 	G.main.hud.boss_hp(hp)
 	cd = 1.1
@@ -219,7 +223,7 @@ func _physics_process(dt: float) -> void:
 				position.x += face*300*dt
 				if ad < 330 and pl.position.y > GY-210 and signf(dx) == face:
 					hit = true
-					pl.hurt(position,2)
+					pl.hurt(position,heavy())
 			if t > 1.35:
 				back(1.25)
 		"reach":
@@ -269,12 +273,12 @@ func _physics_process(dt: float) -> void:
 					FX.burst("ice",w.fxroot,position,6,10)
 				if not struck_ and absf(pl.position.x-position.x) < 130 and pl.position.y > GY-250:
 					struck_ = true
-					pl.hurt(position,2)
+					pl.hurt(position,heavy())
 			elif t > 2.3:
 				back(.8/rage)
 		"rain":
 			# he looks up, and the sky answers
-			if t > .5 and seq < (5 if not last else 8) and t > .5+seq*.34:
+			if t > .5 and seq < (5 if not last else (8 if mercy < .5 else 6)) and t > .5+seq*.34:
 				var x := pl.position.x+(pl.velocity.x*.35 if seq%2 == 0 else randf_range(-330,330))
 				var s := Spear.new()
 				s.w = w
@@ -368,12 +372,14 @@ func seize() -> void:
 		start("roar")
 		t = .3
 	else:
-		pl.hurt(position,2)
+		pl.hurt(position,heavy())
 		back(1.2)
+func heavy() -> int:
+	return 2 if mercy < .5 else 1
 func back(c: float) -> void:
 	mode = "walk"
 	t = 0
-	cd = c
+	cd = c+.5*mercy
 	exposed = false
 	act.play("walk",24)
 func wave(d: int) -> void:

@@ -396,6 +396,10 @@ func on_death() -> void:
 	dlg.caption(["Not yet.","She is still calling.","Go back.","Not without her."][int(G.d.get("deaths",0))%4],1.8)
 	G.d.hp = G.max_hp()
 	G.d["deaths"] = int(G.d.get("deaths",0))+1
+	if G.flag("last"):
+		G.d["ld"] = int(G.d.get("ld",0))+1
+	elif G.flag("chased") and not G.flag("boss"):
+		G.d["kd"] = int(G.d.get("kd",0))+1
 	var k: Keeper = world.keeper
 	if k and is_instance_valid(k):
 		k.active = false

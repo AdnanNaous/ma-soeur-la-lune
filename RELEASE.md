@@ -5,6 +5,7 @@ If an older version is already installed and Android refuses the update, uninsta
 New in 2.3
 - Each ambush shows your hand one new blow: hold, lift, fall, strike out of the Moth Step.
 - The title screen speaks the same quiet language as the menu.
+- The Keeper is hard the first time and a little kinder after every defeat.
 
 New in 2.2: two new scenes
 - Hide and seek in the house. The lamps go down, somebody says: count to nine. Follow the humming.
