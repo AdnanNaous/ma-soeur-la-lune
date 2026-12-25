@@ -218,6 +218,7 @@ func help(y: float) -> void:
 	if title or G.has("brooch"):
 		L.append(["dash","Moth Step","A quick step through danger."])
 	L.append(["lantern","Shrines","Kneel to heal and save. Each one teaches you something the first time."])
+	L.insert(3,["up","Lift and fall","Push up and tap: they fly. In the air, pull down and tap: you fall on them."])
 	L.append(["hand","The slow moment","When the world goes grey: tap the light, hold it, or swipe the way it points."])
 	var H := HelpL.new()
 	H.L = L
