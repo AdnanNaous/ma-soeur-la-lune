@@ -28,6 +28,10 @@ func go(m) -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
 	G.changed.emit()
+	if ex == "audit":
+		audit(m.world)
+		get_tree().quit()
+		return
 	if ex.begins_with("cine:"):
 		# --do=cine:memory1 : one picture every --frames frames while the scene plays
 		G.bot = false
@@ -50,6 +54,8 @@ func go(m) -> void:
 		m.world.zone = ""
 		m.world.set_zone(m.world.zone_at(x),true)
 		m.world.snap_cam()
+		if ex == "clean":
+			m.hud.visible = false   # pictures for the front page
 		if ex == "gaze":
 			m.world.gaze.ph = 2
 			m.world.gaze.v = 1.0
@@ -66,6 +72,23 @@ func go(m) -> void:
 			await w(3)
 		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
+
+## --do=audit: every standing prop whose lowest pixel does not reach the ground under it
+func audit(W: World) -> void:
+	for c in W.get_children():
+		if not (c is Sprite2D and c.texture is CanvasTexture):
+			continue
+		var n: String = c.texture.diffuse_texture.resource_path.get_file().get_basename()
+		var q: Dictionary = W.meta(n)
+		if not q.has("fb"):
+			continue
+		var held := false
+		for h in W.hangs:
+			held = held or h[0] == c
+		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
+		var g := W.gy(c.position.x,y)
+		if not held and y < g-12.0:
+			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
 
 ## --do=bench: average frame time here, then again with one group hidden at a time, to see what a picture costs
 func ms(n := 4) -> float:

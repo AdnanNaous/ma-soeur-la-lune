@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci3wuh564r4sr"
-path="res://.godot/imported/fg_canopy_b_b.png-022761df7ffaaff199c826418e544a1e.ctex"
+path.bptc="res://.godot/imported/fg_canopy_b_b.png-022761df7ffaaff199c826418e544a1e.bptc.ctex"
+path.astc="res://.godot/imported/fg_canopy_b_b.png-022761df7ffaaff199c826418e544a1e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/fg_canopy_b_b.png"
-dest_files=["res://.godot/imported/fg_canopy_b_b.png-022761df7ffaaff199c826418e544a1e.ctex"]
+dest_files=["res://.godot/imported/fg_canopy_b_b.png-022761df7ffaaff199c826418e544a1e.bptc.ctex", "res://.godot/imported/fg_canopy_b_b.png-022761df7ffaaff199c826418e544a1e.astc.ctex"]
 
 [params]
 

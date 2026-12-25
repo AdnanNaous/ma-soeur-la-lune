@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwi240okqa2cg"
-path.s3tc="res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.s3tc.ctex"
-path.etc2="res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.etc2.ctex"
+path.bptc="res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.bptc.ctex"
+path.astc="res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/gate_door_n.png"
-dest_files=["res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.s3tc.ctex", "res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.etc2.ctex"]
+dest_files=["res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.bptc.ctex", "res://.godot/imported/gate_door_n.png-daa72796dffd932e3cde231255d56f0c.astc.ctex"]
 
 [params]
 

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pmdsv6we2mw5"
-path.s3tc="res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.s3tc.ctex"
-path.etc2="res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.etc2.ctex"
+path.bptc="res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.bptc.ctex"
+path.astc="res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fab_knit_n.png"
-dest_files=["res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.s3tc.ctex", "res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.etc2.ctex"]
+dest_files=["res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.bptc.ctex", "res://.godot/imported/fab_knit_n.png-a78e0a0e0bc0c6579808dc360c9b6d1a.astc.ctex"]
 
 [params]
 

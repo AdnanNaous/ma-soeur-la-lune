@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du1owwedp1c2v"
-path.s3tc="res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.s3tc.ctex"
-path.etc2="res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.etc2.ctex"
+path.bptc="res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.bptc.ctex"
+path.astc="res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fg_branch_a_n.png"
-dest_files=["res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.s3tc.ctex", "res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.etc2.ctex"]
+dest_files=["res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.bptc.ctex", "res://.godot/imported/fg_branch_a_n.png-b3cc5f6a8316c1f4615de298d6edebe6.astc.ctex"]
 
 [params]
 

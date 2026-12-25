@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dthhyjfhyc4lu"
-path.s3tc="res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.s3tc.ctex"
-path.etc2="res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.etc2.ctex"
+path.bptc="res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.bptc.ctex"
+path.astc="res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fg_canopy_b_n.png"
-dest_files=["res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.s3tc.ctex", "res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.etc2.ctex"]
+dest_files=["res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.bptc.ctex", "res://.godot/imported/fg_canopy_b_n.png-e44b79cb6a67a77e70f6448a5e98ca1e.astc.ctex"]
 
 [params]
 

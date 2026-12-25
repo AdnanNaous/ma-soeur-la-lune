@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dio4nv4apjqq4"
-path.s3tc="res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.s3tc.ctex"
-path.etc2="res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.etc2.ctex"
+path.bptc="res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.bptc.ctex"
+path.astc="res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/gate_n.png"
-dest_files=["res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.s3tc.ctex", "res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.etc2.ctex"]
+dest_files=["res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.bptc.ctex", "res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.astc.ctex"]
 
 [params]
 

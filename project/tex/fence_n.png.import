@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fcs0wn5pi407"
-path.s3tc="res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.s3tc.ctex"
-path.etc2="res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.etc2.ctex"
+path.bptc="res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.bptc.ctex"
+path.astc="res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fence_n.png"
-dest_files=["res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.s3tc.ctex", "res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.etc2.ctex"]
+dest_files=["res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.bptc.ctex", "res://.godot/imported/fence_n.png-ea79c07ca79cf9b7495dae8513cabfe6.astc.ctex"]
 
 [params]
 

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsqjb3era06mr"
-path.s3tc="res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.s3tc.ctex"
-path.etc2="res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.etc2.ctex"
+path.bptc="res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.bptc.ctex"
+path.astc="res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/g_forest_n.png"
-dest_files=["res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.s3tc.ctex", "res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.etc2.ctex"]
+dest_files=["res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.bptc.ctex", "res://.godot/imported/g_forest_n.png-b9aa5b8aba66b3226bd243c666a33373.astc.ctex"]
 
 [params]
 

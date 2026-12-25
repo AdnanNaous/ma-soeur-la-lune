@@ -21,7 +21,7 @@ One finished horror metroidvania of 20 minutes or more for Android flagship phon
 
 ## Checking it
 - `godot --headless --fixed-fps 60 --path project -- --pilot` plays from the first step to the credits with real button presses and logs every fight, death and stall. `--from=crypt|cistern|wood|chapel|cliff|lake` starts later, `--skill=.45` plays like a slow thumb.
-- `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene. `--bot` answers dialogue and puzzles by itself.
+- `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene, `--do=clean` hides the HUD, `--do=audit` lists every prop whose foot does not reach the ground. `--bot` answers dialogue and puzzles by itself.
 
 ## Art
 - `source/art/env.py`, `env2.py`, `env3.py` render scenery from 3D models in Blender (colour, normal, emission), `rchar.py` the characters, `envpack.py` and `pack.py` pack them, `sfx2.py` synthesizes the newer sounds, `texset.py` sets texture compression. `hd.py` renders every scenery piece at 1.6 times the pixels with raking light, `glass.py` paints the mirror glass, `footprint.py` measures where each piece touches the ground, `softfg.py` bakes the blurred foreground copies. They expect a work folder at `/home/claude/work` with Poly Haven files fetched by `ph.py`; `pip install bpy` is enough, no Blender install needed.

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7wlaf10au8b6"
-path.s3tc="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.s3tc.ctex"
-path.etc2="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.etc2.ctex"
+path.bptc="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.bptc.ctex"
+path.astc="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fern_n.png"
-dest_files=["res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.s3tc.ctex", "res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.etc2.ctex"]
+dest_files=["res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.bptc.ctex", "res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.astc.ctex"]
 
 [params]
 

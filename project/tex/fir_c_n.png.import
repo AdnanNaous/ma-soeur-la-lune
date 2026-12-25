@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq01a777qlh1k"
-path.s3tc="res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.s3tc.ctex"
-path.etc2="res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.etc2.ctex"
+path.bptc="res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.bptc.ctex"
+path.astc="res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fir_c_n.png"
-dest_files=["res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.s3tc.ctex", "res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.etc2.ctex"]
+dest_files=["res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.bptc.ctex", "res://.godot/imported/fir_c_n.png-046d4d9d642b6cf1731950671e0c9fce.astc.ctex"]
 
 [params]
 

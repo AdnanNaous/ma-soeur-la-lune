@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4eae80ogvb0r"
-path.s3tc="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.s3tc.ctex"
-path.etc2="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.etc2.ctex"
+path.bptc="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.bptc.ctex"
+path.astc="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/grave_b_n.png"
-dest_files=["res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.s3tc.ctex", "res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.etc2.ctex"]
+dest_files=["res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.bptc.ctex", "res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.astc.ctex"]
 
 [params]
 

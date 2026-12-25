@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6inq8b3v1g5w"
-path.s3tc="res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.s3tc.ctex"
-path.etc2="res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.etc2.ctex"
+path.bptc="res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.bptc.ctex"
+path.astc="res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/fg_trunk_n.png"
-dest_files=["res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.s3tc.ctex", "res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.etc2.ctex"]
+dest_files=["res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.bptc.ctex", "res://.godot/imported/fg_trunk_n.png-617777e9fb83d076a9c417b19c0cb035.astc.ctex"]
 
 [params]
 

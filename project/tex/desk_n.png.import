@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccv4adoscv784"
-path.s3tc="res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.s3tc.ctex"
-path.etc2="res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.etc2.ctex"
+path.bptc="res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.bptc.ctex"
+path.astc="res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/desk_n.png"
-dest_files=["res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.s3tc.ctex", "res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.etc2.ctex"]
+dest_files=["res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.bptc.ctex", "res://.godot/imported/desk_n.png-33b754385dee6d28155a5edd5af18a1a.astc.ctex"]
 
 [params]
 

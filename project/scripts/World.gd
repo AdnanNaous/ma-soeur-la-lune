@@ -326,9 +326,9 @@ func post(x: float, y0: float, y1: float, z := -3, sc := .5) -> void:
 	var n := int(ceil((y1-y0)/(340.0*sc)))
 	for i in n:
 		prop("post",x,y0+(i+1)*340.0*sc,sc,z,i%2==1,0.0,1.3)
-func column(x: float, y0: float, sc: float, z := -3) -> void:
+func column(x: float, y0: float, sc: float, z := -3, gain := 1.35) -> void:
 	## a broken pillar carrying a slab: its head sits right under the stone, its foot is buried
-	prop("pillar",x,y0+530.0*sc,sc,z,false,0.0,1.05)
+	prop("pillar",x,y0+530.0*sc,sc,z,false,0.0,gain)
 func plat(n: String, x: float, y: float, hw: float, flip := false) -> Plat:
 	var p := Plat.new()
 	p.position = Vector2(x,y)
@@ -435,6 +435,40 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 		x = xe
 func touch(x: float) -> float:
 	return absf(gy(x+30.0)-gy(x-30.0))
+func sod(x0: float, x1: float, row: float, z: int, k := .92) -> void:
+	## the turf itself: a dark mat of roots and moss along the foot of a row, so no blade ever ends against bare ground
+	var V := PackedVector3Array()
+	var C := PackedColorArray()
+	var I := PackedInt32Array()
+	var x := x0
+	var n := 0
+	while x <= x1:
+		var y := gy(x)+row
+		var e := smoothstep(0.0,120.0,minf(x-x0,x1-x))
+		var b := 24.0+sin(x*.031)*6.0+sin(x*.083+1.0)*5.0+sin(x*.19)*3.0
+		for q in [[-30.0,0.0],[-11.0,.85],[5.0,1.0],[5.0+b*.45,.72],[5.0+b,0.0]]:
+			V.append(Vector3(x,y+q[0],0))
+			C.append(Color(.016,.022,.024,q[1]*k*e))
+		n += 1
+		x += 14.0
+	for i in n-1:
+		for j in 4:
+			var a := i*5+j
+			I.append_array([a,a+5,a+1,a+5,a+6,a+1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_COLOR] = C
+	arr[Mesh.ARRAY_INDEX] = I
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	var mi := MeshInstance2D.new()
+	mi.mesh = me
+	mi.z_index = z
+	var m := CanvasItemMaterial.new()
+	m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	mi.material = m
+	add_child(mi)
 func moss(p: Vector2, w: float, z: int) -> void:
 	for q in [[1.0,Color(.006,.008,.012,.62),2.0],[.72,Color(.060,.082,.066,.80),0.0]]:
 		var s := Sprite2D.new()
@@ -703,9 +737,9 @@ func build_ground() -> void:
 	# the cliff under the lake road: boulders stacked from the foot to the lip
 	for q in [[8960,90,1.5,true],[8800,120,1.35,false],[8900,-70,1.35,false],[8770,-40,1.15,true],[8880,-210,1.25,true],[8765,-180,1.05,false],[8860,-340,1.1,false],[8775,-310,1.0,true],[8760,-430,.9,false],[9060,-190,1.3,false],[9080,10,1.5,true]]:
 		prop("rocks_b", q[0]+20, q[1]+30, q[2], -1, q[3],0.0,1.15 if q[0] < 8850 else .7)
-	prop("rootsv", 8700, -545, .8, -1)
+	prop("rootsv", 8700, -545, .8, -1,false,0.0,1.15,true).material.set_shader_parameter("topf",.34)
 	for e in [[5000,1],[5900,-1],[22000,1],[22270,-1]]:
-		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0)
+		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0,0.0,1.15,true).material.set_shader_parameter("topf",.34)
 		prop("rocks_a", e[0]-e[1]*120, 118, .75, -1, e[1]>0)
 func build_back() -> void:
 	var fc := Color(.10,.055,.075)
@@ -1143,7 +1177,14 @@ func build_chapel() -> void:
 		if by[i] < 0:
 			plat("p_stone_s" if i != 2 else "p_stone",x,y0,92.0 if i != 2 else 150.0)
 			for dx in ([0.0] if i != 2 else [-82.0,82.0]):
-				column(x+dx,y0+18,.62,-8)
+				column(x+dx,y0+18,.72,-7,2.3)
+				# rubble banked against each foot, so the eye reads the weight going into the ground
+				prop("rocks_a",x+dx-34,gy(x)-2,.40,-5,int(dx) > 0,0.0,1.7)
+				prop("rocks_b",x+dx+30,gy(x)+8,.24,-5,i == 1,0.0,1.7)
+			if i != 2:
+				# the low slabs lie on a cairn of boulders
+				prop("rocks_b",x-14,gy(x)+26,.60,-4,i == 1,0.0,1.9)
+				prop("rocks_a",x+26,gy(x)+10,.56,-4,i == 3,0.0,1.9)
 		var f := prop("bellframe",x,y0-6,.80,-6)
 		var piv := Node2D.new()
 		piv.position = Vector2(x,y0-262)
@@ -1185,7 +1226,6 @@ func build_wood() -> void:
 		if px > 4930 and px < 5980:
 			continue
 		gprop(["fern","shrub","rocks_a","fern","stump","log","fern","bush_a"][rng.randi()%8],px,-6,rng.randf_range(.6,.95),-9,rng.randf()<.5,.014 if i%2==0 else .006,1.0)
-	gprop("rootsv",3930,-300,1.0,-6)
 	gprop("stump",3930,0,1.6,-5)
 	shrine("wood",4560)
 	lamp("wood",4780,gy(4780)-8)
@@ -1205,8 +1245,6 @@ func build_wood() -> void:
 		st.joint_mode = Line2D.LINE_JOINT_ROUND
 		st.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
 		add_child(st)
-	for i in 3:
-		prop("rootsv",5120+i*300,190+i*40,1.2,-3,i%2==0)
 	fogq(self,4900,6000,560,620,1.0,Color(.054,.071,.103),Color(.105,.135,.205),1.4,-1)
 	enemy(6350,6110,6620)
 	enemy(6180,6110,6620,"crawler",true)
@@ -1268,8 +1306,8 @@ func build_crypt() -> void:
 	var init := [1,2,0,1]
 	var pos := [Vector2(22600,-112),Vector2(23260,-112),Vector2(23260,-470),Vector2(23800,-470)]
 	for i in 4:
-		prop("mirror_base",pos[i].x,pos[i].y+(110 if pos[i].y > -200 else 122),1.0,-6)
-		var m := prop("mirror",pos[i].x,pos[i].y,.80,-4,false,0.0,1.5,true)
+		prop("mirror_base",pos[i].x,pos[i].y+(118 if pos[i].y > -200 else 122),1.0,-1,false,0.0,1.9)
+		var m := prop("mirror",pos[i].x,pos[i].y,.80,0,false,0.0,1.7,true)
 		m.offset = -Vector2(meta("mirror").w,meta("mirror").h)*.5
 		mirrors.append({"s":m,"k":init[i],"p":pos[i],"a":init[i]*45.0})
 		m.rotation_degrees = init[i]*45.0+90.0
@@ -1286,7 +1324,7 @@ func build_crypt() -> void:
 	ey.z_index = 5
 	add_child(ey)
 	eye = {"g":eg,"y":ey}
-	prop("mirror_base",23800,4,1.0,-6)
+	prop("mirror_base",23800,6,1.0,-1,false,0.0,1.9)
 	beam_nodes = []
 	for i in 7:
 		var b := Beam.new()
@@ -1302,7 +1340,7 @@ func build_crypt() -> void:
 	lk["cgate2b"] = wall(24060,-1400,30,36)
 	prop("altar",24290,2,.86,-6)
 	emis("altar",get_child(-1),1.0)
-	lamp_light(24290,-200,420,.9)
+	lamp_light(24290,-200,420,.9,Color(1,.62,.32),false)
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
 	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
 	shaft(self,24400,-900,260,900,.04,.45,6,Color(.62,.74,1.0))
@@ -1371,7 +1409,8 @@ func build_grass() -> void:
 	for r in [[3500,4980,21.0,.2],[5930,8690,21.0,.24]]:
 		grass(r[0],r[1],r[2]*2.2,26,78,-1,-30,int(r[0]),r[3],.8)
 		grass(r[0],r[1],r[2]*1.8,30,96,4,-10,int(r[0])+1,r[3],1.0)
-		grass(r[0],r[1],r[2]*2.0,34,100,10,13,int(r[0])+2,r[3],.62)
+		sod(r[0]-40.0,minf(r[1]+30.0,8686.0),13,9)
+		grass(r[0],r[1],r[2]*2.0,34,100,10,13,int(r[0])+2,r[3],.80)
 	grass(-320,3440,20.0,20,52,-1,-50,77,.40,1.25,26)
 	grass(-320,3440,7.0,16,34,4,-6,78,.35,1.35,22)
 	grass(-320,420,34.0,26,80,4,-8,79,.35,1.0,18)
@@ -1584,6 +1623,7 @@ func build_physics() -> void:
 		s.position = Vector2(q[0],y)
 		s.len = q[2]
 		s.lit = q[3] == 1
+		s.arm = q[0] in [905,1849,2765]
 		s.z_index = -3
 		add_child(s)
 	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",20900,.48],["crate",22900,.46],["crate",30980,.42],["crate",27680,.38],["crate",4620,.42]]:
@@ -3118,7 +3158,7 @@ class SlowDoor extends Node2D:
 		for i in 4:
 			var x := lerpf(-W/2,e,(i+1)/5.0)
 			draw_line(Vector2(x,-H+4),Vector2(x,-3),Color(.012,.010,.016),2.0)
-		draw_line(Vector2(e,-H-g*.05),Vector2(e,g*.05),Color(.24,.10,.10),2.5)
+		draw_line(Vector2(e,-H-g*.05),Vector2(e,g*.05),Color(.085,.072,.080),3.0)
 class Crows extends Node2D:
 	## they leave before you do
 	var w: World
@@ -3215,6 +3255,7 @@ class Swing extends Node2D:
 	var w: World
 	var len := 40.0
 	var lit := true
+	var arm := false
 	var a := 0.0
 	var v := 0.0
 	var s: Sprite2D
@@ -3263,10 +3304,20 @@ class Swing extends Node2D:
 			Snd.at("creak",position,-15,1.9)
 		queue_redraw()
 	func _draw() -> void:
+		var iron := Color(.046,.049,.066)
+		if arm:
+			# a forged bracket bolted to the wall: plate, arm, brace, curl
+			draw_rect(Rect2(-47,-14,8,62),iron,true,-1,true)
+			draw_line(Vector2(-42,0),Vector2(7,0),iron,5.0,true)
+			draw_line(Vector2(-42,40),Vector2(-8,2),iron,3.6,true)
+			draw_arc(Vector2(7,-6),6.0,-1.2,PI*.5,12,iron,3.0,true)
+			for y in [-8.0,42.0]:
+				draw_circle(Vector2(-43,y),2.4,Color(.09,.095,.12),true,-1,true)
+		var e := Vector2(sin(a),cos(a))
+		draw_line(Vector2.ZERO,e*(len+6.0),Color(.03,.03,.04),2.4,true)
 		var n := int(len/7.0)
 		for i in n:
-			var p := Vector2(sin(a),cos(a))*(len*(i+.5)/n)
-			draw_circle(p,2.0 if i%2 == 0 else 1.3,Color(.02,.018,.022))
+			draw_circle(e*(len*(i+.5)/n),2.5 if i%2 == 0 else 1.5,iron,true,-1,true)
 class Loose extends RigidBody2D:
 	## small crates that tumble when she runs into them. They never block the way
 	var w: World
@@ -3292,7 +3343,7 @@ class Loose extends RigidBody2D:
 		var s := w.prop("crate",0,0,sc,0,false,0.0,2.3,true,self)
 		s.position = Vector2(0,sz.y*.5+3)
 		s.position.x = (float(m.ox)-m.w*.5)*k
-		z_index = 2
+		z_index = 4
 		contact_monitor = true
 		max_contacts_reported = 1
 		body_entered.connect(func(_b): if linear_velocity.length() > 90 and cd < 0: cd = .2; Snd.at("step_wood_1",position,-12,randf_range(1.2,1.6)); FX.burst("step",w.fxroot,position+Vector2(0,10),6))
