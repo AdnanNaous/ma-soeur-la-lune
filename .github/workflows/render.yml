@@ -1,0 +1,36 @@
+name: Render art
+# draws the figures and scenes of the game with Blender on the build machines. Runs when source/art/bl/job.json changes; the pictures are kept as artifacts for a few days
+on:
+  push:
+    paths: ["source/art/bl/job.json"]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {m: "${{ steps.p.outputs.m }}", n: "${{ steps.p.outputs.n }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: source/art/bl}
+      - id: p
+        run: N=$(jq '.shards // 10' source/art/bl/job.json); echo "n=$N" >> $GITHUB_OUTPUT; echo "m=$(jq -nc "[range($N)]")" >> $GITHUB_OUTPUT
+  draw:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: {k: "${{ fromJSON(needs.plan.outputs.m) }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "source/art\nproject/m3\nproject/tex3"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/pip, key: bpy-5.3.1}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 > /dev/null; pip install -q bpy==5.3.1 numpy numba opencv-python-headless OpenEXR
+      - run: TOON=$PWD/source/art/toon OUT=$PWD/out python source/art/bl/farm.py ${{ matrix.k }} ${{ needs.plan.outputs.n }} 2>&1 | grep -v "^Fra\|Saved:\|^Info"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "part-${{ matrix.k }}", path: out, retention-days: 5, compression-level: 0}
