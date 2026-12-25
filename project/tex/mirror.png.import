@@ -15,8 +15,8 @@ dest_files=["res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.c
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

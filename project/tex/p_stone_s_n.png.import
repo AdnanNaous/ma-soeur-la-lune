@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

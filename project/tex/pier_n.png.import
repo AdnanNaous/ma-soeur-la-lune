@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/pier_n.png-635b6046106ff24ad8d898c047f03da9.s
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

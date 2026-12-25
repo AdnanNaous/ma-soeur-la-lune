@@ -15,8 +15,8 @@ dest_files=["res://.godot/imported/trap_shut_n.png-9316f7160fb0cb97b5d45b4abc08d
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

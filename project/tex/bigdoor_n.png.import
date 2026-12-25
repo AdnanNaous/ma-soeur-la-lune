@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb834
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

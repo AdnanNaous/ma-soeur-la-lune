@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.s3
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

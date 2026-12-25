@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/thorns_n.png-0181fb3e5b0c310decc97688ec607095
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

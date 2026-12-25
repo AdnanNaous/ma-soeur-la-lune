@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/tree_b_n.png-c2084a57b0576b048668085044d9e8f6
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

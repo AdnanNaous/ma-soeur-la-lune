@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bush_a_n.png-4a3e672c1a826e5a74c52e6bb59411a1
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

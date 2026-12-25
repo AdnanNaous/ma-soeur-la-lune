@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/fireplace_n.png-981dda0f8dcfe605569c9f7711f1b
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

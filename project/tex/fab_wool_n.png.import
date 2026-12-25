@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/fab_wool_n.png-038fc74f15c4790e3788c6cf02a604
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

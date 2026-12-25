@@ -3,7 +3,14 @@
 Read this first if you continue the game in another session.
 
 ## What the owner wants
-One compact, finished 10 to 20 minute horror metroidvania for Android phones, in the spirit of modern side-view gothic action games, with original art and characters only. Real 3D scenery and characters seen from the side (pre-rendered 3D sprites with normal maps, lit live by the red moon), several depth planes, foreground objects that pass the camera and fade when they would hide the player, uneven ground, enterable buildings with upper floors, a dungeon, a boss, an open ending. Keep the story, UI and portraits. Target 60 fps on mobile, full screen on every ratio. Free (CC0) assets or code only, no AI images.
+One finished horror metroidvania of 20 minutes or more for Android flagship phones, in the spirit of modern side-view gothic action games, with original art and characters only. Real 3D scenery and characters seen from the side (pre-rendered 3D sprites with normal maps, lit live by the red moon), several depth planes, foreground objects that pass the camera and fade when they would hide the player, uneven ground, enterable buildings with upper floors, a dungeon, a boss, an open ending. Keep the story, UI and portraits. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images.
+
+## Look (decided from the owner's notes, keep to it)
+- Nothing floats. Foreground weeds and graves stand in earth banks (`bank()`, `root()`, `seat()`), branches and chains hang from the top of the frame (`hang()`), platforms have posts, columns or chains, a light without a lantern has no visible orb (`lamp_light(..., false)`).
+- No dark slab may cross the picture: a near object must read as what it is, or stay out.
+- Cold blue and grey. Red belongs to the moon, blood and danger. Blood on the lens is rare and fades.
+- Materials show relief: `lit.gdshader` takes raking light from the normal maps; `mist.gdshader` rolls ground mist round her; `WallShadow` and `FoeShadow` throw moving shadows in rooms.
+- Lettering is quiet: pale, small, no shouting capitals.
 
 ## How it works
 - **`project/scripts/*.gd` is the only copy of the game code.** The compact copy in `source/scripts_src` is gone: the two had drifted apart and the shipped one was the older. After an edit run `source/art/build.sh /path/to/godot`; it repairs type inference and prints parse errors.
@@ -14,13 +21,13 @@ One compact, finished 10 to 20 minute horror metroidvania for Android phones, in
 
 ## Checking it
 - `godot --headless --fixed-fps 60 --path project -- --pilot` plays from the first step to the credits with real button presses and logs every fight, death and stall. `--from=crypt|cistern|wood|chapel|cliff|lake` starts later, `--skill=.45` plays like a slow thumb.
-- `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment. `--bot` answers dialogue and puzzles by itself.
+- `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene. `--bot` answers dialogue and puzzles by itself.
 
 ## Art
-- `source/art/env.py`, `env2.py`, `env3.py` render scenery from 3D models in Blender (colour, normal, emission), `rchar.py` the characters, `envpack.py` and `pack.py` pack them, `sfx2.py` synthesizes the newer sounds, `texset.py` sets texture compression. They expect a work folder at `/home/claude/work` with Poly Haven files fetched by `ph.py`; `pip install bpy` is enough, no Blender install needed.
+- `source/art/env.py`, `env2.py`, `env3.py` render scenery from 3D models in Blender (colour, normal, emission), `rchar.py` the characters, `envpack.py` and `pack.py` pack them, `sfx2.py` synthesizes the newer sounds, `texset.py` sets texture compression. `hd.py` renders every scenery piece at 1.6 times the pixels with raking light, `glass.py` paints the mirror glass, `footprint.py` measures where each piece touches the ground, `softfg.py` bakes the blurred foreground copies. They expect a work folder at `/home/claude/work` with Poly Haven files fetched by `ph.py`; `pip install bpy` is enough, no Blender install needed.
 
 ## Building the APK
-Raise the version in `BUILD` and push: the workflow checks the game, exports it and publishes a pre-release.
+Raise the version in `BUILD` and push: the workflow checks the game, exports it and publishes a pre-release (a full release from `main`). Every build also replaces the file behind the fixed address `releases/download/newest/MaSoeurLaLune.apk`, the one the README button uses. Without sign-in it only opens while the repository is public.
 
 ## Not verified
 Nothing here has run on a real phone yet: frame rate, heat, touch feel and vibration need a device.

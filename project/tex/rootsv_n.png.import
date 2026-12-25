@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rootsv_n.png-e1a4af34b61514c1edee8beed9bd12b5
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

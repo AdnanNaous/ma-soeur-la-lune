@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/arch_street_n.png-721880445ef5b1d64b71bb12c19
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

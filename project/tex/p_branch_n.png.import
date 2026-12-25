@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/p_branch_n.png-9affd411f063f651ec5f7a80b3d0ca
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

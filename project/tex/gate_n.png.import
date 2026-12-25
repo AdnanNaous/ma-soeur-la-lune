@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/gate_n.png-756288f1d01d981146fe88968e888e93.s
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

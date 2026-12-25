@@ -1,5 +1,13 @@
-Test build. Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit) or newer.
+Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit) or newer, a flagship phone is recommended.
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
-New: lantern combat with counters, ambushes, traps, a blind enemy that hunts by sound, the moon's gaze, a new area between the crypt and the wood, four lamps and three feathers to find, furnished houses, a stronger boss fight.
+New in 1.4
+- Nothing floats any more: grass grows in tufts out of the ground, near plants stand in earth, branches hang from above the picture, every platform has posts, columns or chains.
+- Every wall, house, tree, rock and piece of furniture was rendered again at higher resolution with deeper relief, and takes light from the side.
+- Cold night palette. Red is left to the moon, blood and danger.
+- A real sky with stars, the Milky Way and moving clouds, and mist on the ground that opens around her and catches the lantern.
+- Rooms have wooden floors with depth, dark corners, and shadows that slide along the wall as the lantern passes. Enemies throw their shadow first.
+- A buried street under the village, houses and all.
+- Cutscenes dissolve from shot to shot, with captions that surface word by word.
+- The three review findings on the pull request are fixed.

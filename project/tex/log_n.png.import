@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.s3
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

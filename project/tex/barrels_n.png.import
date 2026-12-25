@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/barrels_n.png-0833b021f5382b273919980b9c7d4d0
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

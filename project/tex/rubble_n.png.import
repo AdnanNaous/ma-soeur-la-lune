@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

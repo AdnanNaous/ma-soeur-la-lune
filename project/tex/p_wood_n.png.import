@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

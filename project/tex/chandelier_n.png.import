@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035d
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

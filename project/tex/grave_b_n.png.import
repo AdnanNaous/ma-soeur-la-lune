@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a5
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
