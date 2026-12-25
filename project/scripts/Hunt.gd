@@ -128,7 +128,8 @@ class Gaze extends Node2D:
 			draw_colored_polygon(PackedVector2Array([Vector2(q[1]-HW,y),Vector2(q[1]+HW,y),Vector2(q[1]+HW*.72,y-250),Vector2(q[1]-HW*.72,y-250)]),Color(c.r*.8,c.g,c.b,.24*k))
 			draw_line(Vector2(q[1]-HW,y-3),Vector2(q[1]+HW,y-3),Color(c.r,c.g,c.b,k),5.0,true)
 			var o := Vector2(q[1],y-292+sin(FX.t*2.6)*6)
-			draw_arc(o,24,PI*.08,PI*.92,20,Color(c.r,c.g,c.b,k),3.0,true)
+			UI.dot(self,o,64,Color(c.r,c.g,c.b,k*.6))
+			UI.icon(self,"crescent",o,20,Color(.9,.95,1.0,k))
 			for i in 3:
 				var a := PI*(.28+.22*i)
 				draw_line(o+Vector2.from_angle(a)*26,o+Vector2.from_angle(a)*36,Color(c.r,c.g,c.b,k),2.4,true)

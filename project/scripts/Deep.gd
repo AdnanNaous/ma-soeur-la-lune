@@ -165,7 +165,7 @@ class Voice extends Node2D:
 			draw_texture_rect(FX.tex("dot"),Rect2(o-Vector2(q[0],q[0]),Vector2(q[0],q[0])*2.0),false,Color(.60,.78,1.0,q[1]))
 		for i in 4:
 			var u := fposmod(t*.3+i*.25,1.0)
-			draw_arc(o,20.0+u*96.0,0,TAU,40,Color(.60,.78,1.0,.30*(1.0-u)),1.6,true)
+			UI.dot(self,o,40.0+u*170.0,Color(.60,.78,1.0,.16*sin(u*PI)))
 class Wisp extends Node2D:
 	var w: World
 	var base := Vector2.ZERO

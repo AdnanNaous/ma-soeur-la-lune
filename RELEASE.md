@@ -2,6 +2,12 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 2.1: a better look
+- The first picture of the game has its whole moon.
+- Rooms open onto other rooms behind them.
+- The moonbeam puzzle is real light now: it gathers where it touches glass.
+- The last hard rings are gone from the world.
+
 New in 2.0: fear without a scream
 - No more jump scares. The face that filled the screen and the stabbing sounds are gone.
 - Voices from places nobody can stand: the well, the wall, the grave next to you. Humming that stops exactly when you are close enough to be sure.

@@ -792,7 +792,7 @@ func build_back() -> void:
 	# village roofs + houses in depth
 	L = layer(.24,-72,.16)
 	for i in range(0,2):
-		bgs(L,"roofs",-900+i*2040.0,215,.95,{"fog":.60,"bright":.14,"fog_col":Color(.090,.119,.173)})
+		bgs(L,"roofs",-900+i*2040.0,360,.95,{"fog":.60,"bright":.14,"fog_col":Color(.090,.119,.173)})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var firs := ["fir_a","fir_b","fir_c","fir_a","tree_d","fir_b"]
@@ -811,8 +811,8 @@ func build_back() -> void:
 		if x > 4000:
 			continue
 		bgs(L,tr[rng.randi()%8],x,215+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.42,"fog_low":.20,"bright":.30,"fog_col":Color(.063,.083,.121),"sway":.010,"rim":.5}, rng.randf()<.5)
-	for h in [["house_b",-60,.82],["house_c",420,.86],["house_a",860,.80],["house_b",1330,.84]]:
-		var s := bgs(L,h[0],h[1],150,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.063,.083,.121),"rim":.4})
+	for h in [["house_b",-400,.82],["house_c",700,.86],["house_a",1060,.80],["house_b",1440,.84]]:
+		var s := bgs(L,h[0],h[1],196,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.063,.083,.121),"rim":.4})
 		var e := emis(h[0],s,.55,.10)
 	shaft(L,300,-900,520,1250,.42,.55)
 	shaft(L,1900,-900,640,1300,.40,.75)
@@ -1118,6 +1118,70 @@ func take_stairs(foot: float, top: float, up: bool) -> void:
 			t += get_physics_process_delta_time()
 	pl.auto_x = 0.0
 	lock(false)
+func nook(x: float, y: float, wd: float, hh: float, who := "", col := Color(.30,.05,.07)) -> void:
+	## a second room behind the first, seen through curtains. It slides behind the wall as she walks, so the wall is a wall
+	var c := Nook.new()
+	c.w = self
+	c.position = Vector2(x-wd*.5,y-hh)
+	c.size = Vector2(wd,hh)
+	c.who = who
+	c.z_index = -19
+	add_child(c)
+	c.fill()
+	ao(Vector2(x-wd*.5,y-hh),Vector2(wd,90),Vector2(0,-1),.95,-18)
+	ao(Vector2(x-wd*.5,y-hh),Vector2(110,hh),Vector2(-1,0),.95,-18)
+	ao(Vector2(x+wd*.5-110,y-hh),Vector2(110,hh),Vector2(1,0),.95,-18)
+	drape(x-wd*.5-46,y-hh-18,92,hh+16,col,-17)
+	drape(x+wd*.5-46,y-hh-18,92,hh+16,col,-17)
+class Nook extends Control:
+	var w: World
+	var who := ""
+	var I: Node2D
+	var a: Actor
+	var seen := 0.0
+	func _init() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func fill() -> void:
+		var bk := ColorRect.new()
+		bk.color = Color(.006,.008,.016)
+		bk.size = size
+		bk.light_mask = 0
+		bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bk)
+		I = Node2D.new()
+		I.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(I)
+		var m := size*Vector2(.5,1.0)
+		w.prop("iwall",m.x,m.y-34.0,.62,0,false,0.0,1.05,false,I)
+		w.prop("ifloor",m.x,m.y-36.0,.62,0,false,0.0,.42,false,I)
+		w.prop("iwindow",m.x+size.x*.16,m.y-120.0,.60,1,false,0.0,1.0,false,I)
+		w.emis("iwindow",I.get_child(-1),.62,.05)
+		w.prop("cabinet",m.x-size.x*.30,m.y-36.0,.60,1,false,0.0,.8,false,I)
+		w.prop("table_set",m.x+size.x*.20,m.y-30.0,.62,2,false,0.0,.7,false,I)
+		if who != "":
+			a = Actor.new(who,.62)
+			a.position = Vector2(m.x+size.x*.04,m.y-34.0)
+			a.z_index = 2
+			I.add_child(a)
+			a.play("idle",0.001)
+			a.mat.set_shader_parameter("gain",.16)
+			a.mat.set_shader_parameter("rimk",.9)
+			a.visible = false
+	func _process(d: float) -> void:
+		var o := position.x+size.x*.5
+		var dx := w.cam_pos.x-o
+		if absf(dx) > 1500.0:
+			# whoever stands in there comes and goes while nobody looks
+			if a:
+				a.visible = G.flag("letter_done") and seen < 1.0 and int(o+G.d.time*.05)%2 == 0
+			return
+		I.position.x = dx*.20
+		if a and a.visible:
+			a.face = signf(w.pl.position.x-o)
+			seen += d*(1.0 if absf(dx) < 420.0 else 0.0)
+			if seen > 2.6 and absf(dx) > 700.0:
+				a.visible = false
 func build_houses() -> void:
 	# ---------------- Maison Aubert
 	room(27000,29000,27000,28400)
@@ -1159,6 +1223,7 @@ func build_houses() -> void:
 	emis("desk",get_child(-1),1.1,.3)
 	lamp_light(28310,U-130,330,.9)
 	prop("bigdoor",27110,U-4,.62,-12,false,0.0,1.75)
+	nook(28690,-470,330,350,"elodie")
 	inter("home_out", Vector2(27110,0), 80, "Leave", func(): await door_to(Vector2(905,gy(905)-2),1))
 	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1120,-334),1))
 	prop("bigdoor",27110,-4,.68,-12,false,0.0,1.75)
@@ -1174,6 +1239,7 @@ func build_houses() -> void:
 	room(30000,32000,30600,32000)
 	stairs(30150,30600)
 	prop("bigdoor",31000,-4,.68,-12,false,0.0,1.75)
+	nook(30320,-470,330,350,"watchman",Color(.10,.13,.20))
 	inter("inn_out", Vector2(31000,0), 80, "Leave", func(): await door_to(Vector2(2765,gy(2765)-2),1))
 	prop("fireplace",31330,-4,1.0,-11,false,0.0,1.75)
 	emis("fireplace",get_child(-1),.8,.35)
@@ -3078,10 +3144,10 @@ class Glyph extends Node2D:
 		var a := clampf(lit*(.65+.12*sin(FX.t*2.0+phase))+p*1.2,0,2.0)
 		c = c*a
 		c.a = 1
-		draw_arc(Vector2.ZERO,r*1.32,0,TAU,40,Color(c.r,c.g,c.b,.7),1.6,true)
+		UI.dot(self,Vector2.ZERO,r*2.6,Color(c.r*.6,c.g*.7,c.b,.40))
 		World.draw_moon(self,Vector2.ZERO,r,phase,c)
 		if p > 0:
-			draw_arc(Vector2.ZERO,r*(1.4+(1.0-p)*2.4),0,TAU,48,Color(c.r,c.g,c.b,p*.7),2.0,true)
+			UI.dot(self,Vector2.ZERO,r*(1.8+(1.0-p)*4.0),Color(c.r,c.g,c.b,p*.7))
 static func draw_moon(ci: CanvasItem, o: Vector2, r: float, ph: int, c: Color) -> void:
 	ph = posmod(ph,8)
 	if ph == 0:
@@ -3178,14 +3244,19 @@ class Beam extends Node2D:
 		var n := (b-a).normalized().orthogonal()
 		var w := 1.0+.05*sin(FX.t*1.7)
 		var tx := FX.tex("light")
-		for q in [[92.0,.16],[40.0,.30],[13.0,.62]]:
+		for q in [[210.0,.07],[96.0,.17],[38.0,.34],[11.0,.62]]:
 			var c := Color(.56,.74,1.0,1.0)*float(q[1])
 			var e := Color(0,0,0,0) if fade else c
 			draw_polygon(PackedVector2Array([a+n*q[0]*w,b+n*q[0]*w,b-n*q[0]*w,a-n*q[0]*w]),PackedColorArray([c,e,e,c]),PackedVector2Array([Vector2(.5,.02),Vector2(.5,.02),Vector2(.5,.98),Vector2(.5,.98)]),tx)
 		for i in 9:
 			var t := fposmod(i*.111+FX.t*.05*(1+i%3),1.0)
 			var p := a.lerp(b,t)+n*sin(FX.t+i*2.0)*12.0
-			draw_circle(p,1.6,Color(.8,.9,1,.55*(1.0-t if fade else 1.0)))
+			UI.dot(self,p,5.0+3.0*sin(i*2.7),Color(.8,.9,1,.65*(1.0-t if fade else 1.0)))
+		# the light gathers where it touches glass
+		UI.dot(self,a,120.0*w,Color(.56,.74,1.0,.34))
+		if not fade:
+			UI.dot(self,b,150.0*w,Color(.56,.74,1.0,.42))
+			UI.dot(self,b,46.0,Color(.92,.97,1.0,.70))
 class Cast extends Sprite2D:
 	## the figure's own animated silhouette, thrown on the ground by the moon; it slides and fades as she leaves the floor
 	var a: Actor

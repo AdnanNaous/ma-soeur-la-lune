@@ -26,9 +26,10 @@ A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone,
 |---|---|
 | Left stick | Walk and run |
 | Arrow button | Jump, and again in the air later on |
-| Lantern button | Swing the lantern, three blows. Strike as their eyes flare to counter |
+| Lantern button | Tap for three blows, hold for a heavy one. Up + tap throws them, down + tap in the air falls on them. Hit as their eyes flash and the blow goes back |
 | Moon Flare | Burn enemies, light lamps, open flowers |
-| Moth | Dash |
+| Moth | Dash, and strike out of it |
+| When the world goes grey | Tap the light, hold it, or swipe the way it points |
 | Hold the stick down | Drop through thin floors |
 | Touch the world | Open doors, take stairs, turn mirrors, ring bells, wipe the blood off the glass |
 
