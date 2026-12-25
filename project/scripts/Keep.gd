@@ -748,6 +748,7 @@ func enter() -> void:
 	show_hour(true)
 	w.pl.place(Vector2(K0+150,-4))
 	w.pl.face = 1.0
+var ql_ := -1
 func _process(dt: float) -> void:
 	if not ready_:
 		return
@@ -762,14 +763,19 @@ func _process(dt: float) -> void:
 		return
 	t += dt
 	# best: every pixel the screen has, smoother edges, finer shadows. Low: less of everything, the same room
-	var ql := int(G.cfg.quality)
-	var sz: Vector2i = Vector2i((Vector2(G.main.vp.size).min(Vector2(DisplayServer.window_get_size()))*[.75,.9,1.0,1.0][ql]).max(Vector2(64,64)))
-	if vb.size != sz:
+	# (two levels may have the same size, so the level itself is remembered too)
+	var ql := Q.n()
+	var sz: Vector2i = Vector2i((Vector2(G.main.vp.size)*float(Q.v("k3"))).max(Vector2(64,64)))
+	if vb.size != sz or ql != ql_:
+		ql_ = ql
 		vb.size = sz
-		vf.size = Vector2i(Vector2(sz)*[.5,.6,.8,1.0][ql])
-		vb.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][ql]
-		vf.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][ql]
-		vb.positional_shadow_atlas_size = [1024,2048,2048,4096][ql]
+		vf.size = Vector2i((Vector2(sz)*float(Q.v("k3f"))).max(Vector2(32,32)))
+		vb.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
+		vf.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
+		vb.positional_shadow_atlas_size = int(Q.v("k3sh"))
+		for i in candles.size():
+			if candles[i][2]:
+				candles[i][2].visible = Q.keep(i,"k3l")
 	var z: float = w.cam.zoom.x
 	var s = w.view/z
 	var c: Vector2 = w.cam.position

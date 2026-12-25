@@ -189,25 +189,44 @@ func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Co
 	fogs.append(r)
 	return r
 var fogs: Array = []
-func lite(on: bool) -> void:
+func thin(n, on: bool) -> void:
+	## shows again only what it has hidden itself
+	if not is_instance_valid(n) or on == not n.has_meta("thin"):
+		return
+	n.visible = on
+	if on:
+		n.remove_meta("thin")
+	else:
+		n.set_meta("thin",true)
+func quality() -> void:
+	## the picture level (Q.gd) decides how many sheets of fog, planes and trees are shown, and how many leaves fly
 	for i in fogs.size():
-		fogs[i].visible = not on or i%3 == 0
+		thin(fogs[i],Q.keep(i,"fog"))
+	for i in mists.size():
+		thin(mists[i],Q.keep(i,"mist"))
+	for i in shafts.size():
+		thin(shafts[i],Q.keep(i,"shaft"))
 	for L in layers:
-		if L.f > 1.6:
-			L["off"] = on
+		if L.f > 1.0:   # what stands closest to the lens is the first thing a slow phone can lose
+			L["off"] = L.f > float(Q.v("front"))
 		elif L.f < 1.0 and L.n.get_child_count() > 14:
 			var i := 0
 			for c in L.n.get_children():
 				i += 1
-				if c is Sprite2D and i%3 == 0:
-					c.visible = not on
-		# the leaves closest to the lens are the first thing a slow phone can lose
+				if c is Sprite2D:
+					thin(c,Q.keep(i,"far"))
+	for k in pfx:
+		pfx[k].amount = maxi(1,int(float(pfx[k].get_meta("base",pfx[k].amount))*float(Q.v("parts"))))
+var lamp_r := 1e9
+var mists: Array = []
+var shafts: Array = []
 func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.58,.70,1.0)) -> void:
 	var r := ColorRect.new()
 	r.size = Vector2(wd, ln)
 	r.position = Vector2(x,y)
 	r.rotation = rot
 	r.material = FX.mat("shaft", {"power":pw*.72,"seed":randf()*4.0,"col":col,"asp":ln/wd})
+	shafts.append(r)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.light_mask = 0
 	r.z_index = z
@@ -883,6 +902,7 @@ func mist(x0: float, x1: float, h: float, den: float, z: int, col := Color(.17,.
 		r.size = Vector2(1080,h)
 		r.position = Vector2(x-90.0,y+dy-h)
 		r.material = FX.mat("mist",{"density":den,"col":col})
+		mists.append(r)
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r.light_mask = 0
 		r.z_index = z
@@ -2399,14 +2419,20 @@ func _process(dt: float) -> void:
 	mirror_help(dt)
 	stillness(dt)
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
+	# only as many lamps as the picture level allows, the nearest first
+	var near_l: Array = []
 	for i in amb_l.size():
 		var l = amb_l[i]
-		var c := absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
+		var c := absf(l.position.x-cam_pos.x) < lamp_r and absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
 		l.visible = c
+		if absf(l.position.x-cam_pos.x) < 2200.0 and l.energy > 0:
+			near_l.append(absf(l.position.x-cam_pos.x)+1.0)
 		if c and l.energy > 0:
 			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
 			l.offset = Vector2(sin(FX.t*7+i)*3, cos(FX.t*9+i)*3)
 			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.15/128.0*fl, .5)
+	near_l.sort()
+	lamp_r = near_l[int(Q.v("lights"))-1] if near_l.size() > int(Q.v("lights")) else 1e9
 	gobo_v = lerpf(gobo_v,gobo_t,1.0-exp(-dt*1.5))
 	RenderingServer.global_shader_parameter_set("gobo",gobo_v)
 	for a in watchers:
