@@ -289,6 +289,16 @@ func go(m) -> void:
 			m.world.siege("t",x-420,x+420,[["shade","crawler"]])
 		elif ex == "strike":
 			m.world.enemy(x+150,x-300,x+400,"shade")
+		if ex == "go":     # she runs to the right by herself; a picture every few frames
+			G.bot = false
+			Input.action_press("right")
+			for i in 5:
+				await w(9 if i > 0 else 34)
+				await snap("at_%s_go%d" % [q.replace(":","_"),i])
+			Input.action_release("right")
+			await w(5)
+			await snap("at_%s_go5" % q.replace(":","_"))
+			continue
 		await w(N)
 		if ex == "bench":
 			await bench(m,q)
