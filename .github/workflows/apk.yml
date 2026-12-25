@@ -63,8 +63,6 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
           test -s out/MaSoeurLaLune.apk || { echo "::error::no APK was written"; exit 1; }
           S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk; ls -la out
-      - uses: actions/upload-artifact@v4
-        with: {name: MaSoeurLaLune-apk, path: out/MaSoeurLaLune.apk, compression-level: 0}
       - name: Release
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |

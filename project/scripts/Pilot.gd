@@ -205,7 +205,7 @@ func jump_now(h := .30) -> void:
 	if jt <= 0:
 		jt = h
 func _physics_process(dt: float) -> void:
-	if G.flag("finished") and m.world == null or not is_instance_valid(w) or w != m.world:
+	if not is_instance_valid(w) or w != m.world:
 		if m.world == null or G.flag("finished"):
 			finish()
 			set_physics_process(false)
@@ -240,6 +240,10 @@ func _physics_process(dt: float) -> void:
 		release()
 		return
 	for c in m.ui.get_children():
+		if is_instance_of(c,load("res://scripts/Main.gd").Credits):
+			finish()
+			set_physics_process(false)
+			return
 		if c is LetterPz or c is Moonlock or is_instance_of(c,AB):
 			rd += rdt
 			if c is LetterPz and rd > 26.0 and not c.fin:
