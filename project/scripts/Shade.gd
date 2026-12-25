@@ -5,9 +5,11 @@ var wake := false            # drops and hunts at once
 var temp := false            # called up by an ambush: never comes back
 var bound := Vector2.ZERO
 var tgt := 0.0
+var pace := 1.0
 var ear := 0.0
 var glint := 0.0
 var lunged := false
+var lift := 0.0
 var hy := 0.0
 var w: World
 var kind := "shade"
@@ -184,7 +186,10 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				Snd.at("step_grass_%d" % (randi()%4) if cr else "shade_idle",position,-8 if cr else -5,.7 if cr else 1.0)
 				if cr:
 					w.blood_drop(position+Vector2(randf_range(-30,30),-6))
-			if ad < (210 if cr else 104) and absf(dy) < 130 and cd <= 0 and w.my_turn(self):
+			# no perch is out of reach: they spring at whoever hides above them
+			var perch := dy < -110.0 and dy > -380.0 and ad < 170
+			if ((ad < (210 if cr else 104) and absf(dy) < 130) or perch) and cd <= 0 and w.my_turn(self):
+				lift = -dy+20.0 if perch else 0.0
 				st = "attack"
 				t = 0
 				hit = false
@@ -203,9 +208,11 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				v = face*(780 if cr else 300)
 			v = move_toward(v,0,(900 if cr else 700)*dt)
 			position.x = clampf(position.x+v*dt,x0-160,x1+160)
-			if cr:
-				position.y = w.gy(position.x,hy)-maxf(0,sin(clampf((t-w0)/.42,0,1)*PI))*66
-			if not hit and t > w0 and t < w0+(.32 if cr else .24) and ad < (74 if cr else 124) and absf(dy) < (70 if cr else 120):
+			if cr or lift > 0:
+				position.y = w.gy(position.x,hy)-maxf(0,sin(clampf((t-w0)/.42,0,1)*PI))*maxf(66,lift)
+				if lift > 0 and lunged:
+					position.x = move_toward(position.x,w.pl.position.x,260*dt)
+			if not hit and t > w0 and t < w0+(.32 if cr or lift > 0 else .24) and ad < (74 if cr else 124) and absf(dy) < (70 if cr else 120):
 				hit = true
 				if not cr and w.pl.inv <= 0 and w.pl.st != "dash" and ((not G.flag("qte_seen")) or randf() < .16):
 					grab()
@@ -386,7 +393,7 @@ func weeper(dt: float, dx: float, ad: float, dy: float) -> void:
 			seen = false
 			Snd.at("creak",position,-2,1.6)
 		act.position.x = 0
-		var sp := 455.0
+		var sp := 455.0*pace
 		position.x = clampf(position.x+face*sp*dt,x0,x1)
 		position.y = w.gy(position.x,hy)
 		act.play("run",34)

@@ -39,6 +39,7 @@ var sprint := false
 var ground_node: Object = null
 var pushing: Node = null
 signal died
+signal lost(why)
 var swing: Node2D = null
 var att := 0.0               # time left in the current swing
 var att_n := 0
@@ -46,7 +47,7 @@ var att_w := 0.0             # combo window
 var att_hit := false
 var att_buf := 0.0
 var root := 0.0              # held fast by a trap
-var quiet := 0.0
+var air_hit := false
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
@@ -160,6 +161,7 @@ func move(dt: float) -> void:
 		coyote = 0.12
 		can_dash = true
 		can_dj = true
+		air_hit = false
 		if not was_floor:
 			landed()
 	var walk := absf(inp) < 0.62
@@ -220,7 +222,8 @@ func move(dt: float) -> void:
 		var c := get_slide_collision(i)
 		var o := c.get_collider()
 		if o and o.has_method("shove") and absf(c.get_normal().x) > .7 and inp != 0 and signf(inp) == -signf(c.get_normal().x):
-			pushing = o
+			if not (o is World.Crate and o.locked):
+				pushing = o
 			o.shove(signf(inp), dt)
 		if o and o.has_method("stood") and c.get_normal().y < -.6:
 			o.stood(self)
@@ -247,7 +250,8 @@ func strikes(dt: float) -> void:
 			if el < .20:
 				if w.strike(self,position+Vector2(face*(92 if fin else 80),-74),Vector2(98 if fin else 84,92),2 if fin else 1,fin):
 					att_hit = true
-					if not is_on_floor():
+					if not is_on_floor() and not air_hit:
+						air_hit = true
 						velocity.y = minf(velocity.y,-300)
 						can_dash = true
 	if att_buf > 0 and att <= .07 and root <= 0:
@@ -417,6 +421,7 @@ func hurt(from: Vector2, dmg := 1) -> void:
 	if inv > 0 or st == "dead" or not ctl or G.main.busy:
 		return
 	G.d.hp = maxi(0, int(G.d.hp)-dmg)
+	lost.emit("hit from %d" % int(from.x))
 	G.changed.emit()
 	inv = 1.25
 	Snd.play("hurt", -1)
@@ -458,6 +463,7 @@ func fall_out() -> void:
 	if G.main.busy:
 		return
 	G.d.hp = maxi(0, int(G.d.hp)-1)
+	lost.emit("fell")
 	G.changed.emit()
 	G.main.hurt_fx()
 	Snd.play("splash" if w.zone == "lake" else "hurt", -2)
@@ -465,7 +471,7 @@ func fall_out() -> void:
 	if G.d.hp <= 0:
 		die()
 		return
-	G.main.blink(func(): place(w.recover(safe)); inv = 1.2)
+	G.main.blink(func(): place(w.recover(safe)); inv = 1.8; w.breathe(safe))
 func place(p: Vector2) -> void:
 	position = p
 	velocity = Vector2.ZERO

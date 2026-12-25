@@ -51,6 +51,7 @@ const QUESTS := {
 		"Search Élodie's room, upstairs.",
 		"The cellar door turns on three moons. Find Élodie's three paintings.",
 		"Find a way through the crypt beneath the village.",
+		"The crypt goes deeper. Climb out by the drowned stair.",
 		"Cross the Hollow Wood.",
 		"Ring the lullaby on the chapel bells.",
 		"Climb the cliff. Reach the lake.",

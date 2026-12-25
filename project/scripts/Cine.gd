@@ -155,9 +155,13 @@ func memory2() -> void:
 	cap("She ran. I counted to nine before I went after her.",3.4)
 	if await wait(3.8):
 		return
+func mourners(s: Stage) -> void:
+	for q in [["watchman",-210,1],["bastien",-330,1],["corbeau",250,-1],["watchman",370,-1],["elodie",96,-1]]:
+		s.actor(q[0]+str(q[1]),q[0],q[1],q[2],"idle",9,false,2)
+	s.A["elodie96"].play("kneel",10,false)
 func memory3() -> void:
 	Snd.music("chapel",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.34,.30),520,"chapel"); s.forest(-2,27,.7,700); s.hill(); var h := s.prop("chapel",420,-26,.92,-15); s.emis("chapel",h,1.2); s.lamp_light(420,-600,700,.7,Color(.55,.72,1)); s.grass(-1600,1600,34,22,60,4,0,8,.4,.6); s.prop("cross",0,-6,1.0,-3); for q in [["watchman",-210,1],["bastien",-330,1],["corbeau",250,-1],["watchman",370,-1],["elodie",96,-1]]: s.actor(q[0]+str(q[1]),q[0],q[1],q[2],"idle",9,false,2); s.A["elodie96"].play("kneel",10,false); s.fx("leaf",Vector2(300,-560)); s.start_cam(Vector2(0,-230),1.12); s.zv = .05)
+	await shot(func(s: Stage): s.base(Vector2(.34,.30),520,"chapel"); s.forest(-2,27,.7,700); s.hill(); var h := s.prop("chapel",420,-26,.92,-15); s.emis("chapel",h,1.2); s.lamp_light(420,-600,700,.7,Color(.55,.72,1)); s.grass(-1600,1600,34,22,60,4,0,8,.4,.6); s.prop("cross",0,-6,1.0,-3); mourners(s); s.fx("leaf",Vector2(300,-560)); s.start_cam(Vector2(0,-230),1.12); s.zv = .05)
 	Snd.play("bell_1",2,.8,0)
 	cap("The chapel bell rang nine strokes.",2.8)
 	if await wait(2.6):

@@ -68,6 +68,10 @@ static func get_(id: String) -> Array:
 			return [["m","I'm not looking again.","fear"]]
 		"crypt_in":
 			return [["m","It smells of river. Of the inside of my own mouth.","fear"],["s","Far off, under the stone, a woman is crying."]]
+		"cist_in":
+			return [["m","Down. The only way out is further down.","sad"],["s","Black water under the thorn. Two shapes in masks drift between the pillars. Their eyes are sewn shut."],["m","They're listening. Walk, Margaux. Don't run.","fear"]]
+		"cist_gate":
+			return [["s","Two brass wheels hold this gate, one at each end of the gallery. Neither has been oiled in a hundred years."]]
 		"plate":
 			return [["m","The slab sinks, then rises. Something heavier than me has to stay on it.",""]]
 		"weeper":

@@ -161,6 +161,10 @@ func resize() -> void:
 		skip_btn.position = Vector2(lsize.x-hud.sf.z-170,hud.sf.y+8)
 func boot() -> void:
 	if OS.has_feature("editor"):
+		if "--pilot" in OS.get_cmdline_user_args():
+			var pi = load("res://scripts/Pilot.gd").new()
+			add_child(pi)
+			pi.go(self)
 		for x in OS.get_cmdline_user_args():
 			if x.begins_with("--at="):
 				var sh = load("res://scripts/Shots.gd").new()
@@ -182,9 +186,9 @@ func boot() -> void:
 	Snd.ambience("amb_wood",2.0)
 	black(0.0,1.6)
 	lscreen.fade()
-	if G.bot:
+	if G.bot or "--pilot" in OS.get_cmdline_user_args():
 		await get_tree().create_timer(.4).timeout
-		start(false)
+		start(OS.has_feature("editor") and load("res://scripts/Pilot.gd").preset())
 		return
 	show_title()
 func show_title() -> void:
@@ -255,7 +259,7 @@ func load_world() -> void:
 		title.process_mode = Node.PROCESS_MODE_DISABLED
 	world.cam.make_current()
 	var keep := [world.pl.position,world.zone]
-	var pts := [-200,700,1700,2700,3300,4300,5500,6400,7400,8300,8900,10300,12000,14000,15600,20400,21700,23200,24400,27500,28500,30600,31600]
+	var pts := [-200,700,1700,2700,3300,4300,5500,6400,7400,8300,8900,10300,12000,14000,15600,20400,21700,23200,24400,27500,28500,30600,31600,34600,36400,38200,39400]
 	if "--fast" in OS.get_cmdline_user_args():
 		pts = [900]
 	for k in ["blood","flare","shard","moth","ice","petal","step","smoke"]:
@@ -358,7 +362,7 @@ func on_death() -> void:
 		q.queue_free()
 	world.lk.erase("wa")
 	for t in world.trigs:
-		if (t.id == "chase" and not G.flag("chased")) or (t.id == "arena" and not G.flag("boss")) or t.id.begins_with("siege") or (t.id.begins_with("h") and t.id.substr(1).is_valid_int()):
+		if (t.id == "chase" and not G.flag("chased")) or (t.id == "arena" and not G.flag("boss")) or t.id.begins_with("siege") or t.id == "flood" or (t.id.begins_with("h") and t.id.substr(1).is_valid_int()):
 			t.done = false
 	world.pl.sprint = false
 	world.cam_off = Vector2.ZERO

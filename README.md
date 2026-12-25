@@ -3,7 +3,7 @@
 A short 2.5D horror metroidvania for Android (Godot 4.6.3, everything built in code). Rated for adults: blood and horror.
 
 - `project/` the Godot project. Open `project.godot` in Godot 4.6.3.
-- `source/scripts_src/` the compact script sources; `source/art/build.sh` expands them into `project/scripts/`.
+- `project/scripts/` the game code; `source/art/build.sh` checks it.
 - `source/art/` the Blender and Python pipeline that renders the 3D models into lit sprites, and the music and sound scripts.
 - `shots/` screenshots.
 

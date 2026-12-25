@@ -1,4 +1,4 @@
-class_name Shots extends Node
+extends Node
 ## dev only: --at=x[:y],... saves frames to user://shots
 var out := "user://shots/"
 func snap(n: String) -> void:

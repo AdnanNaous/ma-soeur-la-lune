@@ -45,6 +45,7 @@ var npcs := {}
 var amb_l: Array = []
 var fight: Node2D = null     # the ambush in progress
 var gaze: Hunt.Gaze
+var cist: Cistern
 var prints: Hunt.Prints
 var traps: Array = []
 var falls: Array = []
@@ -59,8 +60,9 @@ const ZN := {
 	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.008,.020),Color(.060,.022,.042),Color(.30,.075,.075)],"amb":Color(0.280,0.308,0.462),"moon":Color(1.25,.28,.22),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
 	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(0.201,0.254,0.376),"moon":Color(.20,.10,.13),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
 	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(0.315,0.326,0.452),"moon":Color(.42,.12,.10),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
+	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.185,.235,.350),"moon":Color(.30,.11,.12),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(0.315,0.304,0.410),"moon":Color(.42,.12,.10),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554)}
+const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -406,6 +408,10 @@ func build(prog: Callable) -> void:
 	build_chapel()
 	await prog.call(.62, "Hanging the bells")
 	build_crypt()
+	cist = Cistern.new()
+	cist.w = self
+	cist.build()
+	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
 	build_horror()
@@ -581,11 +587,12 @@ func rearm() -> void:
 	if fight != null:
 		fight.close_()
 	gaze.stop()
+	cist.calm()
 	still_t = 0
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
 func stillness(dt: float) -> void:
 	## the ground learns the weight of anyone who stands on it too long
-	var ok: bool = zone in ["wood","crypt","chapel"] and pl.ctl and not G.main.busy and fight == null and gaze.ph == 0 and near.is_empty() and pl.is_on_floor() and absf(pl.velocity.x) < 24 and pl.surf != "wood" and absf(gy(pl.position.x,pl.position.y)-pl.position.y) < 14
+	var ok: bool = zone in ["wood","crypt","chapel","cistern"] and pl.ctl and not G.main.busy and fight == null and gaze.ph == 0 and near.is_empty() and pl.is_on_floor() and absf(pl.velocity.x) < 24 and pl.surf != "wood" and absf(gy(pl.position.x,pl.position.y)-pl.position.y) < 14
 	if not ok:
 		still_t = 0
 		return
@@ -1025,8 +1032,8 @@ func build_wood() -> void:
 	for i in 3:
 		prop("rootsv",5120+i*300,190+i*40,1.2,-3,i%2==0)
 	fogq(self,4900,6000,560,620,1.0,Color(.085,.06,.085),Color(.36,.06,.06),1.4,-1)
-	enemy(6350,5960,6620)
-	enemy(6180,5960,6620,"crawler",true)
+	enemy(6350,6120,6620)
+	enemy(6260,6120,6620,"crawler",true)
 	gprop("tent",6560,-8,.9,-9)
 	emis("tent",get_child(-1),1.3,.25)
 	lamp_light(6560,gy(6560)-110,380,.8,Color(1,.5,.25))
@@ -1109,7 +1116,7 @@ func build_crypt() -> void:
 	emis("altar",get_child(-1),1.0)
 	lamp_light(24290,-200,420,.9)
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
-	inter("lift", Vector2(24470,0), 110, "Climb the roots", func(): await go_wood(), func(): return G.has("brooch"))
+	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
 	shaft(self,24400,-900,260,900,.04,.6,6,Color(.95,.3,.24))
 	shaft(self,22480,-900,240,900,.0,.5,-4,Color(.55,.7,1.0))
 	redraw_beam()
@@ -1621,6 +1628,12 @@ func is_safe(p: Vector2) -> bool:
 		if p.x > g.x0+80 and p.x < g.x1-80 and absf(gy(p.x,p.y)-p.y) < 14:
 			return true
 	return false
+func breathe(p: Vector2) -> void:
+	## whoever was chasing loses a few steps while you climb out
+	if keeper and is_instance_valid(keeper) and keeper.mode == "chase":
+		keeper.position.x = minf(keeper.position.x,p.x-620.0)
+	if cist.rising:
+		cist.wy = maxf(cist.wy,p.y+420.0)
 func recover(p: Vector2) -> Vector2:
 	return p
 func zone_at(x: float) -> String:
@@ -1635,8 +1648,8 @@ func set_zone(z: String, instant := false) -> void:
 	zone = z
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z in ["crypt","house","inn"])
-	pl.surf = {"village":"stone","crypt":"stone","lake":"snow","house":"wood","inn":"wood"}.get(z,"grass")
+	Snd.set_space(z in ["crypt","house","inn","cistern"])
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","house":"wood","inn":"wood"}.get(z,"grass")
 	gobo_t = q.gobo
 	if not (keeper and is_instance_valid(keeper) and keeper.active):
 		Snd.music(q.mus)
@@ -1651,7 +1664,7 @@ func set_zone(z: String, instant := false) -> void:
 	skym.set_shader_parameter("low",q.sky[2])
 	skym.set_shader_parameter("stars", 0.0 if q.moon_s < 5 else 1.0)
 	skym.set_shader_parameter("glow", 0.0 if q.moon_s < 5 else 1.0)
-	var tag: String = "crypt" if z == "crypt" else ("room" if z in ["house","inn"] else "out")
+	var tag: String = "crypt" if z in ["crypt","cistern"] else ("room" if z in ["house","inn"] else "out")
 	for L in layers:
 		L.n.visible = L.tag == "" or L.tag == tag
 	tw.tween_property(self,"moon_uv",q.muv,t).set_trans(Tween.TRANS_SINE)
@@ -1660,7 +1673,9 @@ func set_zone(z: String, instant := false) -> void:
 	pfx.leaf.emitting = z in ["wood","village","chapel"]
 	pfx.snow.emitting = z == "lake"
 	pfx.dust.emitting = true
-	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08}[z]
+	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05}[z]
+	if z == "chapel" and G.qstep("main") == 8:
+		G.quest("main",9)
 	if not first and G.main.playing:
 		G.main.hud.area(q.n)
 var moon_size := 400.0
@@ -1678,6 +1693,8 @@ func cam_target() -> Vector2:
 	var hw := view.x/cam_z/2
 	var lo: float = q.cam[0]
 	var hi: float = q.cam[1]
+	if zone == "cistern" and cist.rising:
+		t.y = p.y-150+cam_off.y
 	if p.x < 17000:
 		t.y = p.y*.55+gy(clampf(t.x,-300,16000),p.y)*.45-200.0+cam_off.y if absf(gy(clampf(t.x,-300,16000),p.y)-p.y) < 240 else t.y
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
@@ -2078,17 +2095,34 @@ func brooch() -> void:
 	await G.main.dlg.play("brooch")
 	G.give("brooch",false)
 	G.shard("m3b")
-	G.quest("main",7)
 	await G.main.ability("Moth Step","For one breath you are not entirely here. Use it on the ground or in the air to cross what others cannot.","dash")
 	lock(false)
 	G.save()
+func go_cistern() -> void:
+	lock()
+	Snd.play("stone",-4)
+	await G.main.wipe(func(): pl.place(Vector2(34120,-2)); pl.face = 1; G.d.cp = "cistern")
+	lock(true)
+	if not G.flag("cist_in"):
+		G.set_flag("cist_in")
+		G.quest("main",7)
+		await G.main.dlg.play("cist_in")
+	lock(false)
+	G.save()
+func trap_at(x: float, y: float) -> void:
+	var tp := Hunt.Trap.new()
+	tp.w = self
+	tp.position = Vector2(x,y)
+	add_child(tp)
+	traps.append(tp)
 func go_wood() -> void:
 	lock()
 	pl.act.play("climb",16,false)
-	await G.main.wipe(func(): pl.place(Vector2(3950,gy(3950)-2)); pl.face = 1; if G.d.cp in ["crypt","house","village","start"]: G.d.cp = "crypt")
+	await G.main.wipe(func(): pl.place(Vector2(3950,gy(3950)-2)); pl.face = 1; if G.d.cp in ["crypt","house","village","start","cistern"]: G.d.cp = "woodin")
 	lock(true)
 	if not G.flag("wood_in"):
 		G.set_flag("wood_in")
+		G.quest("main",8)
 		await G.main.dlg.play("wood_in")
 	lock(false)
 	G.save()
@@ -2151,7 +2185,7 @@ func feather() -> void:
 	await G.main.cine.play("memory3")
 	G.give("feather",false)
 	G.shard("m3")
-	G.quest("main",9)
+	G.quest("main",10)
 	await G.main.ability("Silver Feather","Press jump again in the air. The ground has less and less to say to you.","jump")
 	lock(false)
 	G.save()
@@ -2159,7 +2193,7 @@ func feather() -> void:
 func start_chase() -> void:
 	lock()
 	G.d.cp = "lake"
-	G.quest("main",10)
+	G.quest("main",11)
 	FX.shake(.4)
 	Snd.play("ice_crack")
 	await get_tree().create_timer(.7).timeout
@@ -2186,7 +2220,7 @@ func chase_done() -> void:
 	zoom_t = 1.0
 func start_boss() -> void:
 	lock()
-	G.quest("main",11)
+	G.quest("main",12)
 	pl.sprint = false
 	cam_off = Vector2.ZERO
 	zoom_t = .96
@@ -2210,7 +2244,7 @@ func start_boss() -> void:
 func boss_done() -> void:
 	G.set_flag("boss")
 	G.main.hud.boss(false)
-	G.quest("main",12)
+	G.quest("main",13)
 	for q in lk.get("wa",[]):
 		q.collision_layer = 0
 	zoom_t = 1.12

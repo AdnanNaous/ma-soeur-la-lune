@@ -19,7 +19,7 @@ var v := 0.0
 var qte_done := false
 var alpha := 0.0
 const GY := -480.0
-var guard := 9
+var guard := 7
 var chest := 0
 func _ready() -> void:
 	z_index = 3
@@ -42,6 +42,10 @@ func stomp() -> void:
 		Snd.at("ice_crack",position,-6)
 func appear(p: Vector2) -> void:
 	position = p
+	mode = "none"          # drops a half-finished exit, or he would vanish in the middle of his own entrance
+	t = 0
+	guard = 7
+	chest = 0
 	reset_physics_interpolation()
 	visible = true
 	active = true
@@ -55,9 +59,12 @@ func chase() -> void:
 	act.play("walk",40)
 func fight() -> void:
 	mode = "walk"
+	active = true
+	visible = true
 	t = 0
-	hp = 3
-	cd = .8
+	hp = clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
+	G.main.hud.boss_hp(hp)
+	cd = 1.1
 func _process(dt: float) -> void:
 	act.face = lerpf(act.face,face,1.0-exp(-dt*9.0))
 	if absf(act.face) < .1:
@@ -107,8 +114,8 @@ func _physics_process(dt: float) -> void:
 			position.y = GY
 			if ad < 150 and pl.st != "dead" and pl.inv <= 0:
 				Snd.play("keeper_swipe")
-				pl.hurt(position,2)
-				position.x -= 260
+				pl.hurt(position,1)
+				position.x -= 430
 				act.play("attack",30,false)
 			if not qte_done and pl.position.x > 11900 and pl.is_on_floor():
 				qte_done = true
@@ -136,8 +143,6 @@ func _physics_process(dt: float) -> void:
 				else:
 					n += 1
 					start("slam" if n%3 != 0 else "roar")
-			elif ad < 200 and cd < .5:
-				start("swipe")
 		"swipe":
 			if not hit and t > .52 and t < .82:
 				position.x += face*300*dt
@@ -145,7 +150,7 @@ func _physics_process(dt: float) -> void:
 					hit = true
 					pl.hurt(position)
 			if t > 1.35:
-				back(.75)
+				back(1.25)
 		"slam":
 			if not hit and t > .62:
 				hit = true
@@ -239,7 +244,7 @@ func struck(d: int, _from: Vector2, _fin: bool) -> bool:
 		return true
 	guard -= d
 	if guard <= 0 and mode in ["walk","swipe","slam"]:
-		guard = 9
+		guard = 7
 		G.main.hud.pop("Guard broken",position+Vector2(0,-420))
 		Snd.at("parry",position,3,.7)
 		start("roar")
@@ -262,6 +267,12 @@ func wound() -> void:
 	w.zoom_t = .96
 	if ok:
 		hp -= 1
+		G.d["khp"] = maxi(1,hp)
+		if G.d.hp < G.max_hp():
+			var em := Hunt.Ember.new()
+			em.w = w
+			em.position = position+Vector2(0,-300)
+			w.fxroot.add_child(em)
 		G.main.hud.boss_hp(hp)
 		w.gore(position+Vector2(40*face,-330),face,60)
 		w.gore(position+Vector2(0,-260),0,40)

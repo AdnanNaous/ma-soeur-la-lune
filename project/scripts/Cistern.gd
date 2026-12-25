@@ -1,0 +1,215 @@
+class_name Cistern extends Node2D
+## The Drowned Stair: the road between the crypt and the wood. Dash over thorns, creep past the deaf, be watched from both sides, then climb faster than the water.
+const X0 := 34000.0
+const X1 := 40400.0
+const VALVES := [35980.0,37060.0]
+var w: World
+var open_v := [false,false]
+var gate: Node2D
+var gate_b: StaticBody2D
+var water: ColorRect
+var wy := 900.0
+var rising := false
+var wt := 0.0
+var drown := 0.0
+var beds: Array = []
+var twins: Array = []
+var twin_on := false
+var steps: Array = []
+func build() -> void:
+	# ground: broken floor, each gap a bed of thorns
+	for q in [[34000,34720],[34980,35420],[35690,37420],[37420,39700]]:
+		w.ground("crypt",[Vector2(q[0],0),Vector2((q[0]+q[1])*.5,(q[0]/20)%3*7.0),Vector2(q[1],0)],q[0] > 34000,q[1] < 39700,1.0)
+	for i in 5:
+		w.prop("wallcrypt",X0+640+i*1278.0,-200,1.0,-20,i%2==1,0.0,.80)
+	for i in 3:
+		w.prop("wallcrypt",39460.0,-200-i*612.0,1.0,-20,false,0.0,.7)
+		w.prop("wallcrypt",38190.0,-812-i*612.0,1.0,-21,true,0.0,.45)
+	for x in [34160,34620,35120,35900,36500,37100,37900,38600]:
+		w.prop("pillar",x,-10,1.15,-12,false,0.0,.95)
+	for x in [34400,36260,37500,38260]:
+		w.prop("archway",x,-8,.9,-10,false,0.0,1.0)
+	for i in 14:
+		w.prop("rootsv",34150+i*400,-640,w.rng_(i+3,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.8 if i%3 else .3)
+	for i in 6:
+		w.prop("chains",34500+i*760,-700,1.2,-8,i%2==0,.012,.9)
+	for q in [[34850,250],[35555,260]]:
+		bed(q[0],q[1])
+	w.wall(X0-20,-1500,200)
+	w.wall(39720,-2600,200)
+	w.wall(38800,-2600,-430,80)   # the shaft's west wall, open at the foot
+	w.shrine("cistern",34200)
+	w.lamp_light(36260,-330,420,.55,Color(.55,.72,1))
+	w.lamp_light(37500,-330,420,.55,Color(.55,.72,1))
+	w.lamp_light(38260,-300,480,.45,Color(1,.35,.25))
+	w.shaft(w,36180,-900,260,900,.02,.55,-4,Color(.55,.70,1.0))
+	w.shaft(w,39300,-2500,420,2400,.0,.75,-4,Color(.95,.30,.22))
+	# the gallery of the deaf: two valves, both loud
+	w.enemy(36200,35760,36880,"listener")
+	w.enemy(37000,36420,37380,"listener")
+	for i in 2:
+		var x: float = VALVES[i]
+		var v := w.prop("wheel",x,-128,.20,-5,false,0.0,1.7,true)
+		v.offset = -Vector2(w.meta("wheel").w,w.meta("wheel").h)*.5
+		v.set_meta("i",i)
+		steps.append(v)
+		var ii := i
+		w.inter("valve%d" % i,Vector2(x,0),86,"Turn",func(): await turn(ii),func(): return not open_v[ii] and not G.flag("cist_gate"))
+	gate = Node2D.new()
+	gate.position = Vector2(37440,0)
+	gate.z_index = -4
+	w.add_child(gate)
+	w.prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,gate)
+	gate_b = w.wall(37440,-420,30,36)
+	w.inter("cgate",Vector2(37360,0),80,"Look",func(): await G.main.dlg.play("cist_gate"),func(): return not G.flag("cist_gate"))
+	w.trap_at(36420,0)
+	w.trap_at(36760,0)
+	for x in [35250,36080,37260]:
+		w.falling(x,0,"rocks_a",.42,640)
+	# two of her
+	w.trig("twins",38080,38240,func(): await start_twins(),func(): return not G.flag("cist_twins"))
+	w.writing(37640,-330,"there are two of us now",38,-.03)
+	w.writing(38420,-300,"look at me      look at me",40,.02)
+	# the climb
+	var P := [[39120,-150],[39420,-290],[39080,-440],[39400,-590],[39120,-740],[39470,-890],[39100,-1040],[39420,-1190],[39130,-1340],[39440,-1490],[39100,-1640],[39400,-1790]]
+	for i in P.size():
+		w.plat("p_brick" if i%3 else "p_stone_s",P[i][0],P[i][1],118.0 if i%3 else 92.0,i%2==0)
+	water = ColorRect.new()
+	water.position = Vector2(38840,900)
+	water.size = Vector2(880,2600)
+	water.z_index = 7
+	water.light_mask = 0
+	water.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	water.material = FX.mat("water")
+	w.add_child(water)
+	w.trig("flood",39020,39690,func(): await start_flood(),func(): return not rising and w.pl.position.y > -60)
+	w.inter("climbout",Vector2(39400,-1790),150,"Climb out",func(): await leave())
+	if G.flag("cist_gate"):
+		lift(true)
+func bed(x: float, wd: float) -> void:
+	## a pit packed with thorn
+	for i in int(wd/40.0):
+		w.prop("thorns",x-wd*.5+22+i*40.0,250+(i%3)*14,.52,-1,i%2==0,.01,3.4)
+	var g := FX.glow(Color(.95,.16,.10,.42),wd*.75)
+	g.position = Vector2(x,120)
+	g.scale.y *= .55
+	g.z_index = -2
+	w.add_child(g)
+	beds.append([x-wd*.5,x+wd*.5])
+func turn(i: int) -> void:
+	w.lock()
+	w.pl.act.play("interact",22,false)
+	Snd.play("mill",-4,1.3)
+	Snd.play("lever",0)
+	FX.buzz(80,.8)
+	var tw := create_tween()
+	tw.tween_property(steps[i],"rotation",steps[i].rotation+TAU*.75,.9).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	open_v[i] = true
+	w.lock(false)
+	w.noise(Vector2(VALVES[i],0),1700)
+	G.main.hud.hint("They heard that.","")
+	if open_v[0] and open_v[1]:
+		G.set_flag("cist_gate")
+		Snd.play("gate",0)
+		FX.shake(.3)
+		lift(false)
+		G.save()
+func lift(inst: bool) -> void:
+	gate_b.collision_layer = 0
+	if inst:
+		gate.position.y = -330
+	else:
+		create_tween().tween_property(gate,"position:y",-330.0,1.6).set_trans(Tween.TRANS_BACK)
+func start_twins() -> void:
+	G.set_flag("cist_twins")
+	w.lock()
+	w.pl.act.lantern_on = false
+	Snd.play("flare_empty",0)
+	G.main.dark(1.0,.12)
+	await get_tree().create_timer(1.3).timeout
+	Snd.play("whisper_0",2)
+	await get_tree().create_timer(1.5).timeout
+	var a := w.enemy(w.pl.position.x-520,37500,38780,"weeper")
+	var b := w.enemy(w.pl.position.x+520,37500,38780,"weeper")
+	for e in [a,b]:
+		e.pace = .42
+		e.temp = true
+		e.hp = 5
+	twins = [a,b]
+	twin_on = true
+	w.pl.act.lantern_on = true
+	Snd.play("sting",3)
+	Snd.play("lamp")
+	G.main.dark(0.0,.1)
+	FX.shake(.6)
+	FX.buzz(180,1.0)
+	w.lock(false)
+	G.main.hud.hint("One before you. One behind you.","")
+func start_flood() -> void:
+	rising = true
+	wt = 0
+	wy = 330.0
+	w.zoom_t = .98
+	Snd.play("rockfall",4)
+	Snd.play("splash",4,.6)
+	Snd.music("boss",.5)
+	FX.shake(1.0)
+	FX.buzz(260,1.0)
+	G.main.hud.big("CLIMB")
+	await get_tree().create_timer(.1).timeout
+func calm() -> void:
+	## after a death: the water has gone back down to wait
+	if rising:
+		Snd.cur = "x"
+	rising = false
+	wy = 900.0
+	twin_on = false
+	w.zoom_t = 1.12
+	if G.flag("cist_twins") and not G.flag("cist_out"):
+		pass
+func leave() -> void:
+	rising = false
+	G.set_flag("cist_out")
+	w.zoom_t = 1.12
+	Snd.cur = "x"
+	await w.go_wood()
+func _process(dt: float) -> void:
+	if w.zone != "cistern" or w.pl == null:
+		return
+	var p := w.pl
+	# thorn beds
+	for b in beds:
+		if p.position.x > b[0]-10 and p.position.x < b[1]+10 and p.position.y > 96 and p.st != "dead" and not G.main.busy:
+			Snd.play("gore",0)
+			w.gore(p.position+Vector2(0,-30),0,14)
+			p.fall_out()
+	if rising:
+		wt += dt
+		if not G.main.busy:
+			# never lets go, never quite unfair: hurries when you are far ahead
+			var gap := wy-p.position.y
+			wy -= (62.0+clampf((gap-420.0)*.55,0,190))*dt
+		FX.fear = maxf(FX.fear,.35)
+		Snd.threat(.9)
+		if fmod(wt,2.4) < dt:
+			FX.shake(.22)
+			Snd.play("rockfall",-12,.7)
+		if randf() < dt*5.0:
+			FX.burst("step",w.fxroot,Vector2(randf_range(38880,39680),p.position.y-520),20,4)
+		if p.position.y > wy+70 and p.st != "dead" and not G.main.busy:
+			drown += dt
+			if drown > .35:
+				drown = 0
+				Snd.play("splash",1)
+				p.inv = 0
+				p.hurt(p.position+Vector2(1,0))
+				if p.st != "dead":
+					p.velocity.y = -1280
+					p.can_dj = true
+					p.can_dash = true
+		else:
+			drown = 0
+		if p.position.y < -1700:
+			wy = maxf(wy,-1560.0)
+	water.position.y = lerpf(water.position.y,wy,1.0-exp(-dt*8.0))

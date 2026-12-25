@@ -1,5 +1,5 @@
 name: Build Ma Soeur la Lune APK
-# runs when BUILD changes; publishes the APK as a release
+# runs when BUILD changes; checks the game, exports it and publishes the APK as a pre-release
 on:
   push:
     paths: ["BUILD"]
@@ -7,47 +7,67 @@ on:
 permissions:
   contents: write
 concurrency: ma-soeur-apk
+defaults:
+  run:
+    shell: bash          # -e and pipefail: a failure inside a pipe fails the step
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
       V: 4.6.3
-      G: .
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
+      - name: Version
+        run: |
+          B=$(tr -d '[:space:]' < BUILD 2>/dev/null || true)
+          if [ -z "$B" ]; then echo "::error::BUILD is missing or empty. Put a version such as 1.1.0 in it."; exit 1; fi
+          echo "VER=$B" >> "$GITHUB_ENV"
+          sed -i "s#^version/name=.*#version/name=\"$B\"#; s#^version/code=.*#version/code=$((100 + GITHUB_RUN_NUMBER))#" project/export_presets.cfg
       - name: Imported textures cache
         uses: actions/cache@v4
         with:
-          path: project/.godot
-          key: godot-import-${{ hashFiles('project/tex/**', 'project/audio/**') }}
-          restore-keys: godot-import-
+          path: project/.godot/imported
+          key: godot-${{ env.V }}-${{ hashFiles('project/tex/**', 'project/audio/**', 'project/fonts/**', 'project/project.godot') }}
+          restore-keys: godot-${{ env.V }}-
       - name: Godot and export templates
         run: |
           B=https://github.com/godotengine/godot/releases/download/$V-stable
-          curl -fsSL -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip && unzip -q g.zip && mv Godot_v$V-stable_linux.x86_64 $RUNNER_TEMP/godot
-          curl -fsSL -o t.tpz $B/Godot_v$V-stable_export_templates.tpz && unzip -q t.tpz
-          D=~/.local/share/godot/export_templates/$V.stable; mkdir -p $D && mv templates/* $D/ && rm -f g.zip t.tpz
-          python3 $G/source/ci_template.py 0x01010586 $RUNNER_TEMP/template.apk
-          sed -i "s#^custom_template/release=.*#custom_template/release=\"$RUNNER_TEMP/template.apk\"#" $G/project/export_presets.cfg
+          curl -fsSL --retry 4 -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip && unzip -q g.zip && mv Godot_v$V-stable_linux.x86_64 $RUNNER_TEMP/godot
+          curl -fsSL --retry 4 -o t.tpz $B/Godot_v$V-stable_export_templates.tpz && unzip -q t.tpz
+          D=~/.local/share/godot/export_templates/$V.stable; mkdir -p $D && mv templates/* $D/ && rm -rf g.zip t.tpz templates
+          python3 source/ci_template.py 0x01010586 $RUNNER_TEMP/template.apk
+          sed -i "s#^custom_template/release=.*#custom_template/release=\"$RUNNER_TEMP/template.apk\"#" project/export_presets.cfg
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
       - name: Signing key
         env: {KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}", KP: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", KA: "${{ secrets.ANDROID_KEY_ALIAS }}"}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/k.ks; P="$KP"; A="$KA"; else cp $G/source/ci-test.keystore $RUNNER_TEMP/k.ks; P=android; A=androiddebugkey; fi
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/k.ks; P="$KP"; A="$KA"
+          else echo "::warning::No release key in the repository secrets, so this APK is signed with the test key. It cannot update an APK signed with the release key: uninstall that one first."; cp source/ci-test.keystore $RUNNER_TEMP/k.ks; P=android; A=androiddebugkey; fi
           { echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.ks"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$A"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$P"; } >> $GITHUB_ENV
       - name: Import
-        run: cd $G/project && $RUNNER_TEMP/godot --headless --path . --import 2>&1 | grep -v reimport | tail -40
+        run: |
+          $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i.log 2>&1 || true
+          $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i2.log 2>&1
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/i2.log; then echo "::error::script errors on import"; exit 1; fi
+      - name: Visit every area
+        run: |
+          timeout 300 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160 2>&1 | tee $RUNNER_TEMP/s.log | tail -5
+          if grep -A1 -E "SCRIPT ERROR|Parse Error|missing art" $RUNNER_TEMP/s.log | head -40 | grep .; then echo "::error::the game logs errors while running"; exit 1; fi
       - name: Export and verify
         run: |
-          mkdir -p out; cd $G/project; $RUNNER_TEMP/godot --headless --path . --export-release Android $GITHUB_WORKSPACE/out/MaSoeurLaLune.apk 2>&1 | tee $RUNNER_TEMP/e.log | tail -20
-          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log
-          cd $GITHUB_WORKSPACE; S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk; ls -la out
+          mkdir -p out; $RUNNER_TEMP/godot --headless --path project --export-release Android $GITHUB_WORKSPACE/out/MaSoeurLaLune.apk 2>&1 | tee $RUNNER_TEMP/e.log | tail -20
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
+          test -s out/MaSoeurLaLune.apk || { echo "::error::no APK was written"; exit 1; }
+          S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk; ls -la out
+      - uses: actions/upload-artifact@v4
+        with: {name: MaSoeurLaLune-apk, path: out/MaSoeurLaLune.apk, compression-level: 0}
       - name: Release
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          T=ma-soeur-la-lune-$(cat $G/BUILD | tr -d '[:space:]')
-          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" --prerelease --title "Ma Soeur, la Lune ($(cat $G/BUILD))" --notes-file RELEASE.md || gh release upload "$T" out/MaSoeurLaLune.apk --clobber
+          T=ma-soeur-la-lune-$VER
+          if gh release view "$T" > /dev/null 2>&1; then echo "::error::release $T already exists. Raise the number in BUILD."; exit 1; fi
+          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" --prerelease --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md

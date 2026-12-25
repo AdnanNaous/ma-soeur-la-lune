@@ -108,7 +108,7 @@ class Gaze extends Node2D:
 		ph = 0
 		t = 0
 		burn = 0
-		cd = 22.0
+		cd = 13.0
 	func _process(dt: float) -> void:
 		var tg := 0.0
 		if w.pl == null:

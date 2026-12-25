@@ -325,8 +325,8 @@ class Tree_ extends Control:
 				draw_arc(p,r+9,FX.t*.8,FX.t*.8+PI*1.4,50,Color(1,1,1,.8),1.8,true)
 			draw_multiline_string(UI.fb,p+Vector2(56,2 if UI.fb.get_string_size(q.n,0,-1,28).x > size.x*.335-118 else 10),q.n,0,size.x*.335-112,28,2,Color(1,1,1,.95 if own or can else .45))
 class MapV extends Control:
-	const N := {"village":[Vector2(.24,.02),"Saint-Lune",4,1],"house":[Vector2(.11,-.27),"Maison Aubert",5,-1],"inn":[Vector2(.37,-.27),"L'Auberge du Croissant",1,-1],"crypt":[Vector2(.20,.31),"Beneath Saint-Lune",0,1],"wood":[Vector2(.53,.09),"The Hollow Wood",2,1],"chapel":[Vector2(.72,-.07),"The Drowned Chapel",6,1],"lake":[Vector2(.89,-.27),"Lac des Oubliés",3,-1]}
-	const L := [["village","house"],["village","inn"],["house","inn"],["house","crypt"],["crypt","wood"],["village","wood"],["wood","chapel"],["chapel","lake"]]
+	const N := {"village":[Vector2(.24,.02),"Saint-Lune",4,1],"house":[Vector2(.11,-.27),"Maison Aubert",5,-1],"inn":[Vector2(.37,-.27),"L'Auberge du Croissant",1,-1],"crypt":[Vector2(.20,.31),"Beneath Saint-Lune",0,1],"cistern":[Vector2(.38,.33),"The Drowned Stair",7,1],"wood":[Vector2(.53,.09),"The Hollow Wood",2,1],"chapel":[Vector2(.72,-.07),"The Drowned Chapel",6,1],"lake":[Vector2(.89,-.27),"Lac des Oubliés",3,-1]}
+	const L := [["village","house"],["village","inn"],["house","inn"],["house","crypt"],["crypt","cistern"],["cistern","wood"],["village","wood"],["wood","chapel"],["chapel","lake"]]
 	func _init(s: Vector2) -> void:
 		size = s
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -346,6 +346,8 @@ class MapV extends Control:
 				return G.flag("inn_seen") or G.flag("read_stone_6")
 			"crypt":
 				return G.flag("crypt_in")
+			"cistern":
+				return G.flag("cist_in")
 			"wood":
 				return G.flag("wood_in")
 			"chapel":

@@ -1,0 +1,536 @@
+extends Node
+## dev only (--pilot): plays the chapter from the first step to the credits with real button presses and logs how it went.
+## godot --headless --fixed-fps 60 --path project -- --pilot [--from=wood]
+var m
+var w: World
+var p: Player
+var T := 0.0
+var held := {}
+var mv := 0.0
+var jt := 0.0
+var sc := 0.0
+var rd := 0.0
+var qt := 0.0
+var best := 1e9
+var stuck := 0.0
+var last := ""
+var deaths := 0
+var hits := 0
+var php := 5
+var swings := 0
+var log_t := {}
+var cur := ""
+var fights := 0.0
+var gazes := 0
+var gp := 0
+var fw = null
+var ft := 0.0
+var use_cd := 0.0
+var dropk := 0.0
+var skill := 1.0
+var AB = load("res://scripts/Main.gd").Ability
+const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","inn_up","read_stone_6","siege_street","millopen","saw_mill","qte_seen"]
+const PRE := {
+	"crypt":["crypt",6,["lantern","key","letter"],[]],
+	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
+	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
+	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]],
+	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
+	"lake":["lake",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]]}
+static func preset() -> bool:
+	## --from=wood writes a save at that point of the story and continues it
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--from="):
+			var q = PRE.get(a.substr(7))
+			if q == null:
+				return false
+			G.d = G.fresh()
+			G.d.cp = q[0]
+			G.d.q.main = q[1]
+			G.d["items"] = q[2].duplicate()
+			for k in BASE+q[3]:
+				G.d.flags[k] = true
+			G.save()
+			return true
+	return false
+func say(s: String) -> void:
+	print("PILOT %5.1fs %s" % [T,s])
+func hold(a: String, on: bool, v := 1.0) -> void:
+	if on:
+		Input.action_press(a,v)
+	elif held.get(a,false):
+		Input.action_release(a)
+	held[a] = on
+func tap(a: String) -> void:
+	var e := InputEventAction.new()
+	e.action = a
+	e.pressed = true
+	Input.parse_input_event(e)
+	var f := InputEventAction.new()
+	f.action = a
+	f.pressed = false
+	Input.parse_input_event.call_deferred(f)
+func go(mm) -> void:
+	m = mm
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = -50
+	while not m.playing:
+		await get_tree().process_frame
+	w = m.world
+	p = w.pl
+	p.lost.connect(func(why): say("     -heart: %s at %d,%d hp %d" % [why,p.position.x,p.position.y,G.d.hp]))
+	p.died.connect(func(): deaths += 1; say("DIED in %s at %d (%s)" % [w.zone,int(p.position.x),cur]))
+	while m.busy or not p.ctl:
+		if m.dlg.live:
+			break
+		await get_tree().process_frame
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--skill="):
+			skill = float(a.substr(8))
+	say("start")
+	set_physics_process(true)
+func _ready() -> void:
+	set_physics_process(false)
+var pk := 0.0
+var beat := 0.0
+func _process(dt: float) -> void:
+	beat += dt
+	if beat > 20.0:
+		beat = 0
+		var u := []
+		for l in m.get_children():
+			if l is CanvasLayer:
+				for z in l.get_children():
+					if z.get_script() and not z is Hud and not z is Dlg and not z is Lens and not z is QTE:
+						u.append(z.get_class()+":"+str(z.get("ph"))+":"+str(z.get("hold")))
+		say("   ... busy %s dlg %s ui %s" % [m.busy,m.dlg.live,u])
+	T += dt/maxf(.05,Engine.time_scale)
+func flat(x: float) -> float:
+	return w.gy(x,p.position.y)
+## what a player would do next, from the state of the story alone
+func goal() -> Dictionary:
+	var z := w.zone
+	var up := p.position.y < -300
+	match z:
+		"village":
+			if not G.has("key"):
+				return {"k":"vautrin"}
+			if not G.flag("letter_done") or not G.flag("read_stone_1") or not G.flag("read_stone_4"):
+				return {"k":"home"}
+			if not G.flag("read_stone_6"):
+				return {"k":"innd"}
+			return {"k":"home"}
+		"house":
+			if not G.flag("flare"):
+				return {"k":"hearth"} if not up else {"down":true}
+			if not G.flag("letter_done"):
+				return {"k":"desk"} if up else {"stairs":[28960.0,-1.0]}
+			if not G.flag("read_stone_4"):
+				return {"k":"p2"} if up else {"stairs":[28960.0,-1.0]}
+			if up:
+				return {"down":true}
+			if not G.flag("read_stone_1"):
+				return {"k":"p1"}
+			if not G.flag("read_stone_6"):
+				return {"k":"home_out"}
+			return {"k":"cellar"}
+		"inn":
+			if not G.flag("read_stone_6"):
+				return {"k":"p3"} if up else {"stairs":[30060.0,1.0]}
+			return {"k":"inn_out"} if not up else {"down":true}
+		"crypt":
+			if not w.plate_on:
+				if p.position.x > w.crate.position.x-60:
+					back = true
+				elif p.position.x < w.crate.position.x-84:
+					back = false
+				return {"over":true} if back else {"push":true}
+			if not G.flag("beam"):
+				var sol := [1,3,3,1]
+				for i in [0,1,2,3]:
+					if w.mirrors[i].k != sol[i]:
+						return {"mir":i}
+				return {"wait":true}
+			return {"k":"brooch"} if not G.has("brooch") else {"k":"lift"}
+		"cistern":
+			if not G.flag("cist_gate"):
+				for i in 2:
+					if not w.cist.open_v[i]:
+						return {"k":"valve%d" % i,"soft":true}
+			if p.position.x < 38960:
+				return {"x":39060.0}
+			if p.position.y < -1720:
+				return {"k":"climbout"}
+			return {"climb":true}
+		"wood":
+			if p.position.x < 5950 and p.position.x > 4880:
+				for i in 2:
+					if not w.flowers[i].o and absf(w.flowers[i].position.x-p.position.x) < 430 and p.is_on_floor():
+						return {"flare":true}
+			return {"x":6900.0}
+		"chapel":
+			if not G.flag("bells"):
+				var n := w.bell_in.size()
+				return {"bell":World.MEL[n]}
+			if not G.has("feather"):
+				return {"k":"altar"}
+			return {"cliff":true}
+		"lake":
+			if G.flag("boss"):
+				return {"x":15480.0}
+			if p.position.x < 8960 and p.position.y > -400:
+				return {"cliff":true}
+			if p.position.x < 8960:
+				return {"x":8990.0}
+			return {"x":13420.0} if not G.flag("chased") or not w.lk.has("wa") else {"boss":true}
+	return {"wait":true}
+func ground_ahead(d: float, dist: float) -> bool:
+	var sp := p.get_world_2d().direct_space_state
+	var o := p.global_position+Vector2(d*dist,-30)
+	var q := PhysicsRayQueryParameters2D.create(o,o+Vector2(0,190 if dist > 0 else 420),1)
+	return not sp.intersect_ray(q).is_empty()
+func threat() -> Shade:
+	var b: Shade = null
+	var bd := 380.0
+	for e in w.enemies:
+		if is_instance_valid(e) and e.alive and not e.hang and e.st != "drop" and absf(e.position.y-p.position.y) < 130:
+			if e.kind == "listener" and e.st == "idle" and absf(e.position.x-p.position.x) > 130:
+				continue
+			var d := absf(e.position.x-p.position.x)
+			if d < bd:
+				bd = d
+				b = e
+	return b
+func jump_now(h := .30) -> void:
+	if jt <= 0:
+		jt = h
+func _physics_process(dt: float) -> void:
+	if G.flag("finished") and m.world == null or not is_instance_valid(w) or w != m.world:
+		if m.world == null or G.flag("finished"):
+			finish()
+			set_physics_process(false)
+		return
+	if G.d.hp < php:
+		hits += php-G.d.hp
+	php = G.d.hp
+	sc -= dt
+	use_cd -= dt
+	jt -= dt
+	mv = 0.0
+	var rdt := dt/maxf(.05,Engine.time_scale)
+	# story beats: read at a human pace, solve puzzles after a human pause
+	if m.qte_ui.live:
+		qt += rdt
+		if qt > .34/skill:
+			qt = 0
+			m.qte_ui.hit()
+		release()
+		return
+	qt = 0
+	if m.dlg.live:
+		rd += rdt
+		if not m.dlg.ch.is_empty():
+			if rd > 1.2:
+				rd = 0
+				m.dlg.chosen.emit(randi()%m.dlg.ch.size())
+		elif rd > .5+m.dlg.tx.text.length()/24.0:
+			rd = 0
+			m.dlg.typing = false
+			m.dlg.next_.emit()
+		release()
+		return
+	for c in m.ui.get_children():
+		if c is LetterPz or c is Moonlock or is_instance_of(c,AB):
+			rd += rdt
+			if c is LetterPz and rd > 26.0 and not c.fin:
+				c.finish()
+				rd = 0
+			elif c is Moonlock and rd > 30.0 and not c.solved:
+				for i in 3:
+					c.ang[i] = -c.GOAL[i]*TAU/8
+				c.check()
+				rd = 0
+			elif is_instance_of(c,AB) and rd > 5.0:
+				c.end = true
+				rd = 0
+			release()
+			return
+	for l in m.get_children():
+		for z in l.get_children():
+			if z is Finale:
+				z.down = true
+				z.fp = z.p
+				if not z.ch.is_empty():
+					pk += rdt
+					if pk > 3.0:
+						pk = 0
+						z.pick(randi()%2)
+	if m.busy or not p.ctl or p.st == "dead":
+		rd = 0
+		release()
+		return
+	var g := goal()
+	var key := str(g.keys()[0])+str(g.values()[0])+w.zone
+	if key != last:
+		last = key
+		cur = key
+		best = 1e9
+		stuck = 0
+		say("-> %s  hp %d" % [key,G.d.hp])
+	act(g,dt)
+	if w.fight != null:
+		if fw != w.fight:
+			fw = w.fight
+			say("   siege %s begins, hp %d" % [fw.id,G.d.hp])
+			ft = 0.0
+		fights += dt
+		ft += dt
+		if fmod(ft,3.0) < dt:
+			say("   wave %d t %.0f x %d hp %d: %s" % [fw.i,ft,p.position.x,G.d.hp,str(fw.mine.filter(func(e): return is_instance_valid(e) and e.alive).map(func(e): return [e.kind,e.st,int(e.position.x),int(e.position.y),e.hang,e.hp]))])
+	elif fw != null:
+		say("   siege over after %.0fs, hp %d" % [ft,G.d.hp])
+		fw = null
+	if w.gaze.ph == 2 and gp != 2:
+		gazes += 1
+	if gp == 2 and w.gaze.ph != 2:
+		say("   gaze closed, hp %d" % G.d.hp)
+	gp = w.gaze.ph
+	hold("left",mv < -.1,absf(mv))
+	hold("right",mv > .1,absf(mv))
+	hold("jump",jt > 0)
+	hold("down",dropk > 0)
+	dropk -= dt
+	stuck += dt
+	if stuck > 45.0 and w.fight == null:
+		say("STUCK %s at %s in %s" % [key,str(p.position.round()),w.zone])
+		stuck = 0
+		unstick(g)
+func release() -> void:
+	for a in ["left","right","jump","down","strike","flare","dash"]:
+		hold(a,false)
+func press_once(a: String) -> void:
+	Input.action_press(a)
+	get_tree().create_timer(.05,true,true).timeout.connect(func(): Input.action_release(a))
+func unstick(g: Dictionary) -> void:
+	if g.has("k"):
+		for i in w.inters:
+			if i.id == g.k:
+				p.place(Vector2(i.p.x,i.p.y-4))
+	elif g.has("x"):
+		p.place(Vector2(p.position.x+300,w.gy(p.position.x+300)-6))
+func act(g: Dictionary, dt: float) -> void:
+	var x := p.position.x
+	# 1. the moon
+	if w.gaze.ph > 0 and w.fight == null:
+		var c: Array = w.gaze.near(x)
+		if not c.is_empty():
+			if absf(c[1]-x) > 40:
+				walk(c[1],1.0)
+			fight_near()
+			return
+	# 2. whatever is trying to kill us
+	var e := threat()
+	if g.has("boss"):
+		boss()
+		return
+	if e != null and (w.fight != null or not (w.zone == "lake")):
+		if e.kind == "weeper":
+			if absf(e.position.x-x) < 170:
+				face_to(e.position.x)
+				swing()
+				return
+			if signf(e.position.x-x) == signf(mv) or true:
+				face_to(e.position.x)
+				if absf(e.position.x-x) < 330:
+					mv = signf(e.position.x-x)*.5
+					return
+		else:
+			combat(e)
+			return
+	elif w.fight != null:
+		mv = 0
+		if p.position.y < w.gy(p.position.x)-60:
+			dropk = .3
+		return
+	# 3. the road
+	if g.has("climb"):
+		if p.is_on_floor() or ctgt == Vector2.ZERO:
+			var P: Array = []
+			for c in w.get_children():
+				if c is World.Plat and c.position.x > 38900 and c.position.y < p.position.y-24:
+					P.append(c.position)
+			if P.is_empty():
+				return
+			P.sort_custom(func(a,b): return a.y > b.y)
+			ctgt = P[0]
+		var q: Vector2 = ctgt
+		stuck = minf(stuck,20)
+		if absf(q.x-x) > 60:
+			mv = signf(q.x-x)
+		if p.is_on_floor() and absf(q.x-x) < 250:
+			jump_now(.42)
+		return
+	if g.has("k"):
+		for i in w.inters:
+			if i.id == g.k:
+				if absf(i.p.x-x) < minf(i.r*.6,50):
+					if p.is_on_floor() and use_cd < 0:
+						if w.near.is_empty() or w.near.id != g.k:
+							walk(i.p.x,.5)
+						else:
+							use_cd = .8
+							stuck = 0
+							tap("use")
+				else:
+					walk(i.p.x,.55 if g.has("soft") and ground_ahead(signf(i.p.x-x),130) and x > 35700 else 1.0)
+	elif g.has("push"):
+		mv = 1.0
+	elif g.has("over"):
+		mv = -1.0
+		if w.crate.position.x < x and x-w.crate.position.x < 150 and p.is_on_floor():
+			jump_now(.4)
+	elif g.has("x"):
+		walk(g.x,1.0)
+	elif g.has("stairs"):
+		var f: float = g.stairs[0]
+		if p.position.y < -8:
+			mv = g.stairs[1]
+		elif absf(x-f) > 24 and not climbing:
+			walk(f,1.0)
+		else:
+			climbing = true
+			mv = g.stairs[1]
+		if absf(x-f) > 700:
+			climbing = false
+	elif g.has("down"):
+		dropk = .3
+		if p.position.y > -460:
+			mv = -.4
+	elif g.has("mir"):
+		var i: int = g.mir
+		var mp: Vector2 = w.mirrors[i].p
+		if absf(mp.x-x) > 500:
+			walk(mp.x-300,1.0)
+		elif use_cd < 0:
+			use_cd = .7
+			w.touch_world(w.to_uv(mp))
+	elif g.has("bell"):
+		var b = w.bells[g.bell]
+		if absf(b.x-x) > 300:
+			walk(b.x,.55 if absf(b.x-x) < 900 else 1.0)
+		elif use_cd < 0 and p.is_on_floor():
+			use_cd = .9
+			w.touch_world(w.to_uv(Vector2(b.x,b.y-215)))
+	elif g.has("flare"):
+		if p.light > .4 and use_cd < 0:
+			use_cd = 1.0
+			press_once("flare")
+	elif g.has("cliff"):
+		if x < 8640:
+			walk(8652,1.0)
+		else:
+			mv = 1.0
+			if p.is_on_floor():
+				jump_now(.42)
+			elif p.velocity.y > -60 and p.can_dj and jt < -.05:
+				jump_now(.42)
+var climbing := false
+var back := false
+var ctgt := Vector2.ZERO
+func walk(tx: float, v: float) -> void:
+	var x := p.position.x
+	var d := signf(tx-x)
+	mv = d*v
+	if p.st != "move":
+		return
+	if p.is_on_floor():
+		if not ground_ahead(d,34+absf(p.velocity.x)*.05) and p.position.y > -900:
+			jump_now(.45)
+		elif p.is_on_wall() and p.pushing == null:
+			jump_now(.4)
+		for q in w.traps:
+			if not q.shut and absf(q.position.y-p.position.y) < 30:
+				var k: float = (q.position.x-x)*d
+				if k > 0 and k < 60+absf(p.velocity.x)*.10:
+					jump_now(.22)
+		for h in w.get_children():
+			if h is World.Hand and (h.position.x-x)*d > -20 and (h.position.x-x)*d < 110:
+				jump_now(.35)
+	else:
+		# over a hole: use everything we have
+		if p.velocity.y > 60 and not ground_ahead(0,0):
+			if G.has("feather") and p.can_dj and jt < -.05:
+				jump_now(.4)
+			elif G.has("brooch") and p.can_dash:
+				press_once("dash")
+	for f in w.falls:
+		if f.st == 1 and absf(f.position.x-x) < 90:
+			mv = d
+func face_to(x: float) -> void:
+	if signf(x-p.position.x) != p.face:
+		mv = signf(x-p.position.x)*.3
+func swing() -> void:
+	if sc < 0:
+		sc = .24/skill
+		swings += 1
+		press_once("strike")
+func fight_near() -> void:
+	var e := threat()
+	if e and absf(e.position.x-p.position.x) < 150:
+		swing()
+func combat(e: Shade) -> void:
+	var dx := e.position.x-p.position.x
+	var ad := absf(dx)
+	stuck = 0
+	if e.st == "attack" and e.kind == "crawler" and e.lunged and ad > 40:
+		jump_now(.25)
+	if ad > 128:
+		mv = signf(dx)*(1.0 if e.kind != "listener" else .5)
+		if e.st == "attack" and not e.lunged:
+			mv = -signf(dx)*.5
+	else:
+		if p.face != signf(dx):
+			mv = signf(dx)*.4
+		if e.st != "attack" or randf() < .06*skill or e.t > .16/skill:
+			swing()
+	if p.light > .95 and ad < 260 and G.flag("flare") and w.alive_near(p.position.x,300) > 1 and use_cd < 0:
+		use_cd = 2.0
+		press_once("flare")
+func boss() -> void:
+	var k := w.keeper
+	if k == null or not is_instance_valid(k):
+		return
+	stuck = 0
+	if fmod(T,8.0) < .017:
+		say("   boss ts %.2f x%d kx%d busy %s ctl %s %s hp %d guard %d mine %d" % [Engine.time_scale,p.position.x,k.position.x,m.busy,p.ctl,k.mode,k.hp,k.guard,G.d.hp])
+	var dx := k.position.x-p.position.x
+	for q in k.waves:
+		if absf(q.x-p.position.x) < 150 and signf(p.position.x-q.x) == q.d:
+			jump_now(.35)
+	if k.exposed:
+		if absf(dx) > 170:
+			mv = signf(dx)
+		else:
+			face_to(k.position.x)
+			if p.light > .36 and use_cd < 0:
+				use_cd = 1.2
+				press_once("flare")
+			swing()
+	elif k.mode in ["swipe","slam"] and k.t < .9:
+		# get out from under the arm: away, or over it with both jumps
+		mv = -signf(dx) if absf(p.position.x-13870) < 700 else signf(dx)
+		if k.t > .30 and p.is_on_floor():
+			jump_now(.42)
+		elif p.velocity.y > -120 and p.can_dj and jt < -.03 and not p.is_on_floor():
+			jump_now(.42)
+	elif k.mode == "walk" and k.cd < .45:
+		if absf(dx) < 400:
+			mv = -signf(dx) if absf(p.position.x-13870) < 640 else 0.0
+	elif absf(dx) > 170:
+		mv = signf(dx)
+	else:
+		face_to(k.position.x)
+		swing()
+func finish() -> void:
+	say("CREDITS. total %.1f min, deaths %d, hearts lost %d, swings %d, siege time %.0fs, gazes %d, shards %d, lamps %d, feathers %d" % [T/60.0,deaths,hits,swings,fights,gazes,G.d.shards.size(),G.d.lamps.size(),int(G.d.crows)])
+	get_tree().quit()
