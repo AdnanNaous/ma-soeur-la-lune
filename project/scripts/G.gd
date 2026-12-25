@@ -7,7 +7,8 @@ signal quest_changed
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
-var cfg := {"music":0.85, "sfx":0.9, "quality":3, "auto":false, "wiped":false,"ended":false,"cv":2, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "hz":true}
+## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true}
 var main: Node = null
 var bot := false
 
@@ -77,11 +78,12 @@ func _ready() -> void:
 			for k in c:
 				if cfg.has(k):
 					cfg[k] = c[k]
-			# older versions lowered the picture by themselves and saved that: the best picture is the setting now, and it stays
-			if int(c.get("cv",1)) < 2:
-				cfg.quality = 3
-			cfg.auto = false
-			cfg.cv = 2
+			Q.migrate(c,cfg)
+			cfg.quality = clampi(int(cfg.quality),0,5)
+			cfg.fps = int(cfg.fps) if int(cfg.fps) in Q.FPS else 60
+	else:
+		cfg.quality = Q.guess()
+		cfg.auto = OS.has_feature("mobile")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot"):
 			bot = true
@@ -110,6 +112,9 @@ const LATER := {"book":"The page after mine is still empty. I look every time.",
 func item_text(i: String) -> String:
 	## the things in the bag do not change. What she knows about them does
 	return LATER[i] if has("feather") and LATER.has(i) else ITEMS[i][1]
+func q() -> float:
+	## the picture level as 0..1, for effects that want to grow with it
+	return Q.n()/5.0
 func bot_skip_intro() -> bool:
 	return bot and not "--intro" in OS.get_cmdline_user_args()
 func has_save() -> bool:

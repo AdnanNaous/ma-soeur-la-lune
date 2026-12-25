@@ -97,6 +97,9 @@ class Pic extends Control:
 			q.y = clampf(q.y,size.y-sz.y,0.0) if i == 0 else q.y
 			L[i].position = q
 	func _process(d: float) -> void:
+		# a painting begins when it is here, not before
+		if a <= 0.0 and not dying and not Stream.I.ready_for(range(L.size()).map(func(i): return "%s_%d" % [n,i])):
+			return
 		t += d
 		a = move_toward(a,0.0 if dying else 1.0,d/maxf(.01,dt if dying else fade))
 		# the old picture stays whole underneath while the new one comes through it

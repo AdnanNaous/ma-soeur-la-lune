@@ -130,6 +130,10 @@ func play(id: String) -> void:
 	await run(Story.get_(id))
 func run(L: Array) -> void:
 	live = true
+	for q in L:       # every face of this talk is fetched before its line comes
+		if q is Array and WHO.has(q[0]):
+			var b: String = "po_"+WHO[q[0]]+("w" if q[0] == "m" and G.outfit() != 1 else "")
+			Stream.I.want([b,"po_%s_h" % WHO[q[0]]]+([b+"_"+q[2]] if q.size() > 2 and q[2] != "" else []),7.0)
 	var i := 0
 	while i < L.size():
 		var q = L[i]

@@ -42,8 +42,13 @@ var scarei: TextureRect
 var warm: Node
 var slow_n := 0
 var fps_t := 0.0
+var stream: Stream
+## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
+var loader = null
 func _ready() -> void:
 	G.main = self
+	stream = Stream.new()
+	add_child(stream)
 	UI.setup()
 	f_it = UI.fi
 	get_tree().quit_on_go_back = false
@@ -139,29 +144,58 @@ func resize() -> void:
 	lsize = get_viewport().get_visible_rect().size
 	var win := Vector2(DisplayServer.window_get_size())
 	var k: float = maxf(.4,win.y/lsize.y)
-	var q: float = [.60,.80,1.0,1.4][int(G.cfg.quality)]*ease_k
-	var s := minf(k,q)
+	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*ease_k
 	vp.size_2d_override = Vector2i(lsize)
-	vp.size = Vector2i(lsize*s)
+	vp.size = Vector2i((lsize*s).max(Vector2(32,32)))
+	# the glow is worked out on small pictures of a fixed height, so it is equally wide at every level
 	for c in chain:
-		c.v.size = Vector2i((lsize*s/c.d).max(Vector2(16,16)))
+		var h: float = (float(Q.v("glow_h")) if c.n != "g1" and not c.n.begins_with("g2") else 270.0)*4.0/c.d
+		c.v.size = Vector2i((Vector2(lsize.x/lsize.y,1.0)*minf(h,lsize.y*s)).max(Vector2(16,16)))
 		c.r.size = Vector2(c.v.size)
-		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*(1.0 if c.m.get_shader_parameter("dir") == null else 1.0))
-	Engine.max_fps = 0 if G.cfg.hz else 60   # with physics interpolation the picture may run as fast as the screen does
-	RenderingServer.global_shader_parameter_set("lq",[0.0,1.0,2.0,2.0][int(G.cfg.quality)])
+		var step = 1.0 if c.m.get_shader_parameter("dir") == null or c.m.get_shader_parameter("dir") == Vector2.ZERO else c.v.size.y/(270.0*4.0/c.d)
+		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*step)
+	pace()
+	wake()
+	RenderingServer.global_shader_parameter_set("lq",float(Q.n()))
 	pm.set_shader_parameter("asp",lsize.x/lsize.y)
 	pm.set_shader_parameter("crt",1.0 if G.cfg.crt else 0.0)
 	(ink.material as ShaderMaterial).set_shader_parameter("asp",lsize.x/lsize.y)
 	if world:
 		world.view = lsize
-		world.lite(G.cfg.quality < 1.5)
+		world.quality()
 	if title:
 		title.view = lsize
+		title.quality()
 	if cine and cine.st:
 		cine.st.view = lsize
 	if hud:
 		hud.layout()
 		skip_btn.position = Vector2(lsize.x-hud.sf.z-170,hud.sf.y+8)
+## the player has chosen: from now on nobody else touches it
+func set_quality(i: int) -> void:
+	G.cfg.quality = clampi(i,0,Q.NAMES.size()-1)
+	G.cfg.auto = false
+	ease_k = 1.0
+	G.save_cfg()
+	level()
+func level() -> void:
+	for k in FX.tex_cache:
+		if k.begins_with("s_"):
+			Q.dress(FX.tex_cache[k])
+	stream.again()
+	resize()
+func set_fps(n: int) -> void:
+	G.cfg.fps = n
+	G.save_cfg()
+	Q.screen(n)
+	pace()
+func pace() -> void:
+	if away:
+		Engine.max_fps = 4
+	elif under_menu():
+		Engine.max_fps = 30
+	else:
+		Q.pace()
 func boot() -> void:
 	medic = Medic.new()
 	medic.m = self
@@ -176,6 +210,10 @@ func boot() -> void:
 				var wr = load("res://scripts/Wrong.gd").new()
 				add_child(wr)
 				wr.go(self)
+			if x.begins_with("--probe"):
+				var pr = load("res://scripts/Probe.gd").new()
+				add_child(pr)
+				pr.go(self)
 			if x == "--play":
 				var pb = load("res://scripts/Play.gd").new()
 				add_child(pb)
@@ -188,13 +226,17 @@ func boot() -> void:
 	ui.add_child(lscreen)
 	black(1.0,.01)
 	await get_tree().process_frame
-	await lscreen.preload_all(false)
 	if G.cfg.ended and not G.bot and not "--pilot" in OS.get_cmdline_user_args():
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":4.0})
 	else:
 		title = Stage.new()
 		vp.add_child(title)
+		Stream.lazy += 1
 		title.build_title()
+		Stream.lazy -= 1
+		title.quality()
+		await gather(title,"Gathering the night")
+	Q.screen(int(G.cfg.fps))
 	if "--fast" in OS.get_cmdline_user_args():
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await get_tree().process_frame
@@ -263,70 +305,110 @@ func start(cont: bool) -> void:
 		inkoff()
 		if G.flag("last"):
 			world.last_fight(true)
+## everything a scene shows is on the graphics chip before anybody sees it
+func gather(n: Node, say: String, from := 0.0, to := 1.0) -> void:
+	var L := {}
+	stream.pics_of(n,L)
+	for q in L:
+		stream.ask(q,8.0)
+	stream.wide = true
+	still = true
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec()-t0 < 30000:
+		var k := stream.share_of(L)
+		if lscreen and is_instance_valid(lscreen):
+			lscreen.goal(lerpf(from,to,k),say)
+		if k >= .9999:
+			break
+		await get_tree().process_frame
+	stream.wide = false
+	still = false
+func warm_up(from: float, to: float) -> void:
+	## every shader is compiled once in a corner nobody sees, in the shapes it will be used in, so nothing stutters later
+	var L: Array = []
+	for f in DirAccess.get_files_at("res://shaders"):
+		var n := f.trim_suffix(".remap").trim_suffix(".uid").trim_suffix(".gdshader")
+		if not n in L and ResourceLoader.exists("res://shaders/%s.gdshader" % n):
+			L.append(n)
+	if DisplayServer.get_name() == "headless":
+		return
+	var v := SubViewport.new()
+	v.size = Vector2i(64,64)
+	v.disable_3d = true
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(v)
+	var l := FX.light(Color(1,1,1),.5,90)
+	v.add_child(l)
+	var i := 0
+	for n in L:
+		if FX.shader(n).get_mode() != Shader.MODE_CANVAS_ITEM:
+			continue
+		var m := FX.mat(n)
+		var s := Sprite2D.new()
+		s.texture = FX.tex("dot")
+		var p := Polygon2D.new()
+		p.polygon = PackedVector2Array([Vector2(0,0),Vector2(40,0),Vector2(0,40)])
+		for q in [s,p]:
+			q.material = m
+			v.add_child(q)
+		i += 1
+		if i%4 == 0:
+			lscreen.goal(lerpf(from,to,float(i)/L.size()),"Lighting the lantern")
+			await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	v.queue_free()
 func load_world() -> void:
-	await lscreen.preload_all(true)
+	await warm_up(.02,.10)
 	world = World.new()
 	world.view = lsize
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.visible = false
 	vp.add_child(world)
-	await world.build(func(p,t): lscreen.goal(.30+p*.45,t); await get_tree().process_frame)
-	# render every zone once behind the loading screen so shaders, meshes and textures are already on the GPU
+	Stream.lazy += 1
+	await world.build(func(p,t): Stream.lazy -= 1; lscreen.goal(.10+p*.45,t); await get_tree().process_frame; Stream.lazy += 1)
+	Stream.lazy -= 1
+	stream.scan(world)
+	world.quality()
+	stream.wide = true
+	await world.rooms.want(world.zone_at(world.pl.position.x))
+	# only the place she stands in is read now. Everything else comes when she walks there (Stream.gd)
 	world.pl.ctl = false
-	world.touring = true
-	world.visible = true
+	world.cam_z = 1.12
+	world.snap_cam()
+	stream.wide = true
+	stream.at(world.cam_pos.x,true)
+	gather(world.pl,"")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec()-t0 < 40000:
+		var k := stream.share()
+		lscreen.goal(.56+.38*k,"Walking the road ahead of you")
+		if k >= .9999:
+			break
+		await get_tree().process_frame
+	# and drawn a few times behind the dark
+	black(1.0,.25)
+	await get_tree().create_timer(.05 if G.bot else .3).timeout
 	if title:
 		title.visible = false
 		title.process_mode = Node.PROCESS_MODE_DISABLED
+	world.visible = true
 	world.cam.make_current()
-	var keep := [world.pl.position,world.zone]
-	var pts := [-200,700,1700,2700,3300,4300,5500,6400,7400,8300,8900,10300,12000,14000,15600,20400,21700,23200,24400,27500,28500,30600,31600,34600,36400,38200,39400,42600,46600,48900,52700,53900,54900,56400,60500,62500,65200,67100]
-	if "--fast" in OS.get_cmdline_user_args():
-		pts = [900]
 	for k in ["blood","flare","shard","moth","ice","petal","step","smoke"]:
-		FX.burst(k,world.fxroot,Vector2(0,0),20)
-	var i := 0
-	for x in pts:
-		var y := -560 if x > 8700 and x < 17000 else (-420 if x > 26000 else -200)
-		world.zone = ""
-		world.set_zone(world.zone_at(x),true)
-		world.cam_pos = Vector2(x,y)
-		world.cam_z = .8
-		FX.burst(["blood","flare","shard","moth","ice","petal","smoke"][i%7],world.fxroot,Vector2(x,y),20)
+		FX.burst(k,world.fxroot,world.cam_pos,20)
+	for i in 4:
 		world.update_view(0)
-		i += 1
-		lscreen.goal(.78+.20*i/pts.size(),"Walking the road ahead of you")
 		await get_tree().process_frame
-		await get_tree().process_frame
-	# the painted pictures and every portrait go to the graphics chip now, so no cutscene has to wait later
-	for n in (Pics.N if not "--fast" in OS.get_cmdline_user_args() else {}):
-		cine.pics.open(n,{"fade":.001})
-		await get_tree().process_frame
-		await get_tree().process_frame
-	cine.pics.close(.001)
-	var wp := TextureRect.new()
-	wp.modulate.a = .01
-	wp.size = Vector2(64,64)
-	wp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cl(1).add_child(wp)
-	for f in DirAccess.get_files_at("res://tex"):
-		var q := f.trim_suffix(".import").trim_suffix(".remap")
-		if q.begins_with("po_") and q.ends_with(".png") and not "--fast" in OS.get_cmdline_user_args():
-			wp.texture = FX.tex(q.trim_suffix(".png"))
-			await get_tree().process_frame
-	wp.texture = FX.tex("paper")
-	await get_tree().process_frame
-	wp.get_parent().queue_free()
-	world.touring = false
-	world.set_zone(keep[1],true)
-	world.cam_z = 1.12
+	stream.wide = false
 	world.snap_cam()
 	world.visible = false
 	if title:
 		title.visible = true
 		title.process_mode = Node.PROCESS_MODE_INHERIT
 		title.cam.make_current()
+	black(0.0,.4)
 	lscreen.goal(1.0,"Ready")
+	stream.songs()
 	await get_tree().create_timer(.05 if G.bot else .9).timeout
 func hide_world(h: bool) -> void:
 	if world == null:
@@ -483,6 +565,7 @@ func to_title() -> void:
 	if world:
 		world.queue_free()
 		world = null
+		stream.clear()
 	lens.clear()
 	lens.frost_on = false
 	mem(0)
@@ -491,7 +574,11 @@ func to_title() -> void:
 	else:
 		title = Stage.new()
 		vp.add_child(title)
+		Stream.lazy += 1
 		title.build_title()
+		Stream.lazy -= 1
+		title.quality()
+		await gather(title,"")
 	Snd.cur = "x"
 	Snd.music("title")
 	Snd.ambience("amb_wood")
@@ -652,10 +739,40 @@ func wave(p: Vector2, k := 1.0) -> void:
 		wc = world.to_uv(p)
 		wr = 0.0
 		wv = k
+## the rooms and the pictures of the place she is in now. Short waits happen in the dark; a longer one gets its own scene
+func arrive() -> void:
+	if world == null or not world.visible or world.pl == null:
+		if cine and cine.st and is_instance_valid(cine.st):
+			await gather(cine.st,"")
+		return
+	world.snap_cam()
+	stream.at(world.cam_pos.x,true)
+	var z := world.zone_at(world.pl.position.x)
+	if world.rooms.ready(z) and stream.ready_now():
+		return
+	world.rooms.want(z)
+	stream.wide = true
+	var t0 := Time.get_ticks_msec()
+	var shown := false
+	while not (world.rooms.ready(z) and stream.ready_now()):
+		var ms := Time.get_ticks_msec()-t0
+		if ms > 350 and loader and not shown:
+			shown = true
+			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share()*.5+world.rooms.share(z)*.5)
+		if ms > 25000:
+			print("REPAIR a place that never came")
+			break
+		await get_tree().process_frame
+	stream.wide = false
+	waited = Time.get_ticks_msec()-t0
+	if shown:
+		await loader.close()
+var waited := 0
 ## nothing is shown before it is true: she stands on the ground in a real pose, the camera has arrived, every picture the
 ## room needs has been drawn once behind the curtain, and the last frames came on time
 var settled := 0
 func settle(most := 48) -> void:
+	await arrive()
 	var ok := 0
 	var n := 0
 	var last := Time.get_ticks_usec()
@@ -698,6 +815,8 @@ func wipe(cb: Callable) -> void:
 	busy = true
 	await wipe_in()
 	cb.call()
+	if world:
+		world.rooms.wake(world.zone_at(world.pl.position.x))   # her feet need the floor in this very moment
 	await settle()
 	busy = false
 	inkoff(false)
@@ -712,6 +831,13 @@ func blink(cb: Callable) -> void:
 	busy = false
 	black(0.0,.35)
 func _process(dt: float) -> void:
+	if away:
+		if coming > 0:
+			coming -= 1
+			if coming == 0:
+				come_back()
+		passes()
+		return
 	var rd := dt/maxf(.05,Engine.time_scale)
 	var g := Input.get_accelerometer() if G.cfg.tilt and OS.has_feature("mobile") else Vector3.ZERO
 	tilt = tilt.lerp(Vector2(clampf(g.x/6.0,-1,1),clampf((g.y+5.0)/7.0,-1,1)) if g != Vector3.ZERO else Vector2(sin(FX.t*.23),cos(FX.t*.31))*.25,1.0-exp(-rd*3.0))
@@ -740,26 +866,74 @@ func _process(dt: float) -> void:
 	if world and world.visible and world.pl:
 		ps.set_shader_parameter("focus",world.to_uv(world.pl.position+Vector2(0,-90)))
 		lens.frost_on = world.zone == "lake" and playing and not busy
+		motion(dt)
+		if playing:
+			stream.at(world.cam_pos.x)
+			ahead -= rd
+			if ahead < 0:
+				ahead = .4
+				stream.doors(world)
+	elif shut != Vector2.ZERO:
+		shut = Vector2.ZERO
+		ps.set_shader_parameter("mb",shut)
 	if playing and not paused and not busy:
 		G.d.time += dt
 		auto_quality(rd)
 	passes()
+var ahead := 0.0
+var shut := Vector2.ZERO
+var eye := Vector3.ZERO
+func motion(dt: float) -> void:
+	## the shutter stays open for a moment: the picture runs a little at its edges when the lens moves. She stays sharp
+	var now := Vector3(world.cam.position.x,world.cam.position.y,world.cam_z)
+	var v := Vector2(now.x-eye.x,now.y-eye.y)*world.cam_z/lsize
+	eye = now
+	if dt <= 0.0 or v.length() > .25:   # a cut is not a movement
+		v = Vector2.ZERO
+	v = (v/maxf(dt,.001)*float(Q.v("mblur"))/60.0).limit_length(.035)
+	shut = shut.lerp(v,1.0-exp(-dt*24.0))
+	pm.set_shader_parameter("mb",shut if shut.length() > .0006 else Vector2.ZERO)
 func passes() -> void:
 	## switch off every render pass nobody is looking at
-	var q := int(G.cfg.quality)
+	var under := under_menu()
+	if under != was_under:
+		was_under = under
+		pace()
+		if under:
+			wake(3)
+	fresh = maxi(0,fresh-1)
+	var idle := away or under and fresh <= 0
+	var hid: bool = under and fresh <= 0 and menu.get("opaque") == true
+	post.visible = not hid
+	hud.visible = not hid and hud_on
+	var wm := SubViewport.UPDATE_DISABLED if idle or still else SubViewport.UPDATE_ALWAYS
+	if vp.render_target_update_mode != wm:
+		vp.render_target_update_mode = wm
 	var glass: bool = (menu != null and is_instance_valid(menu)) or dlg.a > .001 or (tscreen != null and is_instance_valid(tscreen)) or (world != null and world.visible and world.zone == "lake")
-	var moonlit := ray_v > .01 and q > 0
+	var moonlit := ray_v > .01 and int(Q.v("rays")) > 0
+	var wide := int(Q.v("glow")) > 1
 	for c in chain:
 		var on := true
 		if c.n in ["g1","g2","g2v"]:
 			on = glass
 		elif c.n == "ray":
 			on = moonlit
+		elif c.n in ["d2","b2","b2v"]:
+			on = wide
+		on = on and not idle
 		var md := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		if c.v.render_target_update_mode != md:
 			c.v.render_target_update_mode = md
 	pm.set_shader_parameter("ray",ray_v if moonlit else 0.0)
 var ray_v := 0.0
+var fresh := 0             # frames the world must still be drawn although a menu lies over it (new size, new level)
+var was_under := false
+var still := false         # tests switch the world off
+var hud_on := true
+func under_menu() -> bool:
+	return paused and menu != null and is_instance_valid(menu) and menu.a >= 1.0 and not menu.closing
+func wake(n := 4) -> void:
+	fresh = maxi(fresh,n)
 var ease_k := 1.0          # lowered by the medic only, never saved
 var medic: Medic
 func auto_quality(rd: float) -> void:
@@ -773,23 +947,24 @@ func auto_quality(rd: float) -> void:
 	var ms := fps_t/slow_n*1000.0
 	fps_t = 0
 	slow_n = 0
-	var hz := maxf(50.0,minf(60.0,DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0))
+	var hz := minf(float(G.cfg.fps),DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0)
 	if ms > 1000.0/hz*1.12:
 		calm = 0
 		bad += 1
 		if bad >= 2 and G.cfg.quality > 0:
 			bad = 0
-			G.cfg.quality -= 1
+			G.cfg.quality = Q.n()-1
 			dropped = true
-			resize()
+			level()
 			G.save_cfg()
 	else:
 		bad = 0
 		calm += 1
 		if calm > 40 and not dropped and G.cfg.quality < 2:
 			calm = 0
-			G.cfg.quality += 1
-			resize()
+			G.cfg.quality = Q.n()+1
+			level()
+			G.save_cfg()
 var bad := 0
 var calm := 0
 var dropped := false
@@ -800,9 +975,52 @@ func _notification(w: int) -> void:
 		elif playing and not busy:
 			open_menu()
 	elif w == NOTIFICATION_APPLICATION_PAUSED:
-		if playing:
+		background(true)
+	elif w == NOTIFICATION_APPLICATION_RESUMED or w == NOTIFICATION_APPLICATION_FOCUS_IN:
+		background(false)
+	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and not testing():
+		background(true)
+func testing() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bot") or a.begins_with("--pilot") or a.begins_with("--wrong") or a.begins_with("--play") or a.begins_with("--at") or a.begins_with("--probe"):
+			return true
+	return false
+## somebody took the phone away, or looks at another window: everything stops where it is, nothing is drawn, nothing sounds,
+## and what she has done is kept. When they come back the game stands in the menu, and no time has passed
+var away := false
+var was_scale := 1.0
+var was_paused := false
+var coming := 0
+func background(on: bool) -> void:
+	if on:
+		coming = 0
+		if away or hud == null:
+			return
+		away = true
+		if playing and G.d.size() > 0:
 			G.save()
-			G.save_cfg()
+		G.save_cfg()
+		hud.release_all()
+		if playing and not paused:
+			open_menu()
+		was_paused = get_tree().paused
+		get_tree().paused = true
+		was_scale = Engine.time_scale
+		Engine.time_scale = 0.0
+		AudioServer.set_bus_mute(0,true)
+		pace()
+	elif away and coming == 0:
+		coming = 4     # the first frames after the sleep carry all the time that was slept: they are thrown away
+func come_back() -> void:
+	away = false
+	for a in ["left","right","up","down","jump","strike","flare","dash","use","menu"]:
+		Input.action_release(a)
+	hud.release_all()
+	Engine.time_scale = was_scale if was_scale > 0.0 else 1.0
+	get_tree().paused = was_paused or paused
+	AudioServer.set_bus_mute(0,false)
+	wake(4)
+	pace()
 class TitleCard extends Control:
 	var t := 0.0
 	var logo: Logo

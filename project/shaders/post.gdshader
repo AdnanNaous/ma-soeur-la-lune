@@ -1,5 +1,9 @@
 shader_type canvas_item;
 render_mode unshaded;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 uniform sampler2D world : filter_linear, repeat_disable;
 uniform sampler2D b1 : filter_linear, repeat_disable;
 uniform sampler2D b2 : filter_linear, repeat_disable;
@@ -23,6 +27,7 @@ uniform float burn = 0.0;
 uniform float hatch = 0.0;
 uniform vec2 focus = vec2(0.5,0.55);
 uniform vec2 wave_c = vec2(0.5); uniform float wave_r = 0.0; uniform float wave_a = 0.0; uniform float asp = 1.777;
+uniform vec2 mb = vec2(0.0); // how far the picture ran while the shutter was open
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void fragment(){
 	vec2 uv = UV; vec2 cc = uv-0.5;
@@ -30,10 +35,34 @@ void fragment(){
 	uv += cc*fear*0.012*sin(TIME*5.0)*dot(cc,cc)*4.0;
 	if (wave_a > 0.001) { vec2 q=(uv-wave_c)*vec2(asp,1.0); float d=length(q); float w=smoothstep(0.10,0.0,abs(d-wave_r)); uv -= normalize(q+1e-5)/vec2(asp,1.0)*w*wave_a*0.035; }
 	float k = ab + fear*0.0035 + 0.0006; vec2 o = cc*k*2.0;
+#if LQ >= 2
 	vec3 c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b);
+	if (dot(mb,mb) > 1e-9) { // she stays sharp, the world runs past her: a few more looks along the way it moved
+#if LQ == 2
+		const int N = 4;
+#elif LQ == 3
+		const int N = 6;
+#elif LQ == 4
+		const int N = 8;
+#else
+		const int N = 12;
+#endif
+		float run = smoothstep(0.10,0.50,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; vec3 m = vec3(0.0);
+		for (int i = 0; i < N; i++) m += texture(world,uv+mb*run*((float(i)+0.5+j)/float(N)-0.5)).rgb;
+		c = mix(c,m/float(N),smoothstep(0.0,0.25,run));
+	}
+#else
+	vec3 c = texture(world,uv).rgb; // one look is enough for a small picture
+	if (k > 0.002) c.r = texture(world,uv+o).r;
+#endif
 	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
+#if LQ >= 2
 	vec3 bl = texture(b1,uv).rgb*0.55 + texture(b2,uv).rgb*0.85;
-	c += bl*bloom; c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
+	c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
+#else
+	vec3 bl = texture(b1,uv).rgb*1.15;
+#endif
+	c += bl*bloom;
 	c *= expo;
 	{ float mx = max(c.r,max(c.g,c.b)); float k = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k; }
 	{ vec3 x = max(c,0.0)*1.05; vec3 f = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); c = mix(c,f,0.45); } // filmic shoulder
