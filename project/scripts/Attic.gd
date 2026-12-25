@@ -13,6 +13,7 @@ func build() -> void:
 		w.prop("ifloor",X0+640+i*1280.0,2,1.0,-19,false,0.0,.85)
 	for i in 2:
 		w.prop("ibeam",X0+640+i*1280.0,-468,1.0,-6,false,0.0,1.4)
+		w.foundation(X0+640+i*1278.0)
 	w.ground("crypt",[Vector2(X0-60,0),Vector2(X1+60,0)],false,false,.8,1500.0,true)
 	w.ao(Vector2(X0,-470),Vector2(X1-X0,150),Vector2(0,-1),.82,-19)
 	w.ao(Vector2(X0,-120),Vector2(X1-X0,96),Vector2(0,1),.74,-19)

@@ -2,6 +2,13 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 1.5.1
+- The lake is solid frozen ground with broken cliffs and misty rifts, not glass slabs over black holes. There is stone under every house.
+- Stairs: "Go up" and "Go down" walk the whole flight. The jump is a leap, no more stiff arms.
+- The mirror puzzle helps: right mirrors shine, the next wrong one starts to breathe.
+- Taps forgive: touch the thing, its word, or near a button. Nothing walks near a shrine.
+- Every picture and portrait is loaded before the story starts. The camera is closer.
+
 New in 1.5: the whole story, from the first night to the last page
 - A new opening: something falls out of the sky, and Margaux wakes in a wet bed behind a nailed door.
 - Hand-drawn 2D portraits for everyone, and painted flashbacks that move and melt into each other.

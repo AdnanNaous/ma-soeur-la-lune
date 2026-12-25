@@ -123,6 +123,17 @@ func release_all() -> void:
 	dn_ = false
 	for x in ["left","right","down"]:
 		Input.action_release(x)
+func nearest(p: Vector2) -> String:
+	## the thumb does not have to be exact: the closest button within reach takes the touch
+	var b := ""
+	var bd := 1.0
+	for k in B:
+		if vis(k) and B[k].id < 0:
+			var d: float = p.distance_to(B[k].p)/(B[k].r*(1.62 if k != "menu" else 1.9))
+			if d < bd:
+				bd = d
+				b = k
+	return b
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		idle_t = 0.0
@@ -136,7 +147,7 @@ func _input(e: InputEvent) -> void:
 			if not active():
 				return
 			for k in B:
-				if vis(k) and B[k].id < 0 and e.position.distance_to(B[k].p) < B[k].r*1.24:
+				if vis(k) and B[k].id < 0 and k == nearest(e.position):
 					B[k].id = e.index
 					B[k].h = 1.0
 					press(k,true)

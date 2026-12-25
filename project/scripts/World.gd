@@ -64,7 +64,7 @@ const ZN := {
 	"attic":{"n":"Your Room","x":[41500.0,44500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.20,.24,.38),"moon":Color(.460,.560,.860),"mus":"","am":"amb_wood","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[42000.0,43500.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
+const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -290,6 +290,7 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 	poly.polygon = pp
 	poly.color = Color(.006,.007,.013)
 	poly.z_index = -3
+	poly.visible = not bare
 	var um := CanvasItemMaterial.new()
 	um.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	poly.material = um
@@ -548,6 +549,7 @@ func build(prog: Callable) -> void:
 	build_lake()
 	build_horror()
 	cast_shadows()
+	safe_ground()
 	await prog.call(.78, "Freezing the lake")
 	build_grass()
 	await prog.call(.84, "Sowing the grass")
@@ -611,8 +613,8 @@ func build_hunt() -> void:
 	trig("hint_strike",560,760,func(): G.main.hud.hint("Swing the lantern. Strike as their eyes flare to throw them back.","strike"),func(): return G.flag("flare"))
 	trig("siege_street",1360,1760,func(): siege("street",1090,1980,[["crawler"],["shade","crawler"],["shade","shade","crawler"]]),func(): return G.flag("inn_up") and not G.flag("siege_street") and fight == null)
 	trig("siege_ossuary",21300,21700,func(): siege("ossuary",20520,21860,[["crawler","crawler"],["shade","crawler"]]),func(): return plate_on and not G.flag("siege_ossuary") and fight == null)
-	trig("siege_clearing",4180,4480,func(): siege("clearing",3990,4890,[["crawler","crawler"],["shade","shade"],["crawler","shade","crawler"]]),func(): return not G.flag("siege_clearing") and fight == null)
-	trig("siege_graves",6980,8060,func(): siege("graves",6900,8180,[["crawler","crawler","crawler"],["shade","listener"],["shade","shade","crawler"]]),func(): return G.flag("bells") and not G.flag("siege_graves") and not G.has("feather") and fight == null)
+	trig("siege_clearing",4180,4480,func(): siege("clearing",4090,4890,[["crawler","crawler"],["shade","shade"],["crawler","shade","crawler"]]),func(): return not G.flag("siege_clearing") and fight == null)
+	trig("siege_graves",7200,8060,func(): siege("graves",7120,8180,[["crawler","crawler","crawler"],["shade","listener"],["shade","shade","crawler"]]),func(): return G.flag("bells") and not G.flag("siege_graves") and not G.has("feather") and fight == null)
 	trig("chand",27680,27860,func(): drop_chandelier(),func(): return G.flag("letter_done") and pl.position.y > -200)
 func falling(x: float, y: float, t: String, sc: float, top: float) -> Hunt.Fall:
 	var r = Hunt.Fall.new()
@@ -967,6 +969,11 @@ func drape(x: float, y: float, w: float, h: float, c: Color, z: int, par_: Node 
 	(par_ if par_ else self).add_child(d)
 	drapes.append(d)
 	return d
+func foundation(x: float) -> void:
+	## under every house there is stone, not nothing
+	prop("wallcrypt",x,660,1.0,-21,false,0.0,.85)
+	ao(Vector2(x-640,40),Vector2(1280,420),Vector2(0,1),.6,-20)
+	ao(Vector2(x-640,20),Vector2(1280,90),Vector2(0,-1),.7,-20)
 func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	## two storeys in cross-section. Walls, beams, floors; everything outside is darkness
 	var n := int(ceil((x1-x0)/1280.0))
@@ -975,6 +982,7 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 			prop("iwall",x0+640+i*1280.0,-470.0*f-26.0,1.0,-20,false,0.0,2.3)
 	for i in n+1:
 		prop("ibeam",x0+640+i*1280.0,-938,1.0,-6,false,0.0,1.7)
+		foundation(x0+640+i*1278.0)
 	var u := up0
 	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8,1500.0,true)
 	for i in n+1:
@@ -1061,6 +1069,30 @@ func stairs(foot: float, top: float) -> void:
 	b.set_meta("thin",true)
 	add_child(b)
 	prop("istairs",foot,0,1.0,-3,top<foot,0.0,2.4)
+	inter("up%d" % int(foot),Vector2((foot*2.0+top)/3.0,0),absf(foot-top)*.42,"Go up",func(): await take_stairs(foot,top,true),func(): return pl.position.y > -60)
+	inter("dn%d" % int(foot),Vector2(top,-470),96,"Go down",func(): await take_stairs(foot,top,false),func(): return pl.position.y < -400)
+func take_stairs(foot: float, top: float, up: bool) -> void:
+	## she walks to the first step and takes the whole flight, up or down
+	lock()
+	var d := signf(top-foot)
+	var t := 0.0
+	if up:
+		while absf(pl.position.x-(foot-d*26.0)) > 14.0 and t < 4.0:
+			pl.auto_x = signf(foot-d*26.0-pl.position.x)*.55
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+		t = 0.0
+		while (pl.position.y > -462.0 or (pl.position.x-top)*d < 30.0) and t < 9.0:
+			pl.auto_x = d*.75
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+	else:
+		while (pl.position.y < -10.0 or (pl.position.x-foot)*d > -20.0) and t < 9.0:
+			pl.auto_x = -d*.75
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+	pl.auto_x = 0.0
+	lock(false)
 func build_houses() -> void:
 	# ---------------- Maison Aubert
 	room(27000,29000,27000,28400)
@@ -1234,7 +1266,7 @@ func build_wood() -> void:
 			continue
 		gprop(["fern","shrub","rocks_a","fern","stump","log","fern","bush_a"][rng.randi()%8],px,-6,rng.randf_range(.6,.95),-9,rng.randf()<.5,.014 if i%2==0 else .006,1.0)
 	gprop("stump",3930,0,1.6,-5)
-	shrine("wood",4560)
+	shrine("wood",3660)
 	lamp("wood",4780,gy(4780)-8)
 	for q in [[5235,46],[5625,-22]]:
 		var f := Flower.new()
@@ -1365,35 +1397,34 @@ func build_lake() -> void:
 	# the ice, broken by black water
 	var seg := [[9900.0,10900.0],[11120.0,11620.0],[11860.0,12280.0],[12520.0,16400.0]]
 	for s in seg:
-		var b := StaticBody2D.new()
-		b.collision_layer = 1
-		var c := CollisionShape2D.new()
-		var r := RectangleShape2D.new()
-		r.size = Vector2(s[1]-s[0],200)
-		c.shape = r
-		b.position = Vector2((s[0]+s[1])/2,-380)
-		b.add_child(c)
-		add_child(b)
-		grounds.append({"pts":PackedVector2Array([Vector2(s[0],-480),Vector2(s[1],-480)]),"x0":s[0],"x1":s[1],"kind":"ice"})
-		var q := ColorRect.new()
-		q.position = Vector2(s[0],-540)
-		q.size = Vector2(s[1]-s[0],470)
-		q.material = FX.mat("ice",{"len":s[1]-s[0],"scr":G.main.blur_tex()})
-		q.z_index = -2
-		q.light_mask = 0
-		add_child(q)
-		for e in [[s[0],1],[s[1],-1]]:
+		var L: Array = []
+		var x: float = s[0]
+		while x < s[1]-1.0:
+			L.append(Vector2(x,-480))
+			x += 160.0
+		L.append(Vector2(s[1],-480))
+		ground("lake",L,s[0] > 9950,s[1] < 16300,1.0)
+		for e in [[s[0],1.0],[s[1],-1.0]]:
 			if e[0] > 9950 and e[0] < 16300:
-				prop("rocks_a",e[0]+e[1]*52,-446,.42,-1,e[1]>0,0.0,1.5)
+				cliff(e[0],e[1])
+	for i in seg.size()-1:
+		chasm(seg[i][1],seg[i+1][0])
 	var wt := ColorRect.new()
 	wt.position = Vector2(9800,-455)
 	wt.size = Vector2(7000,1800)
-	wt.color = Color(.006,.009,.018)
+	wt.color = Color(.016,.024,.042)
 	wt.z_index = -4
 	wt.light_mask = 0
 	wt.material = CanvasItemMaterial.new()
 	wt.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	add_child(wt)
+	var wg := ColorRect.new()   # the far edge of the rift melts into the haze, no ruled horizon
+	wg.position = Vector2(9800,-625)
+	wg.size = Vector2(7000,171)
+	wg.material = FX.mat("grad",{"dir":Vector2(0,1),"col":Color(.016,.024,.042,1.0)})
+	wg.z_index = -4
+	wg.light_mask = 0
+	add_child(wg)
 	for i in 13:
 		var x := 10250.0+i*430.0
 		# only where there is ice to stand on, never over open water
@@ -1416,6 +1447,20 @@ func build_lake() -> void:
 	trig("chase",10330,10700,func(): await start_chase(),func(): return not G.flag("chased"))
 	trig("arena",13250,13600,func(): await start_boss(),func(): return G.flag("chased") and not G.flag("boss"))
 	trig("end",15380,15700,func(): await ending(),func(): return G.flag("boss"))
+func cliff(x: float, d: float) -> void:
+	## the broken edge of solid ground: boulders wedged into it, all the way down
+	for i in 9:
+		var sc: float = [.26,.34,.30,.38,.34,.42,.38,.44,.46][i]
+		prop("rocks_b",x+d*(sc*250.0-16.0+18.0*(i%2)),-408.0+i*66.0,sc,-1,(i%2 == 0) == (d > 0),0.0,1.15-.09*i)
+	prop("rocks_a",x+d*66.0,-452,.24,-1,d > 0,0.0,1.4)
+func chasm(x0: float, x1: float) -> void:
+	## what you see when you look down: the far wall of the rift, wet rock going down into mist
+	var c := (x0+x1)*.5
+	for i in 4:
+		for k in [-1.0,1.0]:
+			prop("rocks_b",c+k*(70.0+30.0*(i%2)),-20.0+i*150.0,1.1,-4,k > 0,0.0,.50-.09*i)
+	fogq(self,x0-160.0,x1+160.0,90,420,1.0,Color(.060,.085,.135),Color(.13,.17,.25),1.6,-3)
+	fogq(self,x0-220.0,x1+220.0,40,250,.9,Color(.050,.072,.115),Color(.12,.15,.23),2.2,3)
 func build_grass() -> void:
 	for r in [[3500,4980,21.0,.2],[5930,8690,21.0,.24]]:
 		grass(r[0],r[1],r[2]*2.2,26,78,-1,-30,int(r[0]),r[3],.8)
@@ -1803,19 +1848,23 @@ func touch_world(uv: Vector2) -> bool:
 	if pl == null or cam == null or not pl.ctl or G.main.busy:
 		return false
 	var p := cam.position+(uv-Vector2(.5,.5))*view/cam_z
+	# a tap on the thing itself, or on its word, is the same as the button
+	if not near.is_empty() and Rect2(near.p+Vector2(-150,-300),Vector2(300,330)).has_point(p):
+		use_near()
+		return true
 	if zone == "crypt" and not G.flag("beam"):
 		for i in 4:
-			if mirrors[i].p.distance_to(p) < 95 and pl.position.distance_to(mirrors[i].p) < 900:
+			if mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 1300:
 				turn_mirror(i)
 				FX.burst("petal",fxroot,mirrors[i].p,20,8)
 				return true
 	if zone == "chapel":
 		for i in bells.size():
-			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 105 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 900:
+			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 900:
 				ring(i)
 				return true
 	for f in flowers.size():
-		if flowers[f].position.distance_to(p) < 110 and not flowers[f].o:
+		if flowers[f].position.distance_to(p) < 150 and not flowers[f].o:
 			FX.burst("petal",fxroot,flowers[f].position,20,6)
 			Snd.play("flower",-10,1.5)
 			return true
@@ -1947,6 +1996,22 @@ func npc(sheet: String, id: String, x: float, f: int, an: String) -> void:
 	add_child(a)
 	a.play(an, 12)
 	npcs[id] = a
+func safe_ground() -> void:
+	## nothing walks, waits or wakes within 420 steps of a shrine
+	for e in enemies:
+		for k in shr:
+			var s: float = shr[k]
+			if absf(e.hy-gy(s)) > 300.0 or e.x1 < s-420.0 or e.x0 > s+420.0:
+				continue
+			if e.home < s:
+				e.x1 = minf(e.x1,s-420.0)
+				if e.home > e.x1-40.0:
+					e.home = maxf(e.x0,e.x1-60.0)
+			else:
+				e.x0 = maxf(e.x0,s+420.0)
+				if e.home < e.x0+40.0:
+					e.home = minf(e.x1,e.x0+60.0)
+			e.position.x = e.home
 func enemy(x: float, x0: float, x1: float, kind := "shade", hang := false) -> Shade:
 	var e := Shade.new()
 	e.w = self
@@ -2090,7 +2155,7 @@ func snap_cam() -> void:
 	update_view(0)
 func cam_target() -> Vector2:
 	var p := pl.ipos()
-	var t := p + Vector2(look, -200) + cam_off
+	var t := p + Vector2(look, -228) + cam_off
 	var q = ZN[zone_at(p.x)]
 	var hw := view.x/cam_z/2
 	var lo: float = q.cam[0]
@@ -2098,9 +2163,9 @@ func cam_target() -> Vector2:
 	if zone == "cistern" and cist.rising:
 		t.y = p.y-150+cam_off.y
 	if p.x < 17000:
-		t.y = p.y*.55+gy(clampf(t.x,-300,16000),p.y)*.45-200.0+cam_off.y if absf(gy(clampf(t.x,-300,16000),p.y)-p.y) < 240 else t.y
+		t.y = p.y*.55+gy(clampf(t.x,-300,16000),p.y)*.45-228.0+cam_off.y if absf(gy(clampf(t.x,-300,16000),p.y)-p.y) < 240 else t.y
 	if p.x < 8700:
-		t.y = minf(t.y,-150.0)
+		t.y = minf(t.y,-172.0)
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
 	return t
 func _process(dt: float) -> void:
@@ -2122,11 +2187,12 @@ func _process(dt: float) -> void:
 	var air := absf(t.y-cam_pos.y)
 	cam_pos.x = lerpf(cam_pos.x, t.x, 1.0-exp(-dt*7.5))
 	cam_pos.y = lerpf(cam_pos.y, t.y, 1.0-exp(-dt*(4.0+air*.018)))
-	var base := maxf(maxf(1.32 if zone in ["house","inn","attic"] else 1.17, view.y/1080.0), view.x/2500.0)
+	var base := maxf(maxf(1.46 if zone in ["house","inn","attic"] else 1.32, view.y/1080.0), view.x/2500.0)
 	cam_z = lerpf(cam_z, base*zoom_t/1.12, 1.0-exp(-dt*2.4))
 	update_view(dt)
 	update_inter()
 	update_trigs()
+	mirror_help(dt)
 	stillness(dt)
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
 	for i in amb_l.size():
@@ -2466,7 +2532,27 @@ func turn_mirror(i: int) -> void:
 	Snd.play("mirror",-3,1.0+i*.05)
 	pl.act.play("interact",34,false)
 	FX.buzz(14,.4)
+	mt = 0.0
 	redraw_beam()
+const MSOL := [1,3,3,1]
+var mt := 0.0
+func mirror_help(dt: float) -> void:
+	## the light rests on every mirror that is right; after a while the next wrong one begins to breathe
+	if zone != "crypt" or G.flag("beam") or mirrors.is_empty() or not plate_on:
+		return
+	if absf(pl.position.x-23200.0) < 900.0:
+		mt += dt
+	var first := true
+	for i in 4:
+		var ok: bool = mirrors[i].k == MSOL[i]
+		var g := 1.0
+		if ok and first:
+			g = 1.35
+		elif first:
+			first = false
+			if mt > 9.0:
+				g = 1.15+.55*sin(FX.t*4.0)
+		mirrors[i].s.modulate = mirrors[i].s.modulate.lerp(Color(g,g,g*1.08),1.0-exp(-dt*6.0))
 func redraw_beam() -> void:
 	var p := Vector2(22600,-760)
 	var d := Vector2(0,1)

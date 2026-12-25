@@ -70,7 +70,7 @@ class Swing extends Node2D:
 # ------------------------------------------------------------------ the moon looks
 class Gaze extends Node2D:
 	## Every so often the moon opens its eye over open ground. Reach shade, or be learned.
-	const COVER := [["the eaves",70],["the porch",905],["the porch",1660],["the porch",2070],["the porch",2765],["the arch",3330],["the roots",3935],["the shrine tree",4560],["the hollow trunk",4900],["the tent",6560],["the dead fir",6090],["the fir",6905],["the elm",7640],["the chapel door",8290]]
+	const COVER := [["the eaves",70],["the porch",905],["the porch",1660],["the porch",2070],["the porch",2765],["the arch",3330],["the roots",3935],["the shrine",3660],["the hollow trunk",4900],["the tent",6560],["the dead fir",6090],["the fir",6905],["the elm",7640],["the chapel door",8290]]
 	const HW := 96.0
 	var w: World
 	var ph := 0            # 0 waiting, 1 warning, 2 open

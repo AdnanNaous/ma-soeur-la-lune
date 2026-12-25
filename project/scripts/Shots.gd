@@ -28,6 +28,17 @@ func go(m) -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
 	G.changed.emit()
+	if ex == "stairs":
+		for q in [[28600.0,28850.0,28400.0],[30400.0,30150.0,30600.0]]:
+			m.busy = false
+			m.world.pl.place(Vector2(q[0],-4))
+			await w(20)
+			await m.world.take_stairs(q[1],q[2],true)
+			print("STAIRS up -> ",m.world.pl.position)
+			await m.world.take_stairs(q[1],q[2],false)
+			print("STAIRS down -> ",m.world.pl.position)
+		get_tree().quit()
+		return
 	if ex == "last":
 		m.world.last_fight()
 		for i in 3:

@@ -47,6 +47,15 @@ static func data(w: String) -> Dictionary:
 		ct.diffuse_texture = load("res://tex/ch_%s.png" % w)
 		ct.normal_texture = load("res://tex/ch_%s_n.png" % w)
 		j["tex"] = ct
+		if w == "margaux":
+			# in the air she leaps like a runner instead of hanging with her arms out
+			var r = j.anims.run
+			var c = j.anims.climb
+			for q in [["jump",r,[18,19,20,21,22,23,24,25]],["air",r,[25,26,27,0,1,0,27,26]],["djump",c,[4,5,6,7,8,9,10]]]:
+				var n := {}
+				for key in q[1]:
+					n[key] = q[1][key] if not q[1][key] is Array else q[2].map(func(i): return q[1][key][i])
+				j.anims[q[0]] = n
 		atlases[w] = j
 	return atlases[w]
 func _init(w := "margaux", scale_k := 1.0) -> void:

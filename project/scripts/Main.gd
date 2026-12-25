@@ -289,6 +289,25 @@ func load_world() -> void:
 		lscreen.goal(.78+.20*i/pts.size(),"Walking the road ahead of you")
 		await get_tree().process_frame
 		await get_tree().process_frame
+	# the painted pictures and every portrait go to the graphics chip now, so no cutscene has to wait later
+	for n in Pics.N:
+		cine.pics.open(n,{"fade":.001})
+		await get_tree().process_frame
+		await get_tree().process_frame
+	cine.pics.close(.001)
+	var wp := TextureRect.new()
+	wp.modulate.a = .01
+	wp.size = Vector2(64,64)
+	wp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cl(1).add_child(wp)
+	for f in DirAccess.get_files_at("res://tex"):
+		var q := f.trim_suffix(".import").trim_suffix(".remap")
+		if q.begins_with("po_") and q.ends_with(".png"):
+			wp.texture = FX.tex(q.trim_suffix(".png"))
+			await get_tree().process_frame
+	wp.texture = FX.tex("paper")
+	await get_tree().process_frame
+	wp.get_parent().queue_free()
 	world.touring = false
 	world.set_zone(keep[1],true)
 	world.cam_z = 1.12
