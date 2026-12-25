@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bixc8vweu0k3u"
-path.s3tc="res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.s3tc.ctex"
-path.etc2="res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.etc2.ctex"
+path.bptc="res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.bptc.ctex"
+path.astc="res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/bellframe_n.png"
-dest_files=["res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.s3tc.ctex", "res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.etc2.ctex"]
+dest_files=["res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.bptc.ctex", "res://.godot/imported/bellframe_n.png-b6dcefc782a9cc705f6c5f30efb9e5e6.astc.ctex"]
 
 [params]
 

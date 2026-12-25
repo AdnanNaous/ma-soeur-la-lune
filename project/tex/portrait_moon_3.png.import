@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdkjvkvubtryv"
-path="res://.godot/imported/portrait_moon_3.png-089f7a182eeb25508e8a0db672f2fedb.ctex"
+path.bptc="res://.godot/imported/portrait_moon_3.png-089f7a182eeb25508e8a0db672f2fedb.bptc.ctex"
+path.astc="res://.godot/imported/portrait_moon_3.png-089f7a182eeb25508e8a0db672f2fedb.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/portrait_moon_3.png"
-dest_files=["res://.godot/imported/portrait_moon_3.png-089f7a182eeb25508e8a0db672f2fedb.ctex"]
+dest_files=["res://.godot/imported/portrait_moon_3.png-089f7a182eeb25508e8a0db672f2fedb.bptc.ctex", "res://.godot/imported/portrait_moon_3.png-089f7a182eeb25508e8a0db672f2fedb.astc.ctex"]
 
 [params]
 

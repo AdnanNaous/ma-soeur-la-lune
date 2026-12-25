@@ -16,11 +16,51 @@ var beds: Array = []
 var twins: Array = []
 var twin_on := false
 var steps: Array = []
+func cavern() -> void:
+	## the buried village in depth: a vault of rock, streets of leaning houses going back into the mist
+	var bk := ColorRect.new()
+	bk.position = Vector2(35200,-1500)
+	bk.size = Vector2(2760,1900)
+	bk.color = Color(.030,.042,.070)
+	bk.z_index = -70
+	bk.light_mask = 0
+	bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_child(bk)
+	w.lay_z = "cistern"
+	var F1 := Color(.070,.098,.150)
+	var F2 := Color(.052,.074,.118)
+	var F3 := Color(.034,.050,.082)
+	var L := w.layer(.28,-62,.5)
+	for q in [[35300,.62,"house_b"],[35900,.55,"mill"],[36250,.60,"chapel"],[36900,.58,"house_c"],[37500,.62,"house_a"],[38100,.6,"house_b"]]:
+		w.bgs(L,q[2],36500*.28+(q[0]-36500)*.55,40,q[1]*.62,{"fog":.74,"bright":.22,"fog_col":F1,"rim":.3},int(q[0])%200==0)
+	w.fogq(L,36500*.28-1700,36500*.28+1700,120,420,.9,F1,Color(.12,.16,.24),.7)
+	L = w.layer(.48,-58,.65)
+	for q in [[35150,"house_a",-.05],[35800,"house_c",.06],[36420,"house_b",-.09],[37040,"house_a",.04],[37640,"house_c",-.05],[38200,"house_b",.08]]:
+		var s := w.bgs(L,q[1],36500*.48+(q[0]-36500)*.66,90,.60,{"fog":.52,"fog_low":.30,"bright":.34,"fog_col":F2,"rim":.5},int(q[0])%40==0)
+		s.rotation = q[2]
+		w.emis(q[1],s,.5,.2).modulate = Color(.75,.88,1.0)
+	w.fogq(L,36500*.48-1800,36500*.48+1800,150,360,.85,F2,Color(.11,.15,.23),1.0)
+	L = w.layer(.72,-52,.8)
+	for q in [[35500,"pillar",1.7],[36200,"arch_street",.82],[36760,"pillar",1.7],[37460,"pillar",1.8]]:
+		w.bgs(L,q[1],36500*.72+(q[0]-36500)*.86,130,q[2],{"fog":.30,"fog_low":.26,"bright":.40,"fog_col":F3,"rim":.7},false)
+	w.fogq(L,36500*.72-2000,36500*.72+2000,130,300,.8,F3,Color(.09,.13,.20),1.4)
+	w.lay_z = ""
+	# the vault: boulders overhead, wedged against each other, and the broken ends of the wall
+	for i in 13:
+		var r := w.prop("rocks_b",35230+i*225.0,-690-(i*37)%60,1.25,-14,i%2==0,0.0,.75,true)
+		r.scale.y *= -1.0
+	for q in [[35290,1.5],[37830,1.5]]:
+		w.prop("pillar",q[0],40,q[1],-13,false,0.0,.8,true)
+	for i in 9:
+		w.prop(["rubble","rocks_a","rocks_b"][i%3],35330+i*305.0,16,[1.0,.7,.55][i%3],-13,i%2==0,0.0,.8,true)
+	w.shaft(w,36420,-900,420,900,.10,.6,-13,Color(.55,.70,1.0))
 func build() -> void:
 	# ground: broken floor, each gap a bed of thorns
 	for q in [[34000,34720],[34980,35420],[35690,37420],[37420,39700]]:
-		w.ground("crypt",[Vector2(q[0],0),Vector2((q[0]+q[1])*.5,(q[0]/20)%3*7.0),Vector2(q[1],0)],q[0] > 34000,q[1] < 39700,1.0)
+		w.ground("crypt",[Vector2(q[0],0),Vector2((q[0]+q[1])*.5,(q[0]/20)%3*7.0),Vector2(q[1],0)],q[0] > 34000 and q[0] != 37420,q[1] < 39700 and q[1] != 37420,1.0)
 	for i in 5:
+		if i == 1 or i == 2:
+			continue   # here the wall has fallen in, and the cavern behind it is open
 		w.prop("wallcrypt",X0+640+i*1278.0,-200,1.0,-20,i%2==1,0.0,.80)
 		if i < 4:
 			w.prop("wallcrypt",X0+640+i*1278.0,-838,1.0,-21,i%2==0,0.0,.55)
@@ -31,15 +71,20 @@ func build() -> void:
 		w.prop("pillar",x,-10,1.15,-12,false,0.0,.95)
 	for x in [34400,36260,37500,38260]:
 		w.prop("archway",x,-8,.9,-10,false,0.0,1.0)
+	cavern()
 	# Saint-Lune was built on top of Saint-Lune. The old street is still down here, windows and all.
-	for q in [["house_b",36090,150,-.075,false,.62],["house_a",37010,210,.095,true,.62],["arch_street",36560,90,.03,false,.8],["house_c",37960,260,-.06,true,.55],["mill",38560,330,.05,false,.5],["house_a",35180,300,-.12,false,.5]]:
+	for q in [["house_b",35990,190,-.075,false,1.0],["house_a",37130,240,.095,true,1.0],["house_c",37960,260,-.06,true,.8],["mill",38560,330,.05,false,.6],["house_a",35180,300,-.12,false,.7]]:
 		var h := w.prop(q[0],q[1],q[2],1.0,-15,q[4],0.0,q[5],true)
 		h.rotation = q[3]
 		if q[0].begins_with("house"):
-			var e := w.emis(q[0],h,.34,.35)
-			e.modulate = Color(.45,.72,1.0)
+			var e := w.emis(q[0],h,.62,.35)
+			e.modulate = Color(.62,.80,1.0)
 	for q in [["lamppost",35860,30,.16],["lamppost",37260,40,-.22],["well",36800,34,.10],["cart",35470,20,-.12],["fence",36360,20,.05],["grave_b",37640,26,.14],["barrels",36250,20,.06],["rubble",36950,14,0.0],["rubble",37820,14,0.0]]:
-		w.prop(q[0],q[1],q[2],.92,-7,int(q[1])%20==0,0.0,.85,true).rotation = q[3]
+		var p := w.prop(q[0],q[1],q[2],.92,-7,int(q[1])%20==0,0.0,1.1,true)
+		p.rotation = q[3]
+		if q[0] == "lamppost":
+			w.emis("lamppost",p,.9,.5)
+			w.lamp_light(q[1]-14+sin(q[3])*330.0,q[2]-338,460,.85,Color(1,.60,.30))
 	for i in 14:
 		var rt := w.prop("rootsv",34150+i*400,-640,w.rng_(i+3,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.8 if i%3 else .3,true)
 		if i%3:
@@ -54,11 +99,12 @@ func build() -> void:
 	w.wall(39720,-2600,200)
 	w.wall(38800,-2600,-430,80)   # the shaft's west wall, open at the foot
 	w.shrine("cistern",34200)
-	w.lamp_light(36260,-330,420,.55,Color(.55,.72,1),false)
-	w.lamp_light(37500,-330,420,.55,Color(.55,.72,1),false)
+	w.lamp_light(36060,-300,720,.9,Color(.55,.72,1),false)
+	w.lamp_light(36620,-420,700,.8,Color(.55,.72,1),false)
+	w.lamp_light(37180,-300,720,.9,Color(.55,.72,1),false)
 	w.lamp_light(38260,-300,480,.45,Color(1,.45,.32),false)
 	w.shaft(w,36180,-900,260,900,.02,.55,-4,Color(.55,.70,1.0))
-	w.shaft(w,39300,-2500,420,2400,.0,.75,-4,Color(.95,.30,.22))
+	w.shaft(w,39300,-2500,420,2400,.0,.65,-4,Color(.62,.74,1.0))
 	# the gallery of the deaf: two valves, both loud
 	w.enemy(36200,35760,36880,"listener")
 	w.enemy(37000,36420,37380,"listener")

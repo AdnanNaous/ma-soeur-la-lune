@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc8tm8op4lj3n"
-path.s3tc="res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.s3tc.ctex"
-path.etc2="res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.etc2.ctex"
+path.bptc="res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.bptc.ctex"
+path.astc="res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/p_stone_s_n.png"
-dest_files=["res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.s3tc.ctex", "res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.etc2.ctex"]
+dest_files=["res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.bptc.ctex", "res://.godot/imported/p_stone_s_n.png-01c66d63804abaa868797e8b89f21999.astc.ctex"]
 
 [params]
 

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rl7x302tn6su"
-path.s3tc="res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.s3tc.ctex"
-path.etc2="res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.etc2.ctex"
+path.bptc="res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.bptc.ctex"
+path.astc="res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/well_n.png"
-dest_files=["res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.s3tc.ctex", "res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.etc2.ctex"]
+dest_files=["res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.bptc.ctex", "res://.godot/imported/well_n.png-4e184b882788a0b1580cfe543e2a2285.astc.ctex"]
 
 [params]
 

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gjg15wlxqx7i"
-path.s3tc="res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.s3tc.ctex"
-path.etc2="res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.etc2.ctex"
+path.bptc="res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.bptc.ctex"
+path.astc="res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/mill_n.png"
-dest_files=["res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.s3tc.ctex", "res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.etc2.ctex"]
+dest_files=["res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.bptc.ctex", "res://.godot/imported/mill_n.png-32ebad965790a0e009ae969e63f2c9da.astc.ctex"]
 
 [params]
 

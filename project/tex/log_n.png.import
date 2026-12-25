@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vldmcetg24j7"
-path.s3tc="res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.s3tc.ctex"
-path.etc2="res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.etc2.ctex"
+path.bptc="res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.bptc.ctex"
+path.astc="res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/log_n.png"
-dest_files=["res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.s3tc.ctex", "res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.etc2.ctex"]
+dest_files=["res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.bptc.ctex", "res://.godot/imported/log_n.png-4ffda31b925bc5d299436890e65fecb0.astc.ctex"]
 
 [params]
 

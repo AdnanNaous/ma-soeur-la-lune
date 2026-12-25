@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp1mv2tx6bqix"
-path.s3tc="res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.s3tc.ctex"
-path.etc2="res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.etc2.ctex"
+path.bptc="res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.bptc.ctex"
+path.astc="res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/boat_n.png"
-dest_files=["res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.s3tc.ctex", "res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.etc2.ctex"]
+dest_files=["res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.bptc.ctex", "res://.godot/imported/boat_n.png-c6b4604ac29fbb91b5255d5bd238e0c8.astc.ctex"]
 
 [params]
 

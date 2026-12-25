@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpjx6hwe68t6c"
-path.s3tc="res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.s3tc.ctex"
-path.etc2="res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.etc2.ctex"
+path.bptc="res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.bptc.ctex"
+path.astc="res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/tree_a_n.png"
-dest_files=["res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.s3tc.ctex", "res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.etc2.ctex"]
+dest_files=["res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.bptc.ctex", "res://.godot/imported/tree_a_n.png-3ff238d042189355d87a995c4301d63e.astc.ctex"]
 
 [params]
 

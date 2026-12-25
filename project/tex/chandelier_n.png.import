@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dq15sk7bg05t3"
-path.s3tc="res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.s3tc.ctex"
-path.etc2="res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.etc2.ctex"
+path.bptc="res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.bptc.ctex"
+path.astc="res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/chandelier_n.png"
-dest_files=["res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.s3tc.ctex", "res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.etc2.ctex"]
+dest_files=["res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.bptc.ctex", "res://.godot/imported/chandelier_n.png-f72f593101015fceb0b64e74035dabc2.astc.ctex"]
 
 [params]
 

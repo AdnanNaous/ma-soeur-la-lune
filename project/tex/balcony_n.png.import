@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xo7aaxhmmgy"
-path.s3tc="res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.s3tc.ctex"
-path.etc2="res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.etc2.ctex"
+path.bptc="res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.bptc.ctex"
+path.astc="res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/balcony_n.png"
-dest_files=["res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.s3tc.ctex", "res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.etc2.ctex"]
+dest_files=["res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.bptc.ctex", "res://.godot/imported/balcony_n.png-52680f4f1980badcdd1849ea51924426.astc.ctex"]
 
 [params]
 

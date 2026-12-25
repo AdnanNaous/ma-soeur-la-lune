@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h52i7o3c5pee"
-path.s3tc="res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.s3tc.ctex"
-path.etc2="res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.etc2.ctex"
+path.bptc="res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.bptc.ctex"
+path.astc="res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/p_wood_n.png"
-dest_files=["res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.s3tc.ctex", "res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.etc2.ctex"]
+dest_files=["res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.bptc.ctex", "res://.godot/imported/p_wood_n.png-239262dcc2c2e8014db52a43ded31d9b.astc.ctex"]
 
 [params]
 

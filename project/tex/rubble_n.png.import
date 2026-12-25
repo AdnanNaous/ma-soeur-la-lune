@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0wnh6f7hnpqc"
-path.s3tc="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.s3tc.ctex"
-path.etc2="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.etc2.ctex"
+path.bptc="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.bptc.ctex"
+path.astc="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/rubble_n.png"
-dest_files=["res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.s3tc.ctex", "res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.etc2.ctex"]
+dest_files=["res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.bptc.ctex", "res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.astc.ctex"]
 
 [params]
 

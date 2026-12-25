@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djbeji7v7joy7"
-path.s3tc="res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.s3tc.ctex"
-path.etc2="res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.etc2.ctex"
+path.bptc="res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.bptc.ctex"
+path.astc="res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/shrine_n.png"
-dest_files=["res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.s3tc.ctex", "res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.etc2.ctex"]
+dest_files=["res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.bptc.ctex", "res://.godot/imported/shrine_n.png-335f9df97984e087f2a6500838ca7f00.astc.ctex"]
 
 [params]
 

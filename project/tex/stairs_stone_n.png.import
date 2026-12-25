@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lv3638jekp8h"
-path.s3tc="res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.s3tc.ctex"
-path.etc2="res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.etc2.ctex"
+path.bptc="res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.bptc.ctex"
+path.astc="res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/stairs_stone_n.png"
-dest_files=["res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.s3tc.ctex", "res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.etc2.ctex"]
+dest_files=["res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.bptc.ctex", "res://.godot/imported/stairs_stone_n.png-e377097fea0fc56830af4f0a0d557617.astc.ctex"]
 
 [params]
 

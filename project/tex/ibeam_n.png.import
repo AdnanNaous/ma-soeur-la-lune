@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://f6akfokg2hxr"
-path.s3tc="res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.s3tc.ctex"
-path.etc2="res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.etc2.ctex"
+path.bptc="res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.bptc.ctex"
+path.astc="res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/ibeam_n.png"
-dest_files=["res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.s3tc.ctex", "res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.etc2.ctex"]
+dest_files=["res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.bptc.ctex", "res://.godot/imported/ibeam_n.png-182d386253ac240b4fd19e30ba8c9130.astc.ctex"]
 
 [params]
 

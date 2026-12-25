@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4k7uhk3rwyhl"
-path.s3tc="res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.s3tc.ctex"
-path.etc2="res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.etc2.ctex"
+path.bptc="res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.bptc.ctex"
+path.astc="res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/wallcrypt_n.png"
-dest_files=["res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.s3tc.ctex", "res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.etc2.ctex"]
+dest_files=["res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.bptc.ctex", "res://.godot/imported/wallcrypt_n.png-7a060044c4c30877bea0387aa626f282.astc.ctex"]
 
 [params]
 

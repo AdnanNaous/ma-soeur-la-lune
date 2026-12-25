@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6kkkypgcdw6p"
-path.s3tc="res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.s3tc.ctex"
-path.etc2="res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.etc2.ctex"
+path.bptc="res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.bptc.ctex"
+path.astc="res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/cellar_door_n.png"
-dest_files=["res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.s3tc.ctex", "res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.etc2.ctex"]
+dest_files=["res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.bptc.ctex", "res://.godot/imported/cellar_door_n.png-39f1b62958a79393279430d0fd64e895.astc.ctex"]
 
 [params]
 

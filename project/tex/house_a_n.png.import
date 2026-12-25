@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcimrc3f0js8b"
-path.s3tc="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.s3tc.ctex"
-path.etc2="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.etc2.ctex"
+path.bptc="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.bptc.ctex"
+path.astc="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/house_a_n.png"
-dest_files=["res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.s3tc.ctex", "res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.etc2.ctex"]
+dest_files=["res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.bptc.ctex", "res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.astc.ctex"]
 
 [params]
 

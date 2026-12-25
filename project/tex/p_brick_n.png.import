@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://coly4xrnx6bmt"
-path.s3tc="res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.s3tc.ctex"
-path.etc2="res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.etc2.ctex"
+path.bptc="res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.bptc.ctex"
+path.astc="res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/p_brick_n.png"
-dest_files=["res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.s3tc.ctex", "res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.etc2.ctex"]
+dest_files=["res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.bptc.ctex", "res://.godot/imported/p_brick_n.png-50dc5dddecbd8facba77202e3f9f9eda.astc.ctex"]
 
 [params]
 

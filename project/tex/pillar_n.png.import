@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chwp7x05mdvm6"
-path.s3tc="res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.s3tc.ctex"
-path.etc2="res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.etc2.ctex"
+path.bptc="res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.bptc.ctex"
+path.astc="res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/pillar_n.png"
-dest_files=["res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.s3tc.ctex", "res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.etc2.ctex"]
+dest_files=["res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.bptc.ctex", "res://.godot/imported/pillar_n.png-31c5c6f719a8fde4d53988806cdd77a2.astc.ctex"]
 
 [params]
 

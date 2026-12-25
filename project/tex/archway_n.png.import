@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnbdndfmllar7"
-path.s3tc="res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.s3tc.ctex"
-path.etc2="res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.etc2.ctex"
+path.bptc="res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.bptc.ctex"
+path.astc="res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/archway_n.png"
-dest_files=["res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.s3tc.ctex", "res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.etc2.ctex"]
+dest_files=["res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.bptc.ctex", "res://.godot/imported/archway_n.png-eb729f42ab92c1b2d8a737a7ee09e1d6.astc.ctex"]
 
 [params]
 

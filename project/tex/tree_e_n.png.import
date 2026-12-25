@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bc2ipvye5w0a"
-path.s3tc="res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.s3tc.ctex"
-path.etc2="res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.etc2.ctex"
+path.bptc="res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.bptc.ctex"
+path.astc="res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/tree_e_n.png"
-dest_files=["res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.s3tc.ctex", "res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.etc2.ctex"]
+dest_files=["res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.bptc.ctex", "res://.godot/imported/tree_e_n.png-2643d30c684ac02f8a5b8aa4b81e2f5e.astc.ctex"]
 
 [params]
 

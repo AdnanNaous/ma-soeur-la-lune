@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://l0c3rwl6it56"
-path="res://.godot/imported/stump.png-c67572437309a0cc9896234fb0343f0a.ctex"
+path.bptc="res://.godot/imported/stump.png-c67572437309a0cc9896234fb0343f0a.bptc.ctex"
+path.astc="res://.godot/imported/stump.png-c67572437309a0cc9896234fb0343f0a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/stump.png"
-dest_files=["res://.godot/imported/stump.png-c67572437309a0cc9896234fb0343f0a.ctex"]
+dest_files=["res://.godot/imported/stump.png-c67572437309a0cc9896234fb0343f0a.bptc.ctex", "res://.godot/imported/stump.png-c67572437309a0cc9896234fb0343f0a.astc.ctex"]
 
 [params]
 

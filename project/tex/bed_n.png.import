@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4fglrj2x4ebb"
-path.s3tc="res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.s3tc.ctex"
-path.etc2="res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.etc2.ctex"
+path.bptc="res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.bptc.ctex"
+path.astc="res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/bed_n.png"
-dest_files=["res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.s3tc.ctex", "res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.etc2.ctex"]
+dest_files=["res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.bptc.ctex", "res://.godot/imported/bed_n.png-aba5bd7a522425bf604c2a655471524a.astc.ctex"]
 
 [params]
 

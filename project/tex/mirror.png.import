@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://p0jn80wdopj8"
-path="res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.ctex"
+path.bptc="res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.bptc.ctex"
+path.astc="res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/mirror.png"
-dest_files=["res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.ctex"]
+dest_files=["res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.bptc.ctex", "res://.godot/imported/mirror.png-941532f31d39e69af8e035d47f1ab9db.astc.ctex"]
 
 [params]
 

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cec2gu3af8lj7"
-path.s3tc="res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.s3tc.ctex"
-path.etc2="res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.etc2.ctex"
+path.bptc="res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.bptc.ctex"
+path.astc="res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/corpse_sheet_n.png"
-dest_files=["res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.s3tc.ctex", "res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.etc2.ctex"]
+dest_files=["res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.bptc.ctex", "res://.godot/imported/corpse_sheet_n.png-afded22684d46a857119c85be2c504e8.astc.ctex"]
 
 [params]
 

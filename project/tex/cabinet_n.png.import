@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://quc3twbkd83k"
-path.s3tc="res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.s3tc.ctex"
-path.etc2="res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.etc2.ctex"
+path.bptc="res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.bptc.ctex"
+path.astc="res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/cabinet_n.png"
-dest_files=["res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.s3tc.ctex", "res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.etc2.ctex"]
+dest_files=["res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.bptc.ctex", "res://.godot/imported/cabinet_n.png-51b05726144b1597c2fab759acff1fae.astc.ctex"]
 
 [params]
 

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1wnw5d4cu60a"
-path.s3tc="res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.s3tc.ctex"
-path.etc2="res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.etc2.ctex"
+path.bptc="res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.bptc.ctex"
+path.astc="res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://tex/sign_inn_n.png"
-dest_files=["res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.s3tc.ctex", "res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.etc2.ctex"]
+dest_files=["res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.bptc.ctex", "res://.godot/imported/sign_inn_n.png-98a7b6f5319fc6fe896f6ca9cd99aa67.astc.ctex"]
 
 [params]
 
