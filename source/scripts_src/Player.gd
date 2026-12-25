@@ -32,10 +32,10 @@ func _on_frame(a: String, i: int) -> void:
 	if (a == "run" or a == "sprint") and (i == int(n*0.18) or i == int(n*0.68)): foot(0.0)
 	elif a == "walk" and (i == int(n*0.2) or i == int(n*0.7)): foot(-6.0)
 func foot(v: float) -> void:
-	Snd.play("step_%s_%d" % [surf, randi()%4], -9.0+v, 1.0, 0.08)
-	if act.anim != "walk": FX.burst("step", w.fxroot, position+Vector2(-face*8,-4), 6)
+	Snd.play("step_%s_%d" % [surf, randi()%4], -9.0+v, 1.0, 0.08); w.prints.add(position,face,surf)
+	FX.burst("step", w.fxroot, position+Vector2(-face*8,-4), 6, 9 if act.anim != "walk" else 4); if surf == "stone" and randf() < .45: FX.burst("splash",w.fxroot,position+Vector2(face*6,-3),6)
 func jheld() -> bool: return ctl and Input.is_action_pressed("jump")
-func set_state(s: String) -> void: st = s; stt = 0.0
+func set_state(s: String) -> void: st = s; stt = 0.0; if act and act.spr: act.spr.modulate.a = 1.0
 func _physics_process(dt: float) -> void:
 	pp = pc; phys(dt); pc = position
 func phys(dt: float) -> void:
@@ -104,7 +104,7 @@ var drop_t := 0.0
 func thin_drop() -> void:
 	for i in get_slide_collision_count():
 		var o := get_slide_collision(i).get_collider()
-		if o and (o.has_meta("thin") or o is World.Plat): position.y += 16; velocity.y = 60; buf = 0; coyote = 0; drop_t = -.3; return
+		if o and (o.has_meta("thin") or o is World.Plat): position.y += 26; velocity.y = 60; buf = 0; coyote = 0; drop_t = -.3; return
 func jump(v: float) -> void:
 	velocity.y = v; buf = 0; coyote = 0; act.squash = Vector2(.86,1.15); FX.buzz(10,.25)
 	if v == JUMP: Snd.play("jump", -6); FX.burst("step", w.fxroot, position, 6)

@@ -39,6 +39,8 @@ func stomp() -> void:
 	if mode == "chase":
 		Snd.at("ice_crack",position,-6)
 func appear(p: Vector2) -> void:
+	mode = "none"
+	t = 0
 	position = p
 	reset_physics_interpolation()
 	visible = true
@@ -52,6 +54,8 @@ func chase() -> void:
 	qte_done = false
 	act.play("walk",40)
 func fight() -> void:
+	active = true
+	visible = true
 	mode = "walk"
 	t = 0
 	hp = 3
@@ -129,9 +133,11 @@ func _physics_process(dt: float) -> void:
 			position.x = clampf(position.x+face*(120.0+(3-hp)*45.0)*dt,13180,14600)
 			act.play("walk",22.0+(3-hp)*5.0)
 			if cd <= 0:
-				if ad < 330:
+				if ad < 330 and sw < 2:
+					sw += 1
 					start("swipe")
 				else:
+					sw = 0
 					n += 1
 					start("slam" if n%3 != 0 else "roar")
 			elif ad < 200 and cd < .5:
@@ -175,6 +181,7 @@ func _physics_process(dt: float) -> void:
 			exposed = true
 		"dead":
 			pass
+var sw := 0
 func start(m: String) -> void:
 	mode = m
 	t = 0

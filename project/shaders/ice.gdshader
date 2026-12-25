@@ -5,6 +5,7 @@ uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disabl
 uniform float line_uv = 0.5;
 uniform vec4 deep : source_color = vec4(0.016,0.028,0.055,1.0);
 uniform float crack = 0.0;
+uniform float wd = 1000.0; uniform vec2 cut = vec2(1.0);
 varying vec2 wpos;
 void vertex(){ wpos=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; }
 void fragment(){
@@ -22,5 +23,8 @@ void fragment(){
 	c += vec3(0.55,0.42,0.50)*line*(0.16+0.55*crack);
 	c += vec3(0.45,0.30,0.38)*smoothstep(0.52,0.9,texture(noise_tex, vec2(wpos.x*0.0009,d*1.1)).g)*0.16;
 	c += vec3(0.85,0.45,0.42)*smoothstep(0.035,0.0,d)*0.35;
-	COLOR = vec4(c, 1.0);
+	c = mix(c, deep.rgb*0.55, smoothstep(0.42,0.95,d));
+	float jag = 34.0*texture(noise_tex, vec2(d*1.9,wd*0.013)).r+16.0*texture(noise_tex, vec2(d*7.0,wd*0.031)).g+d*46.0; float el = mix(1000.0,UV.x*wd-jag,cut.x); float er = mix(1000.0,(1.0-UV.x)*wd-jag,cut.y); float ed = min(el,er); // broken lip
+	c += vec3(0.75,0.45,0.48)*smoothstep(12.0,0.0,ed)*(1.0-d)*0.8;
+	COLOR = vec4(c, smoothstep(0.0,2.5,ed));
 }

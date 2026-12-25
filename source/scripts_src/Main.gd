@@ -3,7 +3,7 @@ extends Node
 var vp: SubViewport; var chain: Array = []; var post: ColorRect; var pm: ShaderMaterial; var lsize := Vector2(1920,1080)
 var world: World; var title: Stage; var hud: Hud; var dlg: Dlg; var lens: Lens; var qte_ui: QTE; var cine: Cine; var menu: Menu; var ui: CanvasLayer; var top: CanvasLayer
 var playing := false; var busy := false; var paused := false; var tilt := Vector2.ZERO; var memv := 0.0; var memt := 0.0; var wv := 0.0; var wr := 9.0; var wc := Vector2(.5,.5); var hurtv := 0.0; var darkv := 0.0; var darkt := 0.0; var darks := .2
-var blk: ColorRect; var blkt := 1.0; var blks := .5; var blkv := 1.0; var ink: ColorRect; var inkv := 0.0; var skip_btn: UI.Btn; var f_it: Font; var tscreen: Control; var lscreen: Loading; var scarei: TextureRect; var warm: Node; var slow_n := 0; var fps_t := 0.0
+var blk: ColorRect; var blkt := 1.0; var blks := .5; var blkv := 1.0; var ink: ColorRect; var inkv := 0.0; var skip_btn: UI.Btn; var f_it: Font; var tscreen: Control; var lscreen: Loading; var scarei: TextureRect; var warm: Node; var slow_n := 0; var fr_n := 0; var fps_t := 0.0
 func _ready() -> void:
 	G.main = self; UI.setup(); f_it = UI.fi; get_tree().quit_on_go_back = false; process_mode = Node.PROCESS_MODE_ALWAYS
 	vp = SubViewport.new(); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.disable_3d = true; vp.size_2d_override_stretch = true; vp.handle_input_locally = false; vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; vp.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(vp)
@@ -23,19 +23,20 @@ func blur_tex() -> Texture2D: return find_c("g2v").v.get_texture()
 func resize() -> void:
 	lsize = get_viewport().get_visible_rect().size; var win := Vector2(DisplayServer.window_get_size()); var k: float = maxf(.4,win.y/lsize.y); var q: float = [.60,.80,1.0,1.4][int(G.cfg.quality)]; var s := minf(k,q); vp.size_2d_override = Vector2i(lsize); vp.size = Vector2i(lsize*s)
 	for c in chain: c.v.size = Vector2i((lsize*s/c.d).max(Vector2(16,16))); c.r.size = Vector2(c.v.size); c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*(1.0 if c.m.get_shader_parameter("dir") == null else 1.0))
-	pm.set_shader_parameter("asp",lsize.x/lsize.y); (ink.material as ShaderMaterial).set_shader_parameter("asp",lsize.x/lsize.y); if world: world.view = lsize
+	pm.set_shader_parameter("asp",lsize.x/lsize.y); (ink.material as ShaderMaterial).set_shader_parameter("asp",lsize.x/lsize.y); if world: world.view = lsize; world.lite(G.cfg.quality < 1.5)
 	if title: title.view = lsize
 	if cine and cine.st: cine.st.view = lsize
 	if hud: hud.layout(); skip_btn.position = Vector2(lsize.x-hud.sf.z-170,hud.sf.y+8)
 func boot() -> void:
 	if OS.has_feature("editor"):
 		for x in OS.get_cmdline_user_args():
+			if x == "--play": var pb = load("res://scripts/Play.gd").new(); add_child(pb); pb.go(self)
 			if x.begins_with("--at="): var sh = load("res://scripts/Shots.gd").new(); add_child(sh); sh.go(self)
 	lscreen = Loading.new(); ui.add_child(lscreen); black(1.0,.01); await get_tree().process_frame; await lscreen.preload_all(false); title = Stage.new(); vp.add_child(title); title.build_title(); await get_tree().process_frame; await get_tree().process_frame; Snd.music("title",1.5); Snd.ambience("amb_wood",2.0); black(0.0,1.6); lscreen.fade(); if G.bot: await get_tree().create_timer(.4).timeout; start(false); return
 	show_title()
 func show_title() -> void: tscreen = TitleUI.new(); tscreen.m = self; ui.add_child(tscreen)
 func start(cont: bool) -> void:
-	if cont: if not G.load_save(): G.d = G.fresh()
+	if cont: if not G.load_save(): G.d = G.fresh(); cont = false
 	else: G.d = G.fresh()
 	if tscreen: tscreen.out()
 	await wipe_in(); if title and not cont: pass
@@ -65,7 +66,7 @@ func begin() -> void:
 	playing = true; busy = false; hud.shown = true; world.pl.ctl = true; if not world.pl.died.is_connected(on_death): world.pl.died.connect(on_death)
 	G.save()
 func on_death() -> void:
-	busy = true; await wipe_in(); dlg.caption("The shrine remembers you.",1.6); G.d.hp = G.max_hp(); var k: Keeper = world.keeper; if k and is_instance_valid(k): k.active = false; k.visible = false; k.mode = "none"; k.act.mat.set_shader_parameter("dissolve",1.0)
+	busy = true; await wipe_in(); dlg.caption("The shrine remembers you.",1.6); G.d.hp = G.max_hp(); G.d["deaths"] = int(G.d.get("deaths",0))+1; var k: Keeper = world.keeper; if k and is_instance_valid(k): k.active = false; k.visible = false; k.mode = "none"; k.act.mat.set_shader_parameter("dissolve",1.0)
 		for q in k.waves: q.n.queue_free()
 		k.waves.clear(); hud.boss(false)
 	for q in world.lk.get("wa",[]): q.queue_free()
@@ -77,11 +78,12 @@ func to_title() -> void:
 	await wipe_in(); paused = false; get_tree().paused = false; playing = false; busy = false; hud.shown = false; hud.boss(false); if world: world.queue_free(); world = null
 	lens.clear(); lens.frost_on = false; mem(0); title = Stage.new(); vp.add_child(title); title.build_title(); Snd.cur = "x"; Snd.music("title"); Snd.ambience("amb_wood"); black(0,.01); await get_tree().process_frame; inkoff(); show_title()
 func open_menu() -> void:
-	if paused or busy or not playing: return
+	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead": return
 	paused = true; hud.release_all(); get_tree().paused = true; Snd.duck = 1.0; menu = Menu.new(); ui.add_child(menu); menu.closed.connect(func(): paused = false; get_tree().paused = false; Snd.duck = 0.0)
 # --------------------------------------------------------------- modal helpers
 func qte(n: int, label: String, w: float, p: Vector2, pat := "") -> bool:
-	hud.release_all(); world.pl.ctl = false; world.pl.velocity = Vector2.ZERO; qte_ui.start(n,label,w,p,pat); var ok: bool = await qte_ui.done; world.pl.ctl = true; return ok
+	hud.release_all(); world.pl.ctl = false; world.pl.velocity = Vector2.ZERO; qte_ui.start(n,label,w,p,pat); var ok: bool = await qte_ui.done; if world and world.pl.st != "dead": world.pl.ctl = true
+	return ok
 func moonlock() -> bool: var z := Moonlock.new(); ui.add_child(z); var ok: bool = await z.done; var t := create_tween(); t.tween_property(z,"modulate:a",0.0,.4); t.tween_callback(z.queue_free); return ok
 func letter() -> void: var z := LetterPz.new(); ui.add_child(z); await z.done; var t := create_tween(); t.tween_property(z,"modulate:a",0.0,.6); await t.finished; z.queue_free()
 func ability(n: String, t: String, ic: String) -> void:
@@ -108,10 +110,10 @@ func _process(dt: float) -> void:
 	var rd := dt/maxf(.05,Engine.time_scale); var g := Input.get_accelerometer() if G.cfg.tilt and OS.has_feature("mobile") else Vector3.ZERO; tilt = tilt.lerp(Vector2(clampf(g.x/6.0,-1,1),clampf((g.y+5.0)/7.0,-1,1)) if g != Vector3.ZERO else Vector2(sin(FX.t*.23),cos(FX.t*.31))*.25,1.0-exp(-rd*3.0))
 	memv = lerpf(memv,memt,1.0-exp(-rd*2.5)); wr += rd*1.5; wv = maxf(0,wv-rd*1.3); hurtv = maxf(0,hurtv-rd*1.4); FX.fear = maxf(0,FX.fear-rd*.55); darkv = move_toward(darkv,darkt,rd/maxf(.01,darks)); blkv = move_toward(blkv,blkt,rd/blks); blk.modulate.a = blkv; blk.visible = blkv > .002
 	var ps := pm; ps.set_shader_parameter("mem",memv); ps.set_shader_parameter("wave_c",wc); ps.set_shader_parameter("wave_r",wr); ps.set_shader_parameter("wave_a",wv); ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.8,0,1)); ps.set_shader_parameter("ab",hurtv*.012+wv*.002); ps.set_shader_parameter("black",darkv)
-	var cur: World = world if world and world.visible else (cine.st if cine.st else title); if cur and is_instance_valid(cur) and cur.moon_s: var mu := cur.moon_screen(); find_c("ray").m.set_shader_parameter("moon_uv",mu); ps.set_shader_parameter("ray",.95 if cur.moon_size > 5 else .10)
+	var cur: World = world if world and world.visible else (cine.st if cine.st else title); if cur and is_instance_valid(cur) and cur.moon_s: var mu := cur.moon_screen(); find_c("ray").m.set_shader_parameter("moon_uv",mu); ps.set_shader_parameter("ray",.80 if cur.moon_size > 5 else .10)
 	if world and world.visible and world.pl: ps.set_shader_parameter("focus",world.to_uv(world.pl.position+Vector2(0,-90))); lens.frost_on = world.zone == "lake" and playing and not busy
-	if playing and not paused and not busy: G.d.time += dt; fps_t += dt; slow_n += 1 if dt > .034 else 0; if fps_t > 6.0: if slow_n > 150 and G.cfg.quality > 0: G.cfg.quality -= 1; resize()
-			fps_t = 0; slow_n = 0
+	if playing and not paused and not busy: G.d.time += dt; fps_t += dt; fr_n += 1; slow_n += 1 if dt > .0205 else 0; if fps_t > 4.0: if not G.bot and slow_n > fr_n*.35 and G.cfg.quality > 0: G.cfg.quality -= 1; resize()
+			fps_t = 0; slow_n = 0; fr_n = 0
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu): menu.close()
@@ -143,13 +145,33 @@ class Ability extends Control:
 	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and u > 1.0: end = true
 	func _process(d: float) -> void: u += d; a = move_toward(a,0.0 if end and u > .1 else 1.0,d*2.5); queue_redraw(); if end and a <= 0: done.emit(); queue_free()
 	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.008,.018,.82*a)); var o := Vector2(size.x/2,size.y*.38); for i in 24: var g := i*TAU/24+FX.t*.12; draw_line(o+Vector2.from_angle(g)*150,o+Vector2.from_angle(g)*(180+26*sin(FX.t*2+i*1.7)),Color(1,.5,.4,.5*a),2,true)
-		draw_circle(o,126,Color(.35,.04,.05,.5*a),true,-1,true); draw_arc(o,126,0,TAU,90,Color(1,.85,.8,a),2.5,true); UI.icon(self,ic,o,92,Color(1,.96,.94,a),5); draw_string(UI.ftw,Vector2(size.x/2-UI.ftw.get_string_size(n,0,-1,74).x/2,size.y*.64),n,0,-1,74,Color(1,.93,.9,a)); var w := minf(size.x*.7,1000); draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a)); if u > 1.2: draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,30).x/2,size.y*.92),"tap to continue",0,-1,30,Color(1,.6,.55,a*(.6+.4*sin(FX.t*3))))
+		draw_circle(o,126,Color(.35,.04,.05,.5*a),true,-1,true); draw_arc(o,126,0,TAU,90,Color(1,.85,.8,a),2.5,true); UI.icon(self,ic,o,92,Color(1,.96,.94,a),5); draw_string(UI.ftw,Vector2(size.x/2-UI.ftw.get_string_size(n,0,-1,74).x/2,size.y*.64),n,0,-1,74,Color(1,.93,.9,a)); var w := minf(size.x*.7,1000); draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a)); if u > 1.2: draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,38).x/2,size.y*.92),"tap to continue",0,-1,38,Color(1,.6,.55,a*(.6+.4*sin(FX.t*3))))
 class Credits extends Control:
-	signal done; var k := 0; var t := 0.0; var end := false; const L := ["End of Chapter One","","The mask is on. The light above has not stopped calling.","","","Ma Sœur, la Lune","A game by Adnan Naous (VC351)","","Models and textures","Poly Haven, CC0","Characters and motion library","Quaternius, CC0","Moon map","NASA Scientific Visualization Studio","Sound library","GAME STUDIO DEV KIT, SFXMint, CC0","Score","Original, built on one lullaby in A minor","Typefaces","Cormorant Garamond, EB Garamond, OFL","Engine","Godot","","","Élodie will come back tomorrow night."]
-	func _ready() -> void: set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP
-	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and t > 4.0: end = true
-	func _process(d: float) -> void: t += d*(60.0 if G.bot else 1.0); queue_redraw(); if end or t > 46: set_process(false); done.emit()
+	signal done
+	const LINK := "https://linktr.ee/VC351"
+	var k := 0; var t := 0.0; var st := 0; var a := 0.0; var y0 := 0.0; var btn: UI.Btn; var bk: UI.Btn
+	const L := [["t","End of Chapter One"],["i","The mask is on. The light above has not stopped calling."],["",""],["t","Ma Sœur, la Lune"],["h","A game by"],["n","VC351"],["n","Adnan Naous"],["",""],["h","Models and textures"],["n","Poly Haven, CC0"],["h","Characters and motion"],["n","Quaternius, CC0"],["h","Portrait base"],["n","MakeHuman, CC0"],["h","Moon map"],["n","NASA Scientific Visualization Studio"],["h","Sound library"],["n","GAME STUDIO DEV KIT, SFXMint, CC0"],["h","Score"],["n","Original, built on one lullaby in A minor"],["h","Typefaces"],["n","Cormorant Garamond, EB Garamond, OFL"],["h","Engine"],["n","Godot"],["",""],["i","Élodie will come back tomorrow night."]]
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP
+		btn = UI.Btn.new("linktr.ee/VC351","",40); btn.tapped.connect(func(): OS.shell_open(LINK)); add_child(btn); bk = UI.Btn.new("Back to the title","",36); bk.tapped.connect(func(): st = 2); add_child(bk); btn.modulate.a = 0; bk.modulate.a = 0; btn.visible = false; bk.visible = false
+	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and t > 3.0 and st == 0: st = 1
+	func _process(d: float) -> void:
+		t += d*(60.0 if G.bot else 1.0); queue_redraw(); if st == 0 and t > 6.0 and y0 < -40: st = 1
+		if st >= 1: a = minf(1.0,a+d*1.1); btn.visible = true; bk.visible = true; btn.modulate.a = a; bk.modulate.a = a; var w := minf(size.x*.36,640.0); btn.size = Vector2(w,96); btn.position = Vector2(size.x*.5-w/2,size.y*.70); bk.size = Vector2(w,84); bk.position = Vector2(size.x*.5-w/2,size.y*.70+116)
+		if st == 2 or (G.bot and a >= 1.0): set_process(false); done.emit()
+	func line(f: Font, s: String, y: float, z: int, c: Color) -> void: draw_string(f,Vector2(size.x/2-f.get_string_size(s,0,-1,z).x/2,y),s,0,-1,z,c)
+	func stat(x: float, y: float, v: String, n: String) -> void:
+		var f: Font = UI.ftw; var c := Color(.95,.94,.97,a); draw_string(f,Vector2(x-f.get_string_size(v,0,-1,76).x/2,y),v,0,-1,76,c); draw_string(UI.fi,Vector2(x-UI.fi.get_string_size(n,0,-1,30).x/2,y+46),n,0,-1,30,Color(.9,.36,.34,a))
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.005,.01)); var y := size.y*.45-maxf(0,t-4.5)*52.0
-		for i in L.size(): var s: String = L[i]; if i == 2 and k == 1: s = "The ice is open. Two hands are holding on, and only one is hers."
-			var hd := i in [0,5]; var f: Font = UI.ftw if hd else (UI.fi if i in [2,8,10,12,14,16,18,20,24] else UI.fb); var z := 84 if i == 0 else (74 if hd else 36); var c := Color(.95,.94,.97) if not i in [8,10,12,14,16,18,20] else Color(.9,.36,.34); var e := smoothstep(-40,160,y)*smoothstep(size.y+40,size.y-160,y)*minf(1,t); draw_string(f,Vector2(size.x/2-f.get_string_size(s,0,-1,z).x/2,y),s,0,-1,z,Color(c.r,c.g,c.b,e)); y += 100 if hd else (62 if not i in [8,10,12,14,16,18,20] else 46)
+		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.005,.01))
+		if st == 0:
+			var y := size.y*.45-maxf(0,t-4.0)*62.0
+			for i in L.size():
+				var kd: String = L[i][0]; var s: String = L[i][1]; if i == 1 and k == 1: s = "The ice is open. Two hands are holding on, and only one is hers."
+				var f: Font = {"t":UI.ftw,"h":UI.fi,"i":UI.fi}.get(kd,UI.fb); var z: int = {"t":80,"h":32,"i":38}.get(kd,38); var c := Color(.9,.36,.34) if kd == "h" else Color(.95,.94,.97); c.a = smoothstep(-40,160,y)*smoothstep(size.y+40,size.y-160,y)*minf(1,t); if s != "": line(f,s,y,z,c)
+				y += {"t":104,"h":46,"i":70,"":46}.get(kd,64)
+			y0 = y; return
+		# the card that stays: her nights in numbers, and who made this
+		var o := Vector2(size.x/2,size.y*.15); World.draw_moon(self,o,46,4,Color(1,.36,.28,a)); line(UI.ftw,"Ma Sœur, la Lune",size.y*.33,72,Color(.95,.94,.97,a)); line(UI.fi,"A game by VC351, Adnan Naous",size.y*.33+52,36,Color(.88,.84,.90,a))
+		var mn := int(G.d.time/60.0); var g := minf(size.x*.19,330.0); var y2 := size.y*.52
+		stat(size.x/2-g*1.5,y2,"%d:%02d" % [mn,int(G.d.time)%60],"time in the Hollow"); stat(size.x/2-g*.5,y2,str(int(G.d.get("deaths",0))),"times the lake took you"); stat(size.x/2+g*.5,y2,"%d / 16" % G.d.shards.size(),"memories returned"); stat(size.x/2+g*1.5,y2,"Mask" if k == 0 else "Ice","your choice")

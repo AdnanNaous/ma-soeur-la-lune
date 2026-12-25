@@ -15,8 +15,8 @@ dest_files=["res://.godot/imported/po_corbeau.png-295b3d292f87f49ef8c0ece1325b2e
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

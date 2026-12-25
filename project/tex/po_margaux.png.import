@@ -15,8 +15,8 @@ dest_files=["res://.godot/imported/po_margaux.png-a8f95201358c8766e3bf5fed6ec231
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

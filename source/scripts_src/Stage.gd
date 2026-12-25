@@ -8,9 +8,9 @@ func base(muv: Vector2, ms: float, z: String) -> void:
 	RenderingServer.global_shader_parameter_set("amb",q.amb); RenderingServer.global_shader_parameter_set("moon",q.moon); RenderingServer.global_shader_parameter_set("moon_dir",Vector2(.5 if muv.x > .5 else -.5,.7)); RenderingServer.global_shader_parameter_set("lan",Vector3.ZERO)
 	fxroot = Node2D.new(); add_child(fxroot); cam = Camera2D.new(); cam.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE; add_child(cam); cam.make_current(); follow = Node2D.new(); add_child(follow)
 func forest(n0 := -2, sd := 4, dens := 1.0, bare := 0.0) -> void:
-	var rng := RandomNumberGenerator.new(); rng.seed = sd; var L := layer(.04,-90,.03); for i in range(n0,3): bgs(L,"mount",i*2040.0,120,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.115,.045,.058)})
-	L = layer(.10,-84,.06); for i in range(n0,3): bgs(L,"conif_b",i*2044.0-300,130,1.0,{"fog":.70,"bright":.08,"fog_col":Color(.092,.040,.054),"sway":.002})
-	fogq(L,-4000,5000,220,460,.6,Color(.12,.055,.068),Color(.32,.07,.07),.6); L = layer(.2,-78,.15); for i in range(n0,3): bgs(L,"conif_a",i*2040.0-700,150,1.0,{"fog":.52,"bright":.07,"fog_col":Color(.068,.034,.048),"sway":.004})
+	var rng := RandomNumberGenerator.new(); rng.seed = sd; var L := layer(.04,-90,.03); for i in range(n0,3): bgs(L,"mount",i*2040.0,120,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.30,.135,.165)})
+	L = layer(.10,-84,.06); for i in range(n0,3): bgs(L,"conif_b",i*2044.0-300,130,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.235,.115,.150),"sway":.002})
+	fogq(L,-4000,5000,220,460,.6,Color(.12,.055,.068),Color(.32,.07,.07),.6); L = layer(.2,-78,.15); for i in range(n0,3): bgs(L,"conif_a",i*2040.0-700,150,1.0,{"fog":.68,"bright":.12,"fog_col":Color(.180,.095,.132),"sway":.004})
 	fogq(L,-4000,5000,260,520,.6,Color(.10,.05,.066),Color(.34,.065,.065),.9)
 	var T := ["fir_a","tree_b","fir_c","tree_d","fir_b","tree_a","tree_e","tree_c"]
 	for q in [[.42,-66,.7,.28,.26,24],[.70,-56,1.0,.10,.30,16]]:

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxj5cps2kels2"
-path="res://.godot/imported/ch_keeper_n.png-d47b298ad887cb37d36bc8e5fde622e2.ctex"
+path.bptc="res://.godot/imported/ch_keeper_n.png-d47b298ad887cb37d36bc8e5fde622e2.bptc.ctex"
+path.astc="res://.godot/imported/ch_keeper_n.png-d47b298ad887cb37d36bc8e5fde622e2.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ch_keeper_n.png"
-dest_files=["res://.godot/imported/ch_keeper_n.png-d47b298ad887cb37d36bc8e5fde622e2.ctex"]
+dest_files=["res://.godot/imported/ch_keeper_n.png-d47b298ad887cb37d36bc8e5fde622e2.bptc.ctex", "res://.godot/imported/ch_keeper_n.png-d47b298ad887cb37d36bc8e5fde622e2.astc.ctex"]
 
 [params]
 

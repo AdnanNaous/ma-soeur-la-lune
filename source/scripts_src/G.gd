@@ -50,7 +50,7 @@ const QUESTS := {
 		"Go to her."]}}
 
 func fresh() -> Dictionary:
-	return {"v":1,"cp":"start","hp":5,"items":["lantern"],"q":{"main":0},"skills":[],"pts":0,"shards":[],"flags":{},"lamps":[],"crows":0,"time":0.0,"choice":""}
+	return {"v":2,"cp":"start","hp":5,"items":["lantern"],"q":{"main":0},"skills":[],"pts":0,"shards":[],"flags":{},"lamps":[],"deaths":0,"crows":0,"time":0.0,"choice":""}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -83,10 +83,10 @@ func save() -> void:
 func load_save() -> bool:
 	if not has_save(): return false
 	var x = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if not (x is Dictionary) or not x.has("cp"): return false
+	if not (x is Dictionary) or not x.has("cp") or int(x.get("v",0)) != 2: return false
 	var b := fresh()
 	for k in x: b[k] = x[k]
-	b.hp = int(b.hp); b.pts = int(b.pts); b.crows = int(b.crows)
+	b.hp = maxi(1,int(b.hp)); b.pts = int(b.pts); b.crows = int(b.crows)
 	for k in b.q: b.q[k] = int(b.q[k])
 	d = b; return true
 func save_cfg() -> void:

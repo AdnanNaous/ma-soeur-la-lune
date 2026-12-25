@@ -6,11 +6,25 @@ def glow(name,col,e,base=None): return flat('E_'+name,base or tuple(min(1,c+.05)
 RED=(1.0,.13,.07); CAN=(1,.50,.17); COLD=(.55,.78,1.0)
 def flame(p,s=1.0): o=blobm(p,.022*s,glow('flame',CAN,15)); o.scale=(1,1,2.0); return o
 def wd(): return M('wood')
+_box=box
+def box(c,s,mat,rot=(0,0,0),bevel=0.02,name='b'):
+    '''grain follows the long side'''
+    h=s[0]>1.4*s[2] and s[0]>1.2*s[1]; v=s[2]>1.4*s[0]; k=mat.name
+    if h and k.startswith('medieval_wood'): mat=pbr('medieval_wood_rot',.55,(.60,.58,.66),.8,.5,1.3,name='mw_rot')
+    if h and k.startswith('weathered_planks'): mat=pbr('weathered_planks_rot',.6,(.62,.66,.78),.8,.4,1.3,name='wp_rot')
+    if v and k=='dkw': mat=pbr('dark_wood_rot',.625,(.62,.52,.52),.75,.7,1.4,name='dkw_rot')
+    return _box(c,s,mat,rot,bevel,name)
+def rb(rnd,c,s,mat,rot=(0,0,0),bevel=.02):
+    '''box with a random texture offset so repeated blocks do not look identical'''
+    o=box(c,s,mat,rot,bevel); d=V(rnd.uniform(-3,3),rnd.uniform(-3,3),rnd.uniform(-3,3)); o.data.transform(Matrix.Translation(d)); o.location=o.location-o.rotation_euler.to_matrix()@d; return o
 def dkw(): return pbr('dark_wood',.625,(.62,.52,.52),.75,.7,1.4,name='dkw')
 def panel(): return pbr('dark_paneled_wood',.625,(.60,.50,.50),.70,.7,1.2,name='panel')
-def cloth_blood(name,tex,sc,tint,val,sat,amt,seed=0):
+def cloth_blood(name,tex,sc,tint,val,sat,amt,seed=0,foc=None):
     m=pbr(tex,sc,tint,val,sat,1.0,name=name); n=m.node_tree.nodes; l=m.node_tree.links; b=n['Principled BSDF']; src=b.inputs['Base Color'].links[0].from_socket
     tc=n.new('ShaderNodeTexCoord'); mp=n.new('ShaderNodeMapping'); mp.inputs['Location'].default_value=(seed,seed*.7,0); l.new(tc.outputs['Object'],mp.inputs[0]); ns=n.new('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value=2.4; ns.inputs['Detail'].default_value=9; l.new(mp.outputs[0],ns.inputs[0]); cr=n.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position=.62-amt; cr.color_ramp.elements[1].position=.68-amt; l.new(ns.outputs[0],cr.inputs[0])
+    if foc:
+        vm=n.new('ShaderNodeVectorMath'); vm.operation='MULTIPLY_ADD'; vm.inputs[1].default_value=(1/foc[2],1/foc[2],0); vm.inputs[2].default_value=(-foc[0]/foc[2],-foc[1]/foc[2],0); l.new(tc.outputs['Object'],vm.inputs[0]); ln=n.new('ShaderNodeVectorMath'); ln.operation='LENGTH'; l.new(vm.outputs[0],ln.inputs[0])
+        mr=n.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value=0; mr.inputs['From Max'].default_value=1; mr.inputs['To Min'].default_value=.30; mr.inputs['To Max'].default_value=0; l.new(ln.outputs['Value'],mr.inputs[0]); ad=n.new('ShaderNodeMath'); ad.operation='ADD'; l.new(ns.outputs[0],ad.inputs[0]); l.new(mr.outputs[0],ad.inputs[1]); l.new(ad.outputs[0],cr.inputs[0])
     x=n.new('ShaderNodeMix'); x.data_type='RGBA'; l.new(cr.outputs[0],x.inputs[0]); l.new(src,x.inputs[6]); x.inputs[7].default_value=(.16,.006,.008,1); l.new(x.outputs[2],b.inputs['Base Color']); return m
 def retint(o,v,sat,t):
     '''private darker copy of the imported materials (tint_import then skips them)'''
@@ -36,7 +50,7 @@ def rep(f,n,step):
 # ---------------- interior
 @asset
 def iwall():
-    dam=pbr('quatrefoil_jacquard_fabric',.625,(.80,.27,.32),.95,.75,.5,name='dam'); mulimg(dam,'env2_paper_d',P,4.9); pl=pbr('damaged_plaster',.3125,(.50,.47,.52),.62,.4,1.2,name='plA'); bk=flat('pback',(.16,.12,.11),.95)
+    dam=pbr('quatrefoil_jacquard_fabric',.625,(.66,.27,.31),.80,.72,.5,name='dam'); mulimg(dam,'env2_paper_d',P,4.9); pl=pbr('damaged_plaster',.3125,(.50,.47,.52),.62,.4,1.2,name='plA'); bk=flat('pback',(.16,.12,.11),.95)
     box((0,.5,2.45),(P*3,1,4.9),dam,bevel=0)
     def edge(a,cx,k): 
         c,s_=math.cos(a),math.sin(a); return 1+.38*noise.noise(V(c*1.3,s_*1.3,cx+k*.02))+.20*noise.noise(V(c*4,s_*4,cx+3))+.10*noise.noise(V(c*13,s_*13,cx+5))+k*.05*(1+noise.noise(V(c*9,s_*9,cx+7+k)))
@@ -55,9 +69,9 @@ def iwall():
     shot('iwall',(0,0,2.45),P,4.9,130,elev=0,samples=18)
 @asset
 def ibeam():
-    fl=pbr('wood_floor_worn',.625,(.62,.54,.56),.75,.6,1.4,name='flb'); w=dkw(); w2=wd(); rnd=random.Random(3); T=[(rnd.uniform(-.006,.006),rnd.uniform(-.03,.03)) for _ in range(64)]
+    fls=[pbr('wood_floor_worn',.625,(.62*q,.54*q,.56*q),.75,.6,1.4,name='flb%d'%i) for i,q in enumerate((.62,.74,.86))]; w=dkw(); w2=wd(); rnd=random.Random(3); T=[(rnd.uniform(-.006,.006),rnd.uniform(-.03,.03)) for _ in range(64)]
     for k in(-1,0,1):
-        for i in range(64): z,y=T[i]; box((k*P-P/2+.2*(i+.5),.25,-.03+z),(.192,2.5,.06),fl,bevel=.006)
+        for i in range(64): z,y=T[i]; box((k*P-P/2+.2*(i+.5),.25,-.03+z),(.192,2.5,.06),fls[(i*7+i//3)%3],bevel=.006)
         box((k*P,-.72,-.18),(P,.22,.24),w,bevel=0); box((k*P,-.62,-.44),(P,.22,.20),w,bevel=0); box((k*P,.3,-.52),(P,2,.05),w2,bevel=0)
         for i in range(16): x=k*P-P/2+.8*(i+.5); box((x,-.80,-.19),(.17,.18,.20),w2,(0,rnd.uniform(-1,1)*0,0),.02)
         for i in range(8): x=k*P-P/2+1.6*(i+.5); box((x,-.76,-.44),(.09,.08,.14),M('iron'),bevel=.01)
@@ -110,20 +124,21 @@ def cabinet():
     e=gltf('GothicCabinet_01',1.0); shot('cabinet',(0,0,1.22),2.4,2.8,140,elev=6,yaw=12,samples=20)
 @asset
 def bookshelf():
-    b=retint(lib('wooden_bookshelf_worn')[0],.42,.7,(.95,.80,.78)); put(b,(0,0,0),1.12); bk=lib('book_encyclopedia_set_01'); rnd=random.Random(2)
+    b=retint(lib('wooden_bookshelf_worn')[0],.27,.7,(.95,.80,.78)); put(b,(0,0,0),1.12); bk=lib('book_encyclopedia_set_01'); rnd=random.Random(2)
     cov=[m for m in bpy.data.materials if m.name.startswith('book_encyclopedia_set_01_cover')][0]; cs=[]
     for i,t in enumerate([(.50,.12,.12),(.16,.24,.22),(.34,.22,.13),(.14,.16,.28),(.24,.22,.22),(.42,.33,.18)]): q=cov.copy(); q.name='cov%d'%i; tint_one(q,1.1,.5,t); cs.append(q)
     global SH
+    box((0,.16,1.2),(1.30,.02,2.2),M('dark'),bevel=0)
     for z in SHZ:
         x=-.58
         while x<.56:
             if rnd.random()<.16: x+=rnd.uniform(.05,.22); continue
-            o=rnd.choice(bk); s=rnd.uniform(.92,1.16); th=o.dimensions.x if o.dimensions.x>0 else .04; c=put(o,(x+.03,-.06,z),s,180,0); c.data=c.data.copy(); c.data.materials[0]=rnd.choice(cs); c.rotation_euler[1]=math.radians(rnd.choice([0,0,0,0,0,rnd.uniform(4,9)])); x+=.042*s+.012
+            o=rnd.choice(bk); s=rnd.uniform(.92,1.16); th=o.dimensions.x if o.dimensions.x>0 else .04; c=put(o,(x+.03,-.06,z),s,0,0); c.data=c.data.copy(); c.data.materials[0]=rnd.choice(cs); c.rotation_euler[1]=math.radians(rnd.choice([0,0,0,0,0,rnd.uniform(4,9)])); x+=.042*s+.012
     shot('bookshelf',(0,0,1.15),2.0,2.7,150,elev=6,yaw=-8,samples=20)
 SHZ=[1.12*z+.002 for z in(.108,.392,.672,.96,1.277,1.663)]
 @asset
 def table_set():
-    t=lib('WoodenTable_01')[0]; k=.80/.55; c=put(t,(0,0,0),1.0); c.scale=(1.05,1.15,k); ch=retint(lib('painted_wooden_chair_01')[0],.22,.5,(1.0,.80,.74)); put(ch,(-1.28,.05,0),1.08,90); q=put(ch,(1.35,.1,.20),1.08,-100); q.rotation_euler=(math.radians(0),math.radians(78),math.radians(-90)); q.location=(1.55,-.2,.24)
+    t=lib('WoodenTable_01')[0]; k=.80/.55; c=put(t,(0,0,0),1.0); c.scale=(1.05,1.15,k); ch=retint(lib('painted_wooden_chair_01')[0],.13,.5,(1.0,.80,.74)); put(ch,(-1.28,.05,0),1.08,90); q=put(ch,(1.35,.1,.20),1.08,-100); q.rotation_euler=(math.radians(0),math.radians(78),math.radians(-90)); q.location=(1.55,-.2,.24)
     g=lib('brass_goblets'); put(g[0],(-.45,-.05,.80),1); d=put(g[1],(.25,-.12,.86),1); d.rotation_euler=(math.radians(90),0,math.radians(60)); put(g[2],(.62,.12,.80),1); s=lib('wooden_candlestick')[0]; put(s,(-.02,.05,.80),1.3); 
     wx=lathe2([(0,.0),(.028,.0),(.026,.13),(0,.135)],flat('wax',(.75,.70,.60),.5),16,(-.02,.05,.80+.26)); flame((-.02,.05,1.235),1.2)
     pl=lathe2([(0,.0),(.09,.0),(.13,.02)],flat('plt',(.55,.57,.62),.3,metal=.5),24,(-.72,-.02,.805)); 
@@ -167,12 +182,12 @@ def desk():
     box((-.35,-.42,.70),(.20,.003,.27),pa,(8,4,0),0)
     br=M('brass'); box((.42,-.05,.885),(.24,.17,.10),dkw(),bevel=.01); box((.42,.045,.99),(.24,.012,.16),dkw(),(-12,0,0),.006); m=MB(); m.tube([V(.33,-.05,.945),V(.51,-.05,.945)],lambda u:.022,14); m.obj('cy',br); box((.42,-.138,.885),(.05,.008,.03),br,bevel=.004)
     s=lib('wooden_candlestick')[0]; put(s,(-.68,.10,.835),1.15); lathe2([(0,0),(.026,0),(.024,.10),(0,.105)],flat('wax',(.75,.70,.60),.5),16,(-.68,.10,.835+.23)); flame((-.68,.10,1.215),1.2)
-    b=lib('book_encyclopedia_set_01'); 
+    b=[retint(q,.30,.6,(.9,.62,.55)) for q in lib('book_encyclopedia_set_01')]
     for i in range(3): c=put(b[i],(.72,.12,.85+.045*i),1.1); c.rotation_euler=(0,math.radians(90),math.radians(80+12*i))
     shot('desk',(0,0,.68),2.2,1.7,155,elev=10,yaw=-6,samples=20)
 def pmoon(name,ph,ticks):
     L=lib('fancy_picture_frame_02'); L.sort(key=lambda o:-len(o.data.polygons)); fr=L[0]; s=1.30; c=put(fr,(0,0,0),s); dk=flat('paintbg',(.022,.024,.040),.45); H=.77*s
-    box((0,-.008,H/2),(.56,.02,.70),dk,bevel=0); ge=glow('ph',COLD,4.2,(.7,.85,1)); R_=.135; z0=H/2+.06; y=-.045
+    box((0,-.008,H/2),(.56,.02,.70),dk,bevel=0); ge=glow('ph',COLD,1.25,(.62,.76,.95)); R_=.135; z0=H/2+.06; y=-.045
     # faint painted hills/trees
     m=MB(); rnd=random.Random(ph)
     for i in range(9): x=-.24+.06*i; m.tube([V(x,-.022,H/2-.33),V(x+rnd.uniform(-.02,.02),-.022,H/2-.33+rnd.uniform(.08,.22))],lambda t:.008*(1-t)+.001,5)
@@ -188,16 +203,21 @@ def portrait_moon_2(): pmoon('portrait_moon_2',4,2)
 def portrait_moon_3(): pmoon('portrait_moon_3',6,3)
 @asset
 def istairs():
-    W_,H_=4.5,4.7; n=22; r=W_/n; h=H_/n; w=dkw(); t=pbr('wood_floor_worn',.625,(.62,.54,.56),.8,.6,1.4,name='flb'); pn=panel(); D=1.3
-    for i in range(n): box(((i+.5)*r-.02,0,(i+1)*h-.022),(r+.05,D+.08,.044),t,bevel=.008); box((i*r+.012,0,(i+.5)*h),(.022,D,h),w,bevel=0)
-    y=-D/2+.02
-    mesh('side',[(0,y,0),(W_,y,0),(W_,y,H_-.05)],[(0,1,2)],pn)
-    # stringer
-    a=math.atan2(H_,W_); L=math.hypot(W_,H_); box((W_/2+.05,y-.03,H_/2-.16),(L-.05,.06,.26),w,(0,-math.degrees(a),0),.01)
+    W_,H_=4.5,4.7; n=22; r=W_/n; h=H_/n; w=dkw(); t=pbr('dark_wood',.625,(.95,.80,.76),1.0,.7,1.4,name='trd'); pn=panel(); D=1.3
+    rq=random.Random(9)
+    for i in range(n): rb(rq,((i+.5)*r-.02,0,(i+1)*h-.022),(r+.05,D+.08,.044),t,bevel=.008); box((i*r+.012,0,(i+.5)*h),(.022,D,h),w,bevel=0)
+    y=-D/2+.02; dv=pbr('dark_wood_rot',.625,(.40,.34,.35),.60,.6,1.3,name='dkb'); DR=.46
+    mesh('side',[(0,y,0),(W_,y,0),(W_,y,H_-.05)],[(0,1,2)],dv)
+    saw=[(0,0)]
+    for k in range(n): saw+=[(k*r,(k+1)*h-.03),((k+1)*r,(k+1)*h-.03)]
+    ang=math.atan2(H_,W_); low=[(W_,H_-DR),(DR*W_/H_,0)]; Q=saw+low; st=mesh('string',[(x,y-.035,z) for x,z in Q]+[(x,y+.02,z) for x,z in Q],[tuple(range(len(Q)))[::-1]]+[(a,(a+1)%len(Q),len(Q)+(a+1)%len(Q),len(Q)+a) for a in range(len(Q))],w)
+    xa,xb=DR*W_/H_+.12,W_-.1; za,zb=xa*H_/W_-DR,xb*H_/W_-DR; L=math.hypot(xb-xa,zb-za); box(((xa+xb)/2,y-.05,(za+zb)/2+.03),(L,.06,.075),w,(0,-math.degrees(ang),0),.012)
     for k in range(1,5):
-        x=W_*k/5; box((x,y-.03,(x/W_*H_-.40)/2),(.09,.05,max(.1,x/W_*H_-.40)),w,bevel=.01)
-        if k<5: box((x+W_/10,y-.012,((x+.0)/W_*H_-.55)/2+.0),(W_/5-.24,.03,max(.05,(x/W_*H_-.75))),pn,bevel=.02)
-    box((W_/2,y-.03,.07),(W_,.06,.14),w,bevel=0); box((W_-.05,y-.03,H_/2-.05),(.12,.07,H_-.15),w,bevel=.01)
+        x=W_*k/5+.12; top=x/W_*H_-DR
+        if k<5: box((x,y-.03,top/2),(.085,.05,top),w,bevel=.01)
+        x1=x+W_/5-.12 if k<4 else W_-.12; x0=x+.10; zt=x0/W_*H_-DR-.10
+        if zt>.45: box(((x0+x1)/2,y-.012,(zt+.24)/2),(x1-x0-.08,.03,zt-.24),pn,bevel=.02)
+    box((W_/2,y-.045,.07),(W_-.02,.06,.14),w,bevel=.008); box((W_-.05,y-.05,H_/2-.05),(.12,.07,H_-.1),w,bevel=.01)
     yb=D/2-.06
     for i in range(0,n): m=MB(); x=(i+.5)*r; m.tube([V(x,yb,(i+1)*h),V(x,yb,(i+1)*h+.25),V(x,yb,(i+1)*h+.5),V(x,yb,(i+1)*h+.86)],lambda u:.020+.010*math.sin(u*math.pi*3)**2,8); m.obj('bal',w)
     m=MB(); m.tube([V(.0,yb,h+.86),V(W_,yb,H_+.90)],lambda u:.045,10); m.obj('rail',w); box((.03,yb,.62),(.13,.13,1.24),w); blobm((.03,yb,1.30),.085,M('brass')); box((W_+.02,yb,H_+.45),(.12,.12,1.0),w); blobm((W_+.02,yb,H_+1.0),.08,M('brass'))
@@ -206,14 +226,17 @@ def istairs():
 def cellar_door():
     st=M('stone2'); e=gltf('large_castle_door',1.0)
     for sx in(-1,1):
-        for k in range(7): box((sx*1.32,.05,.20+k*.40),(.62+.10*(k%2),.8,.385),st,(0,0,random.Random(k+sx*3).uniform(-1,1)),.03)
-    for i in range(9): a=math.radians(180-i*22.5); box((math.cos(a)*1.28,.05,2.92+math.sin(a)*.62),(.50,.8,.50),st,(0,90-math.degrees(a),0),.035)
-    box((0,.45,2.0),(2.6,.05,4.0),M('dark'),bevel=0); box((0,-.40,.05),(3.1,.7,.12),st,bevel=.03)
-    br=M('brass'); y=-.17; z0=1.55; ge=glow('lock',COLD,3.6,(.7,.85,1)); lathe=blobm((0,y+.03,z0),.36,flat('lk',(.05,.05,.07),.4,metal=.8)); lathe.scale=(1,.14,1)
+        for k in range(6): rb(random.Random(k*7+sx+50),(sx*1.32,.05,.20+k*.40),(.62+.10*(k%2),.8,.385),st,(0,0,random.Random(k+sx*3).uniform(-1,1)),.03)
+    nv=11; zc=2.40; el=lambda a,A,B:(math.cos(a)*A,zc+math.sin(a)*B); rv=random.Random(4)
+    for i in range(nv):
+        a0=math.pi*(i+.03)/nv; a1=math.pi*(i+.97)/nv; key=i==nv//2; ou=(1.68+.05*(i%2),1.18+.05*(i%2)) if not key else (1.75,1.38); q=[el(a0,1.0,.60),el(a1,1.0,.60),el(a1,*ou),el(a0,*ou)]; ys=(-.36-.05*key-rv.random()*.03,.42)
+        o=mesh('vs',[(x,y_,z) for y_ in ys for x,z in q],[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],st); mo=o.modifiers.new('b','BEVEL'); mo.width=.028; mo.segments=2
+    q=[(-1.2,0),(1.2,0)]+[el(math.pi*i/20,1.2,.8) for i in range(21)]; mesh('bk',[(x,.44,z) for x,z in q],[tuple(range(len(q)))],M('dark')); box((0,-.40,.05),(3.1,.7,.12),st,bevel=.03)
+    br=M('brass'); y=-.17; z0=1.55; ge=glow('lock',(.30,.62,1.0),.95,(.35,.6,.9)); lathe=blobm((0,y+.03,z0),.36,flat('lk',(.05,.05,.07),.4,metal=.8)); lathe.scale=(1,.14,1)
     for R_,ph,an in((.33,1,20),(.235,4,150),(.14,6,-80)):
         m=MB(); m.tube([V(math.cos(a)*R_,y-.02,z0+math.sin(a)*R_) for a in [2*math.pi*i/50 for i in range(51)]],lambda u:.030,9); m.obj('rn',br)
         for q in range(8): a=math.radians(an+45*q); S=moonshape((ph+q)%8 or 4,.026); mesh('ms',[(math.cos(a)*R_+x,y-.056,z0+math.sin(a)*R_+z) for x,z in S],[tuple(range(len(S)))],ge)
-    blobm((0,y-.04,z0),.055,ge); shot('cellar_door',(0,0,1.95),3.7,4.3,140,elev=5,samples=22)
+    blobm((0,y-.04,z0),.055,ge); shot('cellar_door',(0,0,1.86),3.7,4.1,140,elev=5,samples=22)
 # ---------------- exterior
 @asset
 def balcony():
@@ -237,15 +260,21 @@ def bigbranch(name,seed,L,R_,d0,w,h,cx):
     br(V(-.2*L if d0[0]>0 else .2*L,0,.55),V(*d0),L,R_,4,-.012); br(V(.05*L if d0[0]>0 else -.05*L,.3,.5),V(d0[0]*.4,.1,-.9),L*.55,R_*.55,3,-.02)
     m.obj('b',M('bark')); shot(name,(cx,0,-h/2+.02),w,h,120,elev=0,samples=16)
 @asset
-def fg_branch_a(): bigbranch('fg_branch_a',5,6.0,.20,(1,0,-.38),8.0,5.0,1.2)
+def fg_branch_a(): bigbranch('fg_branch_a',5,6.0,.20,(1,0,-.38),9.6,4.3,2.6)
 @asset
-def fg_branch_b(): bigbranch('fg_branch_b',14,5.0,.16,(-1,0,-.62),7.0,5.4,-.9)
+def fg_branch_b(): bigbranch('fg_branch_b',14,5.0,.16,(-1,0,-.62),8.6,4.2,-2.7)
 @asset
 def fg_trunk():
     m=MB(); rnd=random.Random(8); pts=[V(.18*math.sin(i*.33)+.02*i,0,-.3+i*.42) for i in range(29)]; m.tube(pts,lambda t:.78*(1+.55*math.exp(-t*16))*(1-.10*t),26)
-    for i in range(9):
-        a=2*math.pi*i/9; x=math.cos(a)*.80; q=[V(x*(1+.05*k)+.18*math.sin(k*.8+i),math.sin(a)*.8-.05,.0+k*.9+rnd.uniform(-.1,.1)) for k in range(10)]; m.tube(q,lambda t:.05*(1-t*.6),7)
-    for z,s in((6.6,1),(8.7,-1)): m.tube(curve_walk(rnd,V(s*.5,-.2,z),V(s,-.1,.35),2.0,10,.3),lambda t:.20*(1-t*.7),10)
+    rad=lambda t:.78*(1+.55*math.exp(-t*16))*(1-.10*t)
+    for i in range(12):   # ropey ridges + vines hugging the bark
+        a0=2*math.pi*i/12+.2; tw=rnd.uniform(-.5,.5); q=[]
+        for k in range(0,29 if i%3 else 20): t=k/28; a=a0+tw*t+.10*math.sin(k*.7+i); R0=rad(t)*(1.0 if i%3 else 1.02); q.append(pts[k]+V(math.cos(a)*R0,math.sin(a)*R0,0))
+        m.tube(q,lambda t,g=(.10 if i%3 else .045):g*(1-t*.5),8)
+    for k in range(7): a=2*math.pi*k/7+.3; m.tube([pts[1]+V(math.cos(a)*.6,math.sin(a)*.6,.55),V(math.cos(a)*1.05,math.sin(a)*1.0,.12),V(math.cos(a)*1.55,math.sin(a)*1.4,-.12)],lambda t:.24*(1-t*.75),9)
+    for z,s in((6.3,1),(8.6,-1)):
+        k=int((z+.3)/.42); L_=curve_walk(rnd,pts[k]+V(s*.3,-.35,0),V(s,-.25,.55),2.1,12,.35); m.tube(L_,lambda t:.21*(1-t*.80)+.01,10)
+        for q in(5,8,10): m.tube(curve_walk(rnd,L_[q],V(s*.6,-.1,rnd.uniform(-.6,.9)),.9,8,.4),lambda t:.055*(1-t*.85)+.004,6)
     m.obj('t',M('bark2')); shot('fg_trunk',(.2,0,5.4),3.4,11.0,100,elev=2,samples=16)
 @asset
 def fg_fence():
@@ -277,17 +306,22 @@ def cart():
     cwheel((.25,-.82,.62),.60); cwheel((.25,.82,.62),.60); box((-1.15,0,.44),(.09,.09,.90),w,(0,6,0),.01)
     hay=flat('hay',(.24,.19,.10),.95); m=MB()
     for i in range(420): x=rnd.uniform(-1.2,1.2); y=rnd.uniform(-.5,.45); p=V(x,y,1.0+.42*(1-(x/1.3)**2)*rnd.random()); m.tube([p,p+V(rnd.uniform(-.25,.25),rnd.uniform(-.15,.15),rnd.uniform(-.02,.14))],lambda t:.007,3)
-    m.obj('h',hay); shot('cart',(-.4,0,.85),4.4,2.1,140,elev=9,yaw=-10,samples=18)
+    m.obj('h',hay); shot('cart',(-.72,0,.85),5.0,2.1,140,elev=9,yaw=-10,samples=18)
 @asset
 def stairs_stone():
-    st=pbr('stone_wall_04',.6,(.68,.75,.95),.9,.4,1.5,moss=-.3); rnd=random.Random(3)
+    st=M('stone2'); tr=pbr('mossy_rock',.7,(.74,.80,.95),.95,.5,1.2,moss=-.15); rnd=random.Random(3); yF=-.62
     for i in range(5):
-        x0=.48*i; n=4
-        for k in range(n): box((x0+.24+.02,-.75+.5*k,.18*(i+.5)),(.54,.485,.178),st,(0,0,rnd.uniform(-1,1)),.022)
-        box(((2.4+x0)/2+.1,.0,.09+.18*i-.005),(2.4-x0-.05,1.98,.17),st,bevel=0)
+        x0=.48*i; z1=.18*(i+1)
+        for k in range(2): rb(rnd,(x0+.24+.01,-.31+.60*k,z1-.045),(.53,.60,.09),tr,(0,rnd.uniform(-.4,.4),rnd.uniform(-1,1)),.022)
+        x=x0+.02; z=z1-.09-.045
+        if i: box(((x0+2.4)/2+.02,0,z1-.09-.05),(2.4-x0-.03,1.14,.10),st,bevel=.012)
+        else: box((1.21,0,.045),(2.38,1.14,.09),st,bevel=.012)
+    for i in range(5):   # individual side blocks
+        x=.48*i+.03; z=.18*i+.045
+        while x<2.36: L_=min(rnd.uniform(.30,.52),2.39-x); rb(rnd,(x+L_/2,yF+.09,z),(L_-.014,.10,.168 if i else .09),st,(0,0,rnd.uniform(-1.2,1.2)),.016); x+=L_
     g=lib('grass_medium_02')
-    for i in range(16): j=rnd.randrange(5); put(rnd.choice(g),(.48*j+.02,rnd.uniform(-.9,.9),.18*j),rnd.uniform(.3,.6),rnd.random()*360)
-    shot('stairs_stone',(1.25,0,.42),3.0,1.7,150,elev=10,samples=18)
+    for i in range(12): j=rnd.randrange(5); put(rnd.choice(g),(.48*j+.02,rnd.uniform(-.5,.5),.18*j),rnd.uniform(.3,.55),rnd.random()*360)
+    shot('stairs_stone',(1.25,0,.42),3.0,1.5,150,elev=9,samples=18)
 @asset
 def arch_street():
     st=M('stone2'); A=arch_pts(3.3,2.5,16); A=[p for p in A]; W_,H_=6.0,6.6; c=(0,2.2); out=[]
@@ -317,26 +351,27 @@ def laundry_pole():
     shot('laundry_pole',(0,0,1.45),6.0,3.3,130,elev=5,samples=16)
 @asset
 def corpse_sheet():
-    sh=cloth_blood('sheetb','rough_linen',1.1,(.66,.66,.72),1.0,.2,.07,3.1); nx,ny=130,70; v=[];f=[]
-    def bh(x,y):
-        h=0
-        h=max(h,.25*max(0,1-((x+.78)/.13)**2-((y+.02)/.115)**2)**.5)                       # head
-        h=max(h,(.27-.05*abs(x+.35))*max(0,1-(y/.27)**2)**.5*(1 if -.66<x<.06 else math.exp(-((x-(.06 if x>0 else -.66))/.07)**2)))
-        for s in(-1,1): h=max(h,(.17-.05*max(0,x-.1))*max(0,1-((y-s*.10)/.105)**2)**.5*(1 if 0<x<.80 else 0))
-        for s in(-1,1): h=max(h,.25*max(0,1-((x-.84)/.075)**2-((y-s*.09)/.07)**2)**.5)
-        return h
-    LX,LY=2.25,1.15; Z=[[0]*(ny+1) for _ in range(nx+1)]
-    for i in range(nx+1):
-        for j in range(ny+1): x=-LX/2+LX*i/nx; y=-LY/2+LY*j/ny; Z[i][j]=bh(x,y)
-    for _ in range(9): Z=[[max(Z[i][j]*.98,(Z[max(0,i-1)][j]+Z[min(nx,i+1)][j]+Z[i][max(0,j-1)]+Z[i][min(ny,j+1)])/4) for j in range(ny+1)] for i in range(nx+1)]
-    for i in range(nx+1):
-        for j in range(ny+1):
-            x=-LX/2+LX*i/nx; y=-LY/2+LY*j/ny; e=noise.noise(V(x*2.2,y*2.2,7))*.05; fo=.012*math.sin(x*21+y*14+3*noise.noise(V(x*2,y*2,1)))*min(1,abs(y)*3); v.append((x+e*(abs(x)>.95),y+e*(abs(y)>.4),.012+Z[i][j]+max(0,fo)+.008*noise.noise(V(x*9,y*9,3))))
-    for i in range(nx):
-        for j in range(ny): a=i*(ny+1)+j; f.append((a,a+1,a+ny+2,a+ny+1))
-    mesh('sh',v,f,sh,True); b=flat('bl',(.10,.003,.005),.08,spec=.9); rnd=random.Random(3)
-    n=40; o=mesh('pool',[(-.2+math.cos(a)*1.0*(1+.35*noise.noise(V(math.cos(a)*1.7,math.sin(a)*1.7,2))),-.30+math.sin(a)*.42*(1+.4*noise.noise(V(math.cos(a)*2,math.sin(a)*2,5))),.004) for a in [2*math.pi*k/n for k in range(n)]],[tuple(range(n))],b)
-    shot('corpse_sheet',(0,0,.12),2.8,1.0,155,elev=14,samples=20)
+    '''real cloth simulation over a simple mannequin of spheres (nothing of it is visible)'''
+    sh=cloth_blood('sheetb','rough_linen',1.1,(.60,.60,.66),1.0,.2,-.02,3.1,foc=(-.36,-.10,.42)); col=[]
+    def ball(c,r): o=blobm(c,1,M('dark')); o.scale=r; o.modifiers.new('c','COLLISION'); o.collision.thickness_outer=.012; o.collision.cloth_friction=25; col.append(o)
+    ball((-.80,0,.125),(.125,.10,.12)); ball((-.42,0,.13),(.24,.22,.135)); ball((-.10,0,.115),(.24,.18,.115))
+    for s,kn in((-1,.10),(1,.30)):
+        P_=[V(.08,s*.09,.10),V(.44,s*.12,kn),V(.82,s*.11,.07)]
+        for a,b in((0,1),(1,2)):
+            for q in range(5): p=P_[a].lerp(P_[b],q/5); ball(p,(.10,.08,.08))
+        ball((.90,s*.11,.13),(.05,.05,.13))
+        for q in range(5): ball((-.55+.14*q,s*(.27+.02*q),.055),(.09,.05,.05))
+    g=box((0,0,-.05),(6,6,.1),M('dark'),bevel=0); g.modifiers.new('c','COLLISION'); g.collision.thickness_outer=.01; g.collision.cloth_friction=30; col.append(g)
+    nx,ny=150,84; LX,LY=2.30,1.30; v=[(-LX/2+LX*i/nx+.03,-LY/2+LY*j/ny,.40+.02*noise.noise(V(i*.05,j*.05,1))) for i in range(nx+1) for j in range(ny+1)]; f=[(a,a+ny+1,a+ny+2,a+1) for i in range(nx) for j in range(ny) for a in [i*(ny+1)+j]]
+    c=mesh('cl',v,f,sh,True); m=c.modifiers.new('cl','CLOTH'); q=m.settings; q.quality=6; q.mass=.3; q.tension_stiffness=12; q.compression_stiffness=12; q.bending_stiffness=.25; q.air_damping=1.5; m.collision_settings.distance_min=.008; m.collision_settings.collision_quality=3
+    s=bpy.context.scene; s.frame_end=70
+    for fr in range(1,56): s.frame_set(fr)
+    ev=c.evaluated_get(bpy.context.evaluated_depsgraph_get()); me=bpy.data.meshes.new_from_object(ev); o=bpy.data.objects.new('sheet',me); bpy.context.collection.objects.link(o)
+    for x in col+[c]: bpy.data.objects.remove(x)
+    me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); zs=[p.co.z for p in me.vertices]; print('CLOTH z',min(zs),max(zs))
+    sm=o.modifiers.new('so','SOLIDIFY'); sm.thickness=.006
+    b=flat('bl',(.075,.003,.004),.12,spec=.8); n=60; mesh('pool',[(-.35+math.cos(a)*.62*(1+.30*noise.noise(V(math.cos(a)*1.7,math.sin(a)*1.7,2))),-.52+math.sin(a)*.30*(1+.4*noise.noise(V(math.cos(a)*2,math.sin(a)*2,5))),.004) for a in [2*math.pi*k/n for k in range(n)]],[tuple(range(n))],b)
+    shot('corpse_sheet',(0,-.1,.16),2.8,1.1,155,elev=16,samples=20)
 @asset
 def sign_inn():
     ir=M('iron'); w=dkw(); br=M('brass'); m=MB(); m.tube([V(0,0,0),V(1.5,0,0)],lambda t:.024,8); m.tube([V(.02,0,-.55),V(.35,0,-.42),V(.62,0,-.02)],lambda t:.018,8); m.tube([V(1.5+.10*math.sin(a)*(1-a/9),0,.10-.10*math.cos(a)*(1-a/9)) for a in [i*.4 for i in range(17)]],lambda t:.016,7)
@@ -348,8 +383,8 @@ def sign_inn():
 @asset
 def rubble():
     r=lib('rock_moss_set_02'); st=M('stone2'); rnd=random.Random(5)
-    for i in range(16): x=rnd.gauss(0,.75); put(rnd.choice(r),(x,rnd.uniform(-.4,.4),-.08),rnd.uniform(.18,.42)*(1.2-abs(x)*.3),rnd.random()*360)
-    for i in range(20): x=rnd.gauss(0,.7); box((x,rnd.uniform(-.55,.4),.08+max(0,.45-abs(x)*.4)*rnd.random()),(rnd.uniform(.2,.38),.2,.16),st,(rnd.uniform(-40,40),rnd.uniform(-40,40),rnd.uniform(0,180)),.025)
+    for i in range(16): x=max(-1.05,min(1.05,rnd.gauss(0,.65))); put(rnd.choice(r),(x,rnd.uniform(-.4,.4),-.08),rnd.uniform(.18,.42)*(1.2-abs(x)*.3),rnd.random()*360)
+    for i in range(20): x=max(-1.2,min(1.2,rnd.gauss(0,.7))); box((x,rnd.uniform(-.55,.4),.08+max(0,.45-abs(x)*.4)*rnd.random()),(rnd.uniform(.2,.38),.2,.16),st,(rnd.uniform(-40,40),rnd.uniform(-40,40),rnd.uniform(0,180)),.025)
     for a in(24,-38): box((rnd.uniform(-.4,.4),-.1,.55),(1.9,.13,.13),wd(),(0,a,10),.015)
     shot('rubble',(0,0,.5),3.6,1.6,140,elev=9,samples=18)
 @asset

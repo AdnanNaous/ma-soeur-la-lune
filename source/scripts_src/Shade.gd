@@ -29,9 +29,10 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 	match st:
 		"idle":
 			if hang:
-				if ad < 210 and absf(dy) < 260: st = "drop"; visible = true; vy = 0; Snd.at("shade_alert",position,2,1.4); face = signf(dx)
+				if ad < 210 and absf(w.pl.position.y-w.gy(position.x,hy)) < 260: st = "drop"; visible = true; vy = 0; Snd.at("shade_alert",position,2,1.4); face = signf(dx)
 				return
-			v = 0; act.play("walk" if fposmod(FX.t*.2+home,1.0) < .5 else "idle", 9); if act.anim == "walk": position.x = clampf(position.x+face*26*dt,x0,x1); if position.x <= x0+2: face = 1.0
+			v = 0; act.play("walk" if fposmod(FX.t*.2+home,1.0) < .5 else "idle", 9); if act.anim == "walk": position.x = clampf(position.x+face*26*dt,x0,x1)
+			if position.x <= x0+2: face = 1.0
 			elif position.x >= x1-2: face = -1.0
 			if ad < rng and absf(dy) < 230: st = "alert"; t = 0; face = signf(dx); Snd.at("shade_alert",position,2, 1.5 if cr else 1.0); act.play("idle",26); FX.shake(.18)
 			elif snd < 0: snd = randf_range(4,8); Snd.at("shade_idle",position,-6,1.3 if cr else 1.0)
@@ -48,7 +49,7 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			v = move_toward(v,0,(900 if cr else 700)*dt); position.x = clampf(position.x+v*dt,x0-160,x1+160); if cr: position.y = w.gy(position.x,hy)-maxf(0,sin(minf(1,t/.42)*PI))*66
 			if not hit and t > (.10 if cr else .30) and t < (.40 if cr else .52) and ad < (74 if cr else 118) and absf(dy) < 120:
 				hit = true
-				if w.pl.inv <= 0 and w.pl.st != "dash" and ((not G.flag("qte_seen")) or randf() < .34): grab()
+				if w.pl.ctl and w.pl.inv <= 0 and not w.pl.st in ["dash","dead"] and ((not G.flag("qte_seen")) or randf() < .34): grab()
 				else: w.pl.hurt(position)
 			if t > (.62 if cr else .85): st = "chase"; cd = .9 if cr else 1.05; position.y = w.gy(position.x,hy)
 		"stun":

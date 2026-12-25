@@ -10,10 +10,10 @@ var live := false; var typing := false; var a := 0.0; var ch: Array = []; var sp
 var pm: ShaderMaterial; var expr := {}; var cur := "neutral"; var want := "neutral"; var mixv := 0.0; var bl_t := 3.0; var bl := -1.0; var spr := 0.0; var spv := 0.0; var talk := 0.0; var fearv := 0.0; var tw := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS
-	por = TextureRect.new(); por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; por.stretch_mode = TextureRect.STRETCH_SCALE; por.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(por)
+	por = TextureRect.new(); por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; por.stretch_mode = TextureRect.STRETCH_SCALE; por.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists("res://shaders/portrait.gdshader"): pm = FX.mat("portrait"); por.material = pm
 	box = UI.glass(24,Color(.014,.015,.032,.86)); box.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(box)
-	deco = Deco.new(); deco.d = self; add_child(deco)
+	deco = Deco.new(); deco.d = self; add_child(deco); add_child(por)
 	nm = UI.label("",UI.fi,48,Color(1,.62,.56)); add_child(nm)
 	tx = RichTextLabel.new(); tx.bbcode_enabled = false; tx.scroll_active = false; tx.mouse_filter = Control.MOUSE_FILTER_IGNORE; tx.add_theme_color_override("default_color",UI.SIL); tx.add_theme_constant_override("line_separation",4); font_for("m"); add_child(tx)
 	cap = UI.para("",UI.fi,54,Color(.98,.95,.96)); cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; UI.outline(cap,12); add_child(cap)
@@ -130,4 +130,4 @@ class Deco extends Control:
 		UI.corners(self,Rect2(Vector2(20,20),size-Vector2(40,40)),Color(.95,.40,.36,.55),26)
 		if d.nm.text != "":
 			var w := d.nm.get_theme_font("font").get_string_size(d.nm.text,0,-1,48).x; var y := 72.0; var x := tx+w+28.0; if tx+tw-x > 60: draw_line(Vector2(x,48),Vector2(minf(tx+tw,x+260),48),Color(1,.5,.45,.35),1.4,true); World.draw_moon(self,Vector2(x-6,48),6,2,Color(.95,.25,.22))
-		if not d.typing and d.ch.is_empty() and d.live and d.a > .9: var o := Vector2(size.x-54,size.y-44+sin(FX.t*4)*4); World.draw_moon(self,o,12,4,Color(.92,.18,.16)); draw_arc(o,19,0,TAU,34,Color(1,.6,.55,.6),1.4,true)
+		if not d.typing and d.ch.is_empty() and d.live and d.a > .9: var o := Vector2(minf(size.x-54,tx+tw-24),size.y-44+sin(FX.t*4)*4); World.draw_moon(self,o,12,4,Color(.92,.18,.16)); draw_arc(o,19,0,TAU,34,Color(1,.6,.55,.6),1.4,true)

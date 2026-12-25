@@ -65,6 +65,9 @@ func _ready() -> void:
 	mat = FX.mat("lit", {"gain":1.25,"ink":1.5,"wet":1.4 if who in ["margaux","weeper","crawler"] else .4})
 	spr.material = mat
 	spr.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if who == "margaux":
+		mat.set_shader_parameter("rimk",.8)
+		mat.set_shader_parameter("own",.12)
 	add_child(spr)
 	if cloth:
 		cape.front = Cloth.Front.new()
@@ -206,12 +209,12 @@ class Cloth extends Node2D:
 		a = ac
 	func _ready() -> void:
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		material = FX.mat("lit", {"gain":1.15})
+		material = FX.mat("lit", {"gain":1.25,"own":.50})
 		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		P.resize(CW*CH)
 		Q.resize(CW*CH)
 		for i in 2:
-			S.append({"n":12,"seg":10.5-i*1.5,"w0":13.0-i*2,"w1":7.0,"c":Color(.95,.075,.09),"c2":Color(.52,.03,.05),"k":"neck","off":Vector2(-3-i*4,2+i*3),"front":i==0,"drag":2.7,"g":.62})
+			S.append({"n":12,"seg":10.5-i*1.5,"w0":13.0-i*2,"w1":7.0,"c":Color(1.45,.05,.07),"c2":Color(.86,.025,.045),"k":"neck","off":Vector2(-3-i*4,2+i*3),"front":i==0,"drag":2.7,"g":.62})
 		for i in 6:
 			S.append({"n":8,"seg":[9.5,10.5,9.0,8.0,7.0,9.8][i],"w0":[9.0,10.0,9.0,8.0,7.0,8.0][i],"w1":1.5,"c":Color(1.05,1.08,1.2)*[1.0,.9,.8,.95,.85,.72][i],"c2":Color(.74,.78,.95)*[1.0,.9,.8,.95,.85,.72][i],"k":"skull","off":[Vector2(-13,-6),Vector2(-9,-1),Vector2(-14,-13),Vector2(-5,2),Vector2(3,1),Vector2(-11,-3)][i],"front":i in [3,4],"drag":1.6,"g":.85})
 		for s in S:

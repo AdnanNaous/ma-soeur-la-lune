@@ -1,1 +1,1 @@
-First playable Android build. Install MaSoeurLaLune.apk (allow installs from this source). Android 7 or newer.
+Test build. Install MaSoeurLaLune.apk on Android 7 or newer.

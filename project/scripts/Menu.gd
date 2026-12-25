@@ -112,30 +112,24 @@ func hum(x: float) -> void:
 		put(Note.new([1,2,3,4,6][k]),Vector2(x-22+randf_range(-120,120),bd.size.y-150),Vector2(44,44),bd)
 		await get_tree().create_timer(.5).timeout
 func quests() -> void:
+	var st: int = clampi(G.qstep("main"),0,G.QUESTS.main.s.size()-1)
+	var S: Array = G.QUESTS.main.s
+	var w := body.size.x-60
 	head("Quests")
-	var y := 96.0
-	for id in G.QUESTS:
-		var s: int = G.qstep(id)
-		if s < 0:
-			continue
-		var q = G.QUESTS[id]
-		var l := UI.label(q.n,UI.fi,48,Color(1,.62,.56) if q.main else UI.SIL)
-		put(l,Vector2(34,y))
-		put(Dot.new(q.main),Vector2(0,y+18),Vector2(24,30))
-		y += 62
-		var from := maxi(0,s-2) if q.main else s
-		for k in range(from,s+1):
-			var cur: bool = k == s
-			var p := UI.para(q.s[k],UI.fb,34 if cur else 29,UI.SIL if cur else UI.DIM*Color(1,1,1,.65))
-			put(p,Vector2(34,y),Vector2(body.size.x-60,40))
-			y += 14+p.get_theme_font("font").get_multiline_string_size(q.s[k],0,body.size.x-60,34 if cur else 29).y
-		if id == "lamps" and s == 0:
-			put(UI.label("%d of 4 lamps lit" % G.d.lamps.size(),UI.fi,34,UI.AMB),Vector2(34,y-4))
-			y += 46
-		if id == "crows" and s <= 1:
-			put(UI.label("%d of 3 feathers" % G.d.crows,UI.fi,34,UI.AMB),Vector2(34,y-4))
-			y += 46
-		y += 22
+	put(Dot.new(true),Vector2(0,120),Vector2(24,30))
+	put(UI.label(G.QUESTS.main.n,UI.fi,44,Color(1,.62,.56)),Vector2(34,100))
+	put(UI.para(S[st],UI.fb,46),Vector2(34,160),Vector2(w,60))
+	var y: float = 176.0+UI.fb.get_multiline_string_size(S[st],0,w,46).y
+	put(UI.label("Lamps relit  %d of 2" % mini(2,G.d.lamps.size()),UI.fi,36,UI.AMB),Vector2(34,y))
+	y += 84
+	if st > 0:
+		put(UI.label("Behind you",UI.fi,36,Color(1,.62,.56,.8)),Vector2(34,y))
+		y += 56
+	var k := st-1
+	while k >= 0 and y < body.size.y-44:
+		put(UI.para(S[k],UI.fb,30,Color(.80,.81,.90,.62)),Vector2(34,y),Vector2(w,40))
+		y += 12+UI.fb.get_multiline_string_size(S[k],0,w,30).y
+		k -= 1
 func skills() -> void:
 	head("Souvenirs","%d to spend" % G.d.pts)
 	var tr := Tree_.new()
@@ -331,53 +325,82 @@ class Tree_ extends Control:
 				draw_arc(p,r+9,FX.t*.8,FX.t*.8+PI*1.4,50,Color(1,1,1,.8),1.8,true)
 			draw_multiline_string(UI.fb,p+Vector2(56,2 if UI.fb.get_string_size(q.n,0,-1,28).x > size.x*.335-118 else 10),q.n,0,size.x*.335-112,28,2,Color(1,1,1,.95 if own or can else .45))
 class MapV extends Control:
+	const N := {"village":[Vector2(.24,.02),"Saint-Lune",4,1],"house":[Vector2(.11,-.27),"Maison Aubert",5,-1],"inn":[Vector2(.37,-.27),"L'Auberge du Croissant",1,-1],"crypt":[Vector2(.20,.31),"Beneath Saint-Lune",0,1],"wood":[Vector2(.53,.09),"The Hollow Wood",2,1],"chapel":[Vector2(.72,-.07),"The Drowned Chapel",6,1],"lake":[Vector2(.89,-.27),"Lac des Oubliés",3,-1]}
+	const L := [["village","house"],["village","inn"],["house","inn"],["house","crypt"],["crypt","wood"],["village","wood"],["wood","chapel"],["chapel","lake"]]
 	func _init(s: Vector2) -> void:
 		size = s
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(_d: float) -> void:
 		queue_redraw()
+	func here() -> String:
+		return G.main.world.zone if G.main.world else ""
+	func known(k: String) -> bool:
+		if k == here():
+			return true
+		match k:
+			"village":
+				return true
+			"house":
+				return G.flag("home_in")
+			"inn":
+				return G.flag("inn_seen") or G.flag("read_stone_6")
+			"crypt":
+				return G.flag("crypt_in")
+			"wood":
+				return G.flag("wood_in")
+			"chapel":
+				return G.has("feather") or G.d.cp == "chapel" or known("lake")
+			"lake":
+				return G.flag("chased") or G.d.cp == "lake"
+		return false
+	func at(k: String) -> Vector2:
+		return Vector2(N[k][0].x*size.x,size.y*(.47+N[k][0].y))
 	func _draw() -> void:
 		draw_string(UI.ftw,Vector2(0,50),"Map",0,-1,62,UI.SIL)
-		var W := size.x
-		var y0 := size.y*.44
-		var N := {"chapel":[Vector2(.10,0),"The Drowned Chapel",G.has("brooch")],"village":[Vector2(.32,0),"Saint-Lune",true],"wood":[Vector2(.56,-.02),"The Hollow Wood",G.flag("gate")],"crypt":[Vector2(.50,.34),"Beneath the Mill",G.flag("millopen")],"lake":[Vector2(.86,-.16),"Lac des Oubliés",G.has("feather")]}
-		for q in [["chapel","village"],["village","wood"],["wood","crypt"],["crypt","village"],["wood","lake"]]:
-			var a: Vector2 = N[q[0]][0]
-			var b: Vector2 = N[q[1]][0]
-			var ok: bool = N[q[0]][2] and N[q[1]][2]
-			var A := Vector2(a.x*W,y0+a.y*size.y)
-			var B := Vector2(b.x*W,y0+b.y*size.y)
-			for i in 24:
-				if i%2 == 0:
-					draw_line(A.lerp(B,i/24.0),A.lerp(B,(i+1)/24.0),Color(1,.5,.45,.75 if ok else .14),2.4,true)
-		var z: String = G.main.world.zone if G.main.world else ""
+		var z := here()
+		var R := 50.0
+		for q in L:
+			var ok: bool = known(q[0]) and known(q[1])
+			if q[0] == "village" and q[1] == "wood":
+				ok = G.flag("gate")
+			var a := at(q[0])
+			var b := at(q[1])
+			var d := (b-a).normalized()
+			a += d*(R+8)
+			b -= d*(R+8)
+			var n := maxi(3,int(a.distance_to(b)/26.0))
+			var c := Color(1,.5,.45,.8 if ok else .16)
+			for i in n:
+				draw_line(a.lerp(b,i/float(n)),a.lerp(b,(i+.5)/n),c,2.4,true)
 		for k in N:
-			var p := Vector2(N[k][0].x*W,y0+N[k][0].y*size.y)
-			var ok: bool = N[k][2]
-			var here: bool = k == z
-			draw_circle(p,62,Color(.03,.035,.07,.95),true,-1,true)
-			draw_arc(p,62,0,TAU,60,Color(1,1,1,.8 if ok else .2),2,true)
+			var p := at(k)
+			var ok := known(k)
+			draw_circle(p,R,Color(.03,.035,.07,.95),true,-1,true)
+			draw_arc(p,R,0,TAU,60,Color(1,1,1,.8 if ok else .22),2,true)
 			if ok:
-				World.draw_moon(self,p,36,{"chapel":6,"village":4,"wood":2,"crypt":0,"lake":3}[k],Color(.90,.18,.16))
+				World.draw_moon(self,p,29,N[k][2],Color(.90,.18,.16))
 			else:
-				draw_string(UI.fi,p+Vector2(-9,16),"?",0,-1,46,Color(1,1,1,.4))
-			if here:
-				draw_arc(p,74+4*sin(FX.t*3),0,TAU,60,UI.AMB,3,true)
-			var t: String = N[k][1] if ok else "Unknown"
-			var ly := -84.0 if k == "wood" else 112.0
-			UI.txtc(self,UI.fi,p+Vector2(0,ly),t,38,Color(1,1,1,.95 if ok else .4),14)
+				draw_string(UI.fi,p+Vector2(-9,15),"?",0,-1,44,Color(1,1,1,.4))
+			if k == z:
+				draw_arc(p,R+11+4*sin(FX.t*3),0,TAU,60,UI.AMB,3,true)
+			var up: bool = N[k][3] < 0
 			var note := ""
-			if ok and k != "lake" and G.qstep("lamps") >= 0:
+			if ok and k in ["village","chapel"]:
 				note = "lamp lit" if k in G.d.lamps else "a cold lamp"
+			var t: String = N[k][1] if ok else "Unknown"
+			var f := 34
+			var hw: float = UI.fi.get_string_size(t,0,-1,f).x/2
+			var tx := clampf(p.x,hw+6,size.x-hw-6)
+			UI.txtc(self,UI.fi,Vector2(tx,p.y-R-28 if up else p.y+R+42),t,f,Color(1,1,1,.95 if ok else .4),14)
 			if note != "":
-				UI.txtc(self,UI.fn,p+Vector2(0,ly+36.0 if k != "wood" else ly-44.0),note,28,UI.AMB if note == "lamp lit" else UI.DIM,8)
-		var st: int = G.qstep("main")
+				UI.txtc(self,UI.fn,Vector2(tx,p.y+R+76),note,28,UI.AMB if note == "lamp lit" else UI.DIM,8)
+		var st: int = clampi(G.qstep("main"),0,G.QUESTS.main.s.size()-1)
 		draw_string(UI.fi,Vector2(0,size.y-86),"Now",0,-1,40,Color(1,.62,.56))
-		draw_multiline_string(UI.fb,Vector2(0,size.y-44),G.QUESTS.main.s[st],0,W*.72,34,2,UI.SIL)
+		draw_multiline_string(UI.fb,Vector2(0,size.y-44),G.QUESTS.main.s[st],0,size.x*.72,34,2,UI.SIL)
 class Orn extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		UI.corners(self,Rect2(Vector2(20,20),size-Vector2(40,40)),Color(.95,.40,.36,.6),40)
+		UI.corners(self,Rect2(Vector2(9,9),size-Vector2(18,18)),Color(.95,.40,.36,.6),22)
 		draw_line(Vector2(300,60),Vector2(300,size.y-60),Color(1,.5,.45,.22),1.3,true)
 		World.draw_moon(self,Vector2(300,size.y/2),7,2,Color(.92,.2,.18,.9))

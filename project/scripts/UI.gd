@@ -93,7 +93,8 @@ static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, w :=
 			ci.draw_arc(o-Vector2(0,r*.02),r*.62,PI*.12,PI*.88,24,c,w,true)
 			ci.draw_circle(o,r*.17,c,true,-1,true)
 		"menu":
-			World.draw_moon(ci,o,r*.50,2,c)
+			for i in 3:
+				ci.draw_line(o+Vector2(-r*.42,(i-1)*r*.34),o+Vector2(r*.42,(i-1)*r*.34),c,w*1.2,true)
 		"down","up","left","right":
 			var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[k]
 			var n := d.orthogonal()

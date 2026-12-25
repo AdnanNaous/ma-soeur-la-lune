@@ -7,14 +7,21 @@ func _ready() -> void:
 func splat(x: float, y: float, r: float, a: float) -> void:
 	for j in range(maxi(0,int(y-r*1.3)),mini(H,int(y+r*1.3)+1)): for i in range(maxi(0,int(x-r)),mini(W,int(x+r)+1)): var d := Vector2(i-x,(j-y)*.9).length()/r; if d < 1: b[j*W+i] = minf(1.0,b[j*W+i]+a*(1.0-d*d))
 	dirty = true; total += a
+func rim(side: int, amt: float) -> void:
+	## blood soaks in from the frame of the glass; it never dots the middle of the view
+	for i in 9:
+		var u := randf(); var x := 0.0; var y := 0.0
+		match side:
+			0: x = -2.0; y = u*H
+			1: x = W+2.0; y = u*H
+			2: x = u*W; y = -2.0
+			_: x = u*W; y = H+2.0
+		splat(x,y,randf_range(6,13)*(.55+amt*.6),randf_range(.45,.85))
 func blood(amt := .5) -> void:
-	for i in int(5+amt*12): var e := randf()*TAU; var q := randf_range(.62,1.05); splat(W/2.0+cos(e)*W*.52*q, H/2.0+sin(e)*H*.55*q, randf_range(2,9)*(.6+amt), randf_range(.5,1.0))
+	for q in 4: rim(q,amt)
 	if not tip and G.cfg.tips and G.main.playing: tip = true; G.main.hud.hint("Wipe the blood from the glass with your finger","hand")
 func smear(both: bool) -> void:
-	for s in ([-1,1] if both else [1]):
-		var cx := W/2.0+s*randf_range(26,40); var cy := H*randf_range(.36,.55); splat(cx,cy,7,1.0)
-		for k in 4: var a := -PI/2+(k-1.5)*.32; for u in 5: splat(cx+cos(a)*(6+u*2.6),cy+sin(a)*(6+u*2.6),2.5,.8)
-		for u in 9: splat(cx+(randf()-.5)*8,cy+8+u*2.4,3.2,.55)
+	rim(0 if randf() < .5 else 1,1.0); if both: rim(0,.9); rim(1,.9)
 func wipe(uv: Vector2, r := 7.0) -> void:
 	var x := uv.x*W; var y := uv.y*H; var any := 0.0
 	for j in range(maxi(0,int(y-r*1.2)),mini(H,int(y+r*1.2)+1)): for i in range(maxi(0,int(x-r)),mini(W,int(x+r)+1)): var d := Vector2(i-x,j-y).length()/r; if d < 1: var k := j*W+i; var q := minf(1.0,(1.0-d*d)*1.3); any += b[k]*q; b[k] *= 1.0-q; f[k] *= 1.0-q

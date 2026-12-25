@@ -28,7 +28,7 @@ static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, w :=
 		"flare": ci.draw_arc(o,r*.26,0,TAU,24,c,w,true); for i in 8: var a := i*TAU/8+FX.t*.25; ci.draw_line(o+Vector2.from_angle(a)*r*.44,o+Vector2.from_angle(a)*r*(.76 if i%2==0 else .62),c,w,true)
 		"dash": for s in [-1,1]: ci.draw_polyline(PackedVector2Array([o+Vector2(0,-r*.08),o+Vector2(s*r*.36,-r*.56),o+Vector2(s*r*.76,-r*.42),o+Vector2(s*r*.62,-r*.02),o+Vector2(s*r*.10,r*.10),o+Vector2(s*r*.46,r*.24),o+Vector2(s*r*.36,r*.58),o+Vector2(0,r*.20)]),c,w,true)
 		"use": ci.draw_arc(o+Vector2(0,r*.02),r*.62,PI*1.12,PI*1.88,24,c,w,true); ci.draw_arc(o-Vector2(0,r*.02),r*.62,PI*.12,PI*.88,24,c,w,true); ci.draw_circle(o,r*.17,c,true,-1,true)
-		"menu": World.draw_moon(ci,o,r*.50,2,c)
+		"menu": for i in 3: ci.draw_line(o+Vector2(-r*.42,(i-1)*r*.34),o+Vector2(r*.42,(i-1)*r*.34),c,w*1.2,true)
 		"down","up","left","right": var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[k]; var n := d.orthogonal(); ci.draw_line(o-d*r*.55,o+d*r*.5,c,w*1.3,true); ci.draw_polyline(PackedVector2Array([o+d*r*.05+n*r*.45,o+d*r*.55,o+d*r*.05-n*r*.45]),c,w*1.3,true)
 		"hand": ci.draw_circle(o+Vector2(0,r*.18),r*.32,c,false,w,true); for i in 4: ci.draw_line(o+Vector2((i-1.5)*r*.17,-r*.10),o+Vector2((i-1.5)*r*.24,-r*(.52+.14*sin((i+.6)*1.1))),c,w*1.6,true)
 		"lantern": ci.draw_arc(o-Vector2(0,r*.42),r*.24,PI,TAU,16,c,w,true); ci.draw_rect(Rect2(o+Vector2(-r*.34,-r*.36),Vector2(r*.68,r*.84)),c,false,w,true); ci.draw_circle(o+Vector2(0,r*.10),r*.13,AMB,true,-1,true)

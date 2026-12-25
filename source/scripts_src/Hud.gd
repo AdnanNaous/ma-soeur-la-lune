@@ -7,17 +7,20 @@ var B := {}                    # name -> {p,r,id,h,act,vis}
 var wipers := {}; var taps := {}
 var hp_show := 5.0; var hp_flash := 0.0; var light_flash := 0.0; var fl_t := 0.0
 var area_l: Label; var area_t := 0.0; var toasts: Array = []; var tq: Array = []; var note_n := 0; var note_m := 0; var note_t := 0.0
-var bossv := 0.0; var bosson := false; var bhp := 3.0; var bh := 3.0; var hint_t := 0.0; var hint_s := ""; var hint_i := ""; var quest_t := 0.0; var big_s := ""; var big_t := 0.0; var btn_seen := {}
+var bossv := 0.0; var bosson := false; var bhp := 3.0; var bh := 3.0; var hint_t := 0.0; var hint_s := ""; var hint_i := ""; var quest_t := 0.0; var big_s := ""; var big_t := 0.0; var btn_seen := {}; var news := false; var qlast := -9; var idle_t := 0.0; var soft := 1.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in [["jump","jump",84],["flare","flare",66],["dash","dash",66],["use","use",62],["menu","menu",40]]: B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1]}
-	G.toast.connect(func(k,t,s): tq.append([k,t,s])); G.changed.connect(func(): if G.d.hp < hp_show: hp_flash = 1.0)
+	for q in [["jump","jump",84],["flare","flare",66],["dash","dash",66],["use","use",62],["menu","menu",46]]: B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1]}
+	G.toast.connect(on_toast); G.changed.connect(func(): if G.d.hp < hp_show: hp_flash = 1.0)
 	area_l = UI.label("",UI.ftw,78,UI.SIL,HORIZONTAL_ALIGNMENT_CENTER); UI.outline(area_l,14,Color(.01,.004,.01,.7)); area_l.modulate.a = 0; add_child(area_l); resized.connect(layout); layout()
+func on_toast(k: String, t: String, s: String) -> void:
+	tq.append([k,t,s])
+	if k in ["item","shard","quest"]: news = true
 func layout() -> void:
 	var s := size; var win := DisplayServer.window_get_size(); var sa := DisplayServer.get_display_safe_area(); sf = Vector4(28,22,28,22)
 	if OS.has_feature("mobile") and win.x > 0 and sa.size.x > 0: var k := s.x/win.x; sf = Vector4(maxf(28,sa.position.x*k+10),maxf(22,sa.position.y*k+8),maxf(28,(win.x-sa.end.x)*k+10),maxf(22,(win.y-sa.end.y)*k+8))
 	var c: float = G.cfg.scale; var r := s.x-sf.z; var b := s.y-sf.w
-	B.jump.p = Vector2(r-140*c,b-130*c); B.flare.p = Vector2(r-318*c,b-104*c); B.dash.p = Vector2(r-122*c,b-312*c); B.use.p = Vector2(r-300*c,b-272*c); B.menu.p = Vector2(r-50,sf.y+48)
+	B.jump.p = Vector2(r-140*c,b-130*c); B.flare.p = Vector2(r-318*c,b-104*c); B.dash.p = Vector2(r-122*c,b-312*c); B.use.p = Vector2(r-300*c,b-272*c); B.menu.p = Vector2(r-58,sf.y+52)
 	for k in ["jump","flare","dash","use"]: B[k].r = {"jump":84,"flare":66,"dash":66,"use":62}[k]*c
 	area_l.size = Vector2(s.x,104); area_l.position = Vector2(0,s.y*.27)
 func active() -> bool: return shown and not m.busy and m.playing and not m.paused
@@ -29,7 +32,7 @@ func vis(k: String) -> bool:
 		"use": return not m.world.near.is_empty()
 	return true
 func press(k: String, on: bool) -> void:
-	var q = B[k]; if k == "menu": if on: m.open_menu(); return
+	var q = B[k]; if k == "menu": if on: news = false; m.open_menu(); return
 	if k == "use": if on: m.world.use_near(); return
 	if on: Input.action_press(q.act); FX.buzz(8,.22)
 	else: Input.action_release(q.act)
@@ -37,6 +40,7 @@ func release_all() -> void:
 	for k in B: if B[k].id >= 0: B[k].id = -1; if k in ["jump","flare","dash"]: Input.action_release(k)
 	stick_id = -1; sv = Vector2.ZERO; dn_ = false; for x in ["left","right","down"]: Input.action_release(x)
 func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch or e is InputEventScreenDrag: idle_t = 0.0; soft = 1.0
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if m.qte_ui and m.qte_ui.live: m.qte_ui.touch(e.position,true); return
@@ -61,8 +65,9 @@ func _input(e: InputEvent) -> void:
 		else: m.lens.wipe(e.position/size,7.5)
 	elif m.playing and not m.busy and not m.paused:
 		if e.is_action_pressed("use"): m.world.use_near()
-		elif e.is_action_pressed("menu"): m.open_menu()
+		elif e.is_action_pressed("menu"): news = false; m.open_menu()
 func _notification(w: int) -> void: if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED: release_all()
+const DASH_CD := .42
 var sdir := 0; var dn_ := false
 func _process(dt: float) -> void:
 	var rdt := dt/maxf(.05,Engine.time_scale); a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
@@ -76,13 +81,15 @@ func _process(dt: float) -> void:
 		if nd != 0: Input.action_press("left" if nd < 0 else "right", clampf(absf(x)*1.35,.3,1.0))
 		sdir = nd
 	if not active() and (stick_id >= 0 or B.jump.id >= 0): release_all()
-	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else .30,1.0-exp(-rdt*10)); hp_flash = maxf(0,hp_flash-rdt*1.6); hp_show = lerpf(hp_show,G.d.hp,1.0-exp(-rdt*8)); light_flash = maxf(0,light_flash-rdt*2.2); fl_t = maxf(0,fl_t-rdt*2.0)
+	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else 0.0,1.0-exp(-rdt*10)); hp_flash = maxf(0,hp_flash-rdt*1.6); hp_show = lerpf(hp_show,G.d.hp,1.0-exp(-rdt*8)); light_flash = maxf(0,light_flash-rdt*2.2); fl_t = maxf(0,fl_t-rdt*2.0)
 	for k in B: B[k].h = lerpf(B[k].h,1.0 if B[k].id >= 0 else 0.0,1.0-exp(-rdt*14)); B[k].v = move_toward(B[k].v,1.0 if vis(k) else 0.0,rdt*6.0)
+	idle_t = 0.0 if stick_id >= 0 or B.jump.id >= 0 or B.flare.id >= 0 or B.dash.id >= 0 else idle_t+rdt; soft = 1.0 if idle_t < 3.0 else move_toward(soft,.6,rdt*.8)
+	if m.playing and G.qstep("main") != qlast: qlast = G.qstep("main"); quest_t = 5.0
 	area_t = maxf(0,area_t-rdt); area_l.modulate.a = smoothstep(0,1,minf(area_t,1.0))*smoothstep(0,1,minf(4.0-area_t,1.0)) *(1.0-m.dlg.a if m.dlg else 1.0) if area_t > 0 else 0.0
 	if tq.size() > 0 and toasts.size() < 2: var q = tq.pop_front(); toasts.append({"k":q[0],"t":q[1],"s":q[2],"u":0.0}); Snd.play("jingle_item" if q[0]=="item" else ("ui_skill" if q[0]=="shard" else "page"),-9 if q[0]=="item" else -5)
 	for i in range(toasts.size()-1,-1,-1): toasts[i].u += rdt; if toasts[i].u > 4.6: toasts.remove_at(i)
-	bossv = move_toward(bossv,1.0 if bosson else 0.0,rdt*1.5); bh = lerpf(bh,bhp,1.0-exp(-rdt*5)); hint_t = maxf(0,hint_t-rdt); note_t = maxf(0,note_t-rdt); quest_t = maxf(0,quest_t-rdt); big_t = maxf(0,big_t-rdt); queue_redraw()
-func area(n: String) -> void: area_l.text = n; area_t = 4.0; quest_t = 9.0
+	bossv = move_toward(bossv,1.0 if bosson else 0.0,rdt*1.5); bh = lerpf(bh,bhp,1.0-exp(-rdt*5)); hint_t = maxf(0,hint_t-rdt); note_t = maxf(0,note_t-rdt); quest_t = maxf(0,quest_t-rdt*a); big_t = maxf(0,big_t-rdt); queue_redraw()
+func area(n: String) -> void: area_l.text = n; area_t = 4.0; quest_t = 5.0
 func hint(s: String, i: String) -> void: hint_s = s; hint_i = i; hint_t = 5.5
 func big(s: String) -> void: big_s = s; big_t = 1.6; FX.buzz(80,1.0)
 func notes(n: int, mm: int) -> void: note_n = n; note_m = mm; note_t = 6.0
@@ -91,6 +98,12 @@ func boss_hp(h: int) -> void: bhp = h
 func flash_light() -> void: light_flash = 1.0
 func flare_used() -> void: fl_t = 1.0
 func saved() -> void: tq.append(["save","The shrine remembers you","Saved"]); await get_tree().create_timer(.4).timeout
+## Thin feathered ring: a 2 px core with two faint, wider passes around it.
+func ring(p: Vector2, r: float, c: Color, al: float, from := 0.0, sweep := TAU) -> void:
+	var g: float = G.cfg.scale
+	for q in [[9.0,.07],[5.0,.16],[2.0,1.0]]: draw_arc(p,r,from,from+sweep,72,Color(c.r,c.g,c.b,al*q[1]),q[0]*g,true)
+func glyph(k: String, p: Vector2, r: float, c: Color, al: float, w: float) -> void:
+	UI.icon(self,k,p+Vector2(0,2),r,Color(.01,.01,.03,al*.35),w+1.6); UI.icon(self,k,p,r,Color(c.r,c.g,c.b,al),w)
 func _draw() -> void:
 	var L := sf.x; var T := sf.y
 	if a > .01:
@@ -106,19 +119,33 @@ func _draw() -> void:
 		# quest line
 		if quest_t > 0: var qa := a*minf(1,quest_t); var st: int = G.qstep("main"); UI.txt(self,UI.fi,Vector2(L+14,T+118),G.QUESTS.main.n,32,Color(.96,.40,.36,qa)); draw_multiline_string_outline(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,8,Color(.008,.004,.01,qa*.62)); draw_multiline_string(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,Color(.90,.90,.96,qa))
 		# stick
-		var bc := so if stick_id >= 0 else Vector2(sf.x+190*G.cfg.scale,size.y-sf.w-170*G.cfg.scale); var R: float = 92*G.cfg.scale; var sa := a*stick_a; draw_circle(bc,R,Color(.02,.03,.06,sa*.35),true,-1,true); draw_arc(bc,R,0,TAU,64,Color(.85,.87,.95,sa*.55),1.8,true); draw_arc(bc,R*1.09,FX.t*.2,FX.t*.2+PI*.7,30,Color(.85,.87,.95,sa*.3),1.2,true)
-		var kn := bc+sv*R*.62; draw_circle(kn,38*G.cfg.scale,Color(.75,.12,.13,sa*(.28+.5*sv.length())),true,-1,true); draw_arc(kn,38*G.cfg.scale,0,TAU,40,Color(1,.9,.88,sa*.85),2.0,true)
-		if stick_id < 0: UI.icon(self,"left",bc-Vector2(R*.62,0),16,Color(1,1,1,sa*.8),1.6); UI.icon(self,"right",bc+Vector2(R*.62,0),16,Color(1,1,1,sa*.8),1.6)
+		var g: float = G.cfg.scale; var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g); var R: float = 92*g; var ca := a*soft; var CR := Color(1,.95,.86)
+		draw_circle(bc,R,Color(.012,.014,.032,ca*.12),true,-1,true); ring(bc,R,CR,ca*lerpf(.42,.85,stick_a))
+		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0),"down":Vector2(0,1)}
+		for k in ds: glyph(k,bc+ds[k]*R*.72,(15 if k != "down" else 12)*g,CR,ca*(.70 if k != "down" else .42),1.8)
+		var kn := bc+sv*R*.62; var ta := ca*lerpf(.40,.75,stick_a); draw_circle(kn,38*g,Color(.80,.12,.13,ta),true,-1,true)
+		for q in [[26.0,.10],[18.0,.12],[10.0,.14]]: draw_circle(kn-Vector2(7,9)*g,q[0]*g,Color(1,.62,.55,ta*q[1]),true,-1,true)
+		ring(kn,38*g,Color(1,.86,.82),ta*.8)
 	for k in B:
 		var q = B[k]; var v: float = q.v*a if k != "menu" else a; if v <= .01: continue
 		var r: float = q.r*(1.0-.10*q.h)*(.7+.3*q.v); var p: Vector2 = q.p; var cc := UI.SIL
 		if k == "use": cc = Color(1,.80,.58); r *= 1.0+.045*sin(FX.t*5.0)
-		draw_circle(p,r,Color(.018,.022,.045,v*.42).lerp(Color(.55,.06,.08,v*.62),q.h),true,-1,true); draw_arc(p,r,0,TAU,64,Color(cc.r,cc.g,cc.b,v*(.55+.45*q.h)),2.0,true); draw_arc(p,r*.88,-FX.t*.3,-FX.t*.3+PI*1.2,40,Color(cc.r,cc.g,cc.b,v*.22),1.2,true)
-		if q.h > .03: draw_arc(p,r*(1.0+.35*(1.0-q.h)),0,TAU,64,Color(1,.4,.35,v*q.h*.8),2.6,true)
-		if k == "flare": var li: float = m.world.pl.light; draw_arc(p,r*1.0,-PI/2,-PI/2+TAU*li,64,Color(UI.AMB.r,UI.AMB.g,UI.AMB.b,v),3.6,true)
-		if k == "dash": var ready_: bool = m.world.pl.can_dash and m.world.pl.dash_cd <= 0; UI.icon(self,"dash",p,r*.74,Color(cc.r,cc.g,cc.b,v*(1.0 if ready_ else .35)))
-		else: UI.icon(self,q.act,p,r*(.72 if k != "menu" else .95),Color(cc.r,cc.g,cc.b,v))
-		if k == "use" and not m.world.near.is_empty(): var tx: String = m.world.near.l; UI.txtc(self,UI.fi,p+Vector2(0,-r-18),tx,42,Color(1,.90,.78,v),11)
+		elif k == "flare": cc = Color(1,.80,.42)
+		elif k == "dash": cc = Color(.76,.88,1)
+		var g: float = G.cfg.scale; var va: float = v*soft; var ra := va*lerpf(.42,.85,q.h)
+		draw_circle(p,r,Color(.012,.014,.032,va*.12).lerp(Color(.62,.07,.09,va*.30),q.h),true,-1,true)
+		var fill := 1.0
+		if k == "flare": fill = clampf(m.world.pl.light,0,1)
+		elif k == "dash": fill = clampf(1.0-m.world.pl.dash_cd/DASH_CD,0,1)
+		ring(p,r,cc,ra if fill >= .999 else ra*.45)
+		if fill < .999: ring(p,r,cc,minf(1.0,ra*1.35),-PI/2,TAU*fill)
+		if q.h > .03: ring(p,r*(1.0+.35*(1.0-q.h)),Color(1,.45,.40),va*q.h*.5)
+		var rdy: bool = k != "dash" or (m.world.pl.can_dash and m.world.pl.dash_cd <= 0)
+		glyph(q.act,p,r*(.72 if k != "menu" else .90),cc,va*(.70 if rdy else .32)*(1.0+.35*q.h),2.6*g)
+		if k == "menu":
+			UI.txtc(self,UI.fi,p+Vector2(0,r+32),"Menu",30,Color(1,.95,.86,va*.70),6)
+			if news: draw_circle(p+Vector2(r*.72,-r*.72),7,Color(.95,.20,.17,va*(.70+.25*sin(FX.t*3.0))),true,-1,true)
+		if k == "use" and not m.world.near.is_empty(): var tx: String = m.world.near.l; var hw: float = UI.fi.get_string_size(tx,0,-1,42).x/2; UI.txtc(self,UI.fi,Vector2(minf(p.x,p.x+r*.7-hw),p.y-r-18),tx,42,Color(1,.90,.78,v),11)
 	if area_t > 0: UI.orn(self,Vector2(size.x/2,size.y*.27+122),230*area_l.modulate.a,Color(.9,.3,.28,area_l.modulate.a))
 	var ty := T+14.0
 	for i in toasts.size():
@@ -130,7 +157,7 @@ func _draw() -> void:
 	if hint_t > 0 and clear_ > .02:
 		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*clear_; var w := UI.fi.get_string_size(hint_s,0,-1,42).x; var o := Vector2(size.x/2-w/2,size.y*.73); draw_line(o+Vector2(-20,22),o+Vector2(w+20,22),Color(.95,.3,.27,.5*u),1.4,true); UI.txt(self,UI.fi,o,hint_s,42,Color(1,.94,.91,u),12)
 		if hint_i != "": UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(1,.55,.48,u),3)
-	if note_t > 0 and note_m > 0 and clear_ > .5: for i in note_m: var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.16,ty+34)); var u := minf(1,note_t); draw_circle(o,20,Color(.01,.01,.03,u*.55),true,-1,true); draw_arc(o,19,0,TAU,30,Color(.8,.86,1,u*.8),1.8,true); if i < note_n: draw_circle(o,12,Color(.65,.80,1,u),true,-1,true)
+	if note_t > 0 and note_m > 0 and clear_ > .5: for i in note_m: var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.27+176.0 if area_t > 0 else size.y*.16,ty+34)); var u := minf(1,note_t); draw_circle(o,20,Color(.01,.01,.03,u*.55),true,-1,true); draw_arc(o,19,0,TAU,30,Color(.8,.86,1,u*.8),1.8,true); if i < note_n: draw_circle(o,12,Color(.65,.80,1,u),true,-1,true)
 	if bossv > 0:
 		var w := size.x*.36; var o := Vector2(size.x/2-w/2,size.y-sf.w-40); UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"Le Veilleur, Keeper of the Lake",44,Color(1,.9,.88,bossv),12); draw_line(o,o+Vector2(w,0),Color(0,0,0,bossv*.6),10,true); draw_line(o,o+Vector2(w*bh/3.0,0),Color(.85,.12,.12,bossv),6,true); for i in 4: draw_circle(o+Vector2(w*i/3.0,0),5,Color(.9,.9,.96,bossv),true,-1,true)
-	if big_t > 0: var u := minf(1,big_t*2); var fs := int(170+(1.6-big_t)*46); var w := UI.ftw.get_string_size(big_s,0,-1,fs).x; draw_string_outline(UI.ftw,Vector2(size.x/2-w/2,size.y*.50),big_s,0,-1,fs,22,Color(.03,0,.005,u*.8)); draw_string(UI.ftw,Vector2(size.x/2-w/2,size.y*.50),big_s,0,-1,fs,Color(.95,.10,.10,u))
+	if big_t > 0: var u := minf(1,big_t*2); var fs := int(170+(1.6-big_t)*46); var w := UI.ftw.get_string_size(big_s,0,-1,fs).x; draw_string_outline(UI.ftw,Vector2(size.x/2-w/2,size.y*.58),big_s,0,-1,fs,22,Color(.03,0,.005,u*.8)); draw_string(UI.ftw,Vector2(size.x/2-w/2,size.y*.58),big_s,0,-1,fs,Color(.95,.10,.10,u))

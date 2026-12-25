@@ -10,7 +10,7 @@ func _ready() -> void:
 	resized.connect(lay); lay()
 	if G.bot: (func(): await get_tree().create_timer(.3).timeout; finish()).call()
 func home(q) -> Vector2: return org+Vector2((q.i+.5)*W/cols,(q.j+.5)*H/rows)*k
-func lay() -> void: k = minf((size.y-150)/H,1.15); org = Vector2(size.x/2-W*k/2,size.y/2-H*k/2+30); for q in P: if not q.ok: q.p = Vector2(size.x*(.5+q.sx*.95),size.y*(.55+q.sy))
+func lay() -> void: k = minf((size.y-150)/H,1.15); org = Vector2(size.x/2-W*k/2,size.y/2-H*k/2+30); for q in P: if not q.ok: var mx := W/cols*k*.5+50.0; var my := H/rows*k*.5+50.0; q.p = Vector2(clampf(size.x*(.5+q.sx*.95),mx,size.x-mx),clampf(size.y*(.55+q.sy),my+40.0,size.y-my))
 func _gui_input(e: InputEvent) -> void:
 	if fin: return
 	if e is InputEventMouseButton:

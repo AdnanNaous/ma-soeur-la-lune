@@ -97,7 +97,7 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 	match st:
 		"idle":
 			if hang:
-				if ad < 210 and absf(dy) < 260:
+				if ad < 210 and absf(w.pl.position.y-w.gy(position.x,hy)) < 260:
 					st = "drop"
 					visible = true
 					vy = 0
@@ -108,8 +108,8 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			act.play("walk" if fposmod(FX.t*.2+home,1.0) < .5 else "idle", 9)
 			if act.anim == "walk":
 				position.x = clampf(position.x+face*26*dt,x0,x1)
-				if position.x <= x0+2:
-					face = 1.0
+			if position.x <= x0+2:
+				face = 1.0
 			elif position.x >= x1-2:
 				face = -1.0
 			if ad < rng and absf(dy) < 230:
@@ -166,7 +166,7 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				position.y = w.gy(position.x,hy)-maxf(0,sin(minf(1,t/.42)*PI))*66
 			if not hit and t > (.10 if cr else .30) and t < (.40 if cr else .52) and ad < (74 if cr else 118) and absf(dy) < 120:
 				hit = true
-				if w.pl.inv <= 0 and w.pl.st != "dash" and ((not G.flag("qte_seen")) or randf() < .34):
+				if w.pl.ctl and w.pl.inv <= 0 and not w.pl.st in ["dash","dead"] and ((not G.flag("qte_seen")) or randf() < .34):
 					grab()
 				else:
 					w.pl.hurt(position)

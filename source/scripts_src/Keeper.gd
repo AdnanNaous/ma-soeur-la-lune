@@ -5,9 +5,9 @@ const GY := -480.0
 func _ready() -> void:
 	z_index = 3; act = Actor.new("keeper", 2.55); add_child(act); act.mat.set_shader_parameter("gain",1.55); act.mat.set_shader_parameter("dissolve",1.0); act.mat.set_shader_parameter("edge",Color(1,.25,.12)); orb = FX.glow(Color(.6,.8,1,.9),150); orb.z_index = 1; add_child(orb); ol = FX.light(Color(.6,.75,1),1.4,620); add_child(ol); act.frame.connect(func(a,i): if active and a == "walk" and i in [4,16]: stomp())
 func stomp() -> void: Snd.at("keeper_step",position,2); FX.shake(clampf(.55-absf(w.pl.position.x-position.x)/2600.0,.1,.5)); FX.burst("step",w.fxroot,position,6,16); if mode == "chase": Snd.at("ice_crack",position,-6)
-func appear(p: Vector2) -> void: position = p; reset_physics_interpolation(); visible = true; active = true; act.play("cast",12); act.dissolve(1.0,0.0,1.3,Color(1,.25,.12)); FX.burst("ice",w.fxroot,p,20,60)
+func appear(p: Vector2) -> void: mode = "none"; t = 0; position = p; reset_physics_interpolation(); visible = true; active = true; act.play("cast",12); act.dissolve(1.0,0.0,1.3,Color(1,.25,.12)); FX.burst("ice",w.fxroot,p,20,60)
 func chase() -> void: mode = "chase"; t = 0; qte_done = false; act.play("walk",40)
-func fight() -> void: mode = "walk"; t = 0; hp = 3; cd = .8
+func fight() -> void: active = true; visible = true; mode = "walk"; t = 0; hp = 3; cd = .8
 func _process(dt: float) -> void:
 	act.face = lerpf(act.face,face,1.0-exp(-dt*9.0)); if absf(act.face) < .1: act.face = .1*face
 	var c := act.bone("chest"); var o := Vector2(c.x*act.face, c.y+8)+Vector2(12*act.face,0); orb.position = o; ol.position = o; var p := (1.0 if exposed else .42)*(1.0+.15*sin(FX.t*(11.0 if exposed else 4.0))); orb.modulate = (Color(1,.42,.3,p) if exposed else Color(.6,.8,1,p)) if active else Color(0,0,0,0); orb.scale = Vector2.ONE*(1.9 if exposed else 1.15); ol.energy = 1.6*p if active else 0.0; ol.color = Color(1,.45,.3) if exposed else Color(.6,.75,1)
@@ -31,8 +31,8 @@ func _physics_process(dt: float) -> void:
 		"walk":
 			exposed = false; face = signf(dx); position.x = clampf(position.x+face*(120.0+(3-hp)*45.0)*dt,13180,14600); act.play("walk",22.0+(3-hp)*5.0)
 			if cd <= 0:
-				if ad < 330: start("swipe")
-				else: n += 1; start("slam" if n%3 != 0 else "roar")
+				if ad < 330 and sw < 2: sw += 1; start("swipe")
+				else: sw = 0; n += 1; start("slam" if n%3 != 0 else "roar")
 			elif ad < 200 and cd < .5: start("swipe")
 		"swipe":
 			if not hit and t > .52 and t < .82: position.x += face*300*dt; if ad < 330 and pl.position.y > GY-210 and signf(dx) == face: hit = true; pl.hurt(position)
@@ -46,6 +46,7 @@ func _physics_process(dt: float) -> void:
 			if t > 3.4: back(.5)
 		"stun": exposed = true
 		"dead": pass
+var sw := 0
 func start(m: String) -> void:
 	mode = m; t = 0; hit = false
 	match m:

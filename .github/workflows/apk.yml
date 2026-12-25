@@ -50,4 +50,4 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           T=ma-soeur-la-lune-$(cat $G/BUILD | tr -d '[:space:]')
-          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" --prerelease --title "Ma Soeur, la Lune ($(cat $G/BUILD))" --notes-file RELEASE.md || gh release upload "$T" out/MaSoeurLaLune.apk --clobber
+          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" --latest --title "Ma Soeur, la Lune ($(cat $G/BUILD))" --notes-file RELEASE.md || gh release upload "$T" out/MaSoeurLaLune.apk --clobber

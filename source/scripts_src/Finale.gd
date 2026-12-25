@@ -1,7 +1,7 @@
 class_name Finale extends Control
 ## The ending: palm to palm through the ice. The player's own finger melts the frost and finds her hand.
 signal done(choice)
-var a := 0.0; var p := Vector2.ZERO; var hold := 0.0; var down := false; var fp := Vector2.ZERO; var ph := 0; var t := 0.0; var glow := 0.0; var crack := 0.0; var hand_a := 0.0; var tr: ColorRect; var ch: Array = []; var mt: ShaderMaterial; var flash := 0.0; var grab := 0.0
+var a := 0.0; var p := Vector2.ZERO; var hold := 0.0; var down := false; var fp := Vector2.ZERO; var ph := 0; var t := 0.0; var glow := 0.0; var crack := 0.0; var hand_a := 0.0; var tr: ColorRect; var ch: Array = []; var mt: ShaderMaterial; var flash := 0.0; var grab := 0.0; var melt_r := 0.0; var th := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP; tr = ColorRect.new(); tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; tr.show_behind_parent = true; mt = FX.mat("under",{}); tr.material = mt; add_child(tr); story()
 func say(s: String, d: float) -> void: G.main.dlg.caption(s,d); await get_tree().create_timer(.05 if G.bot else d+.5).timeout
@@ -11,12 +11,12 @@ func story() -> void:
 	ph = 2; G.main.dlg.caption("",0); FX.buzz(300,1.0); Snd.music("outro",1.5); Snd.play("jingle_power",-6); await get_tree().create_timer(.05 if G.bot else 1.2).timeout
 	await say("\"Margaux? Margaux! I found you. I found you.\"",3.4); await say("\"Nine nights I've come. I brought the lantern.\"",3.2); await say("Nothing happened to my sister.",2.8); await say("It happened to me.",3.2); ph = 3; await say("The watchman stands behind you. He holds out a porcelain mask.",3.2); await say("\"It is easier with a face that isn't yours, mademoiselle.\"",3.4)
 	var o := ["Take the mask","Break the ice"]
-	for i in 2: var b := UI.Btn.new(o[i],"",42); b.f = UI.fi; b.size = Vector2(430,96); b.position = Vector2(size.x/2+(-470 if i == 0 else 40),size.y*.74); add_child(b); var k: int = i; b.tapped.connect(func(): pick(k)); ch.append(b)
+	for i in 2: var b := UI.Btn.new(o[i],"",42); b.f = UI.fi; b.dark = true; b.size = Vector2(430,96); b.position = Vector2(size.x/2+(-470 if i == 0 else 40),size.y*.74); add_child(b); var k: int = i; b.tapped.connect(func(): pick(k)); ch.append(b)
 	if G.bot: await get_tree().create_timer(.2).timeout; pick(1)
 func pick(k: int) -> void:
 	if ch.is_empty(): return
 	for b in ch: b.queue_free()
-	ch = []; G.d.choice = ["mask","ice"][k]; G.save()
+	ch = []; G.main.dlg.caption("",0); G.d.choice = ["mask","ice"][k]; G.save()
 	if k == 0: G.give("mask",false); ph = 4; await say("It fits me perfectly.",2.6); await say("Above, the light goes on calling a name I used to know.",3.6)
 	else:
 		ph = 5; for i in 3: Snd.play("ice_crack",2); FX.buzz(120,1.0); FX.shake(.9); crack += .34; G.main.lens.blood(.25); await get_tree().create_timer(.05 if G.bot else .75).timeout
@@ -26,10 +26,23 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton: down = e.pressed; fp = e.position
 	elif e is InputEventMouseMotion: fp = e.position
 	if e is InputEventMouse: G.main.lens.wipe(e.position/size,9.0)
+## Her warmth opens the frost from the palm outwards; the words and choices always stay readable.
+func thaw() -> void:
+	var L: Lens = G.main.lens; var c := Vector2(Lens.W*.5,Lens.H*.47); var u := 1.0/maxf(1.0,size.y/Lens.H)
+	for j in Lens.H:
+		for i in Lens.W:
+			var k := j*Lens.W+i; var v: float = L.f[k]
+			if v < .02: continue
+			var x := (i-c.x)*size.x/Lens.W*u; var band := 1.0-smoothstep(.55,1.25,Vector2((float(i)/Lens.W-.5)/.36,(float(j)/Lens.H-.90)/.13).length()); var lim := lerpf(smoothstep(melt_r,melt_r+16.0,Vector2(x,j-c.y).length()),.05,band)
+			if v > lim: L.f[k] = lerpf(v,lim,.35); L.dirty = true
 func _process(dt: float) -> void:
+	melt_r = move_toward(melt_r,[3.0,10.0+hold*22.0,46.0,60.0,90.0,90.0,90.0][ph],dt*26.0); th -= dt
+	if th <= 0: th = .1; thaw()
 	t += dt; a = minf(1,a+dt*.8); p = Vector2(size.x/2,size.y*.47); flash = maxf(0,flash-dt*1.2); hand_a = move_toward(hand_a,1.0 if ph >= 1 and ph < 6 else 0.0,dt*.6)
-	if ph == 1: if down and fp.distance_to(p) < 230: hold = minf(1,hold+dt/2.4); if int(t*10)%5 == 0: FX.buzz(10,.2+hold*.5)
-		else: hold = maxf(0,hold-dt*.5)
+	if ph == 1:
+		var held: bool = down and fp.distance_to(p) < 260.0
+		hold = minf(1.0,hold+dt/2.4) if held else maxf(0.0,hold-dt*.5)
+		if held and int(t*10)%5 == 0: FX.buzz(10,.2+hold*.5)
 	glow = lerpf(glow,[.12,.30+hold*.7,1.0,.8,.35,1.0,0.0][ph],1.0-exp(-dt*2.0)); mt.set_shader_parameter("glow",glow); mt.set_shader_parameter("melt",hold); mt.set_shader_parameter("crack",crack); mt.set_shader_parameter("asp",size.x/size.y); mt.set_shader_parameter("dark",1.0-a if ph < 6 else 1.0); queue_redraw()
 func _draw() -> void:
 	var k := size.y/1080.0; var h := FX.tex("palm"); var s := 470.0*k
