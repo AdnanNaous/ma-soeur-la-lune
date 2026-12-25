@@ -37,6 +37,7 @@ var veil: Sprite2D
 var keeper: Keeper
 var attic: Attic
 var deep: Deep
+var dread: Dread
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
@@ -553,6 +554,10 @@ func build(prog: Callable) -> void:
 	cist = Cistern.new()
 	cist.w = self
 	cist.build()
+	dread = Dread.new()
+	dread.w = self
+	add_child(dread)
+	dread.build()
 	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
@@ -1779,7 +1784,6 @@ func build_horror() -> void:
 	trig("behind3",20900,21060,func(): behind())
 	trig("behind4",37560,37700,func(): behind())
 	trig("behind5",48960,49060,func(): behind())
-	trig("face",7900,8150,func(): G.main.scare("mask"),func(): return not G.has("feather"))
 	for x in [10560,11350,12020,12380,12700]:
 		var xx: float = x
 		trig("h%d" % x,x-190,x+60,func(): hand(xx+60),func(): return keeper != null and keeper.mode == "chase")
@@ -1823,11 +1827,12 @@ func sheet() -> void:
 	G.set_flag("sheet")
 	G.shard("s_sheet")
 	await G.main.dlg.play("sheet")
-	Snd.play("sting",1)
-	FX.shake(.5)
-	FX.buzz(120,1.0)
-	G.main.scare("mask")
-	await get_tree().create_timer(.7).timeout
+	dread.silence(30.0)
+	for c in get_children():
+		if c is Sprite2D and c.position == Vector2(31080,-516):
+			c.scale.y *= .34   # there is only a sheet now, and the place somebody left in it
+	await G.main.dlg.play("sheet3")
+	Snd.play("breath",-2,.9)
 	lock(false)
 func lights_out() -> void:
 	Snd.play("riser",-6)
@@ -1866,8 +1871,6 @@ func weeper_intro() -> void:
 	Snd.duck = 0.0
 	focus = Vector2(23250,-200)
 	zoom_t = 1.5
-	Snd.play("sting",3)
-	FX.shake(.7)
 	FX.buzz(140,1.0)
 	await get_tree().create_timer(1.2).timeout
 	focus = null

@@ -2,6 +2,15 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 2.0: fear without a scream
+- No more jump scares. The face that filled the screen and the stabbing sounds are gone.
+- Voices from places nobody can stand: the well, the wall, the grave next to you. Humming that stops exactly when you are close enough to be sure.
+- Rooms that are not quite as you left them, writing that changes when you come back, steps on the ceiling, one more footstep after you stop.
+- Somebody at the edge of the picture. Look, and there is nobody.
+- People repeat themselves, a little wrong. Your own journal and the things in your bag say something else after a while, and nobody tells you.
+- In the Dark, one stretch of floor is longer than it is.
+- A tone you never noticed, until it stops.
+
 New in 1.9: weight
 - Ten blows instead of three: a chain, a held heavy blow that shakes the ground, a lift (push up and tap), blows in the air, a fall from the air (pull down and tap), a thrust out of the Moth Step, a throw-back and an ending. Each has its own light, sound and weight.
 - Flesh, bone, ghosts and stone all sound and break differently. The dead are thrown, turn, land and lie there. Pieces bounce and slide.

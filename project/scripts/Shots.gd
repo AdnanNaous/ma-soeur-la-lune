@@ -77,6 +77,24 @@ func go(m) -> void:
 			FX.stop_t = 0.0
 		get_tree().quit()
 		return
+	if ex == "dread":
+		var W: World = m.world
+		G.bot = false
+		W.pl.place(Vector2(Deep.S0+300.0,-4))
+		W.zone = ""
+		W.set_zone("spirit",true)
+		W.snap_cam()
+		for i in 2:
+			W.dread.again()
+			await get_tree().create_timer(3.4).timeout
+			W.pl.place(Vector2(Deep.S0+300.0,-4))
+			await w(3)
+			await snap("at_dread_%d" % i)
+		m.scare("weeper")
+		await get_tree().create_timer(2.0).timeout
+		await snap("at_dread_2")
+		get_tree().quit()
+		return
 	if ex == "keeper":
 		var W: World = m.world
 		G.bot = false

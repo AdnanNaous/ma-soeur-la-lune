@@ -59,7 +59,9 @@ func volumes() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, G.cfg.music*0.8)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(0.0001, G.cfg.sfx)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Amb"), linear_to_db(maxf(0.0001, G.cfg.sfx*0.9)))
+const SOFT := {"sting":"dread"}   # no stabs: what used to jump now rises
 func st(n: String, loop := false) -> AudioStream:
+	n = SOFT.get(n,n)
 	if not cache.has(n):
 		var p := "res://audio/%s.ogg" % n
 		if not ResourceLoader.exists(p):

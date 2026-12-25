@@ -95,6 +95,15 @@ func foot(v: float) -> void:
 		FX.burst("splash",w.fxroot,position+Vector2(face*6,-3),6)
 	if act.anim != "walk":
 		w.noise(position,250.0 if G.skill("o1") else 400.0)
+var ran := false
+func late() -> void:
+	## she stops. One more step does not
+	var b := position-Vector2(face*340.0,0)
+	await get_tree().create_timer(randf_range(.42,.62)).timeout
+	Snd.at("step_%s_%d" % [surf,randi()%4],b,-7.0,.88)
+	if randf() < .4:
+		await get_tree().create_timer(.5).timeout
+		Snd.at("step_%s_%d" % [surf,randi()%4],b,-11.0,.84)
 func jheld() -> bool:
 	return ctl and Input.is_action_pressed("jump")
 func set_state(s: String) -> void:
@@ -636,6 +645,7 @@ func anims(dt: float) -> void:
 		act.play("push", 22)
 		return
 	if sp > 300:
+		ran = true
 		act.play("sprint" if sprint else "run", 28.0*(sp/RUN)*(1.05 if not sprint else 1.0))
 		idle_t = 0
 	elif sp > 30:
@@ -648,6 +658,10 @@ func anims(dt: float) -> void:
 			return
 		if not ctl and a in ["kneel","wake","interact","death"]:
 			return
+		if ran and ctl:
+			ran = false
+			if w.zone in ["crypt","house","cistern","inn","castle","spirit","chapel"] and w.fight == null and randf() < .42:
+				late()
 		act.play("idle", 12)
 		idle_t += dt
 		drip -= dt

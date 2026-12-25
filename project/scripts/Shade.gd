@@ -613,12 +613,11 @@ func weeper(dt: float, dx: float, ad: float, dy: float) -> void:
 			t = 0
 			scream()
 func scream() -> void:
-	Snd.play("shade_attack",3,1.5)
-	Snd.play("sting",2)
-	G.main.scare("weeper")
 	w.pl.hurt(position,2)
 	position.x = clampf(position.x-face*420,x0,x1)
 	reset_physics_interpolation()
+	if w.pl.st != "dead":
+		G.main.scare("weeper")
 func damage(d: int, from: Vector2) -> void:
 	if not alive or st == "drop":
 		return

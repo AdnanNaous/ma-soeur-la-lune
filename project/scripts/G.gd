@@ -100,6 +100,10 @@ func _inputs() -> void:
 		e.axis_value = ax[2]
 		InputMap.action_add_event(ax[0], e)
 
+const LATER := {"lantern":"It was burning beside the hole in the ice. It gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
+func item_text(i: String) -> String:
+	## the things in the bag do not change. What she knows about them does
+	return LATER[i] if has("feather") and LATER.has(i) else ITEMS[i][1]
 func bot_skip_intro() -> bool:
 	return bot and not "--intro" in OS.get_cmdline_user_args()
 func has_save() -> bool:
@@ -175,7 +179,7 @@ func shard(id: String) -> void:
 	if id in d.shards:
 		return
 	d.shards.append(id)
-	toast.emit("shard", "I remember", Story.MEM[(d.shards.size()-1)%Story.MEM.size()])
+	toast.emit("shard", "I remember", Story.mem(d.shards.size()-1))
 	changed.emit()
 func learn(s: String) -> bool:
 	var k = SKILLS[s]

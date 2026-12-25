@@ -561,9 +561,11 @@ class Behind extends Node2D:
 				FX.buzz(60,.8)
 		elif st == 2 and t > .55:
 			if seen >= 3:
+				# the light comes back and the street is empty. That is worse
 				pl.act.lantern_on = true
-				Snd.play("whisper_1",4,.7)
-				G.main.scare("weeper")
+				w.dread.silence(26.0)
+				Snd.play("breath",1,1.05)
+				G.main.hud.say("Do not turn around.",pl.position+Vector2(-pl.face*260.0,-190),4.0)
 				queue_free()
 				return
 			position.x = pl.position.x+pl.face*[420.0,190.0][seen-1]

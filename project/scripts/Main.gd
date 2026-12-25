@@ -581,30 +581,35 @@ func true_end() -> void:
 	if "--stay" in OS.get_cmdline_user_args():
 		return
 	get_tree().quit()
-func scare(kind: String) -> void:
-	var t: String = {"weeper":"po_weeper","mask":"po_weeper"}[kind]
-	if kind == "mask":
-		Snd.play("sting",3)
-		Snd.play("shade_attack",0,1.6)
-	scarei.texture = FX.tex(t)
+func scare(_kind: String) -> void:
+	## she has caught you. No scream: the light goes, the sound goes, and very slowly you see how close she is standing
+	var pl := world.pl
+	pl.inv = 2.6
+	pl.ctl = false
+	hud.release_all()
+	Snd.hush(-40.0)
+	dark(1.0,.08)
+	FX.buzz(60,.6)
+	await get_tree().create_timer(.05 if G.bot else .5).timeout
+	Snd.play("breath",5,.9)
+	scarei.texture = FX.tex("po_weeper")
 	scarei.visible = true
-	scarei.modulate = Color(1.25,1.0,1.0,1)
 	scarei.pivot_offset = lsize/2
-	FX.shake(1.0)
-	FX.buzz(260,1.0)
-	lens.smear(true)
+	scarei.position = Vector2.ZERO
 	var e := 0.0
-	var T := .62 if kind == "weeper" else .34
+	var T := .05 if G.bot else 1.9
 	while e < T:
-		scarei.scale = Vector2.ONE*(1.05+e*1.1)+Vector2.ONE*randf()*.05
-		scarei.position = Vector2(randf_range(-26,26),randf_range(-18,18))
-		scarei.modulate.a = 1.0 if int(e*28)%4 != 3 else .25
+		var u := e/T
+		scarei.scale = Vector2.ONE*(1.02+.07*u)
+		scarei.modulate = Color(.55,.62,.80,.34*smoothstep(0.0,1.0,u))
 		await get_tree().process_frame
 		e += get_process_delta_time()
 	scarei.visible = false
-	dark(1.0,.01)
-	await get_tree().create_timer(.16).timeout
-	dark(0.0,.25)
+	await get_tree().create_timer(.05 if G.bot else .7).timeout
+	Snd.hush(0.0)
+	dark(0.0,1.2)
+	if world and world.pl.st != "dead" and not busy:
+		world.pl.ctl = true
 func dark(v: float, s: float) -> void:
 	darkt = v
 	darks = s

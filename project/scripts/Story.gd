@@ -3,6 +3,15 @@ class_name Story extends RefCounted
 const N := {"m":"Margaux","v":"Monsieur Vautrin","b":"Bastien","c":"Madame Corbeau","e":"Élodie","k":"The Keeper","?":"","s":""}
 ## one line for each small light she finds: what comes back, in the order it comes back
 const MEM := ["Élodie was born in the winter. I was four. I thought the snow had brought her.","She was afraid of the dark. I told her the moon was our sister, and that it was watching.","Mother left us the house, the music box and one lantern.","I sewed her blue ribbon. I made it too long. She never told me.","She painted moons all over the walls. I painted over them. She painted them again.","The lake froze early that year.","I found the letter by the fire. Paris, in the spring. Alone.","I tore it up. I am not sorry. I am sorry.","I said a thing I cannot take back. I said it at the lake.","I remember running. I remember the sound the ice made.","The water was not cold. That is how I knew.","I found her hand. I pushed.","I remember looking up. There was a hole full of stars.","I heard nine bells through the water.","I fell for a long time. Then there was a window with a light in it.","I came back for her. I think she was coming for me."]
+## later the same pages say something else. Nobody tells her
+const MEM2 := {0:"I was born in the winter. Élodie says the snow brought me.",1:"I was afraid of the dark. She told me the moon was our sister, and that it was watching.",3:"She sewed my red scarf. She made it too long. I never told her.",4:"There were never any moons on the walls.",5:"The lake did not freeze that year. Not all of it."}
+static func mem(i: int) -> String:
+	var k := i%MEM.size()
+	return MEM2.get(k,MEM[k]) if G.has("feather") else MEM[k]
+static func times(k: String) -> int:
+	var n := int(G.d.get("t_"+k,0))+1
+	G.d["t_"+k] = n
+	return n
 static func get_(id: String) -> Array:
 	match id:
 		"wake":
@@ -30,7 +39,12 @@ static func get_(id: String) -> Array:
 		"vautrin":
 			if G.has("feather"):
 				return [["v","You rang the bell. It has not rung since the funeral."],["m","Whose funeral?","fear"],["v","Go to the lake. I cannot be the one to tell you."]]
+			if G.has("key") and int(G.d.get("t_v",0)) >= 1:
+				if times("v") == 2:
+					return [["v","The tall house, back up the street. You know the way."],["v","You carried her up those steps when she was small. You dropped her once."],["m","I never told anybody that.","fear"]]
+				return [["v","The tall house. Back up the. The tall."],["s","The mask does not move when he speaks. It has not moved once."],["v","You know the way. You know the way. You know the way."]]
 			if G.has("key"):
+				times("v")
 				return [["v","The tall house, back up the street. You know the way."],["v","If something in there talks with her voice, do not answer."]]
 			G.quest("main",1)
 			return [["v","Stop. Let me see your face."],["v","Ah. You still have one."],["m","I am looking for my sister. Élodie Aubert. Dark hair, a blue ribbon.","sad"],{"c":[["Have you seen her?","a"],["Why do you all wear masks?","b"]]},
@@ -42,11 +56,17 @@ static func get_(id: String) -> Array:
 				return [["b","Can you hear it? Somebody is singing, out on the ice."]]
 			if G.d.lamps.size() >= 4:
 				return [["b","I can see the road again! All of it. I forgot it went anywhere."],["b","Mademoiselle Margaux … did it hurt?"],["m","Did what hurt?","fear"],["b","Nothing. The light is so nice."],["b","Here. I kept these for you. They are yours."],{"do":func(): G.quest("lamps",2); G.shard("lamps_a"); G.shard("lamps_b")}]
+			if G.qstep("lamps") >= 0 and times("b") >= 2:
+				if int(G.d["t_b"]) == 2:
+					return [["b","Oh! You are all wet."],["m","You said that before."],["b","You were wet before."]]
+				return [["b","I light the lamps. Four of them went cold. This one. This one. This one. This one."],["m","Bastien?","fear"],["b","Oh! You are all wet."]]
 			return [["b","Oh! You are all wet."],["b","I light the lamps. Four of them went cold: this one, one under the village, one in the wood, one by the chapel."],["b","If your lantern can burn, wake them up. The dead walk slower where there is light."],{"do":func(): G.quest("lamps",0)}]
 		"corbeau":
 			if G.flag("met_corbeau"):
 				if int(G.d.crows) >= 3 and not G.flag("petal"):
 					return [["c","All three. You bled for them. Good girl."],["c","Hold still. I am sewing them to your shadow."],{"do":func(): G.set_flag("petal"); G.d.hp = G.max_hp(); G.quest("crows",2); G.changed.emit()},["m","My shadow is heavy. It is heavier than me.","fear"],["c","Yes. That is your trouble."]]
+				if times("c") == 2:
+					return [["c","Sit, sit. No? The new ones never sit."],["m","I was here a moment ago.","fear"],["c","Were you? Then who is sitting there?"],["s","The chair beside the fire is empty. The seat is wet."]]
 				return [["c","The chapel is near. It opens for a song."],["c","Walk softly between the graves. The bell ringer has no eyes. Only ears."]]
 			G.set_flag("met_corbeau")
 			return [["c","Sit, sit. No? The new ones never sit."],["m","The new what?","anger"],["c","I will tell your fortune. It is short. Your sister is alive."],["m","Alive! Then where is she?","fear"],["c","Ask where you are."],["c","I lost three feathers. One over the roofs, one under the village, one above this road. Bring them, and I will make you stronger."],{"do":func(): G.quest("crows",1 if int(G.d.crows) >= 3 else 0)}]
@@ -78,6 +98,8 @@ static func get_(id: String) -> Array:
 			return [["m","Good evening …?",""],["s","Nobody lifts a glass. Nobody has for years."],["s","Water drips on the table from under every mask."]]
 		"sheet":
 			return [["m","Somebody is lying here.","fear"],["s","Your hand finds the edge of the sheet."]]
+		"sheet3":
+			return [["s","There is nobody under it. There is only the shape somebody left in the mattress."],["m","It is my size.","fear"]]
 		"sheet2":
 			return [["m","I am not looking again.","fear"]]
 		"crypt_in":

@@ -107,7 +107,7 @@ func bag() -> void:
 	var w := body.size.x
 	put(Big.new(sel),Vector2(w*.5-150,body.size.y*.02),Vector2(300,300))
 	put(UI.label(G.ITEMS[sel][0],UI.fi,58,Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,body.size.y*.02+296),Vector2(w,70))
-	put(UI.para(G.ITEMS[sel][1],UI.fb,36,Color(.80,.83,.93)),Vector2(w*.12,body.size.y*.02+376),Vector2(w*.76,170))
+	put(UI.para(G.item_text(sel),UI.fb,36,Color(.80,.83,.93)),Vector2(w*.12,body.size.y*.02+376),Vector2(w*.76,170))
 	(body.get_child(body.get_child_count()-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var cw := minf(170.0,w/it.size())
 	for i in it.size():
@@ -141,7 +141,7 @@ func quests() -> void:
 		y += 62
 		var i: int = G.d.shards.size()-1
 		while i >= 0 and y < body.size.y-40:
-			var tx: String = Story.MEM[i%Story.MEM.size()]
+			var tx: String = Story.mem(i)
 			put(UI.para(tx,UI.fn,35,Color(.84,.87,.96,maxf(.35,1.0-.16*(G.d.shards.size()-1-i)))),Vector2(0,y),Vector2(w,40))
 			y += 16+UI.fn.get_multiline_string_size(tx,0,w,35).y
 			i -= 1
