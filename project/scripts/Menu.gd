@@ -403,6 +403,6 @@ class Orn extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		UI.corners(self,Rect2(Vector2(20,20),size-Vector2(40,40)),Color(.95,.40,.36,.6),40)
+		UI.corners(self,Rect2(Vector2(9,9),size-Vector2(18,18)),Color(.95,.40,.36,.6),22)
 		draw_line(Vector2(300,60),Vector2(300,size.y-60),Color(1,.5,.45,.22),1.3,true)
 		World.draw_moon(self,Vector2(300,size.y/2),7,2,Color(.92,.2,.18,.9))

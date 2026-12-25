@@ -3,6 +3,7 @@ config_version=5
 config/name="Ma Sœur, la Lune"
 config/version="1.1.0"
 run/main_scene="res://Main.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.6","GL Compatibility")
 boot_splash/bg_color=Color(0.012,0.016,0.035,1)
 boot_splash/show_image=false

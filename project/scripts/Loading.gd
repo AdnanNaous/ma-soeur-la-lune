@@ -86,12 +86,12 @@ func _draw() -> void:
 	var k := minf(1.2,s.x/1800.0)
 	G.main.Main_title.draw(self,Vector2(L,sf.y+128*k),.98*k,1.0,true)
 	draw_string(UI.fi,Vector2(L+4,sf.y+180*k),"Chapter I  —  The Hollow Wood",0,-1,36,Color(1,.62,.56))
-	var yy := s.y*.33
+	var yy := s.y*.285
 	var cw := minf(s.x*.34,620.0)
 	draw_line(Vector2(L+4,yy-20),Vector2(L+cw*.8,yy-20),Color(1,1,1,.25),1.2,true)
 	draw_string(UI.fi,Vector2(L+4,yy+24),"Now",0,-1,34,Color(1,.62,.56))
 	draw_multiline_string(UI.fb,Vector2(L+4,yy+62),G.QUESTS.main.s[G.qstep("main")],0,cw,30,3,UI.SIL)
-	yy += 190
+	yy += 152
 	draw_string(UI.fi,Vector2(L+4,yy+24),"In your hands",0,-1,34,Color(1,.62,.56))
 	var ctl := [["left","Left thumb: walk, run"],["strike","Swing the lantern, three blows"],["jump","Jump. Hold to rise higher"],["down","Stick down: drop through thin floors"]]
 	if G.flag("flare"):
@@ -103,4 +103,4 @@ func _draw() -> void:
 		draw_string(UI.fb,Vector2(L+62,yy+72+i*48),ctl[i][1],0,-1,29,UI.SIL)
 	yy += 90+ctl.size()*48
 	draw_string(UI.fi,Vector2(L+4,yy+20),"Remember",0,-1,34,Color(1,.62,.56))
-	draw_multiline_string(UI.fn,Vector2(L+4,yy+58),TIPS[(tip+int(t/6.0))%TIPS.size()],0,cw,29,3,Color(.85,.86,.93))
+	draw_multiline_string(UI.fn,Vector2(L+4,yy+58),TIPS[(tip+int(t/6.0))%TIPS.size()],0,s.x*.5,29,2,Color(.85,.86,.93))

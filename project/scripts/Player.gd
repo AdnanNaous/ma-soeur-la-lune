@@ -89,15 +89,19 @@ func _on_frame(a: String, i: int) -> void:
 		foot(-6.0)
 func foot(v: float) -> void:
 	Snd.play("step_%s_%d" % [surf, randi()%4], -9.0+v, 1.0, 0.08)
+	w.prints.add(position,face,surf)
+	FX.burst("step", w.fxroot, position+Vector2(-face*8,-4), 6, 9 if act.anim != "walk" else 4)
+	if surf == "stone" and randf() < .45:
+		FX.burst("splash",w.fxroot,position+Vector2(face*6,-3),6)
 	if act.anim != "walk":
-		FX.burst("step", w.fxroot, position+Vector2(-face*8,-4), 6)
 		w.noise(position,250.0 if G.skill("o1") else 400.0)
-	w.prints.add(position+Vector2(face*6,1), surf == "snow")
 func jheld() -> bool:
 	return ctl and Input.is_action_pressed("jump")
 func set_state(s: String) -> void:
 	st = s
 	stt = 0.0
+	if act and act.spr:
+		act.spr.modulate.a = 1.0
 func _physics_process(dt: float) -> void:
 	pp = pc
 	phys(dt)
@@ -234,7 +238,7 @@ func thin_drop() -> void:
 	for i in get_slide_collision_count():
 		var o := get_slide_collision(i).get_collider()
 		if o and (o.has_meta("thin") or o is World.Plat):
-			position.y += 16
+			position.y += 26
 			velocity.y = 60
 			buf = 0
 			coyote = 0

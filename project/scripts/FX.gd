@@ -156,6 +156,37 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.color = Color(.95,.55,.45,.55)
 			p.color_ramp = ramp([Color(1,1,1,0),Color(1,1,1,1),Color(1,1,1,0)],[0,.5,1])
 			p.material = add_mat()
+		"bokeh":
+			p.texture = tex("dot")
+			p.amount = 16
+			p.lifetime = 10
+			p.preprocess = 10
+			p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+			p.emission_rect_extents = Vector2(1200,480)
+			p.gravity = Vector2(0,-4)
+			p.set_meta("w",70.0)
+			windy.append(p)
+			p.initial_velocity_min = 5
+			p.initial_velocity_max = 24
+			p.spread = 180
+			p.scale_amount_min = .07
+			p.scale_amount_max = .24
+			p.color = Color(1.0,.62,.45,.10)
+			p.color_ramp = ramp([Color(1,1,1,0),Color(1,1,1,1),Color(1,1,1,0)],[0.0,.5,1.0])
+		"splash":
+			p.texture = tex("dot")
+			p.amount = 9
+			p.lifetime = .45
+			p.one_shot = true
+			p.explosiveness = 1.0
+			p.gravity = Vector2(0,1100)
+			p.direction = Vector2(0,-1)
+			p.spread = 62
+			p.initial_velocity_min = 70
+			p.initial_velocity_max = 230
+			p.scale_amount_min = .012
+			p.scale_amount_max = .030
+			p.color = Color(.95,.55,.55,.75)
 		"snow":
 			p.texture = tex("dot")
 			p.amount = 170

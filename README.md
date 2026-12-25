@@ -1,12 +1,52 @@
-# Ma Sœur, la Lune — Chapter I: The Hollow Wood
+<div align="center">
 
-A short 2.5D horror metroidvania for Android (Godot 4.6.3, everything built in code). Rated for adults: blood and horror.
+<img src="shots/banner.jpg" width="100%" alt="Ma Sœur, la Lune">
 
-- `project/` the Godot project. Open `project.godot` in Godot 4.6.3.
-- `project/scripts/` the game code; `source/art/build.sh` checks it.
-- `source/art/` the Blender and Python pipeline that renders the 3D models into lit sprites, and the music and sound scripts.
-- `shots/` screenshots.
+# Ma Sœur, la Lune
 
-Work in progress. The release signing key is not in the repository; `source/ci-test.keystore` is a throwaway key for test builds.
+A short 2.5D horror adventure for Android. Your sister is gone, and the moon has not set for nine nights.
 
-Assets: Poly Haven (CC0), Quaternius (CC0), MakeHuman (CC0), NASA LROC moon map (public domain), kit sounds, Cormorant Garamond and EB Garamond (SIL OFL). Engine: Godot (MIT).
+<br>
+
+<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/latest/download/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game (APK)"></a>
+
+**Android 7 or newer · 20 to 40 minutes · Adults only: blood and horror**
+
+</div>
+
+## Install
+
+1. Press the button and wait for the download.
+2. Open the file. If Android asks, allow installs from your browser.
+3. Use headphones. Play in the dark.
+
+## Controls
+
+| Do this | To |
+|---|---|
+| Left stick | Walk and run |
+| Arrow button | Jump, and again in the air later on |
+| Lantern button | Swing the lantern, three blows. Strike as their eyes flare to counter |
+| Moon Flare | Burn enemies, light lamps, open flowers |
+| Moth | Dash |
+| Hold the stick down | Drop through stairs and floors |
+| Touch the world | Turn mirrors, ring bells, wipe the blood off the glass |
+
+<div align="center">
+
+<img src="shots/1.jpg" width="49%"> <img src="shots/2.jpg" width="49%">
+<img src="shots/3.jpg" width="49%"> <img src="shots/4.jpg" width="49%">
+
+## Made by VC351
+
+**Adnan Naous**
+
+<a href="https://linktr.ee/VC351"><img src="https://img.shields.io/badge/Linktree-VC351-43E55E?style=for-the-badge&logo=linktree&logoColor=white" height="42" alt="Linktree VC351"></a>
+<a href="https://github.com/AdnanNaous"><img src="https://img.shields.io/badge/GitHub-AdnanNaous-181717?style=for-the-badge&logo=github&logoColor=white" height="42" alt="GitHub AdnanNaous"></a>
+
+<img src="https://github-readme-stats.vercel.app/api?username=AdnanNaous&show_icons=true&theme=radical&hide_border=true" height="170" alt="GitHub stats">
+<img src="https://github-readme-stats.vercel.app/api/top-langs/?username=AdnanNaous&layout=compact&theme=radical&hide_border=true" height="170" alt="Top languages">
+
+<sub>Engine: Godot. Models and textures: Poly Haven, Quaternius, MakeHuman (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
+
+</div>

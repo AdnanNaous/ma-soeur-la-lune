@@ -46,7 +46,6 @@ var amb_l: Array = []
 var fight: Node2D = null     # the ambush in progress
 var gaze: Hunt.Gaze
 var cist: Cistern
-var prints: Hunt.Prints
 var traps: Array = []
 var falls: Array = []
 var still_t := 0.0
@@ -54,14 +53,14 @@ var touring := false         # true while the loading screen renders every zone
 var follow: Node2D           # particles following the camera
 var pfx := {}
 const ZN := {
-	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.007,.010,.022),Color(.040,.030,.055),Color(.17,.075,.085)],"amb":Color(0.280,0.350,0.504),"moon":Color(.95,.25,.21),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.70,.24),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
-	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.005,.009,.018),Color(.028,.026,.046),Color(.15,.058,.066)],"amb":Color(0.217,0.294,0.420),"moon":Color(1.05,.23,.18),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
-	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.008,.02),Color(.040,.024,.048),Color(.20,.075,.085)],"amb":Color(0.266,0.322,0.476),"moon":Color(1.0,.25,.20),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
-	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.008,.020),Color(.060,.022,.042),Color(.30,.075,.075)],"amb":Color(0.280,0.308,0.462),"moon":Color(1.25,.28,.22),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
-	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(0.201,0.254,0.376),"moon":Color(.20,.10,.13),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
-	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(0.315,0.326,0.452),"moon":Color(.42,.12,.10),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
-	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.185,.235,.350),"moon":Color(.30,.11,.12),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
-	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(0.315,0.304,0.410),"moon":Color(.42,.12,.10),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
+	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.007,.010,.022),Color(.040,.030,.055),Color(.17,.075,.085)],"amb":Color(0.300,0.375,0.540),"moon":Color(1.188,0.312,0.263),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.43,.17),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
+	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.005,.009,.018),Color(.028,.026,.046),Color(.15,.058,.066)],"amb":Color(0.232,0.315,0.450),"moon":Color(1.312,0.288,0.225),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
+	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.008,.02),Color(.040,.024,.048),Color(.20,.075,.085)],"amb":Color(0.285,0.345,0.510),"moon":Color(1.250,0.312,0.250),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
+	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.008,.020),Color(.060,.022,.042),Color(.30,.075,.075)],"amb":Color(0.300,0.330,0.495),"moon":Color(1.562,0.350,0.275),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
+	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.34,.15,.19),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
+	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.62,.20,.17),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
+	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.40,.15,.17),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
+	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.62,.19,.15),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
 const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
@@ -71,9 +70,9 @@ func ctex(n: String) -> CanvasTexture:
 	if not _ct.has(n):
 		var c := CanvasTexture.new()
 		c.diffuse_texture = FX.tex(n)
+		_ct[n] = c
 		if ResourceLoader.exists("res://tex/%s_n.png" % n):
 			c.normal_texture = FX.tex(n+"_n")
-		_ct[n] = c
 	return _ct[n]
 static var META := {}
 func meta(n: String) -> Dictionary:
@@ -126,13 +125,13 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	l.set_meta("r", r)
 	amb_l.append(l)
 	return l
-var lay_tag := ""
+var lay_z := ""
 func layer(f: float, z: int, fy := -1.0) -> Node2D:
 	var n := Node2D.new()
 	n.z_index = z
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(n)
-	layers.append({"n":n,"f":f,"fy":(f if fy < 0 else fy),"tag":lay_tag})
+	layers.append({"n":n,"f":f,"fy":(f if fy < 0 else fy),"z":lay_z})
 	return n
 func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, flip := false) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -163,21 +162,18 @@ func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Co
 	r.light_mask = 0
 	r.z_index = z
 	L.add_child(r)
+	fogs.append(r)
 	return r
-func beams() -> void:
-	## dust turning in the light of the windows
-	for q in [[1090,-120],[1600,-150],[2650,-190],[4300,-420],[6300,-400],[7100,-420],[27460,-150],[27800,-620],[31480,-150],[31780,-620]]:
-		var p := FX.parts("beam")
-		p.position = Vector2(q[0],q[1])
-		p.z_index = 6
-		p.preprocess = 4
-		add_child(p)
+var fogs: Array = []
+func lite(on: bool) -> void:
+	for i in fogs.size():
+		fogs[i].visible = not on or i%3 == 0
 func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.95,.26,.20)) -> void:
 	var r := ColorRect.new()
 	r.size = Vector2(wd, ln)
 	r.position = Vector2(x,y)
 	r.rotation = rot
-	r.material = FX.mat("shaft", {"power":pw,"seed":randf()*4.0,"col":col})
+	r.material = FX.mat("shaft", {"power":pw*.72,"seed":randf()*4.0,"col":col,"asp":ln/wd})
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.light_mask = 0
 	r.z_index = z
@@ -225,7 +221,7 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 	var U := PackedVector2Array()
 	var C := PackedColorArray()
 	var I := PackedInt32Array()
-	var rows := [[-95.0,0.0,1.0,.080],[-45.0,50.0/440.0,1.0,.036],[0.0,95.0/440.0,1.0,0.0],[40.0,135.0/440.0,.96,-.030],[190.0,285.0/440.0,.66,-.048],[345.0,1.0,.05,-.058]]
+	var rows := [[-95.0,0.0,.40,.080],[-45.0,50.0/440.0,.55,.036],[0.0,95.0/440.0,.64,0.0],[40.0,135.0/440.0,.60,-.030],[190.0,285.0/440.0,.42,-.048],[345.0,1.0,.05,-.058]]
 	var n := p.size()
 	for i in n:
 		var ea := 1.0
@@ -239,7 +235,7 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 		for r in rows:
 			V.append(Vector2(p[i].x, p[i].y+r[0]*(th if r[0] > 100 else 1.0)))
 			U.append(Vector2(p[i].x/1280.0, r[1]))
-			C.append(Color(r[2],r[3]+.5,0,clampf(ea,0,1)))
+			C.append(Color(r[2],r[3]+.5,clampf((40.0-r[0])/60.0,0,1),clampf(ea,0,1)))
 	for i in n-1:
 		for j in 5:
 			var a := i*6+j
@@ -318,10 +314,14 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 			var clump := 0.55+0.45*sin(bx*0.011+ph)*sin(bx*0.027+1.7)
 			if rng.randf() > 0.45+clump*0.7:
 				continue
-			var h := rng.randf_range(h0,h1)*(0.55+0.65*clump)
+			var sp := sin(bx*.0047+ph*2.0)+sin(bx*.0131+ph)
+			var kind := 0 if sp < -.35 else (1 if sp < .9 else 2)
+			if rng.randf() < .16:
+				kind = rng.randi()%3
+			var h: float = rng.randf_range(h0,h1)*(0.45+0.75*clump)*[.55,1.0,1.45][kind]
 			var by := gy(bx)+row+rng.randf_range(-9,9)
-			var wd := rng.randf_range(2.2,4.6)
-			var ln := rng.randf_range(-.25,.25)*h
+			var wd: float = rng.randf_range(2.2,4.6)*[1.5,1.0,.55][kind]
+			var ln: float = rng.randf_range(-.25,.25)*h*[2.4,1.0,1.5][kind]
 			var r := rng.randf()
 			var c: Color = (Color(.20,.16,.095) if rng.randf() < dry else Color(.075,.125,.085))*rng.randf_range(.7,1.35)*dark
 			c.a = clampf(h/160.0, 0.02, 1.0)
@@ -343,6 +343,21 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 			U.append(Vector2(r,1))
 			C.append(c)
 			I.append_array([b+6,b+7,b+8])
+			if kind == 2 and rng.randf() < .55:
+				var c2 := Color(.15,.115,.085,c.a)*dark
+				c2.a = c.a
+				for z2 in 3:
+					var o := V.size()
+					var sy := by-h+z2*7.0
+					var sx := bx+ln*(1.0-z2*.07)
+					V.append(Vector3(sx,sy-7,0))
+					V.append(Vector3(sx+3.4,sy,0))
+					V.append(Vector3(sx,sy+7,0))
+					V.append(Vector3(sx-3.4,sy,0))
+					for z3 in 4:
+						U.append(Vector2(r,1))
+						C.append(c2)
+					I.append_array([o,o+1,o+2,o,o+2,o+3])
 		if V.size() > 0:
 			var arr := []
 			arr.resize(Mesh.ARRAY_MAX)
@@ -376,6 +391,10 @@ func build(prog: Callable) -> void:
 	fxroot = Node2D.new()
 	fxroot.z_index = 0
 	add_child(fxroot)
+	prints = Prints.new()
+	prints.w = self
+	prints.z_index = -2
+	add_child(prints)
 	sky = ColorRect.new()
 	sky.z_index = -100
 	skym = FX.mat("sky")
@@ -427,7 +446,7 @@ func build(prog: Callable) -> void:
 	follow = Node2D.new()
 	follow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(follow)
-	for k in [["fire",Vector2(0,-60),8],["leaf",Vector2(300,-760),9],["dust",Vector2(0,-240),9],["snow",Vector2(500,-820),12]]:
+	for k in [["fire",Vector2(0,-60),8],["leaf",Vector2(300,-760),9],["dust",Vector2(0,-240),9],["snow",Vector2(500,-820),12],["bokeh",Vector2(0,-120),45]]:
 		var p := FX.gparts(k[0])
 		p.position = k[1]
 		p.z_index = k[2]
@@ -448,8 +467,6 @@ func build(prog: Callable) -> void:
 	set_zone(zone_at(pl.position.x), true)
 # ------------------------------------------------------------------ hunting ground
 func build_hunt() -> void:
-	prints = Hunt.Prints.new()
-	add_child(prints)
 	gaze = Hunt.Gaze.new()
 	gaze.w = self
 	add_child(gaze)
@@ -463,22 +480,13 @@ func build_hunt() -> void:
 		falling(q,0.0,"rocks_a",.42,640)
 	# someone is always at the window
 	for q in [[1010,"house_a",Vector2(132,-219),"watchman"],[1760,"house_b",Vector2(-240,-220),"corbeau"],[2690,"house_c",Vector2(-80,-217),"weeper"]]:
-		var sh = Hunt.Shape.new()
+		var sh := Hunt.Shape.new()
 		sh.w = self
 		sh.sheet = q[3]
 		sh.position = Vector2(q[0],gy(q[0])-14)+q[2]
 		add_child(sh)
-	if not G.has("key"):
-		ghost(1330,"elodie",520)
 	if not G.flag("siege_clearing"):
 		ghost(4980,"elodie",620)
-	if not G.flag("bells"):
-		ghost(8180,"elodie",700)
-	for q in [[1480,-404],[2300,-330],[3330,-690],[6560,-300],[7960,-330]]:
-		var c = Hunt.Crows.new()
-		c.w = self
-		c.position = Vector2(q[0],q[1]+(gy(q[0]) if q[1] != -404 else 0.0))
-		add_child(c)
 	enemy(31250,30760,31840,"listener").place_on(-470.0)
 	enemy(7650,6960,8150,"listener")
 	trig("hum0",230,420,func(): Snd.play("hum",-9),func(): return not G.has("key"))
@@ -626,22 +634,23 @@ func build_ground() -> void:
 		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0)
 		prop("rocks_a", e[0]-e[1]*120, 118, .75, -1, e[1]>0)
 func build_back() -> void:
-	lay_tag = "out"
+	var fc := Color(.10,.055,.075)
+	lay_z = "out"
 	var L := layer(.03,-90,.02)
 	for i in range(-1,3):
-		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.115,.045,.058)})
+		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.30,.135,.165)})
 	L = layer(.07,-84,.04)
 	for i in range(-1,3):
-		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.72,"bright":.08,"fog_col":Color(.092,.040,.054),"sway":.002})
-	fogq(L,-3000,5200,240,520,.55,Color(.12,.055,.068),Color(.30,.07,.07),.6)
+		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.235,.115,.150),"sway":.002})
+	fogq(L,-3000,5200,240,620,.80,Color(.27,.13,.165),Color(.30,.07,.07),.6)
 	L = layer(.13,-78,.08)
 	for i in range(-1,4):
-		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.58,"bright":.07,"fog_col":Color(.072,.036,.050),"sway":.004})
-	fogq(L,-3000,6000,300,600,.55,Color(.105,.052,.068),Color(.30,.065,.065),.8)
+		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.70,"bright":.12,"fog_col":Color(.180,.095,.132),"sway":.004})
+	fogq(L,-3000,6000,300,680,.78,Color(.215,.11,.15),Color(.30,.065,.065),.8)
 	# village roofs + houses in depth
 	L = layer(.24,-72,.16)
 	for i in range(0,2):
-		bgs(L,"roofs",-900+i*2040.0,150,.95,{"fog":.46,"bright":.08,"fog_col":Color(.062,.036,.052)})
+		bgs(L,"roofs",-900+i*2040.0,150,.95,{"fog":.60,"bright":.14,"fog_col":Color(.145,.082,.120)})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var firs := ["fir_a","fir_b","fir_c","fir_a","tree_d","fir_b"]
@@ -649,8 +658,8 @@ func build_back() -> void:
 		var x := -1600.0+i*150.0+rng.randf_range(-60,60)
 		if x > -350 and x < 1300:
 			continue
-		bgs(L,firs[rng.randi()%6],x,150+rng.randf_range(0,30),rng.randf_range(.50,.78),{"fog":.42,"bright":.22,"fog_col":Color(.058,.034,.048),"sway":.008,"lod":.6}, rng.randf()<.5)
-	fogq(L,-4000,5400,300,520,.62,Color(.10,.055,.070),Color(.32,.065,.065),1.0)
+		bgs(L,firs[rng.randi()%6],x,150+rng.randf_range(0,30),rng.randf_range(.50,.78),{"fog":.58,"bright":.24,"fog_col":Color(.130,.076,.110),"sway":.008,"lod":.6}, rng.randf()<.5)
+	fogq(L,-4000,5400,300,600,.80,Color(.165,.092,.13),Color(.32,.065,.065),1.0)
 	L = layer(.42,-64,.30)
 	var tr := ["tree_a","tree_b","fir_c","tree_c","tree_d","fir_a","tree_e","fir_b"]
 	for i in 32:
@@ -659,15 +668,15 @@ func build_back() -> void:
 			continue
 		if x > 4000:
 			continue
-		bgs(L,tr[rng.randi()%8],x,120+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.26,"bright":.26,"fog_col":Color(.045,.030,.044),"sway":.010,"rim":.5}, rng.randf()<.5)
+		bgs(L,tr[rng.randi()%8],x,120+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.42,"fog_low":.20,"bright":.30,"fog_col":Color(.092,.060,.092),"sway":.010,"rim":.5}, rng.randf()<.5)
 	for h in [["house_b",-60,.82],["house_c",420,.86],["house_a",860,.80],["house_b",1330,.84]]:
-		var s := bgs(L,h[0],h[1],118,h[2],{"fog":.26,"bright":.26,"fog_col":Color(.045,.032,.048),"rim":.4})
+		var s := bgs(L,h[0],h[1],118,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.092,.060,.092),"rim":.4})
 		var e := emis(h[0],s,.55,.10)
 	shaft(L,300,-900,520,1250,.42,.55)
 	shaft(L,1900,-900,640,1300,.40,.75)
 	shaft(L,2700,-950,520,1300,.44,.65)
 	shaft(L,-300,-900,620,1250,.40,.6)
-	fogq(L,-5200,5200,260,430,.68,Color(.085,.058,.078),Color(.34,.062,.062),1.2)
+	fogq(L,-5200,5200,260,480,.80,Color(.125,.080,.115),Color(.34,.062,.062),1.2)
 	L = layer(.68,-54,.55)
 	for i in 30:
 		var x := -1300.0+i*255.0+rng.randf_range(-90,90)
@@ -675,22 +684,37 @@ func build_back() -> void:
 			continue
 		if x > 6150:
 			continue
-		bgs(L,tr[rng.randi()%8],x,82+rng.randf_range(0,30),rng.randf_range(.92,1.2),{"fog":.10,"bright":.30,"fog_col":Color(.032,.026,.038),"sway":.011,"rim":.95}, rng.randf()<.5)
+		bgs(L,tr[rng.randi()%8],x,82+rng.randf_range(0,30),rng.randf_range(.92,1.2),{"fog":.22,"fog_low":.22,"bright":.36,"fog_col":Color(.062,.046,.072),"sway":.011,"rim":.95}, rng.randf()<.5)
 		if i%2 == 0:
-			bgs(L,["shrub","rocks_a","bush_a","log"][rng.randi()%4],x+150,72,rng.randf_range(.8,1.1),{"fog":.12,"bright":.26,"fog_col":Color(.032,.026,.038),"sway":.010})
+			bgs(L,["shrub","rocks_a","bush_a","log"][rng.randi()%4],x+150,72,rng.randf_range(.8,1.1),{"fog":.24,"bright":.30,"fog_col":Color(.062,.046,.072),"sway":.010})
 	for x in [2550,3300,4100,5000]:
 		shaft(L,x,-1000,560,1400,.42,.85)
 	shaft(L,5300,-1000,620,1400,-.36,.8)
-	fogq(L,-5600,6400,215,330,.72,Color(.078,.066,.088),Color(.34,.062,.062),1.5)
+	fogq(L,-5600,6400,215,360,.80,Color(.098,.074,.105),Color(.34,.062,.062),1.5)
+	# plane .80: the yards just behind the houses
+	L = layer(.80,-40,.72)
+	for q in [["fence",-260,.9],["lamppost",130,.86],["cart",330,.9],["grave_a",470,.9],["fence",620,1.0],["tree_c",1395,.86],["barrels",1470,.95],["fence",1560,1.0],["lamppost",2080,.88],["well",2150,.8],["tree_a",2380,.80],["fence",2440,1.0],["grave_b",3010,.9],["tree_e",3080,.86],["fence",3170,1.0]]:
+		var s := bgs(L,q[0],q[1]*.80,gy(q[1])*.72+34,q[2],{"fog":.24,"fog_low":.30,"bright":.40,"fog_col":Color(.078,.054,.082),"rim":.8,"sway":.008 if q[0].begins_with("tree") else 0.0},int(q[1])%3==0)
+		if q[0] == "lamppost":
+			emis("lamppost",s,.6,.2)
+	for i in 14:
+		var x := 3650.0+i*225.0+rng.randf_range(-60,60)
+		if x < 4900 or x > 6000:
+			bgs(L,["fir_a","tree_b","shrub","fern","fir_c","log"][i%6],x*.80,gy(x)*.72+30,rng.randf_range(.8,1.05),{"fog":.18,"fog_low":.30,"bright":.38,"fog_col":Color(.060,.046,.072),"rim":.9,"sway":.010},i%2==0)
+	fogq(L,-700*.8,9400*.8,190,330,.85,Color(.105,.078,.112),Color(.32,.066,.068),1.7)
 	# crypt backdrop
-	lay_tag = "crypt"
+	lay_z = "crypt"
 	L = layer(.55,-60,.5)
 	for i in 5:
-		bgs(L,"wallcrypt",11000.0*.0+19400*.55+i*1278.0,150,1.0,{"fog":.45,"bright":.32,"fog_col":Color(.016,.020,.032)}).position.y = -200
+		bgs(L,"wallcrypt",11000.0*.0+19400*.55+i*1278.0,150,1.0,{"fog":.30,"bright":.62,"fog_col":Color(.016,.020,.032)}).position.y = -200
 	for i in 7:
-		bgs(L,"pillar",19500*.55+i*520.0,190,1.35,{"fog":.24,"bright":.34,"fog_col":Color(.014,.018,.030),"rim":.0})
+		bgs(L,"pillar",19500*.55+i*520.0,190,1.35,{"fog":.16,"bright":.62,"fog_col":Color(.014,.018,.030),"rim":.0})
 	fogq(L,19000*.55-400,26000*.55,220,420,.5,Color(.05,.065,.095),Color(.10,.05,.06),.7)
-	lay_tag = ""
+	lay_z = ""
+func mist_mid() -> void:
+	## the thin sheet of mist that lies between the houses and the street
+	for q in [[-400,3500],[3500,5000],[5900,8700]]:
+		fogq(self,q[0],q[1],gy((q[0]+q[1])/2.0)+40,300,.46,Color(.115,.085,.12),Color(.30,.07,.075),1.3,-12)
 func gprop(n: String, x: float, dy := -6.0, sc := 1.0, z := -8, flip := false, sway := 0.0, gain := 1.15) -> Sprite2D:
 	return prop(n,x,gy(x)+dy,sc,z,flip,sway,gain)
 func build_village() -> void:
@@ -747,16 +771,16 @@ func build_village() -> void:
 	npc("bastien","bastien",2560,-1,"idle")
 	inter("vautrin", Vector2(2010,gy(2010)), 130, "Speak", func(): await talk("vautrin"))
 	inter("bastien", Vector2(2560,gy(2560)), 105, "Speak", func(): await talk("bastien"))
-	inter("well", Vector2(2300,gy(2300)), 90, "Look", func(): await G.main.dlg.play("well"))
+	inter("well", Vector2(2300,gy(2300)), 90, "Look", func(): await read_note("well"))
 	inter("home", Vector2(905,gy(905)), 80, "Enter", func(): await enter_home())
-	inter("innd", Vector2(2765,gy(2765)), 80, "Enter", func(): await door_to(Vector2(31000,-2),1,"door_inn"))
-	inter("b1", Vector2(1190,-332), 80, "Go in", func(): await door_to(Vector2(27150,-472),1))
+	inter("innd", Vector2(2765,gy(2765)), 80, "Enter", func(): G.set_flag("inn_seen"); await door_to(Vector2(31000,-2),1,"door_inn"))
+	inter("b1", Vector2(1190,-332), 80, "Go in", func(): await door_to(Vector2(27150,-472),1),func(): return G.flag("home_in"))
 	inter("b2", Vector2(2520,-436), 80, "Go in", func(): await door_to(Vector2(31850,-472),-1))
 	gprop("gate",3500,8,1.0,-7)
 	emis("gate",get_child(-1),1.0,.05)
 	gate_d = prop("gate_door",3500,gy(3490)-6,.98,-8,false,0.0,1.2,true)
 	gate_b = wall(3500,-600,-140,40)
-	inter("gate", Vector2(3440,gy(3440)), 80, "Try the gate", func(): await G.main.dlg.play("gate_locked"), func(): return not G.flag("gate"))
+	inter("gate", Vector2(3440,gy(3440)), 80, "Try the gate", func(): await read_note("gate_locked"), func(): return not G.flag("gate"))
 	inter("gate2", Vector2(3580,gy(3580)), 90, "Unbar", func(): await open_gate(), func(): return not G.flag("gate"))
 func balcony(_id: String, x: float, y: float) -> void:
 	var p := plat("balcony",x,y,158)
@@ -792,13 +816,13 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	var n := int(ceil((x1-x0)/1280.0))
 	for f in 2:
 		for i in n:
-			prop("iwall",x0+640+i*1280.0,-470.0*f,1.0,-20,false,0.0,1.35)
+			prop("iwall",x0+640+i*1280.0,-470.0*f,1.0,-20,false,0.0,2.3)
 	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0,-938,1.0,-6,false,0.0,.7)
+		prop("ibeam",x0+640+i*1280.0,-938,1.0,-6,false,0.0,1.7)
 	var u := up0
 	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8)
 	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0,0,1.0,-1,false,0.0,.9)
+		prop("ibeam",x0+640+i*1280.0,0,1.0,-1,false,0.0,1.7)
 	var fl := Plat.new()
 	fl.position = Vector2((up0+up1)/2,-470)
 	fl.hw = (up1-up0)/2
@@ -813,7 +837,7 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(clip)
 	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0-up0,90,1.0,0,false,0.0,.95,false,clip)
+		prop("ibeam",x0+640+i*1280.0-up0,90,1.0,0,false,0.0,1.7,false,clip)
 	for q in [[x0-900.0,x0],[x1,x1+900.0]]:
 		var r := ColorRect.new()
 		r.color = Color(.004,.005,.009)
@@ -855,76 +879,76 @@ func stairs(foot: float, top: float) -> void:
 	b.add_child(c)
 	b.set_meta("thin",true)
 	add_child(b)
-	prop("istairs",foot,0,1.0,-3,top<foot,0.0,1.05)
+	prop("istairs",foot,0,1.0,-3,top<foot,0.0,2.4)
 func build_houses() -> void:
 	# ---------------- Maison Aubert
 	room(27000,29000,27000,28400)
 	stairs(28850,28400)
-	prop("iwindow",27400,-120,1.0,-18)
-	emis("iwindow",get_child(-1),1.0,.05)
-	shaft(self,27330,-300,150,420,.35,.55,-4)
+	prop("iwindow",27400,-120,1.0,-18,false,0.0,1.75)
+	emis("iwindow",get_child(-1),.34,.05)
+	shaft(self,27320,-330,210,460,.35,.8,-4,Color(1.0,.42,.30))
 	drape(27300,-372,66,300,Color(.42,.06,.08),-9)
 	drape(27440,-372,66,300,Color(.42,.06,.08),-9)
-	prop("bookshelf",27230,-4,1.0,-10)
-	prop("clock",27590,-4,1.0,-10)
-	prop("table_set",27700+60,-2,1.0,-8)
+	prop("bookshelf",27230,-4,1.0,-10,false,0.0,1.75)
+	prop("clock",27590,-4,1.0,-10,false,0.0,1.75)
+	prop("table_set",27700+60,-2,1.0,-8,false,0.0,1.75)
 	emis("table_set",get_child(-1),1.0,.3)
-	prop("chandelier",27760,-440,1.0,-9)
+	prop("chandelier",27760,-440,1.0,-9,false,0.0,1.75)
 	emis("chandelier",get_child(-1),1.0,.2)
 	lamp_light(27760,-330,520,.95)
-	prop("fireplace",28040,-4,1.0,-11)
+	prop("fireplace",28040,-4,1.0,-11,false,0.0,1.75)
 	emis("fireplace",get_child(-1),1.3,.35)
 	lamp_light(28040,-70,430,1.25,Color(1,.42,.16))
-	prop("portrait_moon_1",27900-20,-250,1.0,-12)
+	prop("portrait_moon_1",27900-20,-250,1.0,-12,false,0.0,1.75)
 	emis("portrait_moon_1",get_child(-1),1.0,.05)
-	prop("cellar_door",28290,-4,1.0,-9)
+	prop("cellar_door",28290,-4,1.0,-9,false,0.0,1.75)
 	emis("cellar_door",get_child(-1),1.0,.05)
 	lk["door_glow"] = FX.glow(Color(.6,.75,1,0),200)
 	lk.door_glow.position = Vector2(28290,-150)
 	lk.door_glow.z_index = 4
 	add_child(lk.door_glow)
 	var U := -470.0
-	prop("cabinet",27340,U-4,1.0,-10)
-	prop("portrait_moon_2",27560,U-190,1.0,-12)
+	prop("cabinet",27340,U-4,1.0,-10,false,0.0,1.75)
+	prop("portrait_moon_2",27560,U-190,1.0,-12,false,0.0,1.75)
 	emis("portrait_moon_2",get_child(-1),1.0,.05)
-	prop("iwindow",27740,U-120,1.0,-18)
-	emis("iwindow",get_child(-1),1.0,.05)
+	prop("iwindow",27740,U-120,1.0,-18,false,0.0,1.75)
+	emis("iwindow",get_child(-1),.34,.05)
 	shaft(self,27670,U-300,150,400,.35,.55,-4)
 	drape(27640,U-372,70,320,Color(.55,.58,.70),-9)
 	drape(27790,U-372,70,320,Color(.55,.58,.70),-9)
-	prop("bed",28040,U-4,1.0,-9)
-	prop("desk",28310,U-4,.95,-8)
+	prop("bed",28040,U-4,1.0,-9,false,0.0,1.75)
+	prop("desk",28310,U-4,.95,-8,false,0.0,1.75)
 	emis("desk",get_child(-1),1.1,.3)
 	lamp_light(28310,U-130,330,.9)
-	prop("bigdoor",27110,U-4,.62,-12)
+	prop("bigdoor",27110,U-4,.62,-12,false,0.0,1.75)
 	inter("home_out", Vector2(27110,0), 80, "Leave", func(): await door_to(Vector2(905,gy(905)-2),1))
 	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1230,-334),1))
-	prop("bigdoor",27110,-4,.68,-12)
+	prop("bigdoor",27110,-4,.68,-12,false,0.0,1.75)
 	inter("hearth", Vector2(28040,0), 90, "Kneel", func(): await kneel("house"))
 	shr["house"] = 28040.0
 	inter("p1", Vector2(27880,0), 62, "Look", func(): await painting(1))
 	inter("p2", Vector2(27560,U), 80, "Look", func(): await painting(2))
-	inter("bed", Vector2(28040,U), 85, "Look", func(): await G.main.dlg.play("bed"))
+	inter("bed", Vector2(28040,U), 85, "Look", func(): await read_note("bed"))
 	inter("desk", Vector2(28310,U), 80, "Read", func(): await desk())
 	inter("cellar", Vector2(28290,0), 85, "Examine", func(): await mill_door())
-	inter("clock", Vector2(27590,0), 60, "Look", func(): await G.main.dlg.play("clock"))
+	inter("clock", Vector2(27590,0), 60, "Look", func(): await read_note("clock"))
 	# ---------------- L'Auberge du Croissant
 	room(30000,32000,30600,32000)
 	stairs(30150,30600)
-	prop("bigdoor",31000,-4,.68,-12)
+	prop("bigdoor",31000,-4,.68,-12,false,0.0,1.75)
 	inter("inn_out", Vector2(31000,0), 80, "Leave", func(): await door_to(Vector2(2765,gy(2765)-2),1))
-	prop("fireplace",31330,-4,1.0,-11)
+	prop("fireplace",31330,-4,1.0,-11,false,0.0,1.75)
 	emis("fireplace",get_child(-1),.8,.35)
 	lamp_light(31330,-70,380,.8,Color(1,.35,.14))
 	for q in [[31640,false],[30760,true]]:
 		prop("table_set",q[0],-2,1.0,-8,q[1])
 		emis("table_set",get_child(-1),1.0,.3)
 		lamp_light(q[0],-150,360,.75)
-	prop("chandelier",31640,-440,1.0,-9)
+	prop("chandelier",31640,-440,1.0,-9,false,0.0,1.75)
 	emis("chandelier",get_child(-1),1.0,.2)
-	prop("bookshelf",31870,-4,1.0,-10)
-	prop("iwindow",31130+330,-120,1.0,-18)
-	emis("iwindow",get_child(-1),1.0,.05)
+	prop("bookshelf",31870,-4,1.0,-10,false,0.0,1.75)
+	prop("iwindow",31130+330,-120,1.0,-18,false,0.0,1.75)
+	emis("iwindow",get_child(-1),.34,.05)
 	for q in [["watchman",31560,1],["corbeau",31730,-1],["bastien",30690,1],["watchman",30850,-1]]:
 		var a := Actor.new(q[0],1.04)
 		a.position = Vector2(q[1],-2)
@@ -933,17 +957,17 @@ func build_houses() -> void:
 		add_child(a)
 		a.play("idle",0.001)
 		watchers.append(a)
-	inter("patrons", Vector2(31640,0), 80, "Speak", func(): await G.main.dlg.play("patrons"))
-	prop("bed",31080,U-4,1.0,-9)
-	prop("corpse_sheet",31080,U-46,.9,-8)
-	prop("cabinet",31300,U-4,1.0,-10)
-	prop("portrait_moon_3",31560,U-190,1.0,-12)
+	inter("patrons", Vector2(31640,0), 80, "Speak", func(): await read_note("patrons"))
+	prop("bed",31080,U-4,1.0,-9,false,0.0,1.75)
+	prop("corpse_sheet",31080,U-46,.9,-8,false,0.0,1.75)
+	prop("cabinet",31300,U-4,1.0,-10,false,0.0,1.75)
+	prop("portrait_moon_3",31560,U-190,1.0,-12,false,0.0,1.75)
 	emis("portrait_moon_3",get_child(-1),1.0,.05)
-	prop("iwindow",31720,U-120,1.0,-18)
-	emis("iwindow",get_child(-1),1.0,.05)
+	prop("iwindow",31720,U-120,1.0,-18,false,0.0,1.75)
+	emis("iwindow",get_child(-1),.34,.05)
 	shaft(self,31650,U-300,150,400,.35,.5,-4)
 	drape(31620,U-372,64,310,Color(.42,.06,.08),-9)
-	prop("bigdoor",31880,U-4,.62,-12)
+	prop("bigdoor",31880,U-4,.62,-12,false,0.0,1.75)
 	lamp_light(31300,U-160,300,.5)
 	inter("p3", Vector2(31560,U), 80, "Look", func(): await painting(3))
 	inter("inn_bal", Vector2(31880,U), 80, "Balcony", func(): await door_to(Vector2(2452,-438),-1))
@@ -956,7 +980,7 @@ var watchers: Array = []
 var shr := {}
 func build_chapel() -> void:
 	gprop("chapel",8290,-12,.94,-15)
-	emis("chapel",get_child(-1),1.25,.06)
+	emis("chapel",get_child(-1),.62,.06)
 	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0))
 	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0))
 	var rng := RandomNumberGenerator.new()
@@ -1002,9 +1026,9 @@ func build_chapel() -> void:
 	emis("altar",get_child(-1),1.0)
 	lamp_light(8290,gy(8290)-200,340,.8)
 	inter("altar", Vector2(8290,gy(8290)), 130, "Kneel", func(): await feather(), func(): return G.flag("bells") and not G.has("feather"))
-	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await G.main.dlg.play("veil"), func(): return not G.flag("bells"))
-	inter("name", Vector2(8010,gy(8010)), 80, "Read", func(): await G.main.dlg.play("statue"))
-	inter("cliff", Vector2(8620,-60), 80, "Look", func(): await G.main.dlg.play("cliff"), func(): return not G.has("feather"))
+	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await read_note("veil"), func(): return not G.flag("bells"))
+	inter("name", Vector2(8010,gy(8010)), 80, "Read", func(): await read_note("statue"))
+	inter("cliff", Vector2(8620,-60), 80, "Look", func(): await read_note("cliff"), func(): return not G.has("feather"))
 func build_wood() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
@@ -1032,8 +1056,8 @@ func build_wood() -> void:
 	for i in 3:
 		prop("rootsv",5120+i*300,190+i*40,1.2,-3,i%2==0)
 	fogq(self,4900,6000,560,620,1.0,Color(.085,.06,.085),Color(.36,.06,.06),1.4,-1)
-	enemy(6350,6120,6620)
-	enemy(6260,6120,6620,"crawler",true)
+	enemy(6350,6110,6620)
+	enemy(6180,6110,6620,"crawler",true)
 	gprop("tent",6560,-8,.9,-9)
 	emis("tent",get_child(-1),1.3,.25)
 	lamp_light(6560,gy(6560)-110,380,.8,Color(1,.5,.25))
@@ -1056,7 +1080,7 @@ func build_crypt() -> void:
 		prop("rocks_a",x,2,.62,-9,x>21500,0.0,.9)
 	shrine("crypt",20350)
 	lamp("crypt",22860,-4)
-	enemy(21100,20480,21860,"crawler",true)
+	enemy(21100,20480,21690,"crawler",true)
 	enemy(23350,22420,23960,"weeper")
 	crate = Crate.new()
 	crate.position = Vector2(20800,-1)
@@ -1069,8 +1093,8 @@ func build_crypt() -> void:
 	crypt_gate.z_index = -4
 	add_child(crypt_gate)
 	prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,crypt_gate)
-	crypt_gate_b = wall(21900,-420,30,36)
-	inter("plate", Vector2(21660,0), 90, "Look", func(): await G.main.dlg.play("plate"), func(): return not plate_on)
+	crypt_gate_b = wall(21900,-1400,30,36)
+	inter("plate", Vector2(21660,0), 90, "Look", func(): await read_note("plate"), func(): return not plate_on)
 	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.10,.04,.05),1.0,-1)
 	# moonbeam and mirrors
 	plat("p_brick",23130,-345,150)
@@ -1111,7 +1135,7 @@ func build_crypt() -> void:
 	lk.cgate2.z_index = -4
 	add_child(lk.cgate2)
 	prop("gate_door",0,-4,1.0,0,true,0.0,1.1,false,lk.cgate2)
-	lk["cgate2b"] = wall(24060,-320,30,36)
+	lk["cgate2b"] = wall(24060,-1400,30,36)
 	prop("altar",24290,2,.86,-6)
 	emis("altar",get_child(-1),1.0)
 	lamp_light(24290,-200,420,.9)
@@ -1144,7 +1168,7 @@ func build_lake() -> void:
 		grounds.append({"pts":PackedVector2Array([Vector2(s[0],-480),Vector2(s[1],-480)]),"x0":s[0],"x1":s[1],"kind":"ice"})
 		var q := ColorRect.new()
 		q.position = Vector2(s[0],-540)
-		q.size = Vector2(s[1]-s[0],270)
+		q.size = Vector2(s[1]-s[0],470)
 		q.material = FX.mat("ice",{"len":s[1]-s[0],"scr":G.main.blur_tex()})
 		q.z_index = -2
 		q.light_mask = 0
@@ -1153,7 +1177,7 @@ func build_lake() -> void:
 			if e[0] > 9950 and e[0] < 16300:
 				prop("rocks_a",e[0]+e[1]*52,-446,.42,-1,e[1]>0,0.0,1.5)
 	var wt := ColorRect.new()
-	wt.position = Vector2(9800,-420)
+	wt.position = Vector2(9800,-455)
 	wt.size = Vector2(7000,1800)
 	wt.color = Color(.006,.009,.018)
 	wt.z_index = -4
@@ -1191,18 +1215,32 @@ func build_grass() -> void:
 	grass(8740,9900,12.0,20,60,10,34,91,.9,.6)
 func fg(L: Node2D, f: float, n: String, wx: float, y: float, sc: float, flip := false, sway := .014, lod := 1.6, br := .05, solid := true) -> void:
 	## a real object between the camera and the street; it dims when it would hide Margaux
-	var s := bgs(L,n,wx*f,y,sc,{"fog":0.0,"bright":br,"lod":lod,"sway":sway,"rim":.10},flip)
+	var s := bgs(L,n,wx*f,y,sc,{"fog":.34,"fog_col":Color(.030,.020,.034),"bright":br*1.5,"lod":lod,"sway":sway,"rim":.16,"blur":3.0+lod*2.2},flip)
 	fgs.append({"s":s,"x":wx*f,"f":f,"L":L,"w":float(meta(n).w)/float(meta(n).ppm)*50.0*sc,"o":float(meta(n).ox)/maxf(1.0,float(meta(n).w)),"solid":solid,"a":1.0})
 func build_front() -> void:
+	mist_mid()
 	var L := layer(1.22,34,1.10)
 	var M := layer(1.42,40,1.22)
+	# plane 1.10: weeds, stones and fence posts at her feet
+	var N := layer(1.10,31,1.06)
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 40
+	for i in 46:
+		var x := -360.0+i*200.0+rg.randf_range(-70,70)
+		if x < 4900 or x > 6000:
+			bgs(N,["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)],x*1.10,gy(x)*1.06+168+rg.randf_range(0,26),rg.randf_range(.55,.85),{"fog":.20,"fog_col":Color(.045,.034,.052),"bright":.17,"lod":.5,"blur":1.6,"rim":.5,"sway":.014},rg.randf()<.5)
+	# plane 1.75: leaves and twigs too close to focus
+	var Z := layer(1.75,44,1.4)
+	for i in 13:
+		bgs(Z,["fg_branch_a","fg_branch_b"][i%2],(-200.0+i*730.0)*1.75,-1010,1.5,{"fog":.45,"fog_col":Color(.040,.024,.036),"bright":.06,"lod":3.2,"blur":9.0,"sway":.045},i%3==0)
+	fogq(Z,-900,16000,520,420,.34,Color(.09,.065,.09),Color(.26,.06,.06),3.2)
 	# village: fence, lamppost, cart wheel, hanging branches and washing pass close to the lens
-	for q in [["fg_fence",-60,gy(-60)+190,1.15],["fg_fence",1080,240,1.15],["lamppost",1530,300,1.35],["barrels",1960,270,1.3],["grave_a",560,250,1.3],["fg_fence",2360,235,1.15],["cart",3080,170,1.25],["rubble",2700,210,1.3]]:
+	for q in [["fg_fence",-60,gy(-60)+190,1.15],["fg_fence",1080,240,1.15],["barrels",1960,270,1.3],["grave_a",560,250,1.3],["fg_fence",2360,235,1.15],["cart",3080,170,1.25],["rubble",2700,210,1.3]]:
 		fg(L,1.22,q[0],q[1],q[2],q[3],int(q[1])%2==0,0.0)
 	for q in [["fg_branch_a",180,-640],["fg_branch_b",860,-600],["fg_branch_a",1650,-690],["fg_branch_b",2560,-700],["fg_branch_a",3280,-760],["fg_branch_b",3760,-700],["fg_branch_a",4360,-620],["fg_branch_b",5100,-600],["fg_branch_a",6000,-640],["fg_branch_b",6700,-600],["fg_branch_a",7460,-660],["fg_branch_b",8160,-660]]:
 		fg(L,1.22,q[0],q[1],q[2],1.15,int(q[1])%3==0,.030)
-	for q in [330,3700,4960,6320,7260]:
-		fg(M,1.42,"fg_trunk",q,620,1.6,q%2==0,.003,2.4,.05)
+	for q in [420,3860,6240,7780]:
+		fg(M,1.42,"fg_trunk",q,700,1.45,q%2==0,.004,1.6,.13)
 	for q in [3700,4100,4420,4880,6080,6520,6900,7300,7960,8420]:
 		fg(L,1.22,["shrub","fern","bush_a","log","fern"][(q/20)%5],q,gy(q)+225,1.35,q%40==0,.016)
 	for i in 22:
@@ -1215,7 +1253,7 @@ func build_front() -> void:
 		fg(L,1.22,["fir_b","fg_branch_a","rocks_a","fg_branch_b","rocks_a","log"][int(q/900)%6],q,-300 if q > 9600 else -380,1.2,q%200==0,.02)
 	# crypt and rooms
 	for i in 4:
-		fg(L,1.22,"pillar",20120+i*1240.0,330,1.35,false,0.0,2.4,.035)
+		fg(L,1.22,"pillar",20120+i*1240.0,330,1.35,false,0.0,1.6,.12)
 	for i in 6:
 		fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.4,.05,false)
 	for q in [["table_set",27560,215,1.35],["chains",28560,-620,1.2],["bookshelf",30420,235,1.35],["barrels",31480,210,1.4],["chains",31200,-620,1.2]]:
@@ -1258,7 +1296,7 @@ func blood(p: Vector2, n := 6) -> void:
 var _bm: ShaderMaterial
 func blood_m() -> ShaderMaterial:
 	if _bm == null:
-		_bm = FX.mat("lit",{"gain":1.5,"wet":2.5})
+		_bm = FX.mat("lit",{"gain":.55,"wet":1.2})
 	return _bm
 func smear(x: float, y: float, sc: float, rot := 0.0, z := -4) -> void:
 	var s := Sprite2D.new()
@@ -1306,9 +1344,89 @@ func run_shadow(x0: float, x1: float, y: float, t: float) -> void:
 	Snd.play("keeper_step",-6)
 	Snd.play("creak",-2,.7)
 	FX.shake(.35)
+	FX.buzz(70,.6)
 	FX.gust = 1.2
+var prints: Prints
+var amb_next := 5.0
+var near_e := 0.0
+func far_sound() -> void:
+	## the village is never quite silent
+	amb_next = randf_range(7.0,15.0)
+	var c := cam_pos.x+randf_range(500,1100)*(1.0 if randf() < .5 else -1.0)
+	var p := Vector2(c,-100)
+	match zone:
+		"village":
+			Snd.at(["creak","creak","child","crow","whisper"][randi()%5],p,-9,randf_range(.72,1.0))
+		"house","inn":
+			Snd.at(["creak","creak","giggle","step_wood_1","whisper"][randi()%5],p,-7,randf_range(.62,.95))
+		"wood":
+			Snd.at(["owl","creak","child","whisper"][randi()%4],p,-9,randf_range(.75,1.0))
+		"chapel":
+			Snd.at(["child","creak","bell_3","whisper"][randi()%4],p,-13,randf_range(.5,.9))
+		"crypt","cistern":
+			Snd.at(["drip","drip","stone","whisper"][randi()%4],p,-8,randf_range(.7,1.0))
+func build_physics() -> void:
+	for q in [[1175,-318,46,1],[1345,-318,40,0],[2380,-422,44,1],[2530,-422,40,0],[905,-262,30,1],[2765,-262,30,1],[1849,-262,28,0],[3330,-420,90,1],[4180,-520,120,1],[6560,-420,60,0]]:
+		var y: float = q[1] if q[0] != 4180 and q[0] < 3300 and q[1] < -300 else gy(q[0])+q[1]
+		var s := Swing.new()
+		s.w = self
+		s.position = Vector2(q[0],y)
+		s.len = q[2]
+		s.lit = q[3] == 1
+		s.z_index = -3
+		add_child(s)
+	for q in [["crate",470,.34],["barrels",1290,.0],["crate",1405,.40],["crate",1440,.28],["crate",2210,.36],["grave_b",3110,.0],["crate",2860,.32],["crate",20900,.36],["crate",22900,.34],["crate",30980,.30],["crate",27680,.24],["crate",4620,.30]]:
+		if q[2] > 0:
+			var b := Loose.new()
+			b.w = self
+			b.sc = q[2]
+			b.position = Vector2(q[1],gy(q[1])-60)
+			add_child(b)
+	for x in [260,560,1150,1650,2230,3000,3850,4360,4720,6050,6500,6880,7540,8080]:
+		var p := Pile.new()
+		p.w = self
+		p.position = Vector2(x,gy(x))
+		p.z_index = 3
+		add_child(p)
+func build_threats() -> void:
+	build_physics()
+	for q in [[1142,-474,62,102,1],[2609,-218,87,108,-1],[1789,-457,52,102,1],[1142,-220,84,108,-1]]:
+		if q[1] > -300:
+			threat_n += 1
+			continue
+		var f := WinFig.new()
+		f.w = self
+		f.r = Rect2(q[0]-q[2]/2.0+q[2]/2.0,q[1],q[2],q[3])
+		f.dirn = q[4]
+		f.wake = [560,520,420,250][threat_n]
+		threat_n += 1
+		f.z_index = -13
+		var h: Array = [[1010,-14],[2690,6],[1760,-16],[1010,-14]][threat_n-1]
+		f.base = Vector2(h[0],gy(h[0])+h[1])
+		add_child(f)
+	var d := SlowDoor.new()
+	d.w = self
+	d.position = Vector2(1849,gy(1760)-16+4)
+	d.z_index = -12
+	add_child(d)
+	for q in [[-60,-12,4],[640,-12,3],[1560,-404,4],[2660,-12,3],[4460,-12,4],[7060,-12,4],[8130,-12,4]]:
+		var c := Crows.new()
+		c.w = self
+		c.position = Vector2(q[0],(q[1] if q[1] < -300 else gy(q[0])+q[1]))
+		c.n = q[2]
+		c.z_index = -4 if q[0] != 3330 else -8
+		add_child(c)
+	for q in [[1560,"weeper"],[4150,"weeper"],[7760,"elodie"],[6000,"weeper"]]:
+		var f := FogFig.new()
+		f.w = self
+		f.who = q[1]
+		f.position = Vector2(q[0],gy(q[0])-10)
+		f.z_index = -12
+		add_child(f)
+var threat_n := 0
 func build_horror() -> void:
-	for q in [[930,-90,.5],[2060,-60,.4],[2900,-190,.6],[3300,-260,.5],[21000,-120,.7],[22900,-200,.8],[24000,-90,.6],[27960,-560,.45],[31060,-520,.5],[31480,-120,.6]]:
+	build_threats()
+	for q in [[21000,-120,.7],[22900,-200,.8],[24000,-90,.6],[27960,-560,.45],[31060,-520,.5],[31480,-120,.6]]:
 		smear(q[0],q[1],q[2],randf()*6.0,-13 if q[0] < 9000 else (-11 if q[0] < 26000 else -17))
 	for x in [2600,2720,2900,3160,3300,3420,5960,6060,6200,20600,20800,21400,22600,23200]:
 		blood(Vector2(x,0),4)
@@ -1317,9 +1435,7 @@ func build_horror() -> void:
 	writing(23000,-560,"she only moves when you turn",36,.02)
 	writing(7010,-420,"4 5 3 1 2 3",34,.05)
 	writing(27220,-700,"it still has her face",34,-.03)
-	beams()
 	trig("lights",1120,1500,func(): lights_out())
-	trig("bang",1700,1950,func(): bang())
 	trig("shadow0",560,760,func(): run_shadow(pl.position.x+1500,pl.position.x-1500,-40,3.2); await get_tree().create_timer(.5).timeout; Snd.play("sting",-5))
 	trig("shadow1",4020,4200,func(): run_shadow(pl.position.x-1300,pl.position.x+1700,-40,3.0))
 	trig("dark",22480,22700,func(): await weeper_intro(),func(): return not G.flag("weeper"))
@@ -1354,7 +1470,7 @@ func inn_wakes() -> void:
 	Snd.play("mask_crack",2)
 	gore(a.position+Vector2(0,-150),0,30)
 	a.queue_free()
-	var e := enemy(x,30200,31900,"shade")
+	var e := enemy(x,30210,31790,"shade")
 	e.position.y = -2
 	e.hy = 0.0
 	e.st = "chase"
@@ -1367,13 +1483,13 @@ func sheet() -> void:
 		lock(false)
 		return
 	G.set_flag("sheet")
+	G.shard("s_sheet")
 	await G.main.dlg.play("sheet")
 	Snd.play("sting",1)
 	FX.shake(.5)
 	FX.buzz(120,1.0)
 	G.main.scare("mask")
 	await get_tree().create_timer(.7).timeout
-	G.shard("s_sheet")
 	lock(false)
 func lights_out() -> void:
 	Snd.play("riser",-6)
@@ -1390,7 +1506,6 @@ func bang() -> void:
 	Snd.play("bang",3)
 	FX.shake(.75)
 	FX.buzz(120,1.0)
-	G.main.lens.smear(false)
 	smear(1905,-150,.55,.4,-12)
 	blood(Vector2(1860,0),12)
 	await get_tree().create_timer(.35).timeout
@@ -1423,7 +1538,7 @@ func weeper_intro() -> void:
 	G.main.hud.hint("She moves only when you turn your back. Face her.","")
 # ------------------------------------------------------------------ touching the world itself
 func touch_world(uv: Vector2) -> bool:
-	if not pl.ctl or G.main.busy:
+	if pl == null or cam == null or not pl.ctl or G.main.busy:
 		return false
 	var p := cam.position+(uv-Vector2(.5,.5))*view/cam_z
 	if zone == "crypt" and not G.flag("beam"):
@@ -1484,6 +1599,10 @@ func light_lamp(id: String) -> void:
 		G.quest("lamps",1)
 	G.shard("lamp_"+id)
 	G.save()
+func read_note(id: String) -> void:
+	lock()
+	await G.main.dlg.play(id)
+	lock(false)
 func painting(n: int) -> void:
 	lock()
 	focus = Vector2(pl.position.x,pl.position.y-250)
@@ -1502,7 +1621,7 @@ func painting(n: int) -> void:
 	if n == 3 and not G.flag("inn_up"):
 		G.set_flag("inn_up")
 		await get_tree().create_timer(.5).timeout
-		var e := enemy(clampf(pl.position.x-330,30700,31800),30640,31960,"crawler",true)
+		var e := enemy(clampf(pl.position.x-330,30850,31750),30800,31790,"crawler",true)
 		e.hy = -470.0
 		e.position.y = -1370
 		Snd.play("creak",0)
@@ -1516,15 +1635,16 @@ func desk() -> void:
 	await G.main.letter()
 	G.set_flag("letter_done")
 	G.give("letter",false)
-	await G.main.cine.play("memory2")
 	G.shard("m2")
-	await G.main.dlg.play("letter")
 	G.quest("main",5)
+	await G.main.cine.play("memory2")
+	await G.main.dlg.play("letter")
+	G.main.hud.hint("Hold the stick down to drop through stairs and floors.","down")
 	lock(false)
 	G.save()
 	await get_tree().create_timer(.8).timeout
 	Snd.play("sting",0)
-	var e := enemy(27820,27060,28380,"shade",true)
+	var e := enemy(27820,27210,28200,"shade",true)
 	e.hy = -470.0
 	e.position.y = -1370
 	e.hang = true
@@ -1592,6 +1712,14 @@ func contact(n: Node2D, w := 74.0, y := 3.0) -> void:
 	s.material = m
 	n.add_child(s)
 	n.move_child(s,0)
+	var a: Actor = n if n is Actor else (n.act if "act" in n else null)
+	if a:
+		var c := Cast.new()
+		c.a = a
+		c.w = self
+		c.dot = s
+		n.add_child(c)
+		n.move_child(c,0)
 func apply_state() -> void:
 	if G.flag("gate"):
 		gate_d.modulate.a = 0
@@ -1651,6 +1779,8 @@ func set_zone(z: String, instant := false) -> void:
 	Snd.set_space(z in ["crypt","house","inn","cistern"])
 	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","house":"wood","inn":"wood"}.get(z,"grass")
 	gobo_t = q.gobo
+	shk = 1.0 if q.moon_s >= 5 else .55
+	shdir = .55*signf(q.md.x+.001)
 	if not (keeper and is_instance_valid(keeper) and keeper.active):
 		Snd.music(q.mus)
 		Snd.ambience(q.am)
@@ -1664,21 +1794,21 @@ func set_zone(z: String, instant := false) -> void:
 	skym.set_shader_parameter("low",q.sky[2])
 	skym.set_shader_parameter("stars", 0.0 if q.moon_s < 5 else 1.0)
 	skym.set_shader_parameter("glow", 0.0 if q.moon_s < 5 else 1.0)
-	var tag: String = "crypt" if z in ["crypt","cistern"] else ("room" if z in ["house","inn"] else "out")
-	for L in layers:
-		L.n.visible = L.tag == "" or L.tag == tag
 	tw.tween_property(self,"moon_uv",q.muv,t).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(self,"moon_size",q.moon_s,t).set_trans(Tween.TRANS_SINE)
 	pfx.fire.emitting = z in ["wood","chapel"]
 	pfx.leaf.emitting = z in ["wood","village","chapel"]
 	pfx.snow.emitting = z == "lake"
 	pfx.dust.emitting = true
+	pfx.bokeh.emitting = true
 	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05}[z]
 	if z == "chapel" and G.qstep("main") == 8:
 		G.quest("main",9)
 	if not first and G.main.playing:
 		G.main.hud.area(q.n)
 var moon_size := 400.0
+var shk := 1.0
+var shdir := .55
 var gobo_t := 0.0
 var gobo_v := 0.0
 # ------------------------------------------------------------------ frame
@@ -1697,6 +1827,8 @@ func cam_target() -> Vector2:
 		t.y = p.y-150+cam_off.y
 	if p.x < 17000:
 		t.y = p.y*.55+gy(clampf(t.x,-300,16000),p.y)*.45-200.0+cam_off.y if absf(gy(clampf(t.x,-300,16000),p.y)-p.y) < 240 else t.y
+	if p.x < 8700:
+		t.y = minf(t.y,-150.0)
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
 	return t
 func _process(dt: float) -> void:
@@ -1718,7 +1850,7 @@ func _process(dt: float) -> void:
 	var air := absf(t.y-cam_pos.y)
 	cam_pos.x = lerpf(cam_pos.x, t.x, 1.0-exp(-dt*7.5))
 	cam_pos.y = lerpf(cam_pos.y, t.y, 1.0-exp(-dt*(4.0+air*.018)))
-	var base := maxf(maxf(1.32, view.y/1080.0), view.x/2300.0)
+	var base := maxf(maxf(1.32 if zone in ["house","inn"] else 1.17, view.y/1080.0), view.x/2500.0)
 	cam_z = lerpf(cam_z, base*zoom_t/1.12, 1.0-exp(-dt*2.4))
 	update_view(dt)
 	update_inter()
@@ -1727,7 +1859,7 @@ func _process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
 	for i in amb_l.size():
 		var l = amb_l[i]
-		var c := absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r"))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r"))+80.0
+		var c := absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
 		l.visible = c
 		if c and l.energy > 0:
 			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
@@ -1746,6 +1878,18 @@ func _process(dt: float) -> void:
 	if lk.has("wheel"):
 		lk.wheel.rotation += dt*(.35 if G.flag("millopen") else .02*sin(FX.t))
 	beam_t += dt
+	if G.main.playing and not G.main.busy:
+		amb_next -= dt
+		if amb_next < 0:
+			far_sound()
+	var ne := 0.0
+	for e in enemies:
+		if is_instance_valid(e) and e.visible and e.st != "dead" and absf(e.position.y-pl.position.y) < 300:
+			ne = maxf(ne,1.0-absf(e.position.x-pl.position.x)/1100.0)
+	if keeper and is_instance_valid(keeper) and keeper.active:
+		ne = maxf(ne,1.0-absf(keeper.position.x-pl.position.x)/1500.0)
+	near_e = lerpf(near_e,clampf(ne,0,1),1.0-exp(-dt*2.5))
+	Snd.near = near_e
 	for m in mirrors:
 		m.s.rotation = lerp_angle(m.s.rotation, deg_to_rad(m.a+90.0), 1.0-exp(-dt*12.0))
 	if veil and veil.visible:
@@ -1770,7 +1914,10 @@ func update_view(_dt: float) -> void:
 	for q in par:
 		if absf(q[1]-c.x) < 2000:
 			q[0].position.x = q[1]+(c.x-q[1])*q[2]
+	var ins := zone in ["crypt","house","inn","cistern"]
+	sky.visible = not ins
 	for L in layers:
+		L.n.visible = (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
 		L.n.position = Vector2(c.x*(1.0-L.f) - G.main.tilt.x*46.0*(1.0-L.f), (c.y+200.0)*(1.0-L.fy))
 	var vs := view/cam_z
 	sky.position = c-vs*.55
@@ -1795,7 +1942,7 @@ func update_view(_dt: float) -> void:
 			var d := absf(cx-ps.x)
 			var tg := 1.0
 			if g.solid and d < g.w+150.0:
-				tg = lerpf(.16,1.0,clampf((d-g.w*.55)/150.0,0,1)) if absf(g.s.position.y+g.L.position.y-ps.y) < 520 or g.w > 200 else 1.0
+				tg = lerpf(.10,.94,clampf((d-g.w*.8)/190.0,0,1)) if absf(g.s.position.y+g.L.position.y-ps.y) < 520 or g.w > 200 else 1.0
 			g.a = lerpf(g.a,tg,1.0-exp(-_dt*6.0)) if _dt > 0 else tg
 			g.s.modulate.a = g.a
 			g.s.visible = absf(sx-c.x) < 2400
@@ -1882,6 +2029,7 @@ func kneel(id: String) -> void:
 		await G.main.dlg.play("hearth")
 		await G.main.cine.play("memory1")
 		G.set_flag("flare")
+		G.give("musicbox",false)
 		G.quest("main",4)
 		G.shard("m1")
 		await G.main.ability("Moon Flare","The lantern answers you. Press it to burn the Hollow, wake sleeping flowers and relight cold lamps.","flare")
@@ -1891,7 +2039,7 @@ func kneel(id: String) -> void:
 		Snd.play("clock9",0)
 		await get_tree().create_timer(1.2).timeout
 		Snd.play("sting",0)
-		var e := enemy(27420,27060,28300,"crawler",true)
+		var e := enemy(27420,27210,28300,"crawler",true)
 		e.position.y = -900
 		return
 	await G.main.hud.saved()
@@ -1965,6 +2113,10 @@ func drip(p: Vector2) -> void:
 	t.tween_property(s,"position:y",pl.position.y,.32).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.tween_callback(func(): s.queue_free(); Snd.play("drip",-16,1.3))
 func mill_door() -> void:
+	if not G.flag("flare"):
+		Snd.play("lever",-6)
+		G.main.hud.hint("Too dark to read the rings. Warm the lantern at the hearth first.","")
+		return
 	if G.flag("millopen"):
 		await go_crypt()
 		return
@@ -2217,6 +2369,7 @@ func chase_done() -> void:
 	pl.sprint = false
 	cam_off = Vector2.ZERO
 	G.set_flag("chased")
+	G.save()
 	zoom_t = 1.0
 func start_boss() -> void:
 	lock()
@@ -2409,7 +2562,7 @@ class Crate extends CharacterBody2D:
 		add_child(c)
 		w.prop("crate",0,2,1.0,0,false,0.0,1.3,false,self)
 	func shove(d: float, _dt: float) -> void:
-		if not locked:
+		if not locked and (d > 0 or position.x > 20500):
 			push = d
 	func _physics_process(dt: float) -> void:
 		velocity.x = move_toward(velocity.x, push*165.0 if not locked else 0.0, 1400*dt)
@@ -2493,6 +2646,436 @@ class Beam extends Node2D:
 			var t := fposmod(i*.111+FX.t*.05*(1+i%3),1.0)
 			var p := a.lerp(b,t)+n*sin(FX.t+i*2.0)*12.0
 			draw_circle(p,1.6,Color(.8,.9,1,.55*(1.0-t if fade else 1.0)))
+class Cast extends Sprite2D:
+	## the figure's own animated silhouette, thrown on the ground by the moon; it slides and fades as she leaves the floor
+	var a: Actor
+	var w: World
+	var dot: Sprite2D
+	var m: ShaderMaterial
+	var rf: Sprite2D
+	func _ready() -> void:
+		centered = false
+		region_enabled = true
+		texture = a.A.tex.diffuse_texture
+		m = FX.mat("cast",{"hgt":maxf(120.0,float(a.A.anims.values()[0].f[0][3]))})
+		material = m
+		z_index = -1
+		light_mask = 0
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	func _process(_dt: float) -> void:
+		var p := a.global_position
+		if absf(p.x-w.cam_pos.x) > 1500:
+			visible = false
+			return
+		var g := w.gy(p.x,p.y)
+		var h := g-p.y
+		var f := clampf(1.0-h/320.0,0,1)*w.shk
+		visible = f > .02 and a.is_visible_in_tree()
+		if rf and not visible:
+			rf.visible = false
+		dot.position.y = h+3.0
+		dot.modulate.a = .72*clampf(1.0-h/260.0,0,1)
+		if not visible:
+			return
+		region_rect = a.spr.region_rect
+		offset = a.spr.offset
+		var s := a.spr.scale
+		var sl := (w.gy(p.x+30,p.y)-w.gy(p.x-30,p.y))/60.0
+		if absf(sl) > .8:
+			sl = 0.0
+		if rf == null:
+			rf = Sprite2D.new()
+			rf.centered = false
+			rf.region_enabled = true
+			rf.texture = texture
+			rf.material = FX.mat("refl",{"hgt":m.get_shader_parameter("hgt")})
+			rf.z_index = -1
+			rf.light_mask = 0
+			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			get_parent().add_child(rf)
+		rf.visible = w.zone in ["village","crypt","cistern"]
+		if rf.visible:
+			rf.region_rect = region_rect
+			rf.offset = offset
+			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
+			rf.material.set_shader_parameter("k",f*{"village":.17,"crypt":.22,"cistern":.26}[w.zone])
+		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
+		m.set_shader_parameter("k",f*.62)
+class Prints extends Node2D:
+	## wet footprints: she has been in the lake
+	var w: World
+	var P: Array = []
+	var side := 1.0
+	func add(p: Vector2, f: float, surf: String) -> void:
+		side = -side
+		P.append({"p":p+Vector2(f*4,6+side*5),"f":f,"t":FX.t,"s":surf})
+		if P.size() > 46:
+			P.pop_front()
+	func _process(_d: float) -> void:
+		if P.size() > 0:
+			queue_redraw()
+	func _draw() -> void:
+		for q in P:
+			var a: float = clampf(1.0-(FX.t-q.t)/18.0,0,1)
+			if a <= 0 or absf(q.p.x-w.cam_pos.x) > 1200:
+				continue
+			var sl := atan2(w.gy(q.p.x+20,q.p.y)-w.gy(q.p.x-20,q.p.y),40.0)
+			var dk := Color(.012,.010,.022,.62*a) if q.s != "snow" else Color(.10,.07,.12,.55*a)
+			draw_set_transform(q.p,sl,Vector2(1.0,.30))
+			draw_circle(Vector2(5*q.f,0),7.5,dk)
+			draw_circle(Vector2(-7*q.f,0),5.0,dk)
+			draw_circle(Vector2(5*q.f,-3),3.6,Color(.85,.34,.32,.20*a))
+			draw_circle(Vector2(-7*q.f,-2),2.2,Color(.85,.34,.32,.16*a))
+		draw_set_transform(Vector2.ZERO)
+class WinFig extends Node2D:
+	## someone stands behind the curtain, then does not
+	var w: World
+	var r: Rect2
+	var base: Vector2
+	var dirn := 1.0
+	var wake := 500.0
+	var u := 0.0
+	var gone := false
+	var tm := 0.0
+	func _ready() -> void:
+		light_mask = 0
+		var m := CanvasItemMaterial.new()
+		m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = m
+	func _process(dt: float) -> void:
+		if w.pl == null:
+			return
+		position = base
+		position.x += (w.cam_pos.x-base.x)*.05
+		r.position.x = r.position.x
+		var d := absf(w.pl.position.x-(r.position.x+r.size.x/2))
+		var want := 1.0 if d < wake and d > 130 and not gone else 0.0
+		if u > .9:
+			tm += dt
+		if (d <= 130 or tm > 5.0) and u > .5 and not gone:
+			gone = true
+			Snd.at("creak",Vector2(r.position.x,-100),-6,1.3)
+			FX.buzz(30,.35)
+		if d > 1300:
+			gone = false
+			tm = 0.0
+		u = move_toward(u,want,dt*(.42 if want > u else 1.6))
+		if u > .01 or visible:
+			queue_redraw()
+		visible = u > .01
+	func _draw() -> void:
+		var o := Vector2(r.position.x-base.x,r.position.y)
+		var W := r.size.x
+		var H := r.size.y
+		var cx := o.x+W*.5-dirn*W*(1.0-smoothstep(0,1,u))*1.1+sin(FX.t*.8)*1.5
+		var c := Color(.045,.018,.016,.93)
+		var hy := o.y+H*.40
+		var k := H/108.0
+		var P := PackedVector2Array()
+		for i in 13:
+			var a := PI+PI*i/12.0
+			P.append(Vector2(cx+cos(a)*15*k,hy+sin(a)*19*k))
+		P.append_array([Vector2(cx+16*k,hy+22*k),Vector2(cx+33*k,hy+36*k),Vector2(cx+36*k,o.y+H),Vector2(cx-36*k,o.y+H),Vector2(cx-33*k,hy+36*k),Vector2(cx-16*k,hy+22*k)])
+		var rc := PackedVector2Array([o,o+Vector2(W,0),o+Vector2(W,H),o+Vector2(0,H)])
+		for q in Geometry2D.intersect_polygons(P,rc):
+			draw_colored_polygon(q,c)
+		if u > .95:
+			for s in [-1,1]:
+				draw_circle(Vector2(cx+s*5.5*k,hy-2*k),1.5*k,Color(1,.35,.22,.9*clampf((tm-.8)*2.0,0,1)))
+		draw_rect(Rect2(o.x+W*.5-2,o.y,4,H),Color(.05,.035,.035))
+		draw_rect(Rect2(o.x,o.y+H*.45,W,4),Color(.05,.035,.035))
+class SlowDoor extends Node2D:
+	## the neighbour's door: it opens by itself, something looks out, it slams
+	var w: World
+	var o := 0.0
+	var done := false
+	var snd := false
+	var face: Sprite2D
+	const W := 92.0
+	const H := 200.0
+	func _ready() -> void:
+		light_mask = 0
+		var m := CanvasItemMaterial.new()
+		m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = m
+	func _process(dt: float) -> void:
+		if w.pl == null:
+			return
+		var d := absf(w.pl.position.x-position.x)
+		visible = o > .003
+		if done:
+			o = move_toward(o,0.0,dt*7.0)
+			queue_redraw()
+			return
+		if d < 640 and w.pl.position.y > -200:
+			o = move_toward(o,1.0,dt*.23)
+		if o > .02 and not snd:
+			snd = true
+			Snd.at("creak",position,2,.55)
+		if o > .55 and int(FX.t*2.0)%7 == 0 and randf() < .02:
+			Snd.at("whisper",position,-4)
+		if o > .30 and d < 150:
+			done = true
+			w.bang()
+		queue_redraw()
+	func _draw() -> void:
+		var g := smoothstep(0,1,o)*W*.72
+		draw_rect(Rect2(W/2-g,-H,g,H),Color(.004,.003,.006))
+		var a := clampf((o-.55)*2.4,0,1)
+		if a > 0:
+			var c := Vector2(W/2-g*.45,-H*.66+sin(FX.t*.7)*2)
+			draw_set_transform(c,.10+.05*sin(FX.t*.5),Vector2(.80,1.0))
+			draw_circle(Vector2.ZERO,19,Color(.60,.55,.56,a*.85))
+			draw_circle(Vector2(3,-3),15,Color(.80,.75,.74,a*.8))
+			draw_circle(Vector2(-7,-3),3.6,Color(0,0,0,a))
+			draw_circle(Vector2(7,-3),3.6,Color(0,0,0,a))
+			draw_line(Vector2(-5,10),Vector2(6,9),Color(.35,.02,.03,a),1.8)
+			draw_set_transform(Vector2.ZERO)
+			for i in 4:
+				draw_line(Vector2(W/2-g-3,-H*.46+i*7),Vector2(W/2-g+9,-H*.47+i*7),Color(.62,.56,.57,a),4.0)
+		var e := W/2-g
+		draw_colored_polygon(PackedVector2Array([Vector2(-W/2,-H),Vector2(e,-H-g*.05),Vector2(e,g*.05),Vector2(-W/2,0)]),Color(.030,.024,.032))
+		for i in 4:
+			var x := lerpf(-W/2,e,(i+1)/5.0)
+			draw_line(Vector2(x,-H+4),Vector2(x,-3),Color(.012,.010,.016),2.0)
+		draw_line(Vector2(e,-H-g*.05),Vector2(e,g*.05),Color(.24,.10,.10),2.5)
+class Crows extends Node2D:
+	## they leave before you do
+	var w: World
+	var n := 4
+	var B: Array = []
+	var up := false
+	var t := 0.0
+	func _ready() -> void:
+		light_mask = 0
+		var m := CanvasItemMaterial.new()
+		m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = m
+		for i in n:
+			B.append({"p":Vector2((i-n/2.0)*34+randf_range(-9,9),randf_range(-5,5)),"v":Vector2.ZERO,"f":1.0 if randf() < .5 else -1.0,"s":randf_range(.8,1.2),"d":randf_range(0,.35),"h":randf()*9.0})
+	func _process(dt: float) -> void:
+		if w.pl == null or absf(global_position.x-w.cam_pos.x) > 1600 and not up:
+			return
+		if not up and absf(w.pl.position.x-position.x) < 300 and absf(w.pl.position.y-position.y) < 520:
+			up = true
+			Snd.at("crow",position,0,randf_range(.85,1.05))
+			FX.buzz(40,.4)
+			FX.burst("petal",w.fxroot,position,20,6)
+		if up:
+			t += dt
+			for b in B:
+				if t < b.d:
+					continue
+				if b.v == Vector2.ZERO:
+					b.f = signf(position.x-w.pl.position.x+.1)
+					b.v = Vector2(b.f*randf_range(180,380),randf_range(-330,-210))
+				b.v.y -= dt*70.0
+				b.v.x += dt*b.f*140.0
+				b.p += b.v*dt
+			if t > 5.0:
+				queue_free()
+				return
+		queue_redraw()
+	func _draw() -> void:
+		for b in B:
+			var s: float = b.s
+			var fly: bool = b.v != Vector2.ZERO
+			draw_set_transform(b.p,(-.35*b.f if fly else 0.0),Vector2(b.f*s,s))
+			var c := Color(.012,.010,.018)
+			draw_colored_polygon(PackedVector2Array([Vector2(-20,3),Vector2(-9,-6),Vector2(4,-9),Vector2(10,-14),Vector2(15,-13),Vector2(23,-10),Vector2(15,-8),Vector2(11,-1),Vector2(0,5),Vector2(-10,5)]),c)
+			draw_circle(Vector2(13,-12),1.3,Color(1,.25,.18))
+			if fly:
+				var q := sin(FX.t*22.0+b.h)
+				tri(Vector2(4,-6),Vector2(-8,-5),Vector2(-20,-6-34*q),c)
+				tri(Vector2(4,-6),Vector2(-20,-6-34*q),Vector2(-4,-10-40*q),c)
+				tri(Vector2(6,-6),Vector2(-3,-6),Vector2(14,-8-36*q),c.lightened(.05))
+			else:
+				draw_line(Vector2(-1,4),Vector2(-1,10),c,1.6)
+				draw_line(Vector2(4,3),Vector2(4,10),c,1.6)
+		draw_set_transform(Vector2.ZERO)
+	func tri(a: Vector2, b: Vector2, c: Vector2, k: Color) -> void:
+		draw_primitive(PackedVector2Array([a,b,c]),PackedColorArray([k,k,k]),PackedVector2Array())
+class FogFig extends Node2D:
+	## a woman far back in the mist. Look away, and she was never there
+	var w: World
+	var who := "weeper"
+	var a: Actor
+	var st := 0
+	var k := 0.0
+	var seen := 0.0
+	func _process(dt: float) -> void:
+		if w.pl == null or st == 2:
+			return
+		var dx := position.x-w.pl.position.x
+		var facing := signf(dx) == signf(w.pl.face)
+		if st == 0:
+			if absf(dx) < 900 and absf(dx) > 380 and facing:
+				st = 1
+				a = Actor.new(who,.92)
+				a.face = -signf(dx)
+				add_child(a)
+				a.mat.set_shader_parameter("gain",.34)
+				a.modulate = Color(1,1,1,0)
+				if who == "elodie":
+					a.mat.set_shader_parameter("gain",.5)
+			return
+		k = move_toward(k,.62,dt*.5)
+		a.modulate.a = k
+		if k > .4 and facing:
+			seen += dt
+		if (seen > .7 and not facing) or absf(dx) < 270 or absf(dx) > 1300:
+			st = 2
+			a.queue_free()
+			if seen > .3:
+				Snd.at("child",position,-6,.92)
+				FX.buzz(45,.4)
+				FX.burst("smoke",w.fxroot,position+Vector2(0,-90),-11,10)
+class Swing extends Node2D:
+	## a lantern on a chain: a real pendulum driven by the wind, and by whoever runs past
+	var w: World
+	var len := 40.0
+	var lit := true
+	var a := 0.0
+	var v := 0.0
+	var s: Sprite2D
+	var l: PointLight2D
+	var g: Sprite2D
+	var snd := 0.0
+	func _ready() -> void:
+		s = Sprite2D.new()
+		s.texture = FX.tex("lantern")
+		s.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.3})
+		s.scale = Vector2.ONE*.30
+		s.offset = Vector2(0,112)
+		add_child(s)
+		if lit:
+			g = FX.glow(Color(1,.52,.2,.40),120)
+			add_child(g)
+			l = FX.light(Color(1,.58,.28),.75,330)
+			add_child(l)
+			w.amb_l.append(l)
+			l.set_meta("g",g)
+			l.set_meta("e",.75)
+			var e := Sprite2D.new()
+			e.texture = FX.tex("lantern_e")
+			e.material = FX.mat("glow",{"power":1.6,"flick":.15})
+			e.offset = s.offset
+			s.add_child(e)
+	func _process(dt: float) -> void:
+		if w.pl == null or absf(position.x-w.cam_pos.x) > 1300:
+			return
+		var d := w.pl.position-position
+		var push := 0.0
+		if absf(d.x) < 90 and d.y > 0 and d.y < 420:
+			push = w.pl.velocity.x*.006
+		v += (-sin(a)*980.0/(len+30.0)-v*.55+FX.local_wind(position.x)*2.6+push)*dt
+		a = clampf(a+v*dt,-1.1,1.1)
+		var e := Vector2(-sin(a),cos(a))*-1.0*Vector2(1,-1)*len
+		e = Vector2(sin(a),cos(a))*len
+		s.position = e
+		s.rotation = -a
+		if lit:
+			g.position = e+Vector2(sin(a),cos(a))*34
+			l.position = g.position
+		snd -= dt
+		if absf(v) > 1.5 and snd < 0:
+			snd = randf_range(2.5,5.0)
+			Snd.at("creak",position,-15,1.9)
+		queue_redraw()
+	func _draw() -> void:
+		var n := int(len/7.0)
+		for i in n:
+			var p := Vector2(sin(a),cos(a))*(len*(i+.5)/n)
+			draw_circle(p,2.0 if i%2 == 0 else 1.3,Color(.02,.018,.022))
+class Loose extends RigidBody2D:
+	## small crates that tumble when she runs into them. They never block the way
+	var w: World
+	var sc := .35
+	var cd := 0.0
+	func _ready() -> void:
+		collision_layer = 0
+		collision_mask = 1
+		mass = 1.0
+		gravity_scale = 1.6
+		can_sleep = true
+		continuous_cd = RigidBody2D.CCD_MODE_CAST_RAY
+		angular_damp = 1.6
+		linear_damp = .5
+		var m := w.meta("crate")
+		var k: float = 100.0/m.ppm*sc
+		var sz := Vector2(m.w,m.h)*k*.84
+		var c := CollisionShape2D.new()
+		var r := RectangleShape2D.new()
+		r.size = sz
+		c.shape = r
+		add_child(c)
+		var s := w.prop("crate",0,0,sc,0,false,0.0,2.3,true,self)
+		s.position = Vector2(0,sz.y*.5+3)
+		s.position.x = (float(m.ox)-m.w*.5)*k
+		z_index = 2
+		contact_monitor = true
+		max_contacts_reported = 1
+		body_entered.connect(func(_b): if linear_velocity.length() > 90 and cd < 0: cd = .2; Snd.at("step_wood_1",position,-12,randf_range(1.2,1.6)); FX.burst("step",w.fxroot,position+Vector2(0,10),6))
+	func _physics_process(dt: float) -> void:
+		cd -= dt
+		if w.pl == null:
+			return
+		var d := position-w.pl.position-Vector2(0,-40)
+		if absf(d.x) < 44 and absf(d.y) < 70 and absf(w.pl.velocity.x) > 60 and cd < 0:
+			cd = .28
+			sleeping = false
+			apply_impulse(Vector2(w.pl.velocity.x*.75,-absf(w.pl.velocity.x)*.42-60),Vector2(0,randf_range(-14,6)))
+			Snd.at("step_wood_1",position,-8,1.35)
+			FX.buzz(10,.2)
+		if position.y > 900:
+			position = Vector2(position.x,w.gy(position.x)-60)
+			linear_velocity = Vector2.ZERO
+class Pile extends Node2D:
+	## dead leaves lying on the ground; each one lifts, spins and settles
+	var w: World
+	var L: Array = []
+	const N := 26
+	func _ready() -> void:
+		material = FX.mat("lit",{"use_nrm":0.0,"gain":1.5})
+		for i in N:
+			var x := randfn(0,62)
+			L.append({"p":Vector2(x,0),"v":Vector2.ZERO,"r":randf()*TAU,"w":0.0,"g":true,"s":randf_range(4.5,8.5),"c":[Color(.34,.10,.05),Color(.26,.13,.06),Color(.20,.07,.05)][i%3]})
+	func _process(dt: float) -> void:
+		if w.pl == null or absf(position.x-w.cam_pos.x) > 1300:
+			return
+		var pp := w.pl.position-position
+		var pv := w.pl.velocity
+		var gust := FX.local_wind(position.x)
+		for q in L:
+			if q.g:
+				var d: Vector2 = q.p-pp
+				if absf(d.x) < 46 and absf(d.y) < 60 and pv.length() > 80:
+					q.g = false
+					q.v = Vector2(pv.x*randf_range(.15,.65)+randf_range(-60,60),randf_range(-330,-90))
+					q.w = randf_range(-9,9)
+				elif absf(gust) > .95 and randf() < dt*.9:
+					q.g = false
+					q.v = Vector2(gust*randf_range(60,190),randf_range(-140,-40))
+					q.w = randf_range(-6,6)
+			else:
+				q.v.x += (gust*150.0-q.v.x)*dt*1.4
+				q.v.y += (520.0-q.v.y*5.2)*dt
+				q.v.x += sin(FX.t*5.0+q.r)*60.0*dt
+				q.p += q.v*dt
+				q.r += q.w*dt
+				var fy := w.gy(position.x+q.p.x,position.y)-position.y
+				if q.p.y >= fy and q.v.y > 0:
+					q.p.y = fy+randf_range(-3,5)
+					q.g = true
+					if absf(q.p.x) > 420:
+						q.p.x = randfn(0,60)
+						q.p.y = w.gy(position.x+q.p.x,position.y)-position.y
+		queue_redraw()
+	func _draw() -> void:
+		for q in L:
+			draw_set_transform(Vector2(q.p.x,(q.p.y if q.p.y != 0.0 else w.gy(position.x+q.p.x,position.y)-position.y)),q.r if not q.g else sin(q.r)*.35,Vector2(1.0,.42 if q.g else .45+.5*absf(sin(q.r*1.7))))
+			draw_colored_polygon(PackedVector2Array([Vector2(-q.s,0),Vector2(-q.s*.2,-q.s*.55),Vector2(q.s,0),Vector2(-q.s*.2,q.s*.55)]),q.c)
+		draw_set_transform(Vector2.ZERO)
 class Drape extends Node2D:
 	## hanging cloth: verlet grid pinned along its top edge, stirred by wind and by anyone who walks through it
 	var W := 80.0
@@ -2576,7 +3159,9 @@ class Drape extends Node2D:
 				var a: Vector2 = P[id]-P[maxi(j*N,id-1)] if i > 0 else P[id+1]-P[id]
 				var f := clampf(absf(a.x)/(W/(N-1)),.2,1.4)
 				var k := (.38+.55*f)*(.80+.24*sin(i*2.4+sd))
-				C.append(Color(c.r*k*1.7,c.g*k*1.7,c.b*k*1.7,1))
+				var hem: float = 1.0 if j < M-2 else ([1.0,.0,1.0,.75,.0,1.0][(i+int(sd*7.0))%6] if j == M-1 else 1.0-.35*((i*3+int(sd*5.0))%2))
+				var st := 1.0-.55*smoothstep(.45,1.0,float(j)/M)*(.5+.5*sin(i*3.1+sd))
+				C.append(Color(c.r*k*1.7*st,c.g*k*1.7*st,c.b*k*1.7*st,hem))
 				U.append(Vector2(i*W/(N-1)/190.0,j*H/(M-1)/190.0))
 				if j < M-1 and i < N-1:
 					I.append_array([id,id+1,id+N,id+1,id+N+1,id+N])

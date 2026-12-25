@@ -152,6 +152,7 @@ func resize() -> void:
 	(ink.material as ShaderMaterial).set_shader_parameter("asp",lsize.x/lsize.y)
 	if world:
 		world.view = lsize
+		world.lite(G.cfg.quality < 1.5)
 	if title:
 		title.view = lsize
 	if cine and cine.st:
@@ -166,6 +167,10 @@ func boot() -> void:
 			add_child(pi)
 			pi.go(self)
 		for x in OS.get_cmdline_user_args():
+			if x == "--play":
+				var pb = load("res://scripts/Play.gd").new()
+				add_child(pb)
+				pb.go(self)
 			if x.begins_with("--at="):
 				var sh = load("res://scripts/Shots.gd").new()
 				add_child(sh)
@@ -199,6 +204,7 @@ func start(cont: bool) -> void:
 	if cont:
 		if not G.load_save():
 			G.d = G.fresh()
+			cont = false
 	else:
 		G.d = G.fresh()
 	if tscreen:
@@ -348,6 +354,7 @@ func on_death() -> void:
 	await wipe_in()
 	dlg.caption("The shrine remembers you.",1.6)
 	G.d.hp = G.max_hp()
+	G.d["deaths"] = int(G.d.get("deaths",0))+1
 	var k: Keeper = world.keeper
 	if k and is_instance_valid(k):
 		k.active = false
@@ -417,7 +424,7 @@ func to_title() -> void:
 	inkoff()
 	show_title()
 func open_menu() -> void:
-	if paused or busy or not playing:
+	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead":
 		return
 	paused = true
 	hud.release_all()
@@ -433,7 +440,8 @@ func qte(n: int, label: String, w: float, p: Vector2, pat := "") -> bool:
 	world.pl.velocity = Vector2.ZERO
 	qte_ui.start(n,label,w,p,pat)
 	var ok: bool = await qte_ui.done
-	world.pl.ctl = true
+	if world and world.pl.st != "dead":
+		world.pl.ctl = true
 	return ok
 func moonlock() -> bool:
 	var z := Moonlock.new()
@@ -582,7 +590,7 @@ func _process(dt: float) -> void:
 	if cur and is_instance_valid(cur) and cur.moon_s:
 		var mu := cur.moon_screen()
 		find_c("ray").m.set_shader_parameter("moon_uv",mu)
-		ray_v = (.95 if cur.moon_size > 5 and mu.x > -.5 and mu.x < 1.5 else 0.0)
+		ray_v = (.80 if cur.moon_size > 5 and mu.x > -.5 and mu.x < 1.5 else 0.0)
 	if world and world.visible and world.pl:
 		ps.set_shader_parameter("focus",world.to_uv(world.pl.position+Vector2(0,-90)))
 		lens.frost_on = world.zone == "lake" and playing and not busy
@@ -760,36 +768,87 @@ class Ability extends Control:
 		var w := minf(size.x*.7,1000)
 		draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a))
 		if u > 1.2:
-			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,30).x/2,size.y*.92),"tap to continue",0,-1,30,Color(1,.6,.55,a*(.6+.4*sin(FX.t*3))))
+			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,38).x/2,size.y*.92),"tap to continue",0,-1,38,Color(1,.6,.55,a*(.6+.4*sin(FX.t*3))))
 class Credits extends Control:
 	signal done
+	const LINK := "https://linktr.ee/VC351"
 	var k := 0
 	var t := 0.0
-	var end := false
-	const L := ["End of Chapter One","","The mask is on. The light above has not stopped calling.","","","Ma Sœur, la Lune","A game by Adnan Naous (VC351)","","Models and textures","Poly Haven, CC0","Characters and motion library","Quaternius, CC0","Moon map","NASA Scientific Visualization Studio","Sound library","GAME STUDIO DEV KIT, SFXMint, CC0","Score","Original, built on one lullaby in A minor","Typefaces","Cormorant Garamond, EB Garamond, OFL","Engine","Godot","","","Élodie will come back tomorrow night."]
+	var st := 0
+	var a := 0.0
+	var y0 := 0.0
+	var btn: UI.Btn
+	var bk: UI.Btn
+	const L := [["t","End of Chapter One"],["i","The mask is on. The light above has not stopped calling."],["",""],["t","Ma Sœur, la Lune"],["h","A game by"],["n","VC351"],["n","Adnan Naous"],["",""],["h","Models and textures"],["n","Poly Haven, CC0"],["h","Characters and motion"],["n","Quaternius, CC0"],["h","Portrait base"],["n","MakeHuman, CC0"],["h","Moon map"],["n","NASA Scientific Visualization Studio"],["h","Sound library"],["n","GAME STUDIO DEV KIT, SFXMint, CC0"],["h","Score"],["n","Original, built on one lullaby in A minor"],["h","Typefaces"],["n","Cormorant Garamond, EB Garamond, OFL"],["h","Engine"],["n","Godot"],["",""],["i","Élodie will come back tomorrow night."]]
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_STOP
+		btn = UI.Btn.new("linktr.ee/VC351","",40)
+		btn.tapped.connect(func(): OS.shell_open(LINK))
+		add_child(btn)
+		bk = UI.Btn.new("Back to the title","",36)
+		bk.tapped.connect(func(): st = 2)
+		add_child(bk)
+		btn.modulate.a = 0
+		bk.modulate.a = 0
+		btn.visible = false
+		bk.visible = false
 	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and t > 4.0:
-			end = true
+		if e is InputEventMouseButton and e.pressed and t > 3.0 and st == 0:
+			st = 1
 	func _process(d: float) -> void:
 		t += d*(60.0 if G.bot else 1.0)
 		queue_redraw()
-		if end or t > 46:
+		if st == 0 and t > 6.0 and y0 < -40:
+			st = 1
+		if st >= 1:
+			a = minf(1.0,a+d*1.1)
+			btn.visible = true
+			bk.visible = true
+			btn.modulate.a = a
+			bk.modulate.a = a
+			var w := minf(size.x*.36,640.0)
+			btn.size = Vector2(w,96)
+			btn.position = Vector2(size.x*.5-w/2,size.y*.70)
+			bk.size = Vector2(w,84)
+			bk.position = Vector2(size.x*.5-w/2,size.y*.70+116)
+		if st == 2 or (G.bot and a >= 1.0):
 			set_process(false)
 			done.emit()
+	func line(f: Font, s: String, y: float, z: int, c: Color) -> void:
+		draw_string(f,Vector2(size.x/2-f.get_string_size(s,0,-1,z).x/2,y),s,0,-1,z,c)
+	func stat(x: float, y: float, v: String, n: String) -> void:
+		var f: Font = UI.ftw
+		var c := Color(.95,.94,.97,a)
+		draw_string(f,Vector2(x-f.get_string_size(v,0,-1,76).x/2,y),v,0,-1,76,c)
+		draw_string(UI.fi,Vector2(x-UI.fi.get_string_size(n,0,-1,30).x/2,y+46),n,0,-1,30,Color(.9,.36,.34,a))
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.005,.01))
-		var y := size.y*.45-maxf(0,t-4.5)*52.0
-		for i in L.size():
-			var s: String = L[i]
-			if i == 2 and k == 1:
-				s = "The ice is open. Two hands are holding on, and only one is hers."
-			var hd := i in [0,5]
-			var f: Font = UI.ftw if hd else (UI.fi if i in [2,8,10,12,14,16,18,20,24] else UI.fb)
-			var z := 84 if i == 0 else (74 if hd else 36)
-			var c := Color(.95,.94,.97) if not i in [8,10,12,14,16,18,20] else Color(.9,.36,.34)
-			var e := smoothstep(-40,160,y)*smoothstep(size.y+40,size.y-160,y)*minf(1,t)
-			draw_string(f,Vector2(size.x/2-f.get_string_size(s,0,-1,z).x/2,y),s,0,-1,z,Color(c.r,c.g,c.b,e))
-			y += 100 if hd else (62 if not i in [8,10,12,14,16,18,20] else 46)
+		if st == 0:
+			var y := size.y*.45-maxf(0,t-4.0)*62.0
+			for i in L.size():
+				var kd: String = L[i][0]
+				var s: String = L[i][1]
+				if i == 1 and k == 1:
+					s = "The ice is open. Two hands are holding on, and only one is hers."
+				var f: Font = {"t":UI.ftw,"h":UI.fi,"i":UI.fi}.get(kd,UI.fb)
+				var z: int = {"t":80,"h":32,"i":38}.get(kd,38)
+				var c := Color(.9,.36,.34) if kd == "h" else Color(.95,.94,.97)
+				c.a = smoothstep(-40,160,y)*smoothstep(size.y+40,size.y-160,y)*minf(1,t)
+				if s != "":
+					line(f,s,y,z,c)
+				y += {"t":104,"h":46,"i":70,"":46}.get(kd,64)
+			y0 = y
+			return
+		# the card that stays: her nights in numbers, and who made this
+		var o := Vector2(size.x/2,size.y*.15)
+		World.draw_moon(self,o,46,4,Color(1,.36,.28,a))
+		line(UI.ftw,"Ma Sœur, la Lune",size.y*.33,72,Color(.95,.94,.97,a))
+		line(UI.fi,"A game by VC351, Adnan Naous",size.y*.33+52,36,Color(.88,.84,.90,a))
+		var mn := int(G.d.time/60.0)
+		var g := minf(size.x*.19,330.0)
+		var y2 := size.y*.52
+		stat(size.x/2-g*1.5,y2,"%d:%02d" % [mn,int(G.d.time)%60],"time in the Hollow")
+		stat(size.x/2-g*.5,y2,str(int(G.d.get("deaths",0))),"times the lake took you")
+		stat(size.x/2+g*.5,y2,"%d / 16" % G.d.shards.size(),"memories returned")
+		stat(size.x/2+g*1.5,y2,"Mask" if k == 0 else "Ice","your choice")

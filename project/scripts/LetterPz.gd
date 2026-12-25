@@ -55,7 +55,9 @@ func lay() -> void:
 	org = Vector2(size.x/2-W*k/2,size.y/2-H*k/2+30)
 	for q in P:
 		if not q.ok:
-			q.p = Vector2(size.x*(.5+q.sx*.95),size.y*(.55+q.sy))
+			var mx := W/cols*k*.5+50.0
+			var my := H/rows*k*.5+50.0
+			q.p = Vector2(clampf(size.x*(.5+q.sx*.95),mx,size.x-mx),clampf(size.y*(.55+q.sy),my+40.0,size.y-my))
 func _gui_input(e: InputEvent) -> void:
 	if fin:
 		return

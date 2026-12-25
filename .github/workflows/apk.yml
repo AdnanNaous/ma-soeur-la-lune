@@ -70,4 +70,6 @@ jobs:
         run: |
           T=ma-soeur-la-lune-$VER
           if gh release view "$T" > /dev/null 2>&1; then echo "::error::release $T already exists. Raise the number in BUILD."; exit 1; fi
-          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" --prerelease --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
+          # main becomes the download on the front page; any other branch is a test build
+          if [ "$GITHUB_REF_NAME" = main ]; then K=--latest; else K=--prerelease; fi
+          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" $K --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md

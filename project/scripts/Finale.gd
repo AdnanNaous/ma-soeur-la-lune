@@ -16,6 +16,8 @@ var ch: Array = []
 var mt: ShaderMaterial
 var flash := 0.0
 var grab := 0.0
+var melt_r := 0.0
+var th := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -62,6 +64,7 @@ func story() -> void:
 	for i in 2:
 		var b := UI.Btn.new(o[i],"",42)
 		b.f = UI.fi
+		b.dark = true
 		b.size = Vector2(430,96)
 		b.position = Vector2(size.x/2+(-470 if i == 0 else 40),size.y*.74)
 		add_child(b)
@@ -77,6 +80,7 @@ func pick(k: int) -> void:
 	for b in ch:
 		b.queue_free()
 	ch = []
+	G.main.dlg.caption("",0)
 	G.d.choice = ["mask","ice"][k]
 	G.save()
 	if k == 0:
@@ -111,19 +115,39 @@ func _gui_input(e: InputEvent) -> void:
 		fp = e.position
 	if e is InputEventMouse:
 		G.main.lens.wipe(e.position/size,9.0)
+## Her warmth opens the frost from the palm outwards; the words and choices always stay readable.
+func thaw() -> void:
+	var L: Lens = G.main.lens
+	var c := Vector2(Lens.W*.5,Lens.H*.47)
+	var u := 72.0/maxf(72.0,size.y)   # melt radii are in 1/72 of the screen height
+	for j in Lens.H:
+		for i in Lens.W:
+			var k := (j*Lens.W+i)*2+1
+			var v: float = L.d[k]/255.0
+			if v < .02:
+				continue
+			var x := (i-c.x)*size.x/Lens.W*u
+			var band := 1.0-smoothstep(.55,1.25,Vector2((float(i)/Lens.W-.5)/.36,(float(j)/Lens.H-.90)/.13).length())
+			var lim := lerpf(smoothstep(melt_r,melt_r+16.0,Vector2(x,(j-c.y)*72.0/Lens.H).length()),.05,band)
+			if v > lim:
+				L.d[k] = int(lerpf(v,lim,.35)*255.0)
+				L.dirty = true
 func _process(dt: float) -> void:
+	melt_r = move_toward(melt_r,[3.0,10.0+hold*22.0,46.0,60.0,90.0,90.0,90.0][ph],dt*26.0)
+	th -= dt
+	if th <= 0:
+		th = .1
+		thaw()
 	t += dt
 	a = minf(1,a+dt*.8)
 	p = Vector2(size.x/2,size.y*.47)
 	flash = maxf(0,flash-dt*1.2)
 	hand_a = move_toward(hand_a,1.0 if ph >= 1 and ph < 6 else 0.0,dt*.6)
 	if ph == 1:
-		if down and fp.distance_to(p) < 230:
-			hold = minf(1,hold+dt/2.4)
-			if int(t*10)%5 == 0:
-				FX.buzz(10,.2+hold*.5)
-		else:
-			hold = maxf(0,hold-dt*.5)
+		var held: bool = down and fp.distance_to(p) < 260.0
+		hold = minf(1.0,hold+dt/2.4) if held else maxf(0.0,hold-dt*.5)
+		if held and int(t*10)%5 == 0:
+			FX.buzz(10,.2+hold*.5)
 	glow = lerpf(glow,[.12,.30+hold*.7,1.0,.8,.35,1.0,0.0][ph],1.0-exp(-dt*2.0))
 	mt.set_shader_parameter("glow",glow)
 	mt.set_shader_parameter("melt",hold)

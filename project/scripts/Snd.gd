@@ -140,6 +140,7 @@ func ambience(n: String, t := 2.5) -> void:
 func set_space(crypt: bool) -> void:
 	var rv: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 0)
 	rv.wet = 0.32 if crypt else 0.05
+var near := 0.0
 func threat(v: float) -> void:
 	danger_t = maxf(danger_t, v)
 func _process(dt: float) -> void:
@@ -152,12 +153,12 @@ func _process(dt: float) -> void:
 	danger.volume_db = lerpf(danger.volume_db, target, 1.0-exp(-dt*2.5))
 	if on <= 0.0 and danger.volume_db < -55 and danger.playing:
 		danger.stop()
-	var low := 1.0 if (G.main and G.main.playing and (G.d.hp <= 1 or danger_t > .55)) else 0.0
-	heart.pitch_scale = lerpf(heart.pitch_scale,.85+.75*on+(.25 if G.d.hp <= 1 else 0.0),1.0-exp(-dt*3.0))
+	var low := maxf(maxf(near,danger_t) if maxf(near,danger_t) > .22 else 0.0, .7 if G.d.hp <= 1 else 0.0) if (G.main and G.main.playing and not G.main.busy) else 0.0
+	heart.pitch_scale = lerpf(heart.pitch_scale,.82+.95*low,1.0-exp(-dt*3.0))
 	if low > 0 and not heart.playing:
 		heart.stream = st("heartbeat", true)
 		heart.play()
-	heart.volume_db = lerpf(heart.volume_db, -4.0 if low > 0 else -60.0, 1.0-exp(-dt*2.0))
+	heart.volume_db = lerpf(heart.volume_db, lerpf(-17.0,-1.0,low) if low > 0 else -60.0, 1.0-exp(-dt*2.0))
 	if low == 0 and heart.playing and heart.volume_db < -50:
 		heart.stop()
 	var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(AudioServer.get_bus_index("Music"), 0)

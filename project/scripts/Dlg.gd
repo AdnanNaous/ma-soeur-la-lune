@@ -42,7 +42,6 @@ func _ready() -> void:
 	por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	por.stretch_mode = TextureRect.STRETCH_SCALE
 	por.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(por)
 	if ResourceLoader.exists("res://shaders/portrait.gdshader"):
 		pm = FX.mat("portrait")
 		por.material = pm
@@ -52,6 +51,7 @@ func _ready() -> void:
 	deco = Deco.new()
 	deco.d = self
 	add_child(deco)
+	add_child(por)
 	nm = UI.label("",UI.fi,48,Color(1,.62,.56))
 	add_child(nm)
 	tx = RichTextLabel.new()
@@ -334,6 +334,6 @@ class Deco extends Control:
 				draw_line(Vector2(x,48),Vector2(minf(tx+tw,x+260),48),Color(1,.5,.45,.35),1.4,true)
 				World.draw_moon(self,Vector2(x-6,48),6,2,Color(.95,.25,.22))
 		if not d.typing and d.ch.is_empty() and d.live and d.a > .9:
-			var o := Vector2(size.x-54,size.y-44+sin(FX.t*4)*4)
+			var o := Vector2(minf(size.x-54,tx+tw-24),size.y-44+sin(FX.t*4)*4)
 			World.draw_moon(self,o,12,4,Color(.92,.18,.16))
 			draw_arc(o,19,0,TAU,34,Color(1,.6,.55,.6),1.4,true)
