@@ -2630,7 +2630,7 @@ func kneel(id: String) -> void:
 	zoom_t = 1.12
 	lock(false)
 ## each shrine gives something once, the first time she kneels there
-const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it. You will find the moth soon, or you have it already.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"castle":["m3","Steady Hands","You keep one more breath of light in the lantern.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
+const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"castle":["m3","Steady Hands","You keep one more breath of light in the lantern.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
 func teach(id: String) -> void:
 	var q = GIFTS.get(id)
 	if q == null or G.skill(String(q[0]).split(",")[0]):

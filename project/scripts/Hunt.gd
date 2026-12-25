@@ -63,7 +63,7 @@ class Gaze extends Node2D:
 				t += dt
 				tg = .32*minf(1,t/2.0)
 				FX.fear = maxf(FX.fear,.18)
-				if t > 3.4:
+				if t > (4.8 if G.flag("v_down") else 3.4):   # she kept her face down for Monsieur Vautrin: the moon needs longer
 					ph = 2
 					t = 0
 					hit = false
@@ -104,7 +104,7 @@ class Gaze extends Node2D:
 					if not hit:
 						w.pl.light = 1.0
 						G.d["unseen"] = int(G.d.get("unseen",0))+1
-						G.toast.emit("save","The moon looks away","Unlearned. Your flame is whole again")
+						G.toast.emit("save","The moon looks away","It has not learned your face. Your flame is whole again")
 						if G.d.unseen == 3:
 							G.shard("unseen3")
 					stop()

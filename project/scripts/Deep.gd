@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 	birds = birds.filter(func(b): return is_instance_valid(b))
 	if w.zone != "spirit":
 		return
-	reveal = maxf(0.0,reveal-dt*.27)
+	reveal = maxf(0.0,reveal-dt*(.27 if not G.flag("c_up") else .19))   # Madame Corbeau said: when it is darkest, look up
 	var k := smoothstep(0.0,.55,reveal)
 	RenderingServer.global_shader_parameter_set("amb",DARK.lerp(SEEN,k))
 	RenderingServer.global_shader_parameter_set("moon",Color(.03,.04,.07).lerp(Color(.52,.68,1.0),k))
