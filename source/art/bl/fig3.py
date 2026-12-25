@@ -49,7 +49,7 @@ for n_ in('skirt','cape'):
             r=f(s,mo,i,par,*a,**k); r['grid']=LAST['g']; r['ggap']=LAST['gap']; M=mo.at('pelvis' if r['part']=='skirt' else 'spine_03',i); r['axis']=(M[:3,3].copy(),M[:3,:3].copy()); return r
         return g
     setattr(Fig,n_,mk(getattr(Fig,n_)))
-def tuck(inn,out,eps=.034):
+def tuck(inn,out,eps=.050):
     """pushes the inner cloth under the outer one"""
     G=out['grid']; nv,nu=G.shape[:2]; R=out['axis'][1]; X,F,Z_=R[:,0],-R[:,1],R[:,2]; C=G.mean(1); gap=out['ggap']
     if gap: C=np.stack([(G[j].max(0)+G[j].min(0))/2 for j in range(nv)])
@@ -103,11 +103,11 @@ def paint(p,k,who,W=1024,H=512):
     if kind in('cloth','felt'):
         skirt=p.get('part') in('skirt','cape'); warp=noise(W,H,1.0,14,sd+3); weft=noise(W,H,14,1.0,sd+4); long_=noise(W,H,14,120,sd+5); cr=noise(W,H,30,9,sd+6)
         hgt+=.10*warp+.10*weft+(.55*long_ if skirt else .25*cr)+.35*np.abs(cr)*(.6 if skirt else 1.0)
-        c*=(1+.10*big+.07*mid+.05*warp)[...,None].clip(.4,1.6)
+        c*=(1+.20*big+.13*mid+.06*warp)[...,None].clip(.35,1.6); fade=np.clip(noise(W,H,70,40,sd+20)-.7,0,1)*.35; c=c*(1-fade[...,None])+(c.mean(-1,keepdims=True)*1.25)*fade[...,None]
         for A,B,q in p.get('trim',()):    # a worn ribbon, sewn on by hand
             e=np.clip(np.minimum((v-A)/.006,(B-v)/.006)+.5+mid*.3,0,1)*(.80+.10*fine).clip(0,1); c=c*(1-e[...,None])+lin(q)*e[...,None]*.85; hgt+=e*1.2
         if skirt:
-            dirt=np.clip((v-.72)/.28+.30*mid+.2*big,0,1)**1.6*(.75 if foe else .45); c=c*(1-dirt[...,None])+lin((26,24,28))*dirt[...,None]
+            dirt=np.clip((v-.72)/.28+.30*mid+.2*big,0,1)**1.6*(.80 if foe else .66); c=c*(1-dirt[...,None])+lin((26,24,28))*dirt[...,None]
             fray=.985-(.055 if foe else .022)*np.abs(noise(W,H,5,1e-3+30,sd+8)); thr=noise(W,H,1.1,40,sd+9); a*=np.clip((fray+(.05 if foe else .018)*np.maximum(thr,0)-v)/.010,0,1)
             if foe:    # holes
                 ho=noise(W,H,22,30,sd+10)+.9*(v-.75); a*=1-np.clip((ho-2.05)/.18,0,1)*(v>.25)
@@ -123,7 +123,7 @@ def paint(p,k,who,W=1024,H=512):
             wd=np.clip(noise(W,H,9,26,sd+12)-2.0,0,1); c=c*(1-wd[...,None])+lin((110,18,24))*wd[...,None]; hgt-=wd*2
         if who=='keeper': g=glyphs(W,H,[(.35,9,16),(.62,9,20)],seed=sd,th=3); gl+=g*.8
     elif kind=='leather':
-        s=scratches(W,H,60,sd,(.03,.12)); c=c*(1+.25*big+.15*mid)[...,None].clip(.3,1.8); c=c+lin((150,120,100))*.25*s[...,None]; hgt+=.5*mid-1.0*s+.2*fine
+        s=scratches(W,H,60,sd,(.03,.12)); c=(c*.55+lum(p['c'])/255*.06)*(1+.30*big+.20*mid)[...,None].clip(.3,1.8); c=c+lin((150,120,100))*.25*s[...,None]; hgt+=.5*mid-1.0*s+.2*fine
     elif kind=='bone':
         s=scratches(W,H,34,sd,(.05,.4),slant=1.55); st=np.clip(.4+.35*big+.25*mid,0,1); c=c*(1-.55*st[...,None])+lin((74,58,46))*.55*st[...,None]; c=c*(1-.7*s[...,None]); hgt+=.4*mid-1.6*s+.2*fine
     else: hgt+=.3*mid
@@ -211,7 +211,7 @@ class Stage:
         if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
         im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; sc.view_settings.view_transform='Raw' if 'Raw' in [e.identifier for e in sc.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
         s.per,s.rad=per,rad; s.mats={}; s.fig=CAST[who]() if who in CAST else None; s.obs=[]; s.cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); s.cam.data.type='ORTHO'; s.cam.data.clip_end=60; sc.collection.objects.link(s.cam); sc.camera=s.cam
-    def light(s,view,key=1.9,rim=7.5,amb=.30,fill=.35):
+    def light(s,view,key=1.55,rim=11.,amb=.25,fill=.28):
         w=bpy.data.worlds.new('w'); s.sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.66,.95,1); w.node_tree.nodes['Background'].inputs[1].default_value=amb; B=view.B
         def sun(d,e,col,ang):   # d in the picture: right, up, toward us
             q=bpy.data.lights.new('s','SUN'); q.energy=e; q.color=col; q.angle=math.radians(ang); o=bpy.data.objects.new('s',q); s.sc.collection.objects.link(o); v=unit(A3(*d))@B; import mathutils; o.rotation_euler=mathutils.Vector(v).to_track_quat('Z','Y').to_euler()

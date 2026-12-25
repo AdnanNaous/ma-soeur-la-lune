@@ -1,8 +1,10 @@
 """python pack.py DIR NAME...   joins rendered drawings into tex/ch_NAME.png, _n.png and data/ch_NAME.json"""
 import sys,json,glob,os,cv2,numpy as np
 D=sys.argv[1]; OUT=os.environ.get('GAME','/home/user/ma-soeur-la-lune/project'); SUB=int(os.environ.get('SUB',2)); R=[r for f in glob.glob(D+'/**/meta_*.json',recursive=True) for r in json.load(open(f))]; F={os.path.basename(f):f for f in glob.glob(D+'/**/*.png',recursive=True)}
+Q=9          # empty border: the light round the edge is drawn by the game and needs room
+def pad(im,n=0): return cv2.copyMakeBorder(im,Q,Q,Q,Q,cv2.BORDER_REPLICATE) if n else np.dstack([cv2.copyMakeBorder(im[...,:3],Q,Q,Q,Q,cv2.BORDER_REPLICATE),cv2.copyMakeBorder(im[...,3],Q,Q,Q,Q,cv2.BORDER_CONSTANT,value=0)])
 for w in sys.argv[2:]:
-    it=[(a,i,x,y,b,cv2.imread(F[f'{w}.{a}.{i:03d}.png'],-1),cv2.imread(F[f'{w}.{a}.{i:03d}.n.png'])) for ww,a,i,x,y,b in R if ww==w]; it.sort(key=lambda t:-t[5].shape[0]); area=sum((t[5].shape[0]+2)*(t[5].shape[1]+2) for t in it); W=min(8192,int(np.ceil(np.sqrt(area)*1.02/256)*256)); x=y=h=0; pos=[]
+    it=[(a,i,x-Q,y-Q,b,pad(cv2.imread(F[f'{w}.{a}.{i:03d}.png'],-1)),pad(cv2.imread(F[f'{w}.{a}.{i:03d}.n.png']),1)) for ww,a,i,x,y,b in R if ww==w]; it.sort(key=lambda t:-t[5].shape[0]); area=sum((t[5].shape[0]+2)*(t[5].shape[1]+2) for t in it); W=min(8192,int(np.ceil(np.sqrt(area)*1.02/256)*256)); x=y=h=0; pos=[]
     for t in it:
         hh,ww=t[5].shape[:2]
         if x+ww+2>W: x=0; y+=h+2; h=0

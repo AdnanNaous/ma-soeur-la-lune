@@ -87,7 +87,7 @@ func _ready() -> void:
 	spr.centered = false
 	spr.region_enabled = true
 	spr.texture = A.tex
-	mat = FX.mat("lit", {"gain":1.30,"cel":1.0,"relief":1.0,"rimk":1.0 if who == "margaux" else .55,"rimc":Color(.62,.74,1.0) if who in ["margaux","elodie"] else Color(1.0,.42,.36)})
+	mat = FX.mat("soul" if A.has("sub") else "lit", {"gain":1.30,"cel":1.0,"relief":1.0,"rimk":1.0 if who == "margaux" else .55,"rimc":Color(.62,.74,1.0) if who in ["margaux","elodie"] else Color(1.0,.42,.36)})
 	spr.material = mat
 	spr.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if who == "margaux":
