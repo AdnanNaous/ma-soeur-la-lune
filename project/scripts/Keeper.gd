@@ -19,6 +19,8 @@ var v := 0.0
 var qte_done := false
 var alpha := 0.0
 const GY := -480.0
+var guard := 9
+var chest := 0
 func _ready() -> void:
 	z_index = 3
 	act = Actor.new("keeper", 2.55)
@@ -223,6 +225,26 @@ func flared(p: Vector2, r: float) -> void:
 	elif absf(c.x-p.x) < r:
 		act.flash(Color(1,.9,.8))
 		position.x -= face*60
+func struck(d: int, _from: Vector2, _fin: bool) -> bool:
+	## blows at his legs break his guard; blows at the open chest tear at the light
+	if not active or mode in ["dead","stun","none","chase","leave"]:
+		return false
+	act.flash(Color(1,.8,.6),.10)
+	Snd.at("strike_%d" % (randi()%2),position,1,.8)
+	if exposed:
+		chest += d
+		if chest >= 4:
+			chest = 0
+			wound()
+		return true
+	guard -= d
+	if guard <= 0 and mode in ["walk","swipe","slam"]:
+		guard = 9
+		G.main.hud.pop("Guard broken",position+Vector2(0,-420))
+		Snd.at("parry",position,3,.7)
+		start("roar")
+		t = .3
+	return true
 func wound() -> void:
 	mode = "stun"
 	t = 0

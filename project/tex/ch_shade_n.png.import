@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxfflshv4t01x"
-path="res://.godot/imported/ch_shade_n.png-e0405b87ef03e9f09835fa091af294e4.ctex"
+path.bptc="res://.godot/imported/ch_shade_n.png-e0405b87ef03e9f09835fa091af294e4.bptc.ctex"
+path.astc="res://.godot/imported/ch_shade_n.png-e0405b87ef03e9f09835fa091af294e4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ch_shade_n.png"
-dest_files=["res://.godot/imported/ch_shade_n.png-e0405b87ef03e9f09835fa091af294e4.ctex"]
+dest_files=["res://.godot/imported/ch_shade_n.png-e0405b87ef03e9f09835fa091af294e4.bptc.ctex", "res://.godot/imported/ch_shade_n.png-e0405b87ef03e9f09835fa091af294e4.astc.ctex"]
 
 [params]
 

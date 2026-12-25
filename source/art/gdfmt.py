@@ -63,7 +63,8 @@ for f in sys.argv[1:]:
         lev=ind+k
         if re.match(r'^(else|elif)\b',body) and last and ind==last[0]+1:
             ifs=[len(x)-len(x.lstrip('\t')) for x in last[1] if re.match(r'^(if|elif)\b',x.strip()) and len(x)-len(x.lstrip('\t'))>last[2]]
-            if ifs: lev=ifs[-1]
+            at=[q for q in ifs if q==last[2]+1]   # an else one tab deeper belongs to the first nested if, not to the innermost one
+            if ifs: lev=at[-1] if at else ifs[-1]
         ex=expand(lev,body,im); out+=ex
         e=ex[-1]; ei=len(e)-len(e.lstrip('\t'))
         if e.strip().endswith(':') and ei>lev and depth(ln)==0: sh.append((ind,ei-lev))

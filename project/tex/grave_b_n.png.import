@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4eae80ogvb0r"
-path="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.ctex"
+path.s3tc="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.s3tc.ctex"
+path.etc2="res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/grave_b_n.png"
-dest_files=["res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.ctex"]
+dest_files=["res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.s3tc.ctex", "res://.godot/imported/grave_b_n.png-85a2a98a721f82392be69147267a0a55.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

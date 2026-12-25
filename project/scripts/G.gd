@@ -7,7 +7,7 @@ signal quest_changed
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
-var cfg := {"music":0.85, "sfx":0.9, "quality":2, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true}
+var cfg := {"music":0.85, "sfx":0.9, "quality":2, "auto":true, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true}
 var main: Node = null
 var bot := false
 
@@ -18,6 +18,7 @@ const ITEMS := {
 	"musicbox":["The Music Box","Six notes from an old lullaby. Four, five, three; one, two, three. She could never sleep without it."],
 	"letter":["The Burnt Letter","\"I am going to Paris in the spring, and I am going alone. Please don't be angry, Margaux.\""],
 	"brooch":["Moth Brooch","A pale moth in silver. When I hold my breath I can feel it holding mine."],
+	"crow":["Black Feathers","From Madame Corbeau's own back, she says. They are warm, and they beat, faintly, all together."],
 	"feather":["Silver Feather","It weighs nothing at all. Lately, neither do I."],
 	"mask":["Porcelain Mask","It has no face painted on it yet. It fits me perfectly."]}
 const SKILLS := {
@@ -34,6 +35,14 @@ const SKILLS := {
 	"m3":{"n":"Steady Hands","b":2,"c":2,"r":"m2","t":"Timed prompts close more slowly."},
 	"m4":{"n":"Her Hand in Mine","b":2,"c":2,"r":"m3","t":"Once between shrines, she catches you when you fall."}}
 const QUESTS := {
+	"lamps":{"n":"The Lamplighter","main":false,"s":[
+		"Bastien's four lamps went cold: the street, the crypt, the wood, the chapel. A flare will wake them.",
+		"All four lamps burn. Tell Bastien.",
+		"Bastien can see the road again."]},
+	"crows":{"n":"Three Black Feathers","main":false,"s":[
+		"Madame Corbeau lost three feathers: over the rooftops, under the village, above the wood road.",
+		"All three feathers. Bring them to her tent.",
+		"She stitched them into your shadow."]},
 	"main":{"n":"Nine Nights","main":true,"s":[
 		"Follow the street. Someone in Saint-Lune must have seen Élodie.",
 		"Ask the watchman about Élodie.",
@@ -67,8 +76,8 @@ func _ready() -> void:
 	_inputs()
 
 func _inputs() -> void:
-	var m := {"left":[KEY_A,KEY_LEFT],"right":[KEY_D,KEY_RIGHT],"up":[KEY_W,KEY_UP],"down":[KEY_S,KEY_DOWN],"jump":[KEY_SPACE],"flare":[KEY_J,KEY_F],"dash":[KEY_K,KEY_SHIFT],"use":[KEY_E,KEY_ENTER],"menu":[KEY_ESCAPE,KEY_TAB]}
-	var j := {"jump":JOY_BUTTON_A,"flare":JOY_BUTTON_X,"dash":JOY_BUTTON_B,"use":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"left":JOY_BUTTON_DPAD_LEFT,"right":JOY_BUTTON_DPAD_RIGHT,"up":JOY_BUTTON_DPAD_UP,"down":JOY_BUTTON_DPAD_DOWN}
+	var m := {"left":[KEY_A,KEY_LEFT],"right":[KEY_D,KEY_RIGHT],"up":[KEY_W,KEY_UP],"down":[KEY_S,KEY_DOWN],"jump":[KEY_SPACE],"flare":[KEY_L,KEY_F],"dash":[KEY_K,KEY_SHIFT],"use":[KEY_E,KEY_ENTER],"strike":[KEY_X,KEY_J],"menu":[KEY_ESCAPE,KEY_TAB]}
+	var j := {"jump":JOY_BUTTON_A,"flare":JOY_BUTTON_RIGHT_SHOULDER,"strike":JOY_BUTTON_X,"dash":JOY_BUTTON_B,"use":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"left":JOY_BUTTON_DPAD_LEFT,"right":JOY_BUTTON_DPAD_RIGHT,"up":JOY_BUTTON_DPAD_UP,"down":JOY_BUTTON_DPAD_DOWN}
 	for a in m:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a, 0.3)
@@ -127,7 +136,7 @@ func has(i: String) -> bool:
 func skill(s: String) -> bool:
 	return s in d.skills
 func max_hp() -> int:
-	return 6 if skill("m1") else 5
+	return 5+(1 if skill("m1") else 0)+(1 if flag("petal") else 0)
 func give(i: String, show := true) -> void:
 	if not i in d.items:
 		d.items.append(i)

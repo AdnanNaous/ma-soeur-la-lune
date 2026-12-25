@@ -1,5 +1,13 @@
 class_name Shade extends Node2D
-## The Hollow. kinds: "shade" (stalks, grabs), "crawler" (fast, low, lunges), "weeper" (moves only while unseen).
+## The Hollow. "shade" stalks and grabs, "crawler" coils and leaps, "weeper" moves only while unseen, "listener" is blind and hunts by sound.
+const HP := {"shade":4,"crawler":2,"weeper":7,"listener":6}
+var wake := false            # drops and hunts at once
+var temp := false            # called up by an ambush: never comes back
+var bound := Vector2.ZERO
+var tgt := 0.0
+var ear := 0.0
+var glint := 0.0
+var lunged := false
 var hy := 0.0
 var w: World
 var kind := "shade"
@@ -26,7 +34,7 @@ var stare := 0.0
 var fly := Vector2.ZERO
 func _ready() -> void:
 	z_index = 4
-	act = Actor.new(kind, 1.14 if kind == "shade" else (1.05 if kind == "weeper" else 1.0))
+	act = Actor.new("watchman" if kind == "listener" else kind, 1.14 if kind == "shade" else (1.05 if kind == "weeper" else (1.22 if kind == "listener" else 1.0)))
 	add_child(act)
 	act.mat.set_shader_parameter("edge", Color(1,.18,.12))
 	smoke = FX.parts("smoke")
@@ -37,19 +45,28 @@ func _ready() -> void:
 	add_child(smoke)
 	eye = FX.glow(Color(1,.10,.06,.55), 30)
 	add_child(eye)
-	hp = {"shade":2,"crawler":1,"weeper":3}[kind]
+	hp = HP[kind]
 	act.play("idle", 10)
 	if hang:
 		position.y = w.gy(position.x,hy)-900
 		visible = false
 	if kind == "weeper":
 		act.mat.set_shader_parameter("gain",1.35)
+	if kind == "listener":
+		act.mat.set_shader_parameter("gain",.75)
+		tgt = position.x
 	w.contact(self,96.0 if kind != "crawler" else 170.0)
 func reset() -> void:
+	if temp:
+		alive = false
+		queue_free()
+		return
 	if gone:
 		return
+	act.rotation = 0
+	tgt = home
 	alive = true
-	hp = {"shade":2,"crawler":1,"weeper":3}[kind]
+	hp = HP[kind]
 	st = "idle"
 	seen = false
 	visible = not hang
@@ -57,6 +74,9 @@ func reset() -> void:
 	smoke.emitting = true
 	position = Vector2(home, w.gy(home,hy)-(900 if hang else 0))
 	reset_physics_interpolation()
+func place_on(y: float) -> void:
+	hy = y
+	position.y = y
 func to_player() -> float:
 	return w.pl.position.x-position.x
 func _process(dt: float) -> void:
@@ -65,6 +85,7 @@ func _process(dt: float) -> void:
 	var h := act.bone("skull")
 	eye.position = Vector2((h.x+10)*act.face, h.y-10)+act.position
 	eye.modulate.a = (.65+.3*sin(FX.t*8.0+home)) if st != "idle" else .3
+	eye.scale = Vector2.ONE*(30.0/128.0)*(1.0+glint*3.2)
 	act.face = lerpf(act.face, face, 1.0-exp(-dt*12.0))
 	if absf(act.face) < .15:
 		act.face = .15*face
@@ -80,6 +101,10 @@ func _physics_process(dt: float) -> void:
 	var dx := to_player()
 	var dy := pl.position.y-position.y
 	var ad := absf(dx)
+	glint = maxf(0,glint-dt*3.2)
+	ear = maxf(0,ear-dt)
+	if bound != Vector2.ZERO:
+		position.x = clampf(position.x,bound.x,bound.y)
 	if G.main.busy and st != "dead" and kind != "weeper":
 		act.play("idle",10)
 		return
@@ -90,6 +115,11 @@ func _physics_process(dt: float) -> void:
 	match kind:
 		"weeper":
 			weeper(dt,dx,ad,dy)
+		"listener":
+			if hang:
+				hunter(dt,dx,ad,dy,rng)
+			else:
+				listener(dt,dx,ad,dy)
 		_:
 			hunter(dt,dx,ad,dy,rng)
 func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
@@ -97,7 +127,7 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 	match st:
 		"idle":
 			if hang:
-				if ad < 210 and absf(dy) < 260:
+				if wake or (ad < 210 and absf(dy) < 260):
 					st = "drop"
 					visible = true
 					vy = 0
@@ -110,8 +140,8 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				position.x = clampf(position.x+face*26*dt,x0,x1)
 				if position.x <= x0+2:
 					face = 1.0
-			elif position.x >= x1-2:
-				face = -1.0
+				elif position.x >= x1-2:
+					face = -1.0
 			if ad < rng and absf(dy) < 230:
 				st = "alert"
 				t = 0
@@ -128,7 +158,8 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			act.rotation = lerpf(act.rotation,0,.2)
 			if position.y >= w.gy(position.x,hy):
 				position.y = w.gy(position.x,hy)
-				st = "chase"
+				st = "chase" if kind != "listener" else "listen"
+				t = 0
 				hang = false
 				Snd.at("land_heavy",position)
 				FX.shake(.4)
@@ -142,6 +173,9 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			face = signf(dx) if ad > 14 else face
 			var sp := 330.0 if cr else 205.0
 			sp *= 1.0-.09*G.d.lamps.size()
+			# only two press the attack; the rest circle and wait for your back
+			if ad < 250 and not w.my_turn(self):
+				sp = -90.0 if ad < 190 else 0.0
 			v = move_toward(v, face*sp, 900*dt)
 			position.x = clampf(position.x+v*dt, x0-140, x1+140)
 			act.play("walk", 46 if cr else 30)
@@ -150,38 +184,149 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				Snd.at("step_grass_%d" % (randi()%4) if cr else "shade_idle",position,-8 if cr else -5,.7 if cr else 1.0)
 				if cr:
 					w.blood_drop(position+Vector2(randf_range(-30,30),-6))
-			if ad < (165 if cr else 92) and absf(dy) < 130 and cd <= 0:
+			if ad < (210 if cr else 104) and absf(dy) < 130 and cd <= 0 and w.my_turn(self):
 				st = "attack"
 				t = 0
 				hit = false
-				act.play("attack", 30 if cr else 34, false)
+				glint = 1.0
+				lunged = false
+				act.play("attack", 16 if cr else 25, false)
 				Snd.at("shade_attack",position,1,1.35 if cr else 1.0)
-				v = face*(720 if cr else 160)
+				v = 0.0 if cr else face*90
 			if ad > 1050:
 				st = "idle"
 		"attack":
+			# a clear tell, then the blow: strike during the tell and it is thrown back
+			var w0 := .34 if cr else .42
+			if not lunged and t > w0:
+				lunged = true
+				v = face*(780 if cr else 300)
 			v = move_toward(v,0,(900 if cr else 700)*dt)
 			position.x = clampf(position.x+v*dt,x0-160,x1+160)
 			if cr:
-				position.y = w.gy(position.x,hy)-maxf(0,sin(minf(1,t/.42)*PI))*66
-			if not hit and t > (.10 if cr else .30) and t < (.40 if cr else .52) and ad < (74 if cr else 118) and absf(dy) < 120:
+				position.y = w.gy(position.x,hy)-maxf(0,sin(clampf((t-w0)/.42,0,1)*PI))*66
+			if not hit and t > w0 and t < w0+(.32 if cr else .24) and ad < (74 if cr else 124) and absf(dy) < (70 if cr else 120):
 				hit = true
-				if w.pl.inv <= 0 and w.pl.st != "dash" and ((not G.flag("qte_seen")) or randf() < .34):
+				if not cr and w.pl.inv <= 0 and w.pl.st != "dash" and ((not G.flag("qte_seen")) or randf() < .16):
 					grab()
 				else:
 					w.pl.hurt(position)
-			if t > (.62 if cr else .85):
+			if t > w0+(.52 if cr else .60):
 				st = "chase"
-				cd = .9 if cr else 1.05
+				cd = (.8 if cr else 1.0)*randf_range(.8,1.5)
 				position.y = w.gy(position.x,hy)
 		"stun":
 			v = move_toward(v,0,1300*dt)
 			position.x = clampf(position.x+v*dt,x0-200,x1+200)
-			if t > .75:
+			if t > (1.25 if parried else .5):
+				parried = false
 				st = "chase"
-				cd = .4
+				cd = .35
 	if st != "drop" and st != "attack":
 		position.y = w.gy(position.x,hy)
+var parried := false
+func struck(d: int, from: Vector2, fin: bool) -> void:
+	## hit by the lantern
+	if not alive or st in ["drop","grab"]:
+		return
+	var back := kind != "weeper" and (st == "idle" or (kind == "listener" and st in ["idle","listen"]))
+	if back:
+		d *= 3
+		G.main.hud.pop("Unseen",position+Vector2(0,-190))
+	elif st == "attack" and not lunged:
+		d += 1
+		parried = true
+		w.pl.light = minf(1.0,w.pl.light+.2)
+		Snd.at("parry",position,3)
+		FX.hitstop(.10,.03)
+		FX.shake(.4)
+		G.main.hud.pop("Counter",position+Vector2(0,-190))
+	Snd.at("strike_%d" % (randi()%2),position,1)
+	damage(d,from)
+	if alive and not parried and not fin and kind != "crawler":
+		t = .22
+	v = signf(position.x-from.x)*(520 if fin or parried else 250)
+func hear(p: Vector2) -> void:
+	if not alive or hang or kind != "listener" or st in ["attack","stun","drop","dead"]:
+		return
+	if p.x < x0-80 or p.x > x1+80 or absf(p.y-position.y) > 420:
+		return
+	tgt = clampf(p.x,x0,x1)
+	if st != "hunt":
+		st = "hunt"
+		t = 0
+		Snd.at("shade_alert",position,1,.7)
+		glint = 1.0
+	ear = 2.4
+func listener(dt: float, dx: float, ad: float, dy: float) -> void:
+	## no eyes behind the mask. Walk, and it passes. Run, and it comes.
+	act.position.y = -5.0+sin(FX.t*2.0+home)*4.0
+	act.play("talk" if st == "hunt" else "idle",16 if st == "hunt" else 7)
+	match st:
+		"idle":
+			v = move_toward(v,face*52.0,160*dt)
+			position.x += v*dt
+			if position.x < x0+20:
+				face = 1.0
+			elif position.x > x1-20:
+				face = -1.0
+			if snd < 0 and ad < 900:
+				snd = randf_range(3.5,6)
+				Snd.at("whisper_0",position,-3,.8)
+		"hunt":
+			face = signf(tgt-position.x) if absf(tgt-position.x) > 8 else face
+			v = move_toward(v,face*345.0*(1.0-.07*G.d.lamps.size()),1100*dt)
+			position.x = clampf(position.x+v*dt,x0,x1)
+			if absf(tgt-position.x) < 26 or ear <= 0:
+				st = "listen"
+				t = 0
+		"listen":
+			v = move_toward(v,0,900*dt)
+			position.x += v*dt
+			if fposmod(t,.9) < .02:
+				face = -face
+			if t > 2.6:
+				st = "idle"
+		"attack":
+			if not lunged and t > .40:
+				lunged = true
+				v = face*420
+			v = move_toward(v,0,900*dt)
+			position.x = clampf(position.x+v*dt,x0-60,x1+60)
+			if not hit and lunged and t < .66 and ad < 122 and absf(dy) < 130:
+				hit = true
+				w.pl.hurt(position,2)
+			if t > 1.15:
+				st = "listen"
+				t = 0
+		"stun":
+			v = move_toward(v,0,1300*dt)
+			position.x = clampf(position.x+v*dt,x0-60,x1+60)
+			if t > (1.25 if parried else .5):
+				parried = false
+				tgt = w.pl.position.x
+				ear = 2.0
+				st = "hunt"
+	if ad < (112 if st == "hunt" else 54) and absf(dy) < 110 and st in ["idle","hunt","listen"] and w.pl.st != "dead" and not G.main.busy:
+		st = "attack"
+		t = 0
+		hit = false
+		lunged = false
+		glint = 1.0
+		face = signf(dx) if absf(dx) > 4 else face
+		Snd.at("shade_attack",position,2,.75)
+	position.y = w.gy(position.x,hy)
+	if ad < 700 and st != "idle":
+		Snd.threat(clampf(1.2-ad/700.0,0,1))
+	queue_redraw()
+func _draw() -> void:
+	if kind == "listener" and alive and not hang:
+		# the reach of its hearing, drawn as rings around the mask
+		var k := .16 if st == "idle" else .5
+		for i in 3:
+			var u := fposmod(FX.t*.45+i/3.0,1.0)
+			draw_arc(Vector2(0,-150),30+u*120,-PI*.35,PI*.35,18,Color(1,.35,.3,(1-u)*k),1.6,true)
+			draw_arc(Vector2(0,-150),30+u*120,PI*.65,PI*1.35,18,Color(1,.35,.3,(1-u)*k),1.6,true)
 func grab() -> void:
 	G.set_flag("qte_seen")
 	st = "grab"
@@ -287,7 +432,15 @@ func die() -> void:
 	FX.hitstop(.06,.08)
 	act.dissolve(0.0,1.0,.95,Color(1,.2,.12))
 	w.pl.light = minf(1.0,w.pl.light+.34)
+	if G.d.hp < G.max_hp() and randf() < (.5 if G.d.hp <= 2 else .24):
+		var em = Hunt.Ember.new()
+		em.w = w
+		em.position = position+Vector2(0,-90)
+		w.fxroot.add_child(em)
 	await get_tree().create_timer(1.1).timeout
 	visible = false
 	if kind == "weeper":
 		gone = true
+	if temp:
+		w.enemies.erase(self)
+		queue_free()

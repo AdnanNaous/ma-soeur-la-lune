@@ -14,7 +14,8 @@ void vertex(){
 	vec2 wp = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; float h = UV.y*UV.y; float H = COLOR.a*160.0;
 	float g = textureLod(noise_tex, vec2(wp.x*0.00055-TIME*0.10, 0.37), 0.0).r-0.42; // travelling gust front
 	float f = sin(TIME*(2.1+UV.x*2.4)+wp.x*0.021+UV.x*17.0)*0.10 + sin(TIME*6.3+UV.x*43.0)*0.035*abs(wind);
-	float b = wind*0.42 + g*1.15*(0.35+abs(wind)) + f;
+	float swell = sin(TIME*0.9 - wp.x*0.0042)*0.5+sin(TIME*0.53 - wp.x*0.0017+1.7)*0.5; // slow wave rolling along the field
+	float b = wind*0.42 + g*1.15*(0.35+abs(wind)) + swell*0.20*(0.4+abs(wind)) + f;
 	vec2 d = wp - push.xy; float r = 1.0-smoothstep(0.0, push.w+1.0, length(d*vec2(1.0,0.55)));
 	b += sign(d.x+0.001)*r*1.25 + push.z*r*0.9;
 	b = clamp(b,-1.35,1.35)/stiff;

@@ -34,10 +34,15 @@ var quest_t := 0.0
 var big_s := ""
 var big_t := 0.0
 var btn_seen := {}
+var pops: Array = []
+var wv := 0
+var wvm := 0
+var wvt := 0.0
+var gtip := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in [["jump","jump",84],["flare","flare",66],["dash","dash",66],["use","use",62],["menu","menu",40]]:
+	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",70],["menu","menu",44]]:
 		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1]}
 	G.toast.connect(func(k,t,s): tq.append([k,t,s]))
 	G.changed.connect(func(): if G.d.hp < hp_show: hp_flash = 1.0)
@@ -58,13 +63,14 @@ func layout() -> void:
 	var c: float = G.cfg.scale
 	var r := s.x-sf.z
 	var b := s.y-sf.w
-	B.jump.p = Vector2(r-140*c,b-130*c)
-	B.flare.p = Vector2(r-318*c,b-104*c)
-	B.dash.p = Vector2(r-122*c,b-312*c)
-	B.use.p = Vector2(r-300*c,b-272*c)
-	B.menu.p = Vector2(r-50,sf.y+48)
-	for k in ["jump","flare","dash","use"]:
-		B[k].r = {"jump":84,"flare":66,"dash":66,"use":62}[k]*c
+	B.jump.p = Vector2(r-116*c,b-112*c)
+	B.strike.p = Vector2(r-322*c,b-104*c)
+	B.dash.p = Vector2(r-104*c,b-304*c)
+	B.flare.p = Vector2(r-280*c,b-288*c)
+	B.use.p = Vector2(r-462*c,b-222*c)
+	B.menu.p = Vector2(r-52,sf.y+52)
+	for k in ["jump","strike","flare","dash","use"]:
+		B[k].r = {"jump":92,"strike":88,"flare":74,"dash":74,"use":70}[k]*c
 	area_l.size = Vector2(s.x,104)
 	area_l.position = Vector2(0,s.y*.27)
 func active() -> bool:
@@ -99,11 +105,12 @@ func release_all() -> void:
 	for k in B:
 		if B[k].id >= 0:
 			B[k].id = -1
-			if k in ["jump","flare","dash"]:
+			if k in ["jump","strike","flare","dash"]:
 				Input.action_release(k)
 	stick_id = -1
 	sv = Vector2.ZERO
-	for x in ["left","right"]:
+	dn_ = false
+	for x in ["left","right","down"]:
 		Input.action_release(x)
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
@@ -115,7 +122,7 @@ func _input(e: InputEvent) -> void:
 			if not active():
 				return
 			for k in B:
-				if vis(k) and B[k].id < 0 and e.position.distance_to(B[k].p) < B[k].r*1.32:
+				if vis(k) and B[k].id < 0 and e.position.distance_to(B[k].p) < B[k].r*1.24:
 					B[k].id = e.index
 					B[k].h = 1.0
 					press(k,true)
@@ -161,9 +168,16 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED:
 		release_all()
 var sdir := 0
+var dn_ := false
 func _process(dt: float) -> void:
 	var rdt := dt/maxf(.05,Engine.time_scale)
 	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
+	var want_dn: bool = stick_id >= 0 and sv.y > .68 and sv.y > absf(sv.x)*1.15
+	if want_dn:
+		Input.action_press("down",clampf(sv.y,.7,1.0))
+	elif dn_:
+		Input.action_release("down")
+	dn_ = want_dn
 	if stick_id >= 0 or sdir != 0:
 		var x := sv.x if absf(sv.x) > .20 else 0.0
 		var nd := int(signf(x))
@@ -174,7 +188,7 @@ func _process(dt: float) -> void:
 		sdir = nd
 	if not active() and (stick_id >= 0 or B.jump.id >= 0):
 		release_all()
-	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else .30,1.0-exp(-rdt*10))
+	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else .66,1.0-exp(-rdt*10))
 	hp_flash = maxf(0,hp_flash-rdt*1.6)
 	hp_show = lerpf(hp_show,G.d.hp,1.0-exp(-rdt*8))
 	light_flash = maxf(0,light_flash-rdt*2.2)
@@ -196,6 +210,11 @@ func _process(dt: float) -> void:
 	bh = lerpf(bh,bhp,1.0-exp(-rdt*5))
 	hint_t = maxf(0,hint_t-rdt)
 	note_t = maxf(0,note_t-rdt)
+	wvt = maxf(0,wvt-rdt)
+	for i in range(pops.size()-1,-1,-1):
+		pops[i][2] += rdt
+		if pops[i][2] > 1.0:
+			pops.remove_at(i)
 	quest_t = maxf(0,quest_t-rdt)
 	big_t = maxf(0,big_t-rdt)
 	queue_redraw()
@@ -211,6 +230,19 @@ func big(s: String) -> void:
 	big_s = s
 	big_t = 1.6
 	FX.buzz(80,1.0)
+func pop(s: String, at: Vector2) -> void:
+	pops.append([s,at,0.0])
+func wave(n: int, mm: int) -> void:
+	wv = n
+	wvm = mm
+	wvt = 2.6
+	Snd.play("riser",-8,1.2)
+func gaze_tip() -> void:
+	gtip += 1
+	if gtip <= 2 or G.d.get("unseen",0) == 0:
+		hint("The moon is opening its eye. Get under the cold light.","")
+	else:
+		hint("Hide.","")
 func notes(n: int, mm: int) -> void:
 	note_n = n
 	note_m = mm
@@ -265,11 +297,12 @@ func _draw() -> void:
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*G.cfg.scale,size.y-sf.w-170*G.cfg.scale)
 		var R: float = 92*G.cfg.scale
 		var sa := a*stick_a
-		draw_circle(bc,R,Color(.02,.03,.06,sa*.35),true,-1,true)
-		draw_arc(bc,R,0,TAU,64,Color(.85,.87,.95,sa*.55),1.8,true)
+		draw_circle(bc,R*1.06,Color(.02,.03,.06,sa*.50),true,-1,true)
+		draw_arc(bc,R,0,TAU,64,Color(0,0,0,sa*.5),6.0,true)
+		draw_arc(bc,R,0,TAU,64,Color(.92,.93,1.0,sa*.92),3.0,true)
 		draw_arc(bc,R*1.09,FX.t*.2,FX.t*.2+PI*.7,30,Color(.85,.87,.95,sa*.3),1.2,true)
 		var kn := bc+sv*R*.62
-		draw_circle(kn,38*G.cfg.scale,Color(.75,.12,.13,sa*(.28+.5*sv.length())),true,-1,true)
+		draw_circle(kn,38*G.cfg.scale,Color(.80,.13,.14,sa*(.62+.35*sv.length())),true,-1,true)
 		draw_arc(kn,38*G.cfg.scale,0,TAU,40,Color(1,.9,.88,sa*.85),2.0,true)
 		if stick_id < 0:
 			UI.icon(self,"left",bc-Vector2(R*.62,0),16,Color(1,1,1,sa*.8),1.6)
@@ -285,8 +318,9 @@ func _draw() -> void:
 		if k == "use":
 			cc = Color(1,.80,.58)
 			r *= 1.0+.045*sin(FX.t*5.0)
-		draw_circle(p,r,Color(.018,.022,.045,v*.42).lerp(Color(.55,.06,.08,v*.62),q.h),true,-1,true)
-		draw_arc(p,r,0,TAU,64,Color(cc.r,cc.g,cc.b,v*(.55+.45*q.h)),2.0,true)
+		draw_circle(p,r,Color(.018,.022,.045,v*.58).lerp(Color(.55,.06,.08,v*.62),q.h),true,-1,true)
+		draw_arc(p,r,0,TAU,64,Color(0,0,0,v*.45),6.0,true)
+		draw_arc(p,r,0,TAU,64,Color(cc.r,cc.g,cc.b,v*(.82+.18*q.h)),3.0,true)
 		draw_arc(p,r*.88,-FX.t*.3,-FX.t*.3+PI*1.2,40,Color(cc.r,cc.g,cc.b,v*.22),1.2,true)
 		if q.h > .03:
 			draw_arc(p,r*(1.0+.35*(1.0-q.h)),0,TAU,64,Color(1,.4,.35,v*q.h*.8),2.6,true)
@@ -295,9 +329,9 @@ func _draw() -> void:
 			draw_arc(p,r*1.0,-PI/2,-PI/2+TAU*li,64,Color(UI.AMB.r,UI.AMB.g,UI.AMB.b,v),3.6,true)
 		if k == "dash":
 			var ready_: bool = m.world.pl.can_dash and m.world.pl.dash_cd <= 0
-			UI.icon(self,"dash",p,r*.74,Color(cc.r,cc.g,cc.b,v*(1.0 if ready_ else .35)))
+			UI.icon(self,"dash",p,r*.74,Color(cc.r,cc.g,cc.b,v*(1.0 if ready_ else .35)),3.2)
 		else:
-			UI.icon(self,q.act,p,r*(.72 if k != "menu" else .95),Color(cc.r,cc.g,cc.b,v))
+			UI.icon(self,q.act,p,r*(.72 if k != "menu" else .62),Color(cc.r,cc.g,cc.b,v),3.2)
 		if k == "use" and not m.world.near.is_empty():
 			var tx: String = m.world.near.l
 			UI.txtc(self,UI.fi,p+Vector2(0,-r-18),tx,42,Color(1,.90,.78,v),11)
@@ -348,6 +382,27 @@ func _draw() -> void:
 			draw_arc(o,19,0,TAU,30,Color(.8,.86,1,u*.8),1.8,true)
 			if i < note_n:
 				draw_circle(o,12,Color(.65,.80,1,u),true,-1,true)
+	for q in pops:
+		var u: float = q[2]
+		var pt: Vector2 = m.world.to_uv(q[1])*size if m.world else Vector2.ZERO
+		UI.txtc(self,UI.fi,pt+Vector2(0,-46*u),q[0],50,Color(1,.90,.70,minf(1,(1.0-u)*2.4)),12)
+	if m.world and m.world.fight != null and wvm > 0:
+		for i in wvm:
+			var o := Vector2(size.x/2+(i-(wvm-1)/2.0)*46,T+40)
+			World.draw_moon(self,o,13,4 if i < wv else 0,Color(.95,.20,.16,a))
+	if m.world and m.world.gaze and m.world.gaze.ph > 0 and a > .1:
+		var gz: Hunt.Gaze = m.world.gaze
+		if not gz.covered():
+			var cv: Array = gz.near(m.world.pl.position.x)
+			if not cv.is_empty():
+				var dr := signf(cv[1]-m.world.pl.position.x)
+				var o := Vector2(size.x*(.5+.32*dr),size.y*.40)
+				var bl := .6+.4*sin(FX.t*9.0)
+				draw_circle(o,62,Color(.01,.02,.06,.6*a),true,-1,true)
+				UI.icon(self,"right" if dr > 0 else "left",o,44,Color(.60,.78,1.0,a*bl),6)
+				UI.txtc(self,UI.fi,o+Vector2(0,104),"to "+str(cv[0]),40,Color(.78,.88,1.0,a),12)
+		else:
+			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",46,Color(.75,.86,1.0,a*.95),12)
 	if bossv > 0:
 		var w := size.x*.36
 		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)

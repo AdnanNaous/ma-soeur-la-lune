@@ -9,7 +9,7 @@ var a := 1.0
 var out_ := false
 var t := 0.0
 var tip := 0
-const TIPS := ["The Weeping Woman moves only when you turn your back.","A flare relights cold lamps, opens sleeping flowers and burns the Hollow.","Wipe the glass. Blood and frost are on your side of the screen.","You can touch the bells and the mirrors directly.","Jump again just as you land. The game is listening early.","Reach for a ledge and she will climb it herself.","Shrines heal you, save your place, and wake what you have killed.","The lullaby has six notes. Hum it from your satchel."]
+const TIPS := ["Strike the Hollow while its eyes flare and the blow turns back on it.","When the moon opens its eye, stand where the light is cold and blue.","The masked ones without eyes hear running, bells and steel. Walk.","A poacher's trap closes on anyone. Lead them over it.","Do not stand still in the wood. The ground is learning your weight.","The Weeping Woman moves only when you turn your back.","A flare relights cold lamps, opens sleeping flowers and burns the Hollow.","Wipe the glass with your finger. Blood and frost are on your side of the screen.","Paintings, mirrors, bells: what glows can be touched.","Hold the stick down to drop through thin floors and stairs.","Jump again just as you land. The game is listening early.","Reach for a ledge and she will climb it herself.","Shrines heal you, save your place, and wake what you have killed.","The lullaby has six notes. Hum it from your satchel."]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -93,7 +93,7 @@ func _draw() -> void:
 	draw_multiline_string(UI.fb,Vector2(L+4,yy+62),G.QUESTS.main.s[G.qstep("main")],0,cw,30,3,UI.SIL)
 	yy += 190
 	draw_string(UI.fi,Vector2(L+4,yy+24),"In your hands",0,-1,34,Color(1,.62,.56))
-	var ctl := [["left","Left thumb: walk, run"],["jump","Jump. Hold to rise higher"]]
+	var ctl := [["left","Left thumb: walk, run"],["strike","Swing the lantern, three blows"],["jump","Jump. Hold to rise higher"],["down","Stick down: drop through thin floors"]]
 	if G.flag("flare"):
 		ctl.append(["flare","Moon Flare"])
 	if G.has("brooch"):

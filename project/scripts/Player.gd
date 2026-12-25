@@ -39,6 +39,14 @@ var sprint := false
 var ground_node: Object = null
 var pushing: Node = null
 signal died
+var swing: Node2D = null
+var att := 0.0               # time left in the current swing
+var att_n := 0
+var att_w := 0.0             # combo window
+var att_hit := false
+var att_buf := 0.0
+var root := 0.0              # held fast by a trap
+var quiet := 0.0
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
@@ -82,6 +90,8 @@ func foot(v: float) -> void:
 	Snd.play("step_%s_%d" % [surf, randi()%4], -9.0+v, 1.0, 0.08)
 	if act.anim != "walk":
 		FX.burst("step", w.fxroot, position+Vector2(-face*8,-4), 6)
+		w.noise(position,250.0 if G.skill("o1") else 400.0)
+	w.prints.add(position+Vector2(face*6,1), surf == "snow")
 func jheld() -> bool:
 	return ctl and Input.is_action_pressed("jump")
 func set_state(s: String) -> void:
@@ -98,6 +108,8 @@ func phys(dt: float) -> void:
 	buf = maxf(0, buf-dt)
 	dash_buf = maxf(0, dash_buf-dt)
 	coyote = maxf(0, coyote-dt)
+	att_buf = maxf(0, att_buf-dt)
+	root = maxf(0, root-dt)
 	light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08))
 	RenderingServer.global_shader_parameter_set("push", Vector4(position.x, position.y-10, clampf(velocity.x/900.0,-1,1), 70.0))
 	inp = 0.0
@@ -111,6 +123,8 @@ func phys(dt: float) -> void:
 			dash_buf = 0.14
 		if Input.is_action_just_pressed("flare") and st == "move":
 			flare()
+		if Input.is_action_just_pressed("strike"):
+			att_buf = 0.20
 	elif auto_x != 0.0:
 		inp = auto_x
 	match st:
@@ -153,11 +167,18 @@ func move(dt: float) -> void:
 	var target := signf(inp)*top if inp != 0 else 0.0
 	if pushing:
 		target *= 0.42
+	if att > 0 and fl:
+		target *= .30
+	if root > 0:
+		target = 0.0
+		buf = 0
+		dash_buf = 0
+	strikes(dt)
 	if fl:
 		velocity.x = move_toward(velocity.x, target, (ACC if inp != 0 and signf(inp)==signf(velocity.x+inp*.01) else DEC)*dt)
 	else:
 		velocity.x = move_toward(velocity.x, target, AIR*dt*(1.0 if inp != 0 else 0.45))
-	if inp != 0:
+	if inp != 0 and att <= .06:
 		face = signf(inp)
 	var gr := G_UP if velocity.y < 0 else G_DN
 	if absf(velocity.y) < 110 and jheld() and not fl:
@@ -176,7 +197,7 @@ func move(dt: float) -> void:
 			Snd.play("djump", -3)
 			FX.burst("petal", w.fxroot, position, 6)
 			FX.buzz(12, .3)
-	if dash_buf > 0 and G.has("brooch") and can_dash and dash_cd <= 0:
+	if dash_buf > 0 and G.has("brooch") and can_dash and dash_cd <= 0 and root <= 0:
 		start_dash()
 		return
 	var vy := velocity.y
@@ -216,6 +237,41 @@ func thin_drop() -> void:
 			coyote = 0
 			drop_t = -.3
 			return
+func strikes(dt: float) -> void:
+	att_w = maxf(0,att_w-dt)
+	if att > 0:
+		att -= dt
+		var el := (.34 if att_n == 2 else .27)-att
+		if not att_hit and el > .055:
+			var fin := att_n == 2
+			if el < .20:
+				if w.strike(self,position+Vector2(face*(92 if fin else 80),-74),Vector2(98 if fin else 84,92),2 if fin else 1,fin):
+					att_hit = true
+					if not is_on_floor():
+						velocity.y = minf(velocity.y,-300)
+						can_dash = true
+	if att_buf > 0 and att <= .07 and root <= 0:
+		att_buf = 0
+		att_n = (att_n+1)%3 if att_w > 0 else 0
+		att = .34 if att_n == 2 else .27
+		att_w = att+.34
+		att_hit = false
+		if inp != 0:
+			face = signf(inp)
+		act.anim = ""
+		act.play("cast" if att_n != 1 else "interact",34 if att_n != 1 else 62,false)
+		if is_on_floor():
+			velocity.x = face*(330 if att_n == 2 else 210)
+		var q = Hunt.Swing.new()
+		q.pl = self
+		q.f = face
+		q.n = att_n
+		q.T = .27 if att_n == 2 else .21
+		w.add_child(q)
+		swing = q
+		Snd.play("swing_%d" % (att_n%2),-5,.86 if att_n == 2 else 1.0)
+		FX.buzz(8,.25)
+		w.noise(position,360)
 func jump(v: float) -> void:
 	velocity.y = v
 	buf = 0
@@ -230,6 +286,7 @@ func landed() -> void:
 	if v > 260:
 		act.squash = Vector2(1.0+minf(.22,v/5200.0), 1.0-minf(.24,v/4600.0))
 		FX.burst("step", w.fxroot, position, 6, 12)
+		w.noise(position,420)
 		Snd.play("land_heavy" if v > 1050 else "land", -8 if v < 1050 else -4)
 		if v > 1050:
 			FX.shake(.22)
@@ -238,6 +295,8 @@ func landed() -> void:
 			act.play("land", 30, false)
 func start_dash() -> void:
 	set_state("dash")
+	att = 0
+	act.lan_over = null
 	dash_buf = 0
 	can_dash = false
 	dash_cd = 0.42
@@ -344,6 +403,7 @@ func flare(free := false) -> void:
 	set_state("move")
 	stt = 0
 	var p := position+Vector2(face*44,-104)
+	w.noise(position,760)
 	Snd.play("flare", -1)
 	FX.shake(.26)
 	FX.buzz(40,.7)
@@ -378,8 +438,11 @@ func hurt(from: Vector2, dmg := 1) -> void:
 	set_state("hurt")
 	act.play("hit", 24, false)
 	velocity = Vector2(signf(position.x-from.x+.01)*430, -430)
+	att = 0
+	act.lan_over = null
 func die() -> void:
 	set_state("dead")
+	act.lan_over = null
 	ctl = false
 	act.play("death", 20, false)
 	Snd.play("jingle_death", -2)
@@ -420,6 +483,8 @@ func anims(dt: float) -> void:
 		return
 	var fl := is_on_floor()
 	var a := act.anim
+	if att > 0:
+		return
 	if a in ["cast"] and not act.finished:
 		return
 	if not fl:

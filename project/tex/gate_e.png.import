@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://choie5nprn8v1"
-path="res://.godot/imported/gate_e.png-7185ecd307d14681cd76c0b43b9edc62.ctex"
+path.bptc="res://.godot/imported/gate_e.png-7185ecd307d14681cd76c0b43b9edc62.bptc.ctex"
+path.astc="res://.godot/imported/gate_e.png-7185ecd307d14681cd76c0b43b9edc62.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/gate_e.png"
-dest_files=["res://.godot/imported/gate_e.png-7185ecd307d14681cd76c0b43b9edc62.ctex"]
+dest_files=["res://.godot/imported/gate_e.png-7185ecd307d14681cd76c0b43b9edc62.bptc.ctex", "res://.godot/imported/gate_e.png-7185ecd307d14681cd76c0b43b9edc62.astc.ctex"]
 
 [params]
 

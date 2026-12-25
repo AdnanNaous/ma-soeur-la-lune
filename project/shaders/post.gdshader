@@ -6,13 +6,15 @@ uniform sampler2D b2 : filter_linear, repeat_disable;
 uniform sampler2D rays : filter_linear, repeat_disable;
 uniform float bloom = 1.0;
 uniform float ray = 0.7;
-uniform float vig = 0.55;
+uniform float vig = 0.46;
 uniform float grain = 0.035;
 uniform float fear = 0.0;
 uniform float ab = 0.0;
 uniform float mem = 0.0;
 uniform float sat = 1.0;
 uniform float black = 0.0;
+uniform float gaze = 0.0;
+uniform float burn = 0.0;
 uniform float hatch = 1.0;
 uniform vec2 focus = vec2(0.5,0.55);
 uniform vec2 wave_c = vec2(0.5); uniform float wave_r = 0.0; uniform float wave_a = 0.0; uniform float asp = 1.777;
@@ -30,8 +32,9 @@ void fragment(){
 	c = mix(vec3(l), c, sat*(1.0-0.45*fear));
 	c = mix(c, vec3(l)*vec3(0.95,0.98,1.12)+vec3(0.02,0.02,0.05), mem*0.8);
 	c = mix(c*vec3(0.90,0.98,1.10), c, smoothstep(0.0,0.45,l));
-	c = pow(max(c,0.0), vec3(0.96,0.97,0.94)) * 1.08;
+	c = pow(max(c,0.0), vec3(0.82,0.83,0.80)) * 1.06; // lifted for phone screens in a lit room
 	{ float lh = dot(c,vec3(0.25,0.6,0.15)); vec2 fc = UV*vec2(asp,1.0)*1080.0; float h1 = abs(fract((fc.x+fc.y)*0.155)-0.5)*2.0; float h2 = abs(fract((fc.x-fc.y)*0.155)-0.5)*2.0; float k1 = smoothstep(0.16,0.05,lh)*smoothstep(0.012,0.035,lh); float k2 = smoothstep(0.07,0.03,lh)*smoothstep(0.008,0.02,lh); c *= 1.0 - hatch*(k1*smoothstep(0.55,0.95,h1)*0.45 + k2*smoothstep(0.55,0.95,h2)*0.35); }
+	if (gaze > 0.001) { vec2 gq = (uv-0.5)*vec2(asp,1.0); float gl = length(gq); float cold = smoothstep(0.04,0.22,c.b-c.r); vec3 keep = c*vec3(0.9,1.15,1.5); c = mix(c, c*vec3(1.35,0.62,0.58)+vec3(0.10,0.004,0.0)*(0.6+0.4*sin(TIME*7.0)), gaze*0.75); c += vec3(0.55,0.03,0.02)*smoothstep(0.45,1.05,gl+0.03*sin(TIME*9.0+gq.x*9.0))*gaze*(0.35+burn); c = mix(c, keep, cold*gaze); c = mix(c, vec3(dot(c,vec3(0.4,0.5,0.1)))*vec3(1.6,0.35,0.30), burn*0.5); }
 	float v = smoothstep(0.35,1.05,length((uv-mix(vec2(0.5),focus,0.35))*vec2(1.15,1.0)*1.25)); c *= 1.0-v*(vig+fear*0.35);
 	c += (h(uv+fract(TIME*0.37))-0.5)*(grain+mem*0.03);
 	COLOR = vec4(c*(1.0-black),1.0);

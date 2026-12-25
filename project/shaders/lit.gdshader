@@ -13,10 +13,12 @@ uniform float cloth = 0.0;
 uniform float use_nrm = 1.0;
 uniform float wet = 0.0;
 uniform float ink = 0.0;
+uniform float rimk = 0.0;
+uniform vec4 rimc : source_color = vec4(0.62,0.74,1.0,1.0);
 uniform float cel = 0.75;
 global uniform float gobo;
 global uniform sampler2D gobo_tex : repeat_enable, filter_linear_mipmap;
-float branch(vec2 p, float w, float t){ vec2 q = p*vec2(0.00062,0.00070)+vec2(p.y*0.00018,0.0); q.x += w*0.016+0.0045*sin(t*0.9+p.y*0.004)+0.0022*sin(t*2.3+p.x*0.006); float a = texture(gobo_tex,q).r; float b = texture(gobo_tex,q*0.55+vec2(0.31+w*0.010,0.2)).r; return clamp(a*0.75+b*0.55,0.0,1.0)*gobo; }
+float branch(vec2 p, float w, float t){ vec2 q = p*vec2(0.00062,0.00070)+vec2(p.y*0.00018,0.0); q.x += w*0.016+0.0045*sin(t*0.9+p.y*0.004)+0.0022*sin(t*2.3+p.x*0.006); float a = texture(gobo_tex,q).r; float b = texture(gobo_tex,q*0.55+vec2(0.31+w*0.010,0.2)).r; return smoothstep(0.10,0.95,a*0.70+b*0.45)*gobo*0.85; }
 varying float fx;
 varying vec3 alb;
 varying vec2 wpos;
@@ -43,6 +45,7 @@ void fragment(){
 	float up = n.y*0.5+0.5; up = mix(up, band(up,3.0), cel*0.7);
 	float br = branch(wpos,wind,TIME); vec3 col = alb*(amb.rgb*(0.45+0.75*up)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br));
 	if (ink > 0.0) { float rl = smoothstep(0.52,0.60, dot(n.xy, normalize(moon_dir)))*smoothstep(0.75,0.45,n.z); col += moon.rgb*rl*(0.35+0.5*alb)*(1.0-line); float hl = smoothstep(0.90,0.94,dot(n,normalize(vec3(moon_dir,0.9)))); col += (moon.rgb*0.5+amb.rgb*0.6)*hl*0.22*(1.0-line); }
+	if (rimk > 0.0) { vec2 o1 = TEXTURE_PIXEL_SIZE*vec2(3.2*fx,-3.6); float ea = c.a-texture(TEXTURE,uv+o1).a; float eb = c.a-texture(TEXTURE,uv+vec2(-o1.x*0.8,o1.y*0.5)).a; col += rimc.rgb*(clamp(ea,0.0,1.0)*0.9+clamp(eb,0.0,1.0)*0.40)*rimk; col += alb*rimc.rgb*0.16*rimk; }
 	col += moon.rgb*pow(nl,14.0)*0.10*wet;
 	col = mix(col, flash.rgb, flash.a);
 	float a = oa*vc.a;

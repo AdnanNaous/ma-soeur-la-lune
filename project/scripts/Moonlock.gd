@@ -109,7 +109,7 @@ func _draw() -> void:
 	draw_string(UI.ftw,Vector2(c.x-UI.ftw.get_string_size(t,0,-1,46).x/2,y-24),t,0,-1,46,Color(1,.9,.88,a))
 	# clues already read
 	var ox: float = size.x-G.main.hud.sf.z-190
-	draw_string(UI.fi,Vector2(ox-10,c.y-170),"The stones",0,-1,36,Color(1,.7,.65,a))
+	UI.txtc(self,UI.fi,Vector2(ox+44,c.y-170),"Élodie's paintings",38,Color(1,.7,.65,a),10)
 	for i in 3:
 		var kn: bool = G.flag("read_"+["stone_1","stone_4","stone_6"][i])
 		var p := Vector2(ox+96,c.y-100+i*92)

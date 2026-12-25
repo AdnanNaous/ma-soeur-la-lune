@@ -93,7 +93,19 @@ static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, w :=
 			ci.draw_arc(o-Vector2(0,r*.02),r*.62,PI*.12,PI*.88,24,c,w,true)
 			ci.draw_circle(o,r*.17,c,true,-1,true)
 		"menu":
-			World.draw_moon(ci,o,r*.50,2,c)
+			# a satchel, because that is what opens
+			ci.draw_arc(o-Vector2(0,r*.28),r*.42,PI,TAU,18,c,w,true)
+			ci.draw_polyline(PackedVector2Array([o+Vector2(-r*.72,-r*.26),o+Vector2(r*.72,-r*.26),o+Vector2(r*.62,r*.72),o+Vector2(-r*.62,r*.72),o+Vector2(-r*.72,-r*.26)]),c,w,true)
+			ci.draw_line(o+Vector2(-r*.68,r*.16),o+Vector2(r*.68,r*.16),c,w*.8,true)
+			ci.draw_circle(o+Vector2(0,r*.18),r*.13,c,true,-1,true)
+		"strike":
+			# the lantern at the end of its arc
+			ci.draw_arc(o+Vector2(-r*.30,r*.34),r*.98,-PI*.52,-PI*.05,26,c,w*1.4,true)
+			ci.draw_arc(o+Vector2(-r*.30,r*.34),r*.74,-PI*.46,-PI*.12,22,Color(c.r,c.g,c.b,c.a*.5),w,true)
+			var e := o+Vector2(r*.52,r*.34)
+			ci.draw_rect(Rect2(e-Vector2(r*.20,r*.16),Vector2(r*.40,r*.48)),c,false,w,true)
+			ci.draw_circle(e+Vector2(0,r*.10),r*.10,Color(1,.66,.36,c.a),true,-1,true)
+			ci.draw_line(o+Vector2(-r*.42,r*.40),e-Vector2(0,r*.18),Color(c.r,c.g,c.b,c.a*.7),w*.8,true)
 		"down","up","left","right":
 			var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[k]
 			var n := d.orthogonal()

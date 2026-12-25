@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckyuqiwuqxvx7"
-path="res://.godot/imported/ch_bastien_n.png-028bd4497215ab3c23ab2151b6dbbdcd.ctex"
+path.bptc="res://.godot/imported/ch_bastien_n.png-028bd4497215ab3c23ab2151b6dbbdcd.bptc.ctex"
+path.astc="res://.godot/imported/ch_bastien_n.png-028bd4497215ab3c23ab2151b6dbbdcd.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ch_bastien_n.png"
-dest_files=["res://.godot/imported/ch_bastien_n.png-028bd4497215ab3c23ab2151b6dbbdcd.ctex"]
+dest_files=["res://.godot/imported/ch_bastien_n.png-028bd4497215ab3c23ab2151b6dbbdcd.bptc.ctex", "res://.godot/imported/ch_bastien_n.png-028bd4497215ab3c23ab2151b6dbbdcd.astc.ctex"]
 
 [params]
 

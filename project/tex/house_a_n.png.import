@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcimrc3f0js8b"
-path="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.ctex"
+path.s3tc="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.s3tc.ctex"
+path.etc2="res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/house_a_n.png"
-dest_files=["res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.ctex"]
+dest_files=["res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.s3tc.ctex", "res://.godot/imported/house_a_n.png-1f44da51bd6a0cc84cb41b6e9b617499.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

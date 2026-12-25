@@ -47,6 +47,7 @@ func _ready() -> void:
 	UI.setup()
 	f_it = UI.fi
 	get_tree().quit_on_go_back = false
+	Input.use_accumulated_input = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	vp = SubViewport.new()
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -146,6 +147,7 @@ func resize() -> void:
 		c.v.size = Vector2i((lsize*s/c.d).max(Vector2(16,16)))
 		c.r.size = Vector2(c.v.size)
 		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*(1.0 if c.m.get_shader_parameter("dir") == null else 1.0))
+	RenderingServer.global_shader_parameter_set("lq",[0.0,1.0,2.0,2.0][int(G.cfg.quality)])
 	pm.set_shader_parameter("asp",lsize.x/lsize.y)
 	(ink.material as ShaderMaterial).set_shader_parameter("asp",lsize.x/lsize.y)
 	if world:
@@ -172,6 +174,8 @@ func boot() -> void:
 	title = Stage.new()
 	vp.add_child(title)
 	title.build_title()
+	if "--fast" in OS.get_cmdline_user_args():
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await get_tree().process_frame
 	await get_tree().process_frame
 	Snd.music("title",1.5)
@@ -244,6 +248,7 @@ func load_world() -> void:
 	await world.build(func(p,t): lscreen.goal(.30+p*.45,t); await get_tree().process_frame)
 	# render every zone once behind the loading screen so shaders, meshes and textures are already on the GPU
 	world.pl.ctl = false
+	world.touring = true
 	world.visible = true
 	if title:
 		title.visible = false
@@ -251,11 +256,15 @@ func load_world() -> void:
 	world.cam.make_current()
 	var keep := [world.pl.position,world.zone]
 	var pts := [-200,700,1700,2700,3300,4300,5500,6400,7400,8300,8900,10300,12000,14000,15600,20400,21700,23200,24400,27500,28500,30600,31600]
+	if "--fast" in OS.get_cmdline_user_args():
+		pts = [900]
 	for k in ["blood","flare","shard","moth","ice","petal","step","smoke"]:
 		FX.burst(k,world.fxroot,Vector2(0,0),20)
 	var i := 0
 	for x in pts:
 		var y := -560 if x > 8700 and x < 17000 else (-420 if x > 26000 else -200)
+		world.zone = ""
+		world.set_zone(world.zone_at(x),true)
 		world.cam_pos = Vector2(x,y)
 		world.cam_z = .8
 		FX.burst(["blood","flare","shard","moth","ice","petal","smoke"][i%7],world.fxroot,Vector2(x,y),20)
@@ -264,6 +273,8 @@ func load_world() -> void:
 		lscreen.goal(.78+.20*i/pts.size(),"Walking the road ahead of you")
 		await get_tree().process_frame
 		await get_tree().process_frame
+	world.touring = false
+	world.set_zone(keep[1],true)
 	world.cam_z = 1.12
 	world.snap_cam()
 	world.visible = false
@@ -318,8 +329,9 @@ func opening() -> void:
 	begin()
 	hud.area("Saint-Lune")
 	await get_tree().create_timer(2.0).timeout
-	hud.hint("Slide your left thumb to walk. Tap the wing to jump.","jump")
+	hud.hint("Slide your left thumb to walk, further to run. The lantern swings.","strike")
 func begin() -> void:
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	playing = true
 	busy = false
 	hud.shown = true
@@ -346,7 +358,7 @@ func on_death() -> void:
 		q.queue_free()
 	world.lk.erase("wa")
 	for t in world.trigs:
-		if (t.id == "chase" and not G.flag("chased")) or (t.id == "arena" and not G.flag("boss")) or t.id.begins_with("h"):
+		if (t.id == "chase" and not G.flag("chased")) or (t.id == "arena" and not G.flag("boss")) or t.id.begins_with("siege") or (t.id.begins_with("h") and t.id.substr(1).is_valid_int()):
 			t.done = false
 	world.pl.sprint = false
 	world.cam_off = Vector2.ZERO
@@ -355,6 +367,7 @@ func on_death() -> void:
 	for e in world.enemies:
 		if is_instance_valid(e):
 			e.reset()
+	world.rearm()
 	var p: Vector2 = World.CP.get(G.d.cp,World.CP.start)
 	if G.flag("chased") and not G.flag("boss"):
 		p = Vector2(13150,-481)
@@ -450,9 +463,7 @@ func finale() -> void:
 	hide_world(true)
 	lens.clear()
 	lens.frost_on = true
-	for i in lens.f.size():
-		lens.f[i] = .9
-	lens.dirty = true
+	lens.frost(.9)
 	var z := Finale.new()
 	var fl := cl(3)
 	fl.add_child(z)
@@ -567,20 +578,61 @@ func _process(dt: float) -> void:
 	if cur and is_instance_valid(cur) and cur.moon_s:
 		var mu := cur.moon_screen()
 		find_c("ray").m.set_shader_parameter("moon_uv",mu)
-		ps.set_shader_parameter("ray",.95 if cur.moon_size > 5 else .10)
+		ray_v = (.95 if cur.moon_size > 5 and mu.x > -.5 and mu.x < 1.5 else 0.0)
 	if world and world.visible and world.pl:
 		ps.set_shader_parameter("focus",world.to_uv(world.pl.position+Vector2(0,-90)))
 		lens.frost_on = world.zone == "lake" and playing and not busy
 	if playing and not paused and not busy:
 		G.d.time += dt
-		fps_t += dt
-		slow_n += 1 if dt > .034 else 0
-		if fps_t > 6.0:
-			if slow_n > 150 and G.cfg.quality > 0:
-				G.cfg.quality -= 1
-				resize()
-			fps_t = 0
-			slow_n = 0
+		auto_quality(rd)
+	passes()
+func passes() -> void:
+	## switch off every render pass nobody is looking at
+	var q := int(G.cfg.quality)
+	var glass: bool = (menu != null and is_instance_valid(menu)) or dlg.a > .001 or (tscreen != null and is_instance_valid(tscreen)) or (world != null and world.visible and world.zone == "lake")
+	var moonlit := ray_v > .01 and q > 0
+	for c in chain:
+		var on := true
+		if c.n in ["g1","g2","g2v"]:
+			on = glass
+		elif c.n == "ray":
+			on = moonlit
+		var md := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		if c.v.render_target_update_mode != md:
+			c.v.render_target_update_mode = md
+	pm.set_shader_parameter("ray",ray_v if moonlit else 0.0)
+var ray_v := 0.0
+func auto_quality(rd: float) -> void:
+	## average frame time over three seconds: step down when a phone cannot hold 60, creep up only after a long calm stretch
+	if not G.cfg.auto or rd > .25:
+		return
+	fps_t += rd
+	slow_n += 1
+	if fps_t < 3.0:
+		return
+	var ms := fps_t/slow_n*1000.0
+	fps_t = 0
+	slow_n = 0
+	var hz := maxf(50.0,minf(60.0,DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0))
+	if ms > 1000.0/hz*1.12:
+		calm = 0
+		bad += 1
+		if bad >= 2 and G.cfg.quality > 0:
+			bad = 0
+			G.cfg.quality -= 1
+			dropped = true
+			resize()
+			G.save_cfg()
+	else:
+		bad = 0
+		calm += 1
+		if calm > 40 and not dropped and G.cfg.quality < 2:
+			calm = 0
+			G.cfg.quality += 1
+			resize()
+var bad := 0
+var calm := 0
+var dropped := false
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu):

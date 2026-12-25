@@ -1,108 +1,119 @@
 class_name Lens extends ColorRect
 ## The glass between player and story. Blood and frost gather on it; the player's finger wipes it clean.
-const W := 128
-const H := 72
+## The mask is kept as the exact bytes the texture needs, so an update is one small upload instead of a 9000-step loop.
+const W := 80
+const H := 45
+const K := W/128.0
 var img: Image
 var tx: ImageTexture
-var b := PackedFloat32Array()
-var f := PackedFloat32Array()
+var d := PackedByteArray()
 var dirty := true
 var frost_on := false
 var t := 0.0
 var wiped := 0.0
 var tip := false
-var total := 0.0
 var row := 0
+var edge := PackedFloat32Array()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.resize(W*H)
-	f.resize(W*H)
+	d.resize(W*H*2)
+	for j in H:
+		for i in W:
+			var ex := absf(i-W/2.0)/(W/2.0)
+			var ey := absf(j-H/2.0)/(H/2.0)
+			edge.append(((maxf(ex,ey)*.75+ex*ey*.5)-.42)*1.15*255.0)
 	img = Image.create(W,H,false,Image.FORMAT_RG8)
 	tx = ImageTexture.create_from_image(img)
 	material = FX.mat("lens",{"mask":tx})
-func splat(x: float, y: float, r: float, a: float) -> void:
+	resized.connect(func(): (material as ShaderMaterial).set_shader_parameter("asp",size.x/maxf(1,size.y)))
+func splat(x0: float, y0: float, r0: float, a: float) -> void:
+	## coordinates in the original 128x72 space
+	var x := x0*K
+	var y := y0*K
+	var r := r0*K
 	for j in range(maxi(0,int(y-r*1.3)),mini(H,int(y+r*1.3)+1)):
 		for i in range(maxi(0,int(x-r)),mini(W,int(x+r)+1)):
-			var d := Vector2(i-x,(j-y)*.9).length()/r
-			if d < 1:
-				b[j*W+i] = minf(1.0,b[j*W+i]+a*(1.0-d*d))
+			var q := Vector2(i-x,(j-y)*.9).length()/r
+			if q < 1:
+				var k := (j*W+i)*2
+				d[k] = mini(255,d[k]+int(255.0*a*(1.0-q*q)))
 	dirty = true
-	total += a
 func blood(amt := .5) -> void:
 	for i in int(5+amt*12):
 		var e := randf()*TAU
 		var q := randf_range(.62,1.05)
-		splat(W/2.0+cos(e)*W*.52*q, H/2.0+sin(e)*H*.55*q, randf_range(2,9)*(.6+amt), randf_range(.5,1.0))
+		splat(64.0+cos(e)*66.5*q, 36.0+sin(e)*39.6*q, randf_range(2.6,9)*(.6+amt), randf_range(.5,1.0))
 	if not tip and G.cfg.tips and G.main.playing:
 		tip = true
 		G.main.hud.hint("Wipe the blood from the glass with your finger","hand")
 func smear(both: bool) -> void:
 	for s in ([-1,1] if both else [1]):
-		var cx = W/2.0+s*randf_range(26,40)
-		var cy := H*randf_range(.36,.55)
+		var cx: float = 64.0+s*randf_range(26,40)
+		var cy := 72.0*randf_range(.36,.55)
 		splat(cx,cy,7,1.0)
 		for k in 4:
 			var a := -PI/2+(k-1.5)*.32
 			for u in 5:
-				splat(cx+cos(a)*(6+u*2.6),cy+sin(a)*(6+u*2.6),2.5,.8)
+				splat(cx+cos(a)*(6+u*2.6),cy+sin(a)*(6+u*2.6),2.8,.8)
 		for u in 9:
-			splat(cx+(randf()-.5)*8,cy+8+u*2.4,3.2,.55)
-func wipe(uv: Vector2, r := 7.0) -> void:
+			splat(cx+(randf()-.5)*8,cy+8+u*2.4,3.4,.55)
+func wipe(uv: Vector2, r0 := 7.0) -> void:
 	var x := uv.x*W
 	var y := uv.y*H
-	var any := 0.0
+	var r := r0*K
+	var any := 0
 	for j in range(maxi(0,int(y-r*1.2)),mini(H,int(y+r*1.2)+1)):
 		for i in range(maxi(0,int(x-r)),mini(W,int(x+r)+1)):
-			var d := Vector2(i-x,j-y).length()/r
-			if d < 1:
-				var k := j*W+i
-				var q := minf(1.0,(1.0-d*d)*1.3)
-				any += b[k]*q
-				b[k] *= 1.0-q
-				f[k] *= 1.0-q
-	if any > .4:
+			var q := Vector2(i-x,j-y).length()/r
+			if q < 1:
+				var k := (j*W+i)*2
+				var g := 1.0-minf(1.0,(1.0-q*q)*1.3)
+				any += d[k]
+				d[k] = int(d[k]*g)
+				d[k+1] = int(d[k+1]*g)
+	if any > 60:
 		dirty = true
-		wiped += any
-		if wiped > 14.0:
+		wiped += any/255.0
+		if wiped > 6.0:
 			wiped = 0.0
 			Snd.play("wipe",-9,1.0,.2)
 			FX.buzz(6,.12)
 func clear() -> void:
-	b.fill(0)
-	f.fill(0)
+	d.fill(0)
+	dirty = true
+func frost(v: float) -> void:
+	for k in W*H:
+		d[k*2+1] = int(v*255)
 	dirty = true
 func _process(dt: float) -> void:
 	t += dt
-	if t > .05:
+	if t > .066:
 		t = 0
-		var fr := frost_on
-		for n in 9:
+		var up := 0
+		for n in 6:
 			row = (row+1)%H
 			var j := H-1-row
 			for i in W:
-				var k := j*W+i
-				if b[k] > .002:
-					if j < H-1 and b[k] > .75 and (i*7+j)%5 == 0:
-						b[k+W] = minf(1.0,b[k+W]+.22)
-					b[k] = maxf(0,b[k]-.012)
-					dirty = true
-				var ex := absf(i-W/2.0)/(W/2.0)
-				var ey := absf(j-H/2.0)/(H/2.0)
-				var e := maxf(ex,ey)*.75+ex*ey*.5
-				if fr and f[k] < (e-.42)*1.15:
-					f[k] += .010
-					dirty = true
-				elif not fr and f[k] > 0:
-					f[k] = maxf(0,f[k]-.05)
-					dirty = true
+				var c := j*W+i
+				var k := c*2
+				var b := d[k]
+				if b > 0:
+					if j < H-1 and b > 190 and (i*7+j)%5 == 0:
+						d[k+W*2] = mini(255,d[k+W*2]+56)
+					d[k] = maxi(0,b-4)
+					up += 1
+				var f := d[k+1]
+				if frost_on:
+					if f < edge[c]:
+						d[k+1] = mini(255,f+3)
+						up += 1
+				elif f > 0:
+					d[k+1] = maxi(0,f-14)
+					up += 1
+		if up > 0:
+			dirty = true
 	if dirty:
 		dirty = false
-		var d := PackedByteArray()
-		d.resize(W*H*2)
-		for k in W*H:
-			d[k*2] = int(clampf(b[k],0,1)*255)
-			d[k*2+1] = int(clampf(f[k],0,1)*255)
 		img.set_data(W,H,false,Image.FORMAT_RG8,d)
 		tx.update(img)
-	(material as ShaderMaterial).set_shader_parameter("asp",size.x/maxf(1,size.y))

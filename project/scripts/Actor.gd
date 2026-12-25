@@ -24,6 +24,7 @@ var lan_v := 0.0
 var lan_power := 1.0
 var lan_radius := 430.0
 var hide_lantern := false
+var lan_over = null          # local position while the lantern is swung as a weapon
 var squash := Vector2.ONE
 var prev_pos := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -62,7 +63,7 @@ func _ready() -> void:
 	spr.centered = false
 	spr.region_enabled = true
 	spr.texture = A.tex
-	mat = FX.mat("lit", {"gain":1.25,"ink":1.5,"wet":1.4 if who in ["margaux","weeper","crawler"] else .4})
+	mat = FX.mat("lit", {"gain":1.25,"ink":1.5,"wet":1.4 if who in ["margaux","weeper","crawler"] else .4,"rimk":1.0 if who == "margaux" else .55,"rimc":Color(.62,.74,1.0) if who in ["margaux","elodie"] else Color(1.0,.42,.36)})
 	spr.material = mat
 	spr.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(spr)
@@ -173,6 +174,11 @@ func _process(dt: float) -> void:
 		lan_v += acc*minf(dt,.03)
 		lan_ang = clampf(lan_ang + lan_v*minf(dt,.03), -1.3, 1.3)
 		lan.rotation = -lan_ang
+		if lan_over != null:
+			lan.position = lan_over
+			lan.rotation = atan2(lan_over.y+92.0,lan_over.x)-PI/2
+			lan_ang = 0.0
+			lan_v = signf(face)*3.0
 		lan.visible = lantern_on and not hide_lantern
 		var fl := 1.0 + 0.05*sin(FX.t*11.0) + 0.04*sin(FX.t*17.3+1.0)
 		lan_light.energy = 1.45*lan_power*fl

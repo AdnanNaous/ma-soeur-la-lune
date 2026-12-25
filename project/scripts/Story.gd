@@ -24,14 +24,18 @@ static func get_(id: String) -> Array:
 				{"l":"b"},["v","So the moon cannot learn us. It takes the ones it recognises."],["v","Nine nights ago it learned one of the Aubert girls."],{"go":"z"},
 				{"l":"z"},["v","Take this. The key to your house. The road to the lake begins in its cellar now."],["v","Do not let the Hollow touch you. They only want what you have not lost yet."],{"do":func(): G.give("key"); G.quest("main",2)}]
 		"bastien":
-			if G.d.lamps.size() >= 2:
-				return [["b","I can see the road from here. All of it. I had forgotten it went anywhere."],["b","Mademoiselle Margaux… did it hurt?"],["m","Did what hurt?","fear"],["b","Nothing. The light is so nice."]]
-			return [["b","Oh! You're all wet."],["b","I'm the lamplighter. I was. Two lamps went cold, this one and the one by the chapel, and there is something in the dark that breathes with my father's breath."],["b","If your lantern ever learns to burn, wake them. The Hollow walk slower where a lamp is lit."]]
+			if G.qstep("lamps") == 2:
+				return [["b","Can you hear it? Someone is humming, out on the ice."]]
+			if G.d.lamps.size() >= 4:
+				return [["b","I can see the road from here. All of it. I had forgotten it went anywhere."],["b","Mademoiselle Margaux… did it hurt?"],["m","Did what hurt?","fear"],["b","Nothing. The light is so nice."],["b","Here. I kept these for whoever came. They remember you."],{"do":func(): G.quest("lamps",2); G.shard("lamps_a"); G.shard("lamps_b")}]
+			return [["b","Oh! You're all wet."],["b","I'm the lamplighter. I was. Four lamps went cold: this one, one under the village, one in the wood, one by the chapel. And there is something in the dark that breathes with my father's breath."],["b","If your lantern ever learns to burn, wake them. The Hollow walk slower for every lamp that is lit."],{"do":func(): G.quest("lamps",0)}]
 		"corbeau":
 			if G.flag("met_corbeau"):
-				return [["c","The chapel is just ahead. It only opens to a lullaby."]]
+				if int(G.d.crows) >= 3 and not G.flag("petal"):
+					return [["c","All three. You climbed for them. You bled for them. Good."],["c","Hold still. I am sewing them into your shadow."],{"do":func(): G.set_flag("petal"); G.d.hp = G.max_hp(); G.quest("crows",2); G.changed.emit()},["m","It's heavier. My shadow is heavier than I am.","fear"],["c","Yes. That is the trouble with you."]]
+				return [["c","The chapel is just ahead. It only opens to a lullaby."],["c","Walk softly among the graves. The ringer there has no eyes, only ears."]]
 			G.set_flag("met_corbeau")
-			return [["c","Sit, sit. No? They never sit, the new ones."],["m","The new what?","anger"],["c","I will tell you your fortune. It is short. Your sister is alive."],["m","Alive! Then where…","fear"],["c","Ask rather where you are."]]
+			return [["c","Sit, sit. No? They never sit, the new ones."],["m","The new what?","anger"],["c","I will tell you your fortune. It is short. Your sister is alive."],["m","Alive! Then where…","fear"],["c","Ask rather where you are."],["c","I have lost three feathers. One over the rooftops, one under the village, one above this very road. Bring them. I pay in heartbeats."],{"do":func(): G.quest("crows",1 if int(G.d.crows) >= 3 else 0)}]
 		"home_in":
 			return [["m","The door shut itself.","fear"],["m","Everything is as we left it. The clock, the table. The fire's still in.","sad"],["s","The hearth is burning low. Nine nights, and nobody has fed it."]]
 		"home_dark":

@@ -208,7 +208,7 @@ def cellar_door():
     for sx in(-1,1):
         for k in range(7): box((sx*1.32,.05,.20+k*.40),(.62+.10*(k%2),.8,.385),st,(0,0,random.Random(k+sx*3).uniform(-1,1)),.03)
     for i in range(9): a=math.radians(180-i*22.5); box((math.cos(a)*1.28,.05,2.92+math.sin(a)*.62),(.50,.8,.50),st,(0,90-math.degrees(a),0),.035)
-    box((0,.45,2.0),(2.6,.05,4.0),M('dark'),bevel=0); box((0,-.40,.05),(3.1,.7,.12),st,bevel=.03)
+    box((0,.45,1.65),(2.5,.05,3.3),M("dark"),bevel=0); box((0,-.40,.05),(3.1,.7,.12),st,bevel=.03)
     br=M('brass'); y=-.17; z0=1.55; ge=glow('lock',COLD,3.6,(.7,.85,1)); lathe=blobm((0,y+.03,z0),.36,flat('lk',(.05,.05,.07),.4,metal=.8)); lathe.scale=(1,.14,1)
     for R_,ph,an in((.33,1,20),(.235,4,150),(.14,6,-80)):
         m=MB(); m.tube([V(math.cos(a)*R_,y-.02,z0+math.sin(a)*R_) for a in [2*math.pi*i/50 for i in range(51)]],lambda u:.030,9); m.obj('rn',br)

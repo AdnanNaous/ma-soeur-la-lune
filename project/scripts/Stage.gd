@@ -70,7 +70,7 @@ func ice(y := 0.0, w := 4000.0) -> void:
 	var q := ColorRect.new()
 	q.position = Vector2(-w,y-60)
 	q.size = Vector2(w*2,560)
-	q.material = FX.mat("ice")
+	q.material = FX.mat("ice",{"len":w*2,"scr":G.main.blur_tex()})
 	q.z_index = -2
 	q.light_mask = 0
 	add_child(q)
@@ -88,7 +88,7 @@ func actor(id: String, sheet: String, x: float, f: float, an: String, fps := 12.
 	A[id] = a
 	return a
 func fx(k: String, p := Vector2.ZERO, z := 9) -> void:
-	var q := FX.parts(k)
+	var q := FX.gparts(k)
 	q.position = p
 	q.z_index = z
 	q.local_coords = false

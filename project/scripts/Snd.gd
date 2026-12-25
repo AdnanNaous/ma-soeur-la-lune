@@ -68,7 +68,12 @@ func st(n: String, loop := false) -> AudioStream:
 		var s = load(p)
 		cache[n] = s
 	if loop and cache[n] is AudioStreamOggVorbis:
-		cache[n].loop = true
+		# a looping copy, so one-shots of the same sound still end
+		if not cache.has(n+"@loop"):
+			var c: AudioStreamOggVorbis = cache[n].duplicate()
+			c.loop = true
+			cache[n+"@loop"] = c
+		return cache[n+"@loop"]
 	return cache[n]
 func play(n: String, vol := 0.0, pitch := 1.0, vary := 0.05) -> AudioStreamPlayer:
 	var s := st(n)
@@ -147,7 +152,8 @@ func _process(dt: float) -> void:
 	danger.volume_db = lerpf(danger.volume_db, target, 1.0-exp(-dt*2.5))
 	if on <= 0.0 and danger.volume_db < -55 and danger.playing:
 		danger.stop()
-	var low := 1.0 if (G.main and G.main.playing and G.d.hp <= 1) else 0.0
+	var low := 1.0 if (G.main and G.main.playing and (G.d.hp <= 1 or danger_t > .55)) else 0.0
+	heart.pitch_scale = lerpf(heart.pitch_scale,.85+.75*on+(.25 if G.d.hp <= 1 else 0.0),1.0-exp(-dt*3.0))
 	if low > 0 and not heart.playing:
 		heart.stream = st("heartbeat", true)
 		heart.play()

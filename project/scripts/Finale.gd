@@ -122,8 +122,8 @@ func _process(dt: float) -> void:
 			hold = minf(1,hold+dt/2.4)
 			if int(t*10)%5 == 0:
 				FX.buzz(10,.2+hold*.5)
-			else:
-				hold = maxf(0,hold-dt*.5)
+		else:
+			hold = maxf(0,hold-dt*.5)
 	glow = lerpf(glow,[.12,.30+hold*.7,1.0,.8,.35,1.0,0.0][ph],1.0-exp(-dt*2.0))
 	mt.set_shader_parameter("glow",glow)
 	mt.set_shader_parameter("melt",hold)

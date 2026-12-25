@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nyuqmh7vne4i"
-path="res://.godot/imported/g_forest.png-0077b4a809e355743706e810813f834a.ctex"
+path.bptc="res://.godot/imported/g_forest.png-0077b4a809e355743706e810813f834a.bptc.ctex"
+path.astc="res://.godot/imported/g_forest.png-0077b4a809e355743706e810813f834a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/g_forest.png"
-dest_files=["res://.godot/imported/g_forest.png-0077b4a809e355743706e810813f834a.ctex"]
+dest_files=["res://.godot/imported/g_forest.png-0077b4a809e355743706e810813f834a.bptc.ctex", "res://.godot/imported/g_forest.png-0077b4a809e355743706e810813f834a.astc.ctex"]
 
 [params]
 

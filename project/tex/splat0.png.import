@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d286vjc7yb80r"
-path="res://.godot/imported/splat0.png-42f16dd76558e550686a7fb125c8bd1a.ctex"
+path.bptc="res://.godot/imported/splat0.png-42f16dd76558e550686a7fb125c8bd1a.bptc.ctex"
+path.astc="res://.godot/imported/splat0.png-42f16dd76558e550686a7fb125c8bd1a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/splat0.png"
-dest_files=["res://.godot/imported/splat0.png-42f16dd76558e550686a7fb125c8bd1a.ctex"]
+dest_files=["res://.godot/imported/splat0.png-42f16dd76558e550686a7fb125c8bd1a.bptc.ctex", "res://.godot/imported/splat0.png-42f16dd76558e550686a7fb125c8bd1a.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

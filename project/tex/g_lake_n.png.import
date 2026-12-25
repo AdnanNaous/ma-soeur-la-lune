@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pgfmefexj8fc"
-path="res://.godot/imported/g_lake_n.png-be965c1692e71bcc46c476d71f7fc4ca.ctex"
+path.s3tc="res://.godot/imported/g_lake_n.png-be965c1692e71bcc46c476d71f7fc4ca.s3tc.ctex"
+path.etc2="res://.godot/imported/g_lake_n.png-be965c1692e71bcc46c476d71f7fc4ca.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/g_lake_n.png"
-dest_files=["res://.godot/imported/g_lake_n.png-be965c1692e71bcc46c476d71f7fc4ca.ctex"]
+dest_files=["res://.godot/imported/g_lake_n.png-be965c1692e71bcc46c476d71f7fc4ca.s3tc.ctex", "res://.godot/imported/g_lake_n.png-be965c1692e71bcc46c476d71f7fc4ca.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

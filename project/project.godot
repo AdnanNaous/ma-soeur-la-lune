@@ -81,3 +81,7 @@ camx={
 "type": "float",
 "value": 0.0
 }
+lq={
+"type": "float",
+"value": 2.0
+}

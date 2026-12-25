@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2v7fpkhf8ckg"
-path="res://.godot/imported/chapel.png-0ce83c34b53a79ab2650030b1e862658.ctex"
+path.bptc="res://.godot/imported/chapel.png-0ce83c34b53a79ab2650030b1e862658.bptc.ctex"
+path.astc="res://.godot/imported/chapel.png-0ce83c34b53a79ab2650030b1e862658.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/chapel.png"
-dest_files=["res://.godot/imported/chapel.png-0ce83c34b53a79ab2650030b1e862658.ctex"]
+dest_files=["res://.godot/imported/chapel.png-0ce83c34b53a79ab2650030b1e862658.bptc.ctex", "res://.godot/imported/chapel.png-0ce83c34b53a79ab2650030b1e862658.astc.ctex"]
 
 [params]
 

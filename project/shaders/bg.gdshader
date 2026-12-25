@@ -17,5 +17,5 @@ void fragment(){
 	vec3 col = c.rgb*tint*bright;
 	if (rim > 0.0) { vec3 n = texture(nrm, uv).rgb*2.0-1.0; col += c.rgb*fog_col.rgb*rim*3.0*clamp(dot(n.xy, vec2(-0.55,0.75)),0.0,1.0); }
 	float f = clamp(fog + fog_low*uv.y*uv.y, 0.0, 1.0);
-	COLOR = vec4(mix(col, fog_col.rgb, f), c.a)*vec4(1.0,1.0,1.0,COLOR.a);
+	COLOR = vec4(mix(col*1.25, fog_col.rgb*1.45, f), c.a)*vec4(1.0,1.0,1.0,COLOR.a);
 }

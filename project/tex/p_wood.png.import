@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://44dnpt7erbf8"
-path="res://.godot/imported/p_wood.png-2e1cdf9f271f433cc60bb99d7e0206fd.ctex"
+path.bptc="res://.godot/imported/p_wood.png-2e1cdf9f271f433cc60bb99d7e0206fd.bptc.ctex"
+path.astc="res://.godot/imported/p_wood.png-2e1cdf9f271f433cc60bb99d7e0206fd.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/p_wood.png"
-dest_files=["res://.godot/imported/p_wood.png-2e1cdf9f271f433cc60bb99d7e0206fd.ctex"]
+dest_files=["res://.godot/imported/p_wood.png-2e1cdf9f271f433cc60bb99d7e0206fd.bptc.ctex", "res://.godot/imported/p_wood.png-2e1cdf9f271f433cc60bb99d7e0206fd.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
