@@ -35,6 +35,7 @@ var bl := -1.0
 var spr := 0.0
 var spv := 0.0
 var talk := 0.0
+var br_ := 0.0
 var fearv := 0.0
 var tw := 0.0
 func _ready() -> void:
@@ -241,6 +242,7 @@ func say(s: String, t: String, e := "") -> void:
 	tx.visible_characters = 0
 	typing = true
 	vt = 0
+	br_ = 0.0
 	if s != sp:
 		sp = s
 		pa = 0.0
@@ -310,8 +312,19 @@ func _process(dt: float) -> void:
 		place()
 		pose_face()
 	if typing:
-		vt += rd*(52.0 if sp != "k" else 26.0)*(999.0 if G.bot else 1.0)
+		# people breathe: a stop after a sentence, a longer one where somebody does not go on
+		br_ -= rd
+		if br_ <= 0.0 or G.bot:
+			vt += rd*(52.0 if sp != "k" else 26.0)*(999.0 if G.bot else 1.0)
 		var n := int(vt)
+		if not G.bot:
+			for i in range(maxi(0,tx.visible_characters),mini(n,tx.text.length()-1)):
+				var pause: float = {".":.17,"!":.17,"?":.17,"…":.42,",":.07}.get(tx.text[i],0.0)
+				if pause > 0.0:
+					br_ = pause
+					n = i+1
+					vt = n
+					break
 		if n > tx.visible_characters and n%3 == 0 and VOX.has(sp):
 			Snd.play("voice_%d" % (randi()%4),-10,VOX[sp],.1)
 		tx.visible_characters = n
