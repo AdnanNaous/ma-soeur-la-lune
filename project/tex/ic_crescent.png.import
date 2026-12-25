@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7cusiv3wx16d"
-path="res://.godot/imported/ic_crescent.png-84d6eefe01bb20b1d62e55b1ccf00d80.ctex"
+path.bptc="res://.godot/imported/ic_crescent.png-84d6eefe01bb20b1d62e55b1ccf00d80.bptc.ctex"
+path.astc="res://.godot/imported/ic_crescent.png-84d6eefe01bb20b1d62e55b1ccf00d80.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_crescent.png"
-dest_files=["res://.godot/imported/ic_crescent.png-84d6eefe01bb20b1d62e55b1ccf00d80.ctex"]
+dest_files=["res://.godot/imported/ic_crescent.png-84d6eefe01bb20b1d62e55b1ccf00d80.bptc.ctex", "res://.godot/imported/ic_crescent.png-84d6eefe01bb20b1d62e55b1ccf00d80.astc.ctex"]
 
 [params]
 

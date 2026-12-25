@@ -400,6 +400,8 @@ func on_death() -> void:
 	if k and is_instance_valid(k):
 		k.active = false
 		k.visible = false
+		if k.lure and is_instance_valid(k.lure):
+			k.lure.queue_free()
 		k.mode = "none"
 		k.act.mat.set_shader_parameter("dissolve",1.0)
 		for q in k.waves:
@@ -609,7 +611,7 @@ func dark(v: float, s: float) -> void:
 func black(v: float, s: float) -> void:
 	blkt = v
 	blks = maxf(.001,s)
-func flash(s: float) -> void:
+func flash(s: float, k := 1.0) -> void:
 	## the whole picture goes white, then lets go
 	var r := ColorRect.new()
 	r.color = Color(.90,.95,1.0)
@@ -618,7 +620,7 @@ func flash(s: float) -> void:
 	r.modulate.a = 0.0
 	top.add_child(r)
 	var tw := create_tween()
-	tw.tween_property(r,"modulate:a",1.0,.10)
+	tw.tween_property(r,"modulate:a",k,.10)
 	tw.tween_property(r,"modulate:a",0.0,s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(r.queue_free)
 func mem(v: float) -> void:

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2vao01g0g5so"
-path="res://.godot/imported/ic_left.png-4b27416e1212f4b4918110ec164efbe2.ctex"
+path.bptc="res://.godot/imported/ic_left.png-4b27416e1212f4b4918110ec164efbe2.bptc.ctex"
+path.astc="res://.godot/imported/ic_left.png-4b27416e1212f4b4918110ec164efbe2.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_left.png"
-dest_files=["res://.godot/imported/ic_left.png-4b27416e1212f4b4918110ec164efbe2.ctex"]
+dest_files=["res://.godot/imported/ic_left.png-4b27416e1212f4b4918110ec164efbe2.bptc.ctex", "res://.godot/imported/ic_left.png-4b27416e1212f4b4918110ec164efbe2.astc.ctex"]
 
 [params]
 

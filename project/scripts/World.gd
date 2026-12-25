@@ -687,32 +687,36 @@ func my_turn(me: Shade) -> bool:
 		if is_instance_valid(e) and e != me and e.alive and e.st == "attack":
 			n += 1
 	return n < 2
-func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool) -> bool:
+var rip_cd := 6.0            # the next chance to throw a blow back in slow time
+func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "one") -> bool:
 	var got := false
+	var m: Dictionary = Blade.MV.get(mv,Blade.MV.one)
 	for e in enemies.duplicate():
-		if not is_instance_valid(e) or not e.alive or e.hang or e.st == "drop":
+		if not is_instance_valid(e) or not e.alive or e.hang or e.st in ["drop","grab"]:
 			continue
-		var b: Vector2 = e.position+Vector2(0,-34 if e.kind == "crawler" else -84)
+		var b: Vector2 = e.position+Vector2(0,(-34 if e.kind == "crawler" else -84)-e.up)
 		if absf(b.x-c.x) < half.x+(46 if e.kind == "crawler" else 30) and absf(b.y-c.y) < half.y+(24 if e.kind == "crawler" else 60):
-			e.struck(dmg,who.position,fin)
+			var dir := signf(e.position.x-who.position.x+.01)
+			Blade.impact(self,b+Vector2(-dir*16.0,-10),Blade.MAT[e.kind],m.wt,dir,mv)
+			e.struck(dmg,who.position,fin,mv)
 			got = true
 	if keeper and is_instance_valid(keeper) and absf(keeper.position.x-c.x) < half.x+120 and keeper.struck(dmg,who.position,fin):
+		Blade.impact(self,Vector2(clampf(c.x,keeper.position.x-90,keeper.position.x+90),c.y-40),"stone",m.wt,who.face,mv)
 		got = true
 	for q in traps:
 		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
 			q.snap(false)
 	if deep.strike(c,half):
+		Blade.impact(self,c,"flesh",m.wt,who.face,mv)
 		got = true
 	if got:
 		who.light = minf(1.0,who.light+.07)
-		FX.hitstop(.13 if fin else .07,.03)
-		FX.shake(.62 if fin else .32)
-		FX.buzz(60 if fin else 28,1.0)
-		FX.burst("flare",fxroot,c,20,26 if fin else 14)
-		FX.burst("shard",fxroot,c,20,8 if fin else 4)
-		kick = maxf(kick,.075 if fin else .035)
-		Snd.at("land_heavy",c,2 if fin else -4,.72 if fin else 1.0)
 	return got
+func quake(p: Vector2, r: float, dmg: int, who: Player) -> void:
+	## everything with its feet on this ground is thrown off them
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.alive and not e.hang and not e.st in ["drop","grab"] and e.up <= 0 and absf(e.position.x-p.x) < r and absf(e.position.y-p.y) < 70:
+			e.struck(dmg,who.position,false,"quake")
 func rearm() -> void:
 	## after a death or a prayer the ground is dangerous again
 	for q in traps:
@@ -730,6 +734,7 @@ func rearm() -> void:
 	still_t = 0
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
 func stillness(dt: float) -> void:
+	rip_cd = maxf(0.0,rip_cd-dt)
 	## the ground learns the weight of anyone who stands on it too long
 	var ok: bool = zone in ["wood","crypt","chapel","cistern"] and pl.ctl and not G.main.busy and fight == null and gaze.ph == 0 and near.is_empty() and pl.is_on_floor() and absf(pl.velocity.x) < 24 and pl.surf != "wood" and absf(gy(pl.position.x,pl.position.y)-pl.position.y) < 14
 	if not ok:
@@ -2803,8 +2808,11 @@ func start_boss() -> void:
 	focus = Vector2(14000,-740)
 	Snd.play("keeper_roar")
 	FX.shake(.8)
-	await get_tree().create_timer(1.2).timeout
-	await G.main.dlg.play("boss")
+	await get_tree().create_timer(1.2 if not G.flag("boss_seen") else .5).timeout
+	if not G.flag("boss_seen"):
+		# the talk is only for the first time; after that he is simply waiting
+		await G.main.dlg.play("boss")
+		G.set_flag("boss_seen")
 	focus = null
 	lock(false)
 	Snd.music("boss",.5)

@@ -69,6 +69,12 @@ func reset() -> void:
 	if gone:
 		return
 	act.rotation = 0
+	act.position = Vector2.ZERO
+	up = 0.0
+	vup = 0.0
+	lie = 0.0
+	tilt = 0.0
+	v = 0.0
 	tgt = home
 	alive = true
 	hp = HP[kind]
@@ -96,6 +102,28 @@ func _process(dt: float) -> void:
 		act.face = .15*face
 	if kind == "crawler":
 		act.position = act.position.lerp(Vector2(0,62),1.0)
+	# weight: thrown up, turning, coming down, lying there, getting up again
+	if up > 0:
+		vup -= 2300.0*dt
+		up += vup*dt
+		tilt = lerpf(tilt,signf(v+.01)*.9,1.0-exp(-dt*5.0))
+		if up <= 0:
+			up = 0.0
+			if vup < -260:
+				Snd.at("land_heavy",position,-3,.9)
+				FX.burst("step",w.fxroot,position,6,14)
+				FX.shake(.22)
+				act.squash = Vector2(1.25,.72)
+				lie = maxf(lie,.6)
+			vup = 0.0
+	elif lie > 0:
+		lie -= dt
+		tilt = lerpf(tilt,signf(act.face)*-1.32*smoothstep(0.0,.28,lie),1.0-exp(-dt*15.0)) if kind != "crawler" else 0.0
+	else:
+		tilt = lerpf(tilt,0.0,1.0-exp(-dt*9.0))
+	act.position.y = (62.0 if kind == "crawler" else 0.0)-up
+	if not hang and st != "drop":
+		act.rotation = tilt
 func _physics_process(dt: float) -> void:
 	if not alive or w.pl == null:
 		return
@@ -108,6 +136,9 @@ func _physics_process(dt: float) -> void:
 	var ad := absf(dx)
 	glint = maxf(0,glint-dt*3.2)
 	ear = maxf(0,ear-dt)
+	if (up > 0 or lie > .12) and st != "grab":
+		st = "stun"
+		t = minf(t,.2)
 	if bound != Vector2.ZERO:
 		position.x = clampf(position.x,bound.x,bound.y)
 	if G.main.busy and st != "dead" and kind != "weeper":
@@ -303,27 +334,132 @@ class Pillar extends Node2D:
 		for i in 12:
 			var u := fposmod(t*.35+i*.083,1.0)
 			draw_circle(Vector2(sin(i*2.4+t)*44.0,-h*.55*(1.0-u)),2.2,Color(.85,.94,1.0,a*.7*sin(u*PI)))
-func struck(d: int, from: Vector2, fin: bool) -> void:
+var up := 0.0                # height above the ground when thrown
+var vup := 0.0
+var lie := 0.0               # seconds flat on the ground
+var tilt := 0.0
+func struck(d: int, from: Vector2, fin: bool, mv := "one") -> void:
 	## hit by the lantern
 	if not alive or st in ["drop","grab"]:
 		return
-	var back := kind != "weeper" and (st == "idle" or (kind == "listener" and st in ["idle","listen"]))
+	var dir := signf(position.x-from.x+.01)
+	var back := kind != "weeper" and mv != "quake" and (st == "idle" or (kind == "listener" and st in ["idle","listen"]))
 	if back:
 		d *= 3
 		G.main.hud.pop("Unseen",position+Vector2(0,-190))
-	elif st == "attack" and not lunged:
+	elif st == "attack" and not lunged and mv != "quake":
 		d += 1
 		parried = true
 		w.pl.light = minf(1.0,w.pl.light+.2)
 		Snd.at("parry",position,3)
-		FX.hitstop(.10,.03)
-		FX.shake(.4)
 		G.main.hud.pop("Counter",position+Vector2(0,-190))
-	Snd.at("strike_%d" % (randi()%2),position,1)
+		if w.rip_cd <= 0 and not G.main.qte_ui.live and hp > d:
+			riposte()
+			return
+	# the last one standing is not simply knocked over
+	if w.fight != null and hp-d <= 0 and hp > 0 and mv != "quake" and w.fight.last_one(self) and not G.main.qte_ui.live:
+		execute()
+		return
+	act.squash = Vector2(1.18,.84)
+	tilt = dir*(.16+.10*float(Blade.MV.get(mv,Blade.MV.one).wt))
 	damage(d,from)
-	if alive and not parried and not fin and kind != "crawler":
+	if not alive:
+		return
+	if not parried and not fin and kind != "crawler" and mv in ["one","two"]:
 		t = .22
-	v = signf(position.x-from.x)*(760 if fin or parried else 340)
+	v = dir*(760 if fin or parried else 340)
+	match mv:
+		"launch":
+			toss(790.0)
+			v = dir*70.0
+		"heavy","riposte":
+			toss(430.0)
+			v = dir*680.0
+			lie = .9
+		"three","thrust":
+			if kind != "listener":
+				lie = .45
+		"air":
+			if up > 0:
+				vup = 330.0
+				v = dir*60.0
+		"plunge":
+			vup = -1500.0
+			lie = .9
+		"quake":
+			toss(380.0)
+func toss(s: float) -> void:
+	vup = s
+	up = maxf(up,1.0)
+	st = "stun"
+	t = 0
+func riposte() -> void:
+	## their own blow, in her hand, very slowly
+	w.rip_cd = 24.0
+	st = "grab"
+	var dir := signf(position.x-w.pl.position.x+.01)
+	w.pl.face = dir
+	act.play("attack",0,false,8)
+	w.zoom_t = 1.5
+	w.focus = (position+w.pl.position)*.5+Vector2(0,-120)
+	var ok: bool = await G.main.qte(1,"Give it back",.95,position+Vector2(0,-110),"right" if dir > 0 else "left")
+	w.focus = null
+	w.zoom_t = 1.12
+	if not is_instance_valid(self) or not alive:
+		return
+	if ok:
+		w.pl.swing_now("riposte")
+		w.pl.inv = maxf(w.pl.inv,.8)
+		Snd.play("riposte",1)
+		Blade.impact(w,position+Vector2(0,-100),Blade.MAT[kind],3.6,dir,"launch")
+		G.main.wave(position+Vector2(0,-100))
+		st = "stun"
+		t = 0
+		parried = true
+		act.squash = Vector2(1.3,.74)
+		damage(4,w.pl.position)
+		if alive:
+			toss(640.0)
+			v = dir*820.0
+			lie = 1.1
+	else:
+		st = "chase"
+		cd = 1.0
+		w.pl.hurt(position)
+func execute() -> void:
+	## the end of a fight: reach in, take hold of the light, and let it go
+	st = "grab"
+	var dir := signf(position.x-w.pl.position.x+.01)
+	w.pl.face = dir
+	act.play("idle",0,false)
+	w.zoom_t = 1.62
+	w.focus = (position+w.pl.position)*.5+Vector2(0,-120)
+	var ok: bool = await G.main.qte(3,"Let it go",1.0,position+Vector2(0,-110),"any")
+	if not is_instance_valid(self) or not alive:
+		w.focus = null
+		w.zoom_t = 1.12
+		return
+	if ok:
+		w.pl.inv = 2.0
+		Snd.play("execute",2)
+		act.flash(Color(1,1,1),.6)
+		await get_tree().create_timer(.05 if G.bot else .56,true,false,true).timeout
+		w.pl.swing_now("execute")
+		Blade.impact(w,position+Vector2(0,-110),Blade.MAT[kind],4.5,dir,"heavy")
+		G.main.flash(.7,.42)
+		G.main.wave(position+Vector2(0,-110))
+		FX.burst("moth",w.fxroot,position+Vector2(0,-110),20,40)
+		FX.burst("wisp",w.fxroot,position+Vector2(0,-110),20,40)
+		v = dir*300.0
+		hp = 0
+		die()
+	else:
+		hp = 2
+		st = "chase"
+		cd = 1.2
+		w.pl.hurt(position)
+	w.focus = null
+	w.zoom_t = 1.12
 func hear(p: Vector2) -> void:
 	if not alive or hang or kind != "listener" or st in ["attack","stun","drop","dead"]:
 		return
@@ -488,9 +624,8 @@ func damage(d: int, from: Vector2) -> void:
 		return
 	hp -= d
 	act.flash(Color(1,.9,.75))
-	w.gore(position+Vector2(0,-100 if kind != "crawler" else -30), signf(position.x-from.x), 12)
-	Snd.at("mask_crack",position,0)
-	FX.burst("shard",w.fxroot,position+Vector2(0,-150 if kind != "crawler" else -40),20,6)
+	Snd.at("mask_crack",position,-5)
+	FX.burst("shard",w.fxroot,position+Vector2(0,(-150 if kind != "crawler" else -40)-up),20,5)
 	if hp <= 0:
 		die()
 	else:
@@ -507,8 +642,21 @@ func die() -> void:
 	w.gore(position+Vector2(0,-90),0,34)
 	w.blood(position,14)
 	FX.shake(.3)
-	FX.hitstop(.06,.08)
-	act.dissolve(0.0,1.0,.95,Color(1,.2,.12))
+	# the body keeps the blow that ended it; what it wore falls where it falls
+	var dv := clampf(v,-700,700)
+	if absf(dv) < 160:
+		dv = signf(position.x-w.pl.position.x+.01)*220.0
+	var p0 := position
+	var u0 := up
+	var top := position+Vector2(0,(-150 if kind != "crawler" else -40)-up)
+	Blade.bits(w,top,signf(dv),7,"bone",1.6)
+	Blade.bits(w,position+Vector2(0,-90-up),signf(dv),5,"cloth",1.2)
+	create_tween().tween_method(func(u: float):
+		position.x = p0.x+dv*.55*(1.0-pow(1.0-u,2.0))
+		position.y = w.gy(position.x,hy)
+		act.position.y = (62.0 if kind == "crawler" else 0.0)-maxf(0.0,(u0+150.0*4.0*u*(1.0-u)*.55)*(1.0-u*u))
+		act.rotation = signf(dv)*1.45*minf(1.0,u*1.5),0.0,1.0,.62)
+	act.dissolve(0.0,1.0,1.25,Color(1,.2,.12))
 	w.pl.light = minf(1.0,w.pl.light+.34)
 	if G.d.hp < G.max_hp() and randf() < (.5 if G.d.hp <= 2 else .24):
 		var em = Hunt.Ember.new()

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgbcfluuuvigi"
-path="res://.godot/imported/ic_up.png-07cd579dc904a69d90605163c2844600.ctex"
+path.bptc="res://.godot/imported/ic_up.png-07cd579dc904a69d90605163c2844600.bptc.ctex"
+path.astc="res://.godot/imported/ic_up.png-07cd579dc904a69d90605163c2844600.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_up.png"
-dest_files=["res://.godot/imported/ic_up.png-07cd579dc904a69d90605163c2844600.ctex"]
+dest_files=["res://.godot/imported/ic_up.png-07cd579dc904a69d90605163c2844600.bptc.ctex", "res://.godot/imported/ic_up.png-07cd579dc904a69d90605163c2844600.astc.ctex"]
 
 [params]
 

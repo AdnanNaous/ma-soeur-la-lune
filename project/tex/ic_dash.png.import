@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v56tk4xdi0cb"
-path="res://.godot/imported/ic_dash.png-968c0b0e90012571605f6ffec9be277e.ctex"
+path.bptc="res://.godot/imported/ic_dash.png-968c0b0e90012571605f6ffec9be277e.bptc.ctex"
+path.astc="res://.godot/imported/ic_dash.png-968c0b0e90012571605f6ffec9be277e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_dash.png"
-dest_files=["res://.godot/imported/ic_dash.png-968c0b0e90012571605f6ffec9be277e.ctex"]
+dest_files=["res://.godot/imported/ic_dash.png-968c0b0e90012571605f6ffec9be277e.bptc.ctex", "res://.godot/imported/ic_dash.png-968c0b0e90012571605f6ffec9be277e.astc.ctex"]
 
 [params]
 

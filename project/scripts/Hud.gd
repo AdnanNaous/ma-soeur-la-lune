@@ -123,7 +123,8 @@ func release_all() -> void:
 	stick_id = -1
 	sv = Vector2.ZERO
 	dn_ = false
-	for x in ["left","right","down"]:
+	up_ = false
+	for x in ["left","right","down","up"]:
 		Input.action_release(x)
 func nearest(p: Vector2) -> String:
 	## the thumb does not have to be exact: the closest button within reach takes the touch
@@ -198,6 +199,7 @@ func _notification(w: int) -> void:
 const DASH_CD := .42
 var sdir := 0
 var dn_ := false
+var up_ := false
 func _process(dt: float) -> void:
 	var rdt := dt/maxf(.05,Engine.time_scale)
 	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
@@ -207,6 +209,13 @@ func _process(dt: float) -> void:
 	elif dn_:
 		Input.action_release("down")
 	dn_ = want_dn
+	var want_up: bool = stick_id >= 0 and sv.y < -.62
+	if want_up != up_:
+		if want_up:
+			Input.action_press("up")
+		else:
+			Input.action_release("up")
+		up_ = want_up
 	if stick_id >= 0 or sdir != 0:
 		var x := sv.x if absf(sv.x) > .20 else 0.0
 		var nd := int(signf(x))
@@ -246,6 +255,10 @@ func _process(dt: float) -> void:
 	hint_t = maxf(0,hint_t-rdt)
 	note_t = maxf(0,note_t-rdt)
 	wvt = maxf(0,wvt-rdt)
+	for i in range(says.size()-1,-1,-1):
+		says[i].t += rdt
+		if says[i].t > says[i].l:
+			says.remove_at(i)
 	for i in range(pops.size()-1,-1,-1):
 		pops[i][2] += rdt
 		if pops[i][2] > 1.0:
@@ -265,6 +278,10 @@ func big(s: String) -> void:
 	big_s = s
 	big_t = 2.6
 	FX.buzz(80,1.0)
+var says: Array = []
+func say(s: String, at: Vector2, life := 4.2, c := Color(.86,.91,1.0)) -> void:
+	## a voice without a mouth: the words hang in the air where it came from
+	says.append({"s":s,"p":at,"t":0.0,"l":life,"c":c})
 func pop(s: String, at: Vector2) -> void:
 	pops.append([s,at,0.0])
 func wave(n: int, mm: int) -> void:
@@ -438,6 +455,23 @@ func _draw() -> void:
 			if i < note_n:
 				UI.dot(self,o,40,Color(.60,.76,1,u*.7))
 				UI.dot(self,o,16,Color(1,1,1,u))
+	for q in says:
+		if m.world == null or not m.world.visible or clear_ < .3 or m.qte_ui.live:
+			break
+		var u: float = smoothstep(0.0,.9,q.t)*smoothstep(q.l,q.l-1.3,q.t)
+		var tr: float = 1.0+q.t*.9
+		var w := 0.0
+		for ch in q.s:
+			w += UI.fi.get_string_size(ch,0,-1,46).x+tr
+		var o: Vector2 = (m.world.to_uv(q.p)*size).clamp(Vector2(w*.5+40,170),size-Vector2(w*.5+40,300))
+		UI.dot(self,o-Vector2(0,14),w*.5+150,Color(.004,.006,.016,.60*u),74)
+		var x := o.x-w*.5
+		var k := 0
+		for ch in q.s:
+			# the letters do not agree about where the line is
+			draw_string(UI.fi,Vector2(x,o.y-q.t*5.0+sin(q.t*1.7+k*.8)*2.6),ch,0,-1,46,Color(q.c.r,q.c.g,q.c.b,u*(.78+.22*sin(q.t*3.0+k*1.9))))
+			x += UI.fi.get_string_size(ch,0,-1,46).x+tr
+			k += 1
 	for q in pops:
 		var u: float = q[2]
 		var pt: Vector2 = m.world.to_uv(q[1])*size if m.world else Vector2.ZERO
@@ -459,7 +493,7 @@ func _draw() -> void:
 				UI.txtc(self,UI.fi,o+Vector2(0,104),"to "+str(cv[0]),40,Color(.78,.88,1.0,a),12)
 		else:
 			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",46,Color(.75,.86,1.0,a*.95),12)
-	if bossv > 0:
+	if bossv > 0 and not m.qte_ui.live:
 		var w := size.x*.36
 		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)
 		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"The Keeper of the Lake" if bmax == 3 else "Everyone the Water Took",44,Color(1,.9,.88,bossv),12)

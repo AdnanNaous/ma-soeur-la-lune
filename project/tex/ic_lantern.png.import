@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw57sxsd1xydc"
-path="res://.godot/imported/ic_lantern.png-87221e4412ccfbd5f268e3aa965b7115.ctex"
+path.bptc="res://.godot/imported/ic_lantern.png-87221e4412ccfbd5f268e3aa965b7115.bptc.ctex"
+path.astc="res://.godot/imported/ic_lantern.png-87221e4412ccfbd5f268e3aa965b7115.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_lantern.png"
-dest_files=["res://.godot/imported/ic_lantern.png-87221e4412ccfbd5f268e3aa965b7115.ctex"]
+dest_files=["res://.godot/imported/ic_lantern.png-87221e4412ccfbd5f268e3aa965b7115.bptc.ctex", "res://.godot/imported/ic_lantern.png-87221e4412ccfbd5f268e3aa965b7115.astc.ctex"]
 
 [params]
 

@@ -2,6 +2,13 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 1.9: weight
+- Ten blows instead of three: a chain, a held heavy blow that shakes the ground, a lift (push up and tap), blows in the air, a fall from the air (pull down and tap), a thrust out of the Moth Step, a throw-back and an ending. Each has its own light, sound and weight.
+- Flesh, bone, ghosts and stone all sound and break differently. The dead are thrown, turn, land and lie there. Pieces bounce and slide.
+- Slow moments: hit at the right time and the world stops while you throw the blow back. The last one standing in a fight is let go by hand.
+- The Keeper is wrong now. He stops like a held breath and then the distance is gone. He speaks with her voice. He gets longer with every wound, and the night comes closer. Something that looks like Élodie waves from the ice.
+- His talk is only played once, and the wounds you give him stay.
+
 New in 1.8: hands and menus
 - The buttons are faint breaths of mist now. No rings, no edges, almost no colour. Touch one and it takes light.
 - A new menu: words on the dark, a painting of the story behind them, a moon that is full or dark for every switch. The guide is inside Settings.

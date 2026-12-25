@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3hkh10hmy1hr"
-path="res://.godot/imported/ic_hand.png-2b94bbdad302f162c17ab3faaba0de5f.ctex"
+path.bptc="res://.godot/imported/ic_hand.png-2b94bbdad302f162c17ab3faaba0de5f.bptc.ctex"
+path.astc="res://.godot/imported/ic_hand.png-2b94bbdad302f162c17ab3faaba0de5f.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_hand.png"
-dest_files=["res://.godot/imported/ic_hand.png-2b94bbdad302f162c17ab3faaba0de5f.ctex"]
+dest_files=["res://.godot/imported/ic_hand.png-2b94bbdad302f162c17ab3faaba0de5f.bptc.ctex", "res://.godot/imported/ic_hand.png-2b94bbdad302f162c17ab3faaba0de5f.astc.ctex"]
 
 [params]
 

@@ -40,6 +40,75 @@ func go(m) -> void:
 			print("STAIRS down -> ",m.world.pl.position)
 		get_tree().quit()
 		return
+	if ex.begins_with("blows"):
+		# one picture of every blow at the moment it lands. The world runs at a fixed step while the camera is slow
+		var W: World = m.world
+		var ids: Array = Blade.MV.keys() if ex == "blows" else Array(ex.substr(6).split(","))
+		var x := float(pts[0]) if pts.size() > 0 else 4400.0
+		for id in ids:
+			m.busy = false
+			for e in W.enemies.duplicate():
+				if is_instance_valid(e) and e.temp:
+					e.queue_free()
+			W.pl.ctl = true
+			W.pl.inv = 9999
+			W.pl.place(Vector2(x,W.gy(x)-(4.0 if not id in ["air","plunge"] else 170.0)))
+			W.zone = ""
+			W.set_zone(W.zone_at(x),true)
+			W.snap_cam()
+			W.pl.face = 1.0
+			var kd: String = {"two":"crawler","launch":"shade","heavy":"listener","air":"crawler","thrust":"weeper","execute":"listener"}.get(id,"shade")
+			var e := W.enemy(x+(96.0 if id != "plunge" else 24.0),x-300,x+400,kd)
+			e.temp = true
+			e.st = "chase"
+			e.cd = 9.0
+			e.hp = 9
+			await w(3)
+			W.pl.slammed = false
+			W.pl.swing_now(id)
+			Engine.time_scale = .10
+			if id in ["riposte","execute"]:
+				Blade.impact(W,e.position+Vector2(0,-110),Blade.MAT[kd],4.0,1.0,"heavy")
+				e.v = 400.0
+				e.toss(640.0)
+			await w(N)
+			await snap("at_blow_"+id)
+			Engine.time_scale = 1.0
+			FX.stop_t = 0.0
+		get_tree().quit()
+		return
+	if ex == "keeper":
+		var W: World = m.world
+		G.bot = false
+		for f in ["chased","boss_seen"]:
+			G.set_flag(f)
+		W.pl.place(Vector2(13700,-484))
+		W.zone = ""
+		W.set_zone("lake",true)
+		W.snap_cam()
+		W.pl.inv = 9999
+		var K: Keeper = W.keeper
+		K.appear(Vector2(14150,-480))
+		G.d["khp"] = 1
+		m.hud.boss(true)
+		K.fight()
+		K.act.mat.set_shader_parameter("dissolve",0.0)
+		K.cd = 99.0
+		K.vt = .2
+		K.lt = .1
+		await w(N)
+		await snap("at_keeper_0")
+		K.start("reach")
+		await w(int(N*.5))
+		await snap("at_keeper_1")
+		W.pl.inv = 0
+		W.pl.place(Vector2(K.position.x-260.0,-484))
+		K.face = -1
+		K.seize()
+		await w(N)
+		await snap("at_keeper_2")
+		get_tree().quit()
+		return
 	if ex == "last":
 		m.world.last_fight()
 		for i in 3:

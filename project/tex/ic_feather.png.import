@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1uv8g65vj1qi"
-path="res://.godot/imported/ic_feather.png-b126ab847b9a0f802ffacd8d668949b6.ctex"
+path.bptc="res://.godot/imported/ic_feather.png-b126ab847b9a0f802ffacd8d668949b6.bptc.ctex"
+path.astc="res://.godot/imported/ic_feather.png-b126ab847b9a0f802ffacd8d668949b6.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_feather.png"
-dest_files=["res://.godot/imported/ic_feather.png-b126ab847b9a0f802ffacd8d668949b6.ctex"]
+dest_files=["res://.godot/imported/ic_feather.png-b126ab847b9a0f802ffacd8d668949b6.bptc.ctex", "res://.godot/imported/ic_feather.png-b126ab847b9a0f802ffacd8d668949b6.astc.ctex"]
 
 [params]
 

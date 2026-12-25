@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2r3hcgsbpt2w"
-path="res://.godot/imported/ic_jump.png-7c65c2e1c16766b2224354f45ecacc8b.ctex"
+path.bptc="res://.godot/imported/ic_jump.png-7c65c2e1c16766b2224354f45ecacc8b.bptc.ctex"
+path.astc="res://.godot/imported/ic_jump.png-7c65c2e1c16766b2224354f45ecacc8b.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_jump.png"
-dest_files=["res://.godot/imported/ic_jump.png-7c65c2e1c16766b2224354f45ecacc8b.ctex"]
+dest_files=["res://.godot/imported/ic_jump.png-7c65c2e1c16766b2224354f45ecacc8b.bptc.ctex", "res://.godot/imported/ic_jump.png-7c65c2e1c16766b2224354f45ecacc8b.astc.ctex"]
 
 [params]
 

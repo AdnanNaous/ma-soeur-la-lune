@@ -326,6 +326,12 @@ func _physics_process(dt: float) -> void:
 	hold("right",mv > .1,absf(mv))
 	hold("jump",jt > 0)
 	hold("down",dropk > 0)
+	if hv > 0:
+		hv -= dt
+		hold("strike",hv > 0)
+	if upk > 0:
+		upk -= dt
+		hold("up",upk > 0)
 	dropk -= dt
 	stuck += dt
 	if stuck > 45.0 and w.fight == null:
@@ -505,8 +511,26 @@ func walk(tx: float, v: float) -> void:
 func face_to(x: float) -> void:
 	if signf(x-p.position.x) != p.face:
 		mv = signf(x-p.position.x)*.3
+var hv := 0.0
+var upk := 0.0
+var used := {}
 func swing() -> void:
+	if hv > 0:
+		return
 	if sc < 0:
+		# use the whole hand: a held blow, a lift, something from the air
+		var z := randf()
+		if z < .10 and p.is_on_floor():
+			hv = 1.05
+			sc = 1.3/skill
+			swings += 1
+			return
+		elif z < .22 and p.is_on_floor():
+			hold("up",true)
+			upk = .12
+		elif z < .30 and not p.is_on_floor():
+			dropk = .12
+			hold("down",true)
 		sc = .24/skill
 		swings += 1
 		press_once("strike")
@@ -552,10 +576,10 @@ func boss() -> void:
 				use_cd = 1.2
 				press_once("flare")
 			swing()
-	elif k.mode in ["swipe","slam"] and k.t < .9:
+	elif k.mode in ["swipe","slam","reach"] and k.t < 1.1:
 		# get out from under the arm: away, or over it with both jumps
 		mv = -signf(dx) if absf(p.position.x-13870) < 700 else signf(dx)
-		if k.t > .30 and p.is_on_floor():
+		if k.t > (.30 if k.mode != "reach" else .70) and p.is_on_floor():
 			jump_now(.42)
 		elif p.velocity.y > -120 and p.can_dj and jt < -.03 and not p.is_on_floor():
 			jump_now(.42)
@@ -568,5 +592,6 @@ func boss() -> void:
 		face_to(k.position.x)
 		swing()
 func finish() -> void:
+	say("blows %s" % str(p.n_used))
 	say("CREDITS. total %.1f min, deaths %d, hearts lost %d, swings %d, siege time %.0fs, gazes %d, shards %d, lamps %d, feathers %d" % [T/60.0,deaths,hits,swings,fights,gazes,G.d.shards.size(),G.d.lamps.size(),int(G.d.crows)])
 	get_tree().quit()

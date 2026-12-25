@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://doq4t1sam2lqx"
-path="res://.godot/imported/ic_ribbon.png-3bcdc1481358c5b94984d9c3556da4cb.ctex"
+path.bptc="res://.godot/imported/ic_ribbon.png-3bcdc1481358c5b94984d9c3556da4cb.bptc.ctex"
+path.astc="res://.godot/imported/ic_ribbon.png-3bcdc1481358c5b94984d9c3556da4cb.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_ribbon.png"
-dest_files=["res://.godot/imported/ic_ribbon.png-3bcdc1481358c5b94984d9c3556da4cb.ctex"]
+dest_files=["res://.godot/imported/ic_ribbon.png-3bcdc1481358c5b94984d9c3556da4cb.bptc.ctex", "res://.godot/imported/ic_ribbon.png-3bcdc1481358c5b94984d9c3556da4cb.astc.ctex"]
 
 [params]
 

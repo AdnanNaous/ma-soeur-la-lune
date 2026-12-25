@@ -1,72 +1,6 @@
 class_name Hunt extends RefCounted
 ## Everything that keeps Saint-Lune from being a walk: the lantern swing, the moon's gaze, ambushes, traps, hauntings.
 
-class Swing extends Node2D:
-	## the lantern on its chain, drawn as a burning crescent; also moves the real lantern light through the arc
-	var pl: Player
-	var t := 0.0
-	var T := .24
-	var f := 1.0
-	var n := 0
-	var tr: Array = []
-	func _ready() -> void:
-		material = FX.add_mat()
-		light_mask = 0
-		z_index = 7
-		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	func ang(u: float) -> float:
-		var e := 1.0-pow(1.0-clampf(u,0,1),2.6)
-		match n:
-			1:
-				return lerpf(1.25,-2.15,e)
-			2:
-				return lerpf(-2.6,2.0,e)
-		return lerpf(-2.2,1.05,e)
-	func tip(u: float) -> Vector2:
-		var a := ang(u)
-		var R := (128.0 if n == 2 else 106.0)*(.72+.28*sin(clampf(u,0,1)*PI))
-		return Vector2(cos(a)*R*f,sin(a)*R*.82)+Vector2(20*f,-86)
-	func _process(dt: float) -> void:
-		t += dt
-		position = pl.ipos()
-		var u := t/T
-		if u < 1.0:
-			tr.append(tip(u))
-			pl.act.lan_over = tip(u)-Vector2(0,20)
-		elif not tr.is_empty():
-			tr.pop_front()
-			if not tr.is_empty():
-				tr.pop_front()
-			if pl.swing == self:
-				pl.act.lan_over = null
-		if tr.size() > 12:
-			tr.pop_front()
-		queue_redraw()
-		if u > 1.0 and tr.is_empty():
-			queue_free()
-	func _draw() -> void:
-		var m := tr.size()
-		if m > 1:
-			var hub := Vector2(16*f,-90)
-			var P := PackedVector2Array()
-			var C := PackedColorArray()
-			var I := PackedInt32Array()
-			for i in m:
-				var k := float(i)/(m-1)
-				var p: Vector2 = tr[i]
-				P.append(p)
-				P.append(p.lerp(hub,.10+.42*k))
-				C.append(Color(1,.62,.28,k*k*.95))
-				C.append(Color(.8,.10,.03,0))
-				if i < m-1:
-					var b := i*2
-					I.append_array([b,b+1,b+2,b+1,b+3,b+2])
-			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),I,P,C)
-			for i in m-1:
-				draw_line(tr[i],tr[i+1],Color(1,.86,.62,float(i)/m),1.0+4.0*i/m,true)
-		if t < T:
-			draw_line(Vector2(18*f,-92),tip(t/T),Color(.55,.42,.32,.8),1.6,true)
-
 # ------------------------------------------------------------------ the moon looks
 class Gaze extends Node2D:
 	## Every so often the moon opens its eye over open ground. Reach shade, or be learned.
@@ -267,6 +201,13 @@ class Siege extends Node2D:
 			e.temp = true
 			e.bound = Vector2(x0+40,x1-40)
 			mine.append(e)
+	func last_one(e: Shade) -> bool:
+		if i < waves.size()-1 or t < .8:
+			return false
+		for q in mine:
+			if is_instance_valid(q) and q != e and q.alive:
+				return false
+		return true
 	func close_() -> void:
 		done = true
 		w.fight = null

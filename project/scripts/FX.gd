@@ -274,6 +274,25 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.scale_amount_max = .42
 			p.color = Color(.85,.82,.88)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,1),Color(1,1,1,0)],[0,.7,1])
+		"wisp":
+			p.texture = tex("dot")
+			p.amount = 16
+			p.lifetime = 1.1
+			p.one_shot = true
+			p.explosiveness = .9
+			p.gravity = Vector2(0,-260)
+			p.spread = 180
+			p.initial_velocity_min = 60
+			p.initial_velocity_max = 420
+			p.damping_min = 240
+			p.damping_max = 520
+			p.tangential_accel_min = -240
+			p.tangential_accel_max = 240
+			p.scale_amount_min = .04
+			p.scale_amount_max = .20
+			p.color = Color(.62,.80,1.0)
+			p.color_ramp = ramp([Color(1,1,1,0),Color(1,1,1,.9),Color(.6,.7,1,0)],[0,.12,1])
+			p.material = add_mat()
 		"moth":
 			p.texture = tex("moth_a")
 			p.amount = 16

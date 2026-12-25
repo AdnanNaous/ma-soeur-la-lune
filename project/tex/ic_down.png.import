@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vspnpgfkeg5a"
-path="res://.godot/imported/ic_down.png-7ce8d856f95264ac0be9afd4954dacd7.ctex"
+path.bptc="res://.godot/imported/ic_down.png-7ce8d856f95264ac0be9afd4954dacd7.bptc.ctex"
+path.astc="res://.godot/imported/ic_down.png-7ce8d856f95264ac0be9afd4954dacd7.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ic_down.png"
-dest_files=["res://.godot/imported/ic_down.png-7ce8d856f95264ac0be9afd4954dacd7.ctex"]
+dest_files=["res://.godot/imported/ic_down.png-7ce8d856f95264ac0be9afd4954dacd7.bptc.ctex", "res://.godot/imported/ic_down.png-7ce8d856f95264ac0be9afd4954dacd7.astc.ctex"]
 
 [params]
 

@@ -71,3 +71,5 @@ x=rev(y,.5,.10,3000); x[:,1]*=.35; save('breath',x,.5)
 t=T(24.0); y=sum(np.sin(2*np.pi*f*t+p)*(1+.3*np.sin(2*np.pi*w*t))*g for f,p,w,g in((46.0,0,1/12,1),(46.5,1,1/8,1),(69.0,2,1/6,.5),(92.5,0,1/24,.35),(1108.0,0,1/12,.018),(1111.0,0,1/8,.018)))+lp(nz(24.0),160)*.8; n=int(2*SR); w=np.linspace(0,1,n); y[:n]=y[:n]*w+y[-n:]*(1-w); y=y[:-n]; wavfile.write('/tmp/_s.wav',SR,(np.stack([y,y],1)/np.abs(y).max()*.6*32767).astype(np.int16)); subprocess.run(['ffmpeg','-y','-loglevel','error','-i','/tmp/_s.wav','-c:a','libvorbis','-q:a','4',f'{O}/under.ogg'],check=True)
 # furniture that was pushed while she was out of the room
 t=T(1.9); y=bp(nz(1.9),180,900)*(.5+.5*np.sign(np.sin(2*np.pi*(19+5*np.sin(3*t))*t)))*np.minimum(1,t/.2)*np.exp(-((t-.9)/.55)**2); save('drag',rev(y,1.2,.4,1500),.6)
+# what used to be a stab: the floor of the room slowly breathing in
+t=T(3.0); g=np.exp(-((t-1.3)/.75)**2); y=(np.sin(2*np.pi*np.cumsum(39-4*t/3)/SR)*1.6+sum(np.sin(2*np.pi*f*t+f)*k for f,k in((110,.22),(116.5,.22),(164.8,.09),(233.1,.05)))+bp(nz(3.0),240,1100)*.5)*g; save('dread',rev(y,1.8,.35,1500),.75)
