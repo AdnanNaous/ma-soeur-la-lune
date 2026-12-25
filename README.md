@@ -35,8 +35,9 @@ A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone,
 
 <div align="center">
 
-<img src="shots/1.jpg" width="49%"> <img src="shots/2.jpg" width="49%">
-<img src="shots/3.jpg" width="49%"> <img src="shots/4.jpg" width="49%">
+<img src="shots/1.jpg" width="100%" alt="The village under a white moon">
+<img src="shots/2.jpg" width="49%" alt="The Keeper of the Lake"> <img src="shots/3.jpg" width="49%" alt="The Red House">
+<img src="shots/4.jpg" width="49%" alt="A slow moment"> <img src="shots/5.jpg" width="49%" alt="The moonbeam under the village">
 
 ## Made by VC351
 

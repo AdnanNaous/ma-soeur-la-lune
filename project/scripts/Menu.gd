@@ -270,6 +270,8 @@ class Paint extends Control:
 class Word extends UI.Btn:
 	## a word on the dark. Chosen, it steps forward and a low light lies under it
 	var m := 0.0
+	var base := Color(.70,.75,.88,.78)
+	var pool := 0.0            # a little night behind the word when there is a picture under it
 	func _init(tx := "", s := 60, align := 0) -> void:
 		super(tx,"",s)
 		al = align
@@ -286,7 +288,9 @@ class Word extends UI.Btn:
 		if g > .01:
 			UI.dot(self,Vector2(x+w*.5,y-sz*.28),w*.62+90,Color(.56,.68,1.0,.34*g),sz*1.15)
 			UI.ray(self,Vector2(x-14,y+sz*.36),Vector2(x+w+14,y+sz*.36),5.0,Color(.86,.92,1.0,.85*g))
-		draw_string(f,Vector2(x,y),text,0,-1,sz,Color(.70,.75,.88,.78).lerp(Color(1,1,1,1),clampf(m+h,0,1)))
+		if pool > 0:
+			UI.dot(self,Vector2(x+w*.5,y-sz*.28),w*.62+110,Color(.004,.006,.014,pool),sz*1.5)
+		draw_string(f,Vector2(x,y),text,0,-1,sz,base.lerp(Color(1,1,1,1),clampf(m+h,0,1)))
 class RowL extends Control:
 	var text := ""
 	var sub := ""

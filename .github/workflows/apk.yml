@@ -88,7 +88,9 @@ jobs:
           if gh release view "$T" > /dev/null 2>&1; then echo "::error::release $T already exists. Raise the number in BUILD."; exit 1; fi
           # main becomes the download on the front page; any other branch is a test build
           if [ "$GITHUB_REF_NAME" = main ]; then K=--latest; else K=--prerelease; fi
-          gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" $K --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
+          # the upload is large and sometimes hangs: give it a limit and try again
+          gh release create "$T" --target "$GITHUB_SHA" $K --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
+          for i in 1 2 3 4; do timeout 240 gh release upload "$T" out/MaSoeurLaLune.apk --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
       - name: Newest download
         if: env.DONE != '1'
         # one address that never changes: every build, pre-release or not, replaces the file behind it
@@ -100,4 +102,10 @@ jobs:
           N=$(printf '%s' "$N" | sed 's/^ *//')
           if gh release view newest > /dev/null 2>&1; then gh release edit newest --title "Newest build ($VER)" --notes "$N"
           else gh release create newest --target "$GITHUB_SHA" --prerelease --title "Newest build ($VER)" --notes "$N"; fi
-          gh release upload newest out/MaSoeurLaLune.apk --clobber
+          # the new file goes up under another name first and takes the old one's place in a second, so the address always works
+          cp out/MaSoeurLaLune.apk out/next.apk
+          for i in 1 2 3 4; do timeout 240 gh release upload newest out/next.apk --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
+          A=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/newest" -q '.assets[]|[.name,.id]|@tsv')
+          OLD=$(printf '%s\n' "$A" | awk '$1=="MaSoeurLaLune.apk"{print $2}'); NEW=$(printf '%s\n' "$A" | awk '$1=="next.apk"{print $2}')
+          [ -z "$OLD" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$NEW" -f name=MaSoeurLaLune.apk -q .browser_download_url

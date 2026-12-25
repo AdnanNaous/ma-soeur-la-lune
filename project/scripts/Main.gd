@@ -805,9 +805,9 @@ class TitleUI extends Control:
 		L.append(["Help",func(): var q := Menu.new(); q.title = true; q.tab = "help"; add_child(q)])
 		L.append(["Settings",func(): var q := Menu.new(); q.title = true; add_child(q)])
 		for q in L:
-			var c := UI.Btn.new(q[0],"",44)
-			c.f = UI.fi
-			c.al = 0
+			var c := Menu.Word.new(q[0],56)
+			c.base = Color(.90,.92,1.0,.96)
+			c.pool = .62
 			add_child(c)
 			b.append(c)
 			var f: Callable = q[1]
@@ -818,8 +818,8 @@ class TitleUI extends Control:
 		var sf: Vector4 = m.hud.sf
 		var n := b.size()
 		for i in n:
-			b[i].size = Vector2(400,88)
-			b[i].position = Vector2(sf.x+70,size.y-sf.w-60-(n-i)*104)
+			b[i].size = Vector2(460,100)
+			b[i].position = Vector2(sf.x+78,size.y-sf.w-50-(n-i)*104)
 	func out() -> void:
 		gone = true
 	func read() -> void:

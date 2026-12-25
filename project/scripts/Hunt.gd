@@ -149,6 +149,7 @@ class Siege extends Node2D:
 	var t := 0.0
 	var done := false
 	var fin := Callable()
+	const TEACH := {"street":"Hold the lantern button until it shines, then let go.","ossuary":"Push the stick up and tap: it throws them into the air.","clearing":"In the air, pull down and tap: fall on them.","graves":"Step through them with the moth, and strike as you come out."}
 	var hy := 0.0
 	func _ready() -> void:
 		w.fight = self
@@ -189,6 +190,9 @@ class Siege extends Node2D:
 		i += 1
 		t = 0
 		G.main.hud.wave(i+1,waves.size())
+		if i == 0 and TEACH.has(id):
+			# each fight shows the hand one thing it can do
+			G.main.hud.hint(TEACH[id],"strike")
 		for q in waves[i].size():
 			var px := w.pl.position.x
 			var s := 1.0 if q%2 == 0 else -1.0

@@ -2,6 +2,10 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 2.3
+- Each ambush shows your hand one new blow: hold, lift, fall, strike out of the Moth Step.
+- The title screen speaks the same quiet language as the menu.
+
 New in 2.2: two new scenes
 - Hide and seek in the house. The lamps go down, somebody says: count to nine. Follow the humming.
 - A funeral on the road behind the trees. They do not turn their heads.

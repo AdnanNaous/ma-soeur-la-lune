@@ -141,6 +141,8 @@ func go(m) -> void:
 		K.cd = 99.0
 		K.vt = .2
 		K.lt = .1
+		if "--nohud" in OS.get_cmdline_user_args():
+			m.hud.modulate.a = 0.0
 		await w(N)
 		await snap("at_keeper_0")
 		K.start("reach")
