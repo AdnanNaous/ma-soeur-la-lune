@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxqnxa43opiyu"
-path="res://.godot/imported/s_ice_0.png-4f88f00bf365b7ab60efe0b3896c7642.ctex"
+path.bptc="res://.godot/imported/s_ice_0.png-4f88f00bf365b7ab60efe0b3896c7642.bptc.ctex"
+path.astc="res://.godot/imported/s_ice_0.png-4f88f00bf365b7ab60efe0b3896c7642.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/s_ice_0.png"
-dest_files=["res://.godot/imported/s_ice_0.png-4f88f00bf365b7ab60efe0b3896c7642.ctex"]
+dest_files=["res://.godot/imported/s_ice_0.png-4f88f00bf365b7ab60efe0b3896c7642.bptc.ctex", "res://.godot/imported/s_ice_0.png-4f88f00bf365b7ab60efe0b3896c7642.astc.ctex"]
 
 [params]
 

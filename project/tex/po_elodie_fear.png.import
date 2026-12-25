@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1sitofy1fcc4"
-path="res://.godot/imported/po_elodie_fear.png-b70b860f9259d87cff0ff7a1757d53d8.ctex"
+path.bptc="res://.godot/imported/po_elodie_fear.png-b70b860f9259d87cff0ff7a1757d53d8.bptc.ctex"
+path.astc="res://.godot/imported/po_elodie_fear.png-b70b860f9259d87cff0ff7a1757d53d8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/po_elodie_fear.png"
-dest_files=["res://.godot/imported/po_elodie_fear.png-b70b860f9259d87cff0ff7a1757d53d8.ctex"]
+dest_files=["res://.godot/imported/po_elodie_fear.png-b70b860f9259d87cff0ff7a1757d53d8.bptc.ctex", "res://.godot/imported/po_elodie_fear.png-b70b860f9259d87cff0ff7a1757d53d8.astc.ctex"]
 
 [params]
 

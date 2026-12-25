@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnewjuvemlsbp"
-path="res://.godot/imported/s_fall_0.png-9d0bdcf438343cc535a970107317f0c6.ctex"
+path.bptc="res://.godot/imported/s_fall_0.png-9d0bdcf438343cc535a970107317f0c6.bptc.ctex"
+path.astc="res://.godot/imported/s_fall_0.png-9d0bdcf438343cc535a970107317f0c6.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/s_fall_0.png"
-dest_files=["res://.godot/imported/s_fall_0.png-9d0bdcf438343cc535a970107317f0c6.ctex"]
+dest_files=["res://.godot/imported/s_fall_0.png-9d0bdcf438343cc535a970107317f0c6.bptc.ctex", "res://.godot/imported/s_fall_0.png-9d0bdcf438343cc535a970107317f0c6.astc.ctex"]
 
 [params]
 

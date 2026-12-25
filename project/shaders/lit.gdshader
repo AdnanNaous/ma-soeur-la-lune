@@ -19,6 +19,7 @@ uniform float cel = 0.0;
 uniform float rimk = 0.0;
 uniform vec4 rimc : source_color = vec4(0.58,0.80,1.0,1.0);
 uniform float own = 0.0;
+uniform vec4 dress = vec4(0.0); // rgb: colour of the cloth, a: how much it replaces the blue coat
 global uniform vec3 lan;
 global uniform float gobo;
 global uniform sampler2D gobo_tex : repeat_enable, filter_linear_mipmap;
@@ -44,6 +45,7 @@ void fragment(){
 		vec2 nx = texture(NORMAL_TEXTURE,uv+vec2(px.x*0.8,0.0)).rg-texture(NORMAL_TEXTURE,uv-vec2(px.x*0.8,0.0)).rg; vec2 ny = texture(NORMAL_TEXTURE,uv+vec2(0.0,px.y*0.8)).rg-texture(NORMAL_TEXTURE,uv-vec2(0.0,px.y*0.8)).rg;
 		line = smoothstep(0.42,0.95,length(nx)+length(ny))*0.80*smoothstep(0.6,0.95,c.a); oa = max(c.a, o); c.rgb = mix(c.rgb, vec3(0.012,0.006,0.012), max(o, line)); line = max(line,o);
 	}
+	if (dress.a > 0.0) { float dl = dot(c.rgb,vec3(0.3,0.5,0.2)); float dm = smoothstep(0.015,0.07,c.b-c.r)*smoothstep(0.50,0.36,dl)*dress.a; c.rgb = mix(c.rgb,dress.rgb*(0.20+dl*2.3),dm); }
 	alb = c.rgb*gain*vc.rgb;
 	float nl = max(0.0, dot(n, normalize(vec3(moon_dir, 0.35)))); nl = mix(nl, band(nl,3.0), cel);
 	vec3 rn = normalize(vec3(n.xy*relief,n.z)); nl = pow(max(0.0,dot(rn,normalize(vec3(moon_dir,0.42)))),1.25);

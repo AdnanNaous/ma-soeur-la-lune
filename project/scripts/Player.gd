@@ -461,8 +461,36 @@ func die() -> void:
 	act.dissolve(0.0, 1.0, 1.2, Color(.6,.7,1))
 	FX.burst("moth", w.fxroot, position+Vector2(0,-40), 20, 40)
 	act.lantern_on = false
-	await get_tree().create_timer(1.1).timeout
+	var s := Soul.new()
+	s.position = position+Vector2(0,-80)
+	w.add_child(s)
+	Snd.play("rise",-6,1.25)
+	w.zoom_t = 1.0
+	var tw := create_tween()
+	tw.tween_method(func(u: float): s.position.y = position.y-80.0-1500.0*u*u; w.focus = Vector2(s.position.x+30.0*sin(u*7.0),minf(position.y-180.0,s.position.y+120.0)),0.0,1.0,.05 if G.bot else 3.0)
+	await tw.finished
+	w.focus = null
+	s.queue_free()
 	died.emit()
+class Soul extends Node2D:
+	var tr: Array = []
+	var t := 0.0
+	func _ready() -> void:
+		z_index = 50
+		light_mask = 0
+		material = FX.add_mat()
+	func _process(d: float) -> void:
+		t += d
+		tr.push_front(position+Vector2(26.0*sin(t*3.4),0))
+		if tr.size() > 46:
+			tr.pop_back()
+		queue_redraw()
+	func _draw() -> void:
+		for i in tr.size():
+			var k := 1.0-i/46.0
+			draw_circle(tr[i]-position+Vector2(sin(i*1.7)*i*.2,0),5.0*k,Color(.72,.86,1.0,.32*k),true,-1,true)
+		if tr.size() > 0:
+			G.main.cine.star(self,tr[0]-position,15.0,1.0)
 func fall_out() -> void:
 	if G.main.busy:
 		return

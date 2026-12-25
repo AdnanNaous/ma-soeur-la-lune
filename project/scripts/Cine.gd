@@ -94,7 +94,7 @@ func play(n: String) -> void:
 	m.black(0.0,.7)
 	on = false
 	await get_tree().create_timer(.3).timeout
-func star(ci: Control, p: Vector2, r: float, a: float, c := Color(.86,.93,1.0)) -> void:
+func star(ci: CanvasItem, p: Vector2, r: float, a: float, c := Color(.86,.93,1.0)) -> void:
 	## a soul: a small hard light in a wide soft one
 	var tx := FX.tex("light")
 	for q in [[9.0,.16],[4.2,.34],[1.7,.9]]:

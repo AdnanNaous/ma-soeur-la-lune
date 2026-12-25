@@ -9,6 +9,7 @@ uniform float asp = 1.777;
 uniform float scroll = 0.0;
 uniform float stars = 1.0;
 uniform float glow = 1.0;
+uniform float red = 0.2;
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 // one layer of stars: random place, size, colour and twinkle in every cell
 vec3 field(vec2 q, float cells, float dens, float size){
@@ -29,12 +30,12 @@ void fragment(){
 	c += mw*0.55*stars*clear;
 	c += (field(s,34.0,0.10,0.060)*1.0 + field(s+4.7,70.0,0.16+0.30*band,0.075)*0.62 + field(s+9.1,140.0,0.18+0.50*band,0.10)*0.34)*stars*clear;
 	// a red halo that stays close to the moon
-	c += (vec3(0.55,0.10,0.075)*exp(-md*6.2)*0.42 + vec3(1.0,0.34,0.22)*exp(-md*15.0)*0.40)*glow;
+	c += (mix(vec3(0.20,0.28,0.46),vec3(0.55,0.10,0.075),red)*exp(-md*5.0)*0.46 + mix(vec3(0.62,0.74,1.0),vec3(1.0,0.34,0.22),red)*exp(-md*13.0)*0.40)*glow;
 	// two decks of thin cloud; they glow only where they cross the moon
 	float h1 = texture(noise_tex, vec2(q.x*0.26+TIME*0.0042+scroll*0.05, q.y*0.95)).r*0.60+texture(noise_tex, vec2(q.x*0.70+TIME*0.0075+scroll*0.05, q.y*2.3+0.3)).g*0.40;
 	float h2 = texture(noise_tex, vec2(q.x*0.52-TIME*0.0030+0.4, q.y*1.9+0.1)).b*0.62+texture(noise_tex, vec2(q.x*1.6-TIME*0.0060, q.y*4.4)).r*0.38;
 	float k1 = smoothstep(0.50,0.80,h1)*smoothstep(0.02,0.25,uv.y); float k2 = smoothstep(0.54,0.78,h2)*0.6;
-	vec3 lit = vec3(0.92,0.30,0.22)*exp(-md*6.5)*glow; vec3 base = mix(mid.rgb*1.25, low.rgb*1.15, uv.y);
+	vec3 lit = mix(vec3(0.46,0.58,0.84),vec3(0.92,0.30,0.22),red)*exp(-md*5.4)*glow; vec3 base = mix(mid.rgb*1.25, low.rgb*1.15, uv.y);
 	c = mix(c, base+lit*0.85, k1*0.66); c = mix(c, base*1.12+lit*0.55, k2*0.42);
 	COLOR = vec4(c,1.0);
 }

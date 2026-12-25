@@ -2,6 +2,14 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 1.6
+- Moonlight: a bone-white moon over the village and the wood. It turns red as you come closer to the lake.
+- The picture has the slight curve of an old screen (you can switch it off in Settings).
+- The dead are let down in pillars of cold light before they attack. They stand out from the dark.
+- Heavier blows. The Keeper shows where every attack will land, and he has new ones: a charge across the ice and a rain of icicles.
+- When you die, a small light leaves you and rises into the sky.
+- Margaux changes clothes with the story, and her portraits change with her.
+
 New in 1.5.1
 - The lake is solid frozen ground with broken cliffs and misty rifts, not glass slabs over black holes. There is stone under every house.
 - Stairs: "Go up" and "Go down" walk the whole flight. The jump is a leap, no more stiff arms.

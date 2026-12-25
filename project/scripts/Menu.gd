@@ -186,12 +186,12 @@ func settings() -> void:
 		b.tapped.connect(func(): G.cfg.quality = ii; G.cfg.auto = false; G.save_cfg(); G.main.resize(); show_tab("set"))
 	y += 100
 	var x := 0.0
-	for q in [["haptics","Vibration"],["shake","Screen shake"],["tilt","Tilt depth"],["tips","Hints"]]:
+	for q in [["haptics","Vibration"],["shake","Screen shake"],["tilt","Tilt depth"],["crt","Old screen"]]:
 		var b := UI.Btn.new(q[1]+(": on" if G.cfg[q[0]] else ": off"),"",31)
 		b.on = G.cfg[q[0]]
 		put(b,Vector2(x,y),Vector2(w*.238,80))
 		var k: String = q[0]
-		b.tapped.connect(func(): G.cfg[k] = not G.cfg[k]; show_tab("set"))
+		b.tapped.connect(func(): G.cfg[k] = not G.cfg[k]; G.save_cfg(); G.main.resize(); show_tab("set"))
 		x += w*.253
 	if not title:
 		var b := UI.Btn.new("Return to the title","",36)

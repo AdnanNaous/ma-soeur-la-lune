@@ -158,13 +158,13 @@ func find(L: Array, l: String) -> int:
 func ptex(s: String, e: String) -> Texture2D:
 	if not WHO.has(s):
 		return null
-	var b: String = "po_"+WHO[s]
+	var b: String = "po_"+WHO[s]+("w" if s == "m" and G.outfit() != 1 else "")
 	var n := b+"_"+e
 	if e != "neutral" and ResourceLoader.exists("res://tex/%s.png" % n):
 		return FX.tex(n)
 	return FX.tex(b)
 func face_has(s: String, e: String) -> bool:
-	return WHO.has(s) and ResourceLoader.exists("res://tex/po_%s_%s.png" % [WHO[s],e])
+	return WHO.has(s) and ResourceLoader.exists("res://tex/po_%s%s_%s.png" % [WHO[s],"w" if s == "m" and G.outfit() != 1 and e != "h" else "",e])
 func set_face(s: String) -> void:
 	cur = expr.get(s,"neutral")
 	want = cur

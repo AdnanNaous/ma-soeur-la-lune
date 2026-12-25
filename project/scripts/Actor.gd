@@ -85,6 +85,13 @@ func _ready() -> void:
 		add_child(cape.front)
 	prev_pos = global_position
 	play("idle")
+## 0 the nightgown she wakes in, 1 the coat and the scarf, 2 the white dress they buried in an empty box
+func wear(n: int) -> void:
+	if who != "margaux":
+		return
+	mat.set_shader_parameter("dress",[Color(.62,.68,.84,1),Color(0,0,0,0),Color(.86,.83,.84,1)][n])
+	if cape:
+		cape.visible = n != 0
 func add_lantern(lit := true) -> void:
 	lan = Node2D.new()
 	lan.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

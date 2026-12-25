@@ -101,7 +101,7 @@ def eye(A,o,w,h,op=1.0,look=(0,0),iris=(120,160,205),tilt=0,side=1,wide=0,tear=F
 def socket(A,o,rx,ry,a=.5): A.fill(blob([(o[0]+math.cos(t)*rx,o[1]+math.sin(t)*ry) for t in np.linspace(0,math.tau,9)[:-1]]),(52,40,86),a,22)
 def human(name,ex,hc,iris,dress,seed):
     """hc: hair colours light, mid, dark"""
-    A=Art(900,1100,2,seed); r=A.r; f=1 if name=='margaux' else -1
+    A=Art(900,1100,2,seed); r=A.r; f=1 if name.startswith('margaux') else -1
     X=lambda x:450+(x-450)*f; P=lambda L:[(X(x),y) for x,y in L]
     hl,hmid,hd=hc
     # ---- hair behind
@@ -115,7 +115,7 @@ def human(name,ex,hc,iris,dress,seed):
         A.stroke(P([(452,800),(446,920),(452,1090)]),5); [ (A.c.drawCircle((X(486),y),12,A.paint((128,136,164))),A.c.drawCircle((X(483),y-3),5,A.paint((220,226,244)))) for y in(880,980)]
         A.stroke(P([(204,800),(260,870),(300,1090)]),4,INK,.8); A.stroke(P([(700,800),(650,880),(620,1090)]),4,INK,.8)
     else:
-        body=blob(P([(450,700),(545,745),(660,810),(752,905),(790,1120),(450,1180),(110,1120),(150,905),(240,810),(352,745)])); A.grad(body,(200,720),(700,1100),[(118,124,158),(74,80,118),(34,38,66)]); A.hatch(body,-.95,12,1.9,INK,.45,mask=lambda x,y:max(0,min(1,((x-450)*f+90)/420)))
+        body=blob(P([(450,700),(545,745),(660,810),(752,905),(790,1120),(450,1180),(110,1120),(150,905),(240,810),(352,745)])); A.grad(body,(200,720),(700,1100),[(206,210,226),(140,146,182),(66,70,110)] if name=='margauxw' else [(118,124,158),(74,80,118),(34,38,66)]); A.hatch(body,-.95,12,1.9,INK,.45,mask=lambda x,y:max(0,min(1,((x-450)*f+90)/420)))
         for k in range(9): x=250+k*50; A.stroke(P([(x,1100),(x+(450-x)*.18,960),(x+(450-x)*.3,850)]),3,INK,.45)
     # ---- neck
     neck=blob(P([(402,590),(520,590),(520,690),(556,745),(450,790),(352,745),(396,690)])); A.grad(neck,(450,600),(450,780),[mix(SKS,INK,.35),mix(SKS,INK,.05)]); A.hatch(neck,-.9,8,1.7,INK,.5)
@@ -145,9 +145,11 @@ def human(name,ex,hc,iris,dress,seed):
             A.stroke(P([(450-w_*.92,y-24),(450-w_*.5,y+hg*.30),(450,y+hg*.52),(450+w_*.5,y+hg*.28),(450+w_*.92,y-28)]),5); A.stroke(P([(450-w_,y+hg*.22),(450-w_*.6,y+hg*.86),(470,y+hg*1.12),(450+w_*.62,y+hg*.82),(450+w_,y+hg*.18)]),5.5)
         q=blob(P([(300,815),(372,832),(388,960),(372,1100),(286,1100),(276,960)])); A.grad(q,(X(280),800),(X(390),1100),[R0,R1,R2]); A.hatch(q,-.7*f,9,1.8,(40,2,14),.55); A.stroke(P([(300,815),(276,960),(286,1100)]),4.5); A.stroke(P([(372,832),(388,960),(372,1100)]),4.5); A.stroke(P([(332,840),(330,960),(334,1090)]),3,(48,2,16),.7)
     else:
-        for sg in(-1,1):
+        if name=='margauxw':   # a burial dress: lace at the throat, no colour anywhere
+            for k in range(13): t=(k-6)/6; A.fill(blob([(450+t*120+math.cos(u)*17,762+34*(1-t*t)+math.sin(u)*20) for u in np.linspace(0,6.28,9)[:-1]]),(232,234,244)); A.stroke([(450+t*120-12,770+34*(1-t*t)),(450+t*120,784+34*(1-t*t)),(450+t*120+12,770+34*(1-t*t))],2.6,INK,.7)
+        for sg in(() if name=='margauxw' else (-1,1)):
             q=blob(P([(452,770),(452+sg*70,722),(452+sg*122,742),(452+sg*150,812),(452+sg*86,850),(452+sg*22,812)])); A.grad(q,(450,720),(450,850),[(236,238,248),(176,182,212)]); A.hatch(q,.9*sg,9,1.5,(50,50,90),.4,mask=lambda x,y:max(0,min(1,(y-770)/80))); A.stroke(P([(452,770),(452+sg*70,722),(452+sg*122,742),(452+sg*150,812),(452+sg*86,850),(452+sg*22,812),(452,772)]),4.2)
-        A.c.drawCircle((450,792),15,A.paint((40,60,130))); A.c.drawCircle((446,787),6,A.paint((190,214,255)))
+        if name!='margauxw': A.c.drawCircle((450,792),15,A.paint((40,60,130))); A.c.drawCircle((446,787),6,A.paint((190,214,255))) if name!='margauxw' else None
     # ---- hair in front: side locks, crown, fringe
     A.hair=True
     for sd in(-1,1):
@@ -159,7 +161,7 @@ def human(name,ex,hc,iris,dress,seed):
     for i in range(17):
         t=i/16; e=(322+t*276+r.uniform(-12,12),r.uniform(346,398)+70*abs(t-.42)+(34 if i%5==1 else 0)); m=(part+(e[0]-part)*.86,272-10*abs(t-.4)); A.lock(P([(part+ (t-.36)*52,176),((part+(e[0]-part)*.5),206),m,e]),r.uniform(24,40),mix(hmid,hl,.35+.6*r.random()),mix(hmid,hl,.10+.45*r.random()),1,2.0,(.55,.0))
     for i in range(26): t=i/25; A.stroke(P([(part+(t-.4)*70,180),(part+(t-.42)*250,214),(part+(t-.42)*320,300)]),1.6,mix(hd,INK,.4),.5)
-    for i in range(12): t=i/11; A.stroke(P([(338+t*70,246-t*30),(326+t*66,282-t*18),(322+t*60,316-t*8)]),4.0,(255,255,255) if name=='margaux' else (150,164,214),.42)
+    for i in range(12): t=i/11; A.stroke(P([(338+t*70,246-t*30),(326+t*66,282-t*18),(322+t*60,316-t*8)]),4.0,(255,255,255) if name.startswith('margaux') else (150,164,214),.42)
     for i in range(9): sd=r.choice((-1,1)); y=r.uniform(180,520); x=450+sd*(130+(y-180)*.24); A.stroke(P([(x,y),(x+sd*r.uniform(20,40),y+30),(x+sd*r.uniform(20,60),y+r.uniform(70,130))]),2.2,hmid,.9)
     A.hair=False
     if name=='elodie':   # the blue ribbon
@@ -270,11 +272,11 @@ def hairmask(A,name):
 SIZE=(1350,1650)
 def portraits(only=None):
     M=((250,250,255),(176,184,210),(84,92,132)); E=((104,112,160),(46,48,82),(18,18,36))
-    for n,hc,ir,dr,xs in (('margaux',M,(128,170,214),'coat',('neutral','sad','anger','fear','blink')),('elodie',E,(92,112,150),'dress',('neutral','sad','fear','blink'))):
+    for n,hc,ir,dr,xs in (('margaux',M,(128,170,214),'coat',('neutral','sad','anger','fear','blink')),('margauxw',M,(128,170,214),'dress',('neutral','sad','anger','fear','blink')),('elodie',E,(92,112,150),'dress',('neutral','sad','fear','blink'))):
         for ex in xs:
             if only and only!=n+'_'+ex: continue
-            A=human(n,ex,hc,ir,dr,7 if n=='margaux' else 11); finish(A,'po_%s%s'%(n,'' if ex=='neutral' else '_'+ex),SIZE,seed=5); print(n,ex,flush=True)
-            if ex=='neutral': hairmask(A,'po_%s_h'%n)
+            A=human(n,ex,hc,ir,dr,7 if n.startswith('margaux') else 11); finish(A,'po_%s%s'%(n,'' if ex=='neutral' else '_'+ex),SIZE,seed=5); print(n,ex,flush=True)
+            if ex=='neutral' and n!='margauxw': hairmask(A,'po_%s_h'%n)
     if only in(None,'masks'): [f() for f in (watchman,bastien,corbeau,keeper_po,scare)]
 # ------------------------------------------------------------------ cutscene pictures, 1920x1080 in layers: NAME_0 (back, opaque), NAME_1, NAME_2 (nearer, transparent)
 W_,H_=1920,1080

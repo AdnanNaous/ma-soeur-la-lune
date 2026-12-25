@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5v0tl5d60wei"
-path="res://.godot/imported/s_quarrel_1.png-3361f7478b4e0e2112f331062002d751.ctex"
+path.bptc="res://.godot/imported/s_quarrel_1.png-3361f7478b4e0e2112f331062002d751.bptc.ctex"
+path.astc="res://.godot/imported/s_quarrel_1.png-3361f7478b4e0e2112f331062002d751.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/s_quarrel_1.png"
-dest_files=["res://.godot/imported/s_quarrel_1.png-3361f7478b4e0e2112f331062002d751.ctex"]
+dest_files=["res://.godot/imported/s_quarrel_1.png-3361f7478b4e0e2112f331062002d751.bptc.ctex", "res://.godot/imported/s_quarrel_1.png-3361f7478b4e0e2112f331062002d751.astc.ctex"]
 
 [params]
 

@@ -19,10 +19,12 @@ var v := 0.0
 var qte_done := false
 var alpha := 0.0
 const GY := -480.0
-var guard := 7
+var guard := 9
 var last := false       # the second meeting: more light in him, and nothing held back
 var full := 3
 var rage := 1.0
+var seq := 0
+var dir := 1.0
 var chest := 0
 func _ready() -> void:
 	z_index = 3
@@ -49,7 +51,7 @@ func appear(p: Vector2) -> void:
 	position = p
 	mode = "none"          # drops a half-finished exit, or he would vanish in the middle of his own entrance
 	t = 0
-	guard = 7
+	guard = 9
 	chest = 0
 	reset_physics_interpolation()
 	visible = true
@@ -153,13 +155,16 @@ func _physics_process(dt: float) -> void:
 				else:
 					sw = 0
 					n += 1
-					start("slam" if n%3 != 0 else "roar")
+					var L := ["slam","roar"] if hp == full and not last else (["slam","charge","roar"] if hp >= 2 else ["charge","rain","slam","roar"])
+					if last:
+						L = ["rain","charge","slam","roar"]
+					start(L[(n-1)%L.size()])
 		"swipe":
 			if not hit and t > .52 and t < .82:
 				position.x += face*300*dt
 				if ad < 330 and pl.position.y > GY-210 and signf(dx) == face:
 					hit = true
-					pl.hurt(position)
+					pl.hurt(position,2)
 			if t > 1.35:
 				back(1.25)
 		"slam":
@@ -182,6 +187,35 @@ func _physics_process(dt: float) -> void:
 				wave(1)
 			if t > (1.9 if last else 1.5):
 				back(.7/rage)
+		"charge":
+			# head down, one long line across the ice. Jump over the antlers or step through him
+			if t < .85:
+				position.x -= dir*46.0*dt
+				face = dir
+			elif t < 1.75:
+				if not hit:
+					hit = true
+					Snd.play("keeper_roar",0,1.2)
+					FX.shake(.6)
+				position.x = clampf(position.x+dir*1180.0*rage*dt,13160,14620)
+				if fposmod(t,.12) < dt:
+					FX.burst("ice",w.fxroot,position,6,10)
+				if not struck_ and absf(pl.position.x-position.x) < 130 and pl.position.y > GY-250:
+					struck_ = true
+					pl.hurt(position,2)
+			elif t > 2.3:
+				back(.8/rage)
+		"rain":
+			# he looks up, and the sky answers
+			if t > .5 and seq < (5 if not last else 8) and t > .5+seq*.34:
+				var x := pl.position.x+(pl.velocity.x*.35 if seq%2 == 0 else randf_range(-330,330))
+				var s := Spear.new()
+				s.w = w
+				s.position = Vector2(clampf(x,13060,14690),GY)
+				w.add_child(s)
+				seq += 1
+			if t > (3.2 if not last else 4.2):
+				back(.6)
 		"roar":
 			# chest opens: the one moment a flare can wound him
 			exposed = t > .45 and t < 3.0
@@ -202,16 +236,37 @@ func _physics_process(dt: float) -> void:
 			pass
 var sw := 0
 var twice := false
+var struck_ := false
+func mark(x: float, r: float, s: float, c := Color(1,.30,.22)) -> void:
+	var q := Mark.new()
+	q.r = r
+	q.T = s
+	q.c = c
+	q.position = Vector2(x,GY+4)
+	w.add_child(q)
 func start(m: String) -> void:
 	mode = m
 	t = 0
 	twice = false
+	struck_ = false
+	seq = 0
+	dir = signf(w.pl.position.x-position.x) if absf(w.pl.position.x-position.x) > 10 else face
 	hit = false
 	match m:
+		"charge":
+			act.play("cast",16)
+			Snd.play("riser",-3,1.1)
+			for i in 5:
+				mark(position.x+dir*(170.0+i*210.0),120.0,.80+i*.05)
+		"rain":
+			act.play("cast",9)
+			Snd.play("gaze_warn",2)
 		"swipe":
+			mark(position.x+face*190.0,185.0,.52)
 			act.play("attack",24,false)
 			Snd.play("keeper_swipe",0)
 		"slam":
+			mark(position.x,235.0,.62)
 			act.play("attack",22,false)
 			Snd.play("riser",-6,1.3)
 		"roar":
@@ -265,7 +320,7 @@ func struck(d: int, _from: Vector2, _fin: bool) -> bool:
 		return true
 	guard -= d
 	if guard <= 0 and mode in ["walk","swipe","slam"]:
-		guard = 7
+		guard = 9
 		G.main.hud.pop("Guard broken",position+Vector2(0,-420))
 		Snd.at("parry",position,3,.7)
 		start("roar")
@@ -330,3 +385,58 @@ func die() -> void:
 	else:
 		w.boss_done()
 	visible = false
+class Mark extends Node2D:
+	## where the blow is going to land: a pool of light that fills, then snaps shut
+	var r := 200.0
+	var T := .6
+	var t := 0.0
+	var c := Color(1,.30,.22)
+	func _ready() -> void:
+		z_index = 11
+		light_mask = 0
+		material = FX.add_mat()
+	func _process(d: float) -> void:
+		t += d
+		if t > T+.18:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		var u := clampf(t/T,0,1)
+		var a := (.25+.55*u)*(1.0 if t < T else 1.0-(t-T)/.18)
+		draw_set_transform(Vector2.ZERO,0.0,Vector2(1,.16))
+		draw_texture_rect(FX.tex("dot"),Rect2(Vector2(-r,-r)*1.25,Vector2(r,r)*2.5),false,Color(c.r,c.g,c.b,a*.7))
+		draw_texture_rect(FX.tex("dot"),Rect2(Vector2(-r,-r)*u,Vector2(r,r)*2.0*u),false,Color(1,.86,.70,a))
+		draw_set_transform(Vector2.ZERO)
+class Spear extends Node2D:
+	## an icicle as long as a man. Its place on the ice glows first
+	var w: World
+	var t := 0.0
+	var hit := false
+	func _ready() -> void:
+		z_index = 12
+		light_mask = 0
+		var m := Mark.new()
+		m.r = 74.0
+		m.T = .85
+		m.c = Color(.45,.70,1.0)
+		add_child(m)
+		Snd.at("ice_crack",position,-8,1.5)
+	func _process(d: float) -> void:
+		t += d
+		if not hit and t > .80:
+			hit = true
+			Snd.at("ice_break",position,-2,1.3)
+			FX.shake(.35)
+			FX.burst("ice",w.fxroot,position,12,26)
+			if absf(w.pl.position.x-position.x) < 62 and w.pl.position.y > position.y-190:
+				w.pl.hurt(position)
+		if t > 1.35:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		var y := -lerpf(980.0,0.0,clampf((t-.62)/.18,0,1))
+		if t < .62:
+			return
+		var a := 1.0-clampf((t-.95)/.4,0,1)
+		draw_colored_polygon(PackedVector2Array([Vector2(-17,y-240),Vector2(0,y-262),Vector2(17,y-240),Vector2(9,y-90),Vector2(0,y+6),Vector2(-9,y-90)]),Color(.40,.56,.86,.92*a))
+		draw_colored_polygon(PackedVector2Array([Vector2(-6,y-246),Vector2(4,y-256),Vector2(5,y-100),Vector2(0,y),Vector2(-4,y-90)]),Color(.86,.94,1.0,.95*a))

@@ -6,6 +6,7 @@ uniform sampler2D b2 : filter_linear, repeat_disable;
 uniform sampler2D rays : filter_linear, repeat_disable;
 uniform sampler2D prev : filter_linear, repeat_disable;
 uniform float xf = 0.0; // dissolve from the last shot of a cutscene
+uniform float crt = 1.0;
 uniform float bloom = 1.0;
 uniform float ray = 0.7;
 uniform float vig = 0.42;
@@ -14,7 +15,7 @@ uniform float fear = 0.0;
 uniform float ab = 0.0;
 uniform float mem = 0.0;
 uniform float sat = 1.0;
-uniform float expo = 1.22;
+uniform float expo = 1.40;
 uniform float black = 0.0;
 uniform float gaze = 0.0;
 uniform float burn = 0.0;
@@ -24,13 +25,14 @@ uniform vec2 wave_c = vec2(0.5); uniform float wave_r = 0.0; uniform float wave_
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void fragment(){
 	vec2 uv = UV; vec2 cc = uv-0.5;
+	vec2 tube = vec2(1.0); { float r2 = dot(cc*vec2(1.0,0.86),cc*vec2(1.0,0.86)); uv = 0.5+cc*(1.0+0.052*r2*crt)*(1.0-0.010*crt); cc = uv-0.5; tube = 0.5-abs(cc); } // the glass of an old screen, bent by a hair
 	uv += cc*fear*0.012*sin(TIME*5.0)*dot(cc,cc)*4.0;
 	if (wave_a > 0.001) { vec2 q=(uv-wave_c)*vec2(asp,1.0); float d=length(q); float w=smoothstep(0.10,0.0,abs(d-wave_r)); uv -= normalize(q+1e-5)/vec2(asp,1.0)*w*wave_a*0.035; }
 	float k = ab + fear*0.0035 + 0.0006; vec2 o = cc*k*2.0;
 	vec3 c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b);
 	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
 	vec3 bl = texture(b1,uv).rgb*0.55 + texture(b2,uv).rgb*0.85;
-	c += bl*bloom; c += texture(rays,uv).rgb*vec3(1.10,0.72,0.70)*ray;
+	c += bl*bloom; c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
 	c *= expo;
 	{ float mx = max(c.r,max(c.g,c.b)); float k = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k; }
 	{ vec3 x = max(c,0.0)*1.05; vec3 f = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); c = mix(c,f,0.45); } // filmic shoulder
@@ -44,5 +46,6 @@ void fragment(){
 	if (gaze > 0.001) { vec2 gq = (uv-0.5)*vec2(asp,1.0); float gl = length(gq); float cold = smoothstep(0.04,0.22,c.b-c.r); vec3 keep = c*vec3(0.9,1.15,1.5); c = mix(c, c*vec3(1.35,0.62,0.58)+vec3(0.10,0.004,0.0)*(0.6+0.4*sin(TIME*7.0)), gaze*0.75); c += vec3(0.55,0.03,0.02)*smoothstep(0.45,1.05,gl+0.03*sin(TIME*9.0+gq.x*9.0))*gaze*(0.35+burn); c = mix(c, keep, cold*gaze); c = mix(c, vec3(dot(c,vec3(0.4,0.5,0.1)))*vec3(1.6,0.35,0.30), burn*0.5); }
 	float v = smoothstep(0.35,1.05,length((uv-mix(vec2(0.5),focus,0.35))*vec2(1.15,1.0)*1.25)); c *= 1.0-v*(vig+fear*0.35);
 	c += (h(uv+fract(TIME*0.37))-0.5)*(grain+mem*0.03);
+	c *= 1.0-crt*0.020*(0.5+0.5*sin(UV.y*1080.0*2.0944)); c *= mix(1.0,smoothstep(0.0,0.006,min(tube.x,tube.y)),crt);
 	COLOR = vec4(c*(1.0-black),1.0);
 }

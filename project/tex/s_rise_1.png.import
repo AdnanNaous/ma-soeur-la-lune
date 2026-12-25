@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b07asidolq0lk"
-path="res://.godot/imported/s_rise_1.png-87a1289b25d40867a94e2daaa631db2c.ctex"
+path.bptc="res://.godot/imported/s_rise_1.png-87a1289b25d40867a94e2daaa631db2c.bptc.ctex"
+path.astc="res://.godot/imported/s_rise_1.png-87a1289b25d40867a94e2daaa631db2c.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/s_rise_1.png"
-dest_files=["res://.godot/imported/s_rise_1.png-87a1289b25d40867a94e2daaa631db2c.ctex"]
+dest_files=["res://.godot/imported/s_rise_1.png-87a1289b25d40867a94e2daaa631db2c.bptc.ctex", "res://.godot/imported/s_rise_1.png-87a1289b25d40867a94e2daaa631db2c.astc.ctex"]
 
 [params]
 

@@ -149,6 +149,7 @@ func resize() -> void:
 		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*(1.0 if c.m.get_shader_parameter("dir") == null else 1.0))
 	RenderingServer.global_shader_parameter_set("lq",[0.0,1.0,2.0,2.0][int(G.cfg.quality)])
 	pm.set_shader_parameter("asp",lsize.x/lsize.y)
+	pm.set_shader_parameter("crt",1.0 if G.cfg.crt else 0.0)
 	(ink.material as ShaderMaterial).set_shader_parameter("asp",lsize.x/lsize.y)
 	if world:
 		world.view = lsize
@@ -347,6 +348,8 @@ func opening() -> void:
 	Snd.duck = 0
 	var pl := world.pl
 	pl.place(Vector2(Attic.BED.x,-2))
+	G.set_flag("woke")
+	pl.act.wear(0)
 	pl.act.lantern_on = false
 	world.zone = ""
 	world.set_zone("attic",true)
@@ -390,7 +393,7 @@ func begin() -> void:
 func on_death() -> void:
 	busy = true
 	await wipe_in()
-	dlg.caption("The shrine remembers you.",1.6)
+	dlg.caption(["Not yet.","She is still calling.","Go back.","Not without her."][int(G.d.get("deaths",0))%4],1.8)
 	G.d.hp = G.max_hp()
 	G.d["deaths"] = int(G.d.get("deaths",0))+1
 	var k: Keeper = world.keeper

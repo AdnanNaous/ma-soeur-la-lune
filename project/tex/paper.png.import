@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2hx8olkajd0t"
-path="res://.godot/imported/paper.png-55a1e0b0792546a532c2e3bc61f61d66.ctex"
+path.bptc="res://.godot/imported/paper.png-55a1e0b0792546a532c2e3bc61f61d66.bptc.ctex"
+path.astc="res://.godot/imported/paper.png-55a1e0b0792546a532c2e3bc61f61d66.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/paper.png"
-dest_files=["res://.godot/imported/paper.png-55a1e0b0792546a532c2e3bc61f61d66.ctex"]
+dest_files=["res://.godot/imported/paper.png-55a1e0b0792546a532c2e3bc61f61d66.bptc.ctex", "res://.godot/imported/paper.png-55a1e0b0792546a532c2e3bc61f61d66.astc.ctex"]
 
 [params]
 

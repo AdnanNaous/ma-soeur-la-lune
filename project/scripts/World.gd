@@ -338,7 +338,8 @@ func plat(n: String, x: float, y: float, hw: float, flip := false) -> Plat:
 	p.position = Vector2(x,y)
 	p.hw = hw
 	add_child(p)
-	p.spr = prop(n, 0, 0, 1.0, -1, flip, 0.0, 1.15, false, p)
+	p.spr = prop(n, 0, 0, 1.0, -1, flip, 0.0, 1.55, true, p)
+	p.spr.material.set_shader_parameter("rimk",.55)
 	return p
 func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row: float, seed_: int, dry := 0.25, dark := 1.0, knot := 0) -> void:
 	## every blade is real geometry, bent on the GPU by wind fronts and by the player's body
@@ -548,6 +549,7 @@ func build(prog: Callable) -> void:
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
 	build_horror()
+	doorsteps()
 	cast_shadows()
 	safe_ground()
 	await prog.call(.78, "Freezing the lake")
@@ -693,10 +695,13 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool) -> bool
 			q.snap(false)
 	if got:
 		who.light = minf(1.0,who.light+.07)
-		FX.hitstop(.075 if fin else .045,.05)
-		FX.shake(.30 if fin else .17)
-		FX.buzz(34 if fin else 20,.7)
-		FX.burst("flare",fxroot,c,20,16 if fin else 9)
+		FX.hitstop(.13 if fin else .07,.03)
+		FX.shake(.62 if fin else .32)
+		FX.buzz(60 if fin else 28,1.0)
+		FX.burst("flare",fxroot,c,20,26 if fin else 14)
+		FX.burst("shard",fxroot,c,20,8 if fin else 4)
+		kick = maxf(kick,.075 if fin else .035)
+		Snd.at("land_heavy",c,2 if fin else -4,.72 if fin else 1.0)
 	return got
 func rearm() -> void:
 	## after a death or a prayer the ground is dangerous again
@@ -1996,6 +2001,11 @@ func npc(sheet: String, id: String, x: float, f: int, an: String) -> void:
 	add_child(a)
 	a.play(an, 12)
 	npcs[id] = a
+func doorsteps() -> void:
+	## a warm patch of light on every doorstep: what opens can be seen from across the street
+	for i in inters:
+		if i.l in ["Enter","Leave","Go in","Balcony","Go down"] and not i.id.begins_with("dn"):
+			lamp_light(i.p.x,i.p.y-120,300,.62,Color(1,.70,.40),false)
 func safe_ground() -> void:
 	## nothing walks, waits or wakes within 420 steps of a shrine
 	for e in enemies:
@@ -2082,6 +2092,7 @@ func apply_state() -> void:
 		keeper.queue_free()
 		keeper = null
 	contact(pl.act,84.0)
+	pl.act.wear(G.outfit())
 func kill_y(p: Vector2) -> float:
 	return (-160.0 if p.x > 8800 and p.x < 17000 else 520.0)
 func is_safe(p: Vector2) -> bool:
@@ -2099,6 +2110,9 @@ func recover(p: Vector2) -> Vector2:
 	return p
 const INDOOR := ["crypt","house","inn","cistern","attic"]
 var zlock := ""
+const BLOOD := {"village":.06,"wood":.08,"chapel":.16,"lake":.55,"black":1.0,"spirit":.0,"castle":.85}
+var moon_red := .06
+var kick := 0.0      # the lens jumps toward a blow that lands
 func zone_at(x: float) -> String:
 	if zlock != "":
 		return zlock
@@ -2133,6 +2147,7 @@ func set_zone(z: String, instant := false) -> void:
 	skym.set_shader_parameter("glow", 0.0 if q.moon_s < 5 else 1.0)
 	tw.tween_property(self,"moon_uv",q.muv,t).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(self,"moon_size",q.moon_s,t).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self,"moon_red",BLOOD.get(z,.06),t)
 	pfx.fire.emitting = z in ["wood","chapel"]
 	pfx.leaf.emitting = z in ["wood","village","chapel"]
 	pfx.snow.emitting = z in ["lake","black"]
@@ -2246,7 +2261,8 @@ func update_view(_dt: float) -> void:
 	cam.position = c
 	cam.rotation = rot
 	cam.ignore_rotation = false
-	cam.zoom = Vector2.ONE*cam_z
+	kick = maxf(0.0,kick-_dt*.55)
+	cam.zoom = Vector2.ONE*cam_z*(1.0+kick)
 	FX.cam = c
 	RenderingServer.global_shader_parameter_set("camx", c.x)
 	for q in par:
@@ -2270,6 +2286,9 @@ func update_view(_dt: float) -> void:
 	moon_g.position = mp
 	moon_g.scale = Vector2.ONE*moon_size*3.3/256.0/cam_z
 	moon_g.visible = moon_s.visible
+	moon_g.modulate = Color(.34,.46,.80,.24).lerp(Color(.95,.24,.16,.26),moon_red)
+	skym.set_shader_parameter("red",moon_red)
+	moon_s.material.set_shader_parameter("red",moon_red)
 	if follow:
 		follow.position = c
 	var top = c.y-vs.y*.5-14.0

@@ -39,6 +39,9 @@ func _ready() -> void:
 	act = Actor.new("watchman" if kind == "listener" else kind, 1.14 if kind == "shade" else (1.05 if kind == "weeper" else (1.22 if kind == "listener" else 1.0)))
 	add_child(act)
 	act.mat.set_shader_parameter("edge", Color(1,.18,.12))
+	act.mat.set_shader_parameter("rimk",1.15)
+	act.mat.set_shader_parameter("rimc",Color(.80,.88,1.0))
+	act.mat.set_shader_parameter("own",.10)
 	smoke = FX.parts("smoke")
 	smoke.position = Vector2(0,-80 if kind != "crawler" else -20)
 	smoke.z_index = -1
@@ -154,6 +157,39 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			elif snd < 0:
 				snd = randf_range(4,8)
 				Snd.at("shade_idle",position,-6,1.3 if cr else 1.0)
+		"drop" when temp:
+			# the dead do not climb out of the ground here: they are let down, in a pillar of cold light
+			if beam == null:
+				beam = Pillar.new()
+				beam.h = 1100.0
+				w.add_child(beam)
+				position.x = clampf(position.x,x0,x1)
+				fy = w.gy(position.x,hy)
+				beam.position = Vector2(position.x,fy)
+				t = -float(get_instance_id()%5)*.12
+				Snd.at("gaze_warn",beam.position,-4,1.3)
+			var u := clampf(t/1.15,0,1)
+			position.y = lerpf(fy-520.0,fy,1.0-pow(1.0-u,2.2))
+			act.position.x = sin(t*5.0)*5.0*(1.0-u)
+			act.play("idle",6)
+			face = signf(dx)
+			act.mat.set_shader_parameter("dissolve",1.0-smoothstep(0.0,.75,u))
+			act.mat.set_shader_parameter("edge",Color(.72,.86,1.0))
+			if u >= 1.0:
+				beam.go()
+				beam = null
+				act.position.x = 0
+				act.mat.set_shader_parameter("dissolve",0.0)
+				act.mat.set_shader_parameter("edge",Color(1,.18,.12))
+				position.y = fy
+				st = "chase" if kind != "listener" else "listen"
+				t = 0
+				hang = false
+				glint = 1.0
+				cd = .5
+				Snd.at("land_heavy",position)
+				FX.shake(.35)
+				FX.burst("moth",w.fxroot,position+Vector2(0,-40),6,12)
 		"drop":
 			vy += 2600*dt
 			position.y += vy*dt
@@ -232,6 +268,41 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 	if st != "drop" and st != "attack":
 		position.y = w.gy(position.x,hy)
 var parried := false
+var beam: Pillar = null
+var fy := 0.0
+class Pillar extends Node2D:
+	## light falling through a hole in the night
+	var h := 1100.0
+	var a := 0.0
+	var end := false
+	var t := 0.0
+	func _ready() -> void:
+		z_index = 3
+		light_mask = 0
+		material = FX.add_mat()
+	func go() -> void:
+		end = true
+	func _process(d: float) -> void:
+		t += d
+		a = move_toward(a,0.0 if end else 1.0,d*(1.2 if end else 3.0))
+		if end and a <= 0.0:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		for q in [[120.0,.10],[64.0,.20],[26.0,.34]]:
+			var w0: float = q[0]*(.55+.05*sin(t*7.0))
+			var w1: float = q[0]*(1.0+.05*sin(t*5.0))
+			var c := Color(.50,.68,1.0,q[1]*a)
+			var z := Color(.50,.68,1.0,0.0)
+			draw_polygon(PackedVector2Array([Vector2(-w0,-h),Vector2(0,-h),Vector2(0,8),Vector2(-w1,8)]),PackedColorArray([z,Color(c.r,c.g,c.b,c.a*.25),c,z]))
+			draw_polygon(PackedVector2Array([Vector2(w0,-h),Vector2(0,-h),Vector2(0,8),Vector2(w1,8)]),PackedColorArray([z,Color(c.r,c.g,c.b,c.a*.25),c,z]))
+		draw_set_transform(Vector2.ZERO,0.0,Vector2(1,.18))
+		for q in [[150.0,.16],[80.0,.34]]:
+			draw_texture_rect(FX.tex("dot"),Rect2(Vector2(-q[0],-q[0]),Vector2(q[0],q[0])*2.0),false,Color(.62,.78,1.0,q[1]*a))
+		draw_set_transform(Vector2.ZERO)
+		for i in 12:
+			var u := fposmod(t*.35+i*.083,1.0)
+			draw_circle(Vector2(sin(i*2.4+t)*44.0,-h*.55*(1.0-u)),2.2,Color(.85,.94,1.0,a*.7*sin(u*PI)))
 func struck(d: int, from: Vector2, fin: bool) -> void:
 	## hit by the lantern
 	if not alive or st in ["drop","grab"]:
@@ -252,7 +323,7 @@ func struck(d: int, from: Vector2, fin: bool) -> void:
 	damage(d,from)
 	if alive and not parried and not fin and kind != "crawler":
 		t = .22
-	v = signf(position.x-from.x)*(520 if fin or parried else 250)
+	v = signf(position.x-from.x)*(760 if fin or parried else 340)
 func hear(p: Vector2) -> void:
 	if not alive or hang or kind != "listener" or st in ["attack","stun","drop","dead"]:
 		return
