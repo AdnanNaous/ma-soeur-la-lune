@@ -26,13 +26,25 @@ jobs:
           if [ -z "$B" ]; then echo "::error::BUILD is missing or empty. Put a version such as 1.1.0 in it."; exit 1; fi
           echo "VER=$B" >> "$GITHUB_ENV"
           sed -i "s#^version/name=.*#version/name=\"$B\"#; s#^version/code=.*#version/code=$((100 + GITHUB_RUN_NUMBER))#" project/export_presets.cfg
+      - name: Already built?
+        # the same files were built on a working branch: main only has to promote that release
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          T=ma-soeur-la-lune-$VER
+          [ "$GITHUB_REF_NAME" = main ] && gh release view "$T" > /dev/null 2>&1 || exit 0
+          C=$(gh api "repos/$GITHUB_REPOSITORY/commits/$T" -q .commit.tree.sha)
+          if [ "$C" != "$(git rev-parse 'HEAD^{tree}')" ]; then echo "::error::release $T was built from other files. Raise the number in BUILD."; exit 1; fi
+          gh release edit "$T" --prerelease=false --latest
+          echo "DONE=1" >> "$GITHUB_ENV"
       - name: Imported textures cache
+        if: env.DONE != '1'
         uses: actions/cache@v4
         with:
           path: project/.godot/imported
           key: godot-${{ env.V }}-${{ hashFiles('project/tex/**', 'project/audio/**', 'project/fonts/**', 'project/project.godot') }}
           restore-keys: godot-${{ env.V }}-
       - name: Godot and export templates
+        if: env.DONE != '1'
         run: |
           B=https://github.com/godotengine/godot/releases/download/$V-stable
           curl -fsSL --retry 4 -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip && unzip -q g.zip && mv Godot_v$V-stable_linux.x86_64 $RUNNER_TEMP/godot
@@ -43,21 +55,25 @@ jobs:
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
       - name: Signing key
+        if: env.DONE != '1'
         env: {KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}", KP: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", KA: "${{ secrets.ANDROID_KEY_ALIAS }}"}
         run: |
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/k.ks; P="$KP"; A="$KA"
           else echo "::warning::No release key in the repository secrets, so this APK is signed with the test key. It cannot update an APK signed with the release key: uninstall that one first."; cp source/ci-test.keystore $RUNNER_TEMP/k.ks; P=android; A=androiddebugkey; fi
           { echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.ks"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$A"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$P"; } >> $GITHUB_ENV
       - name: Import
+        if: env.DONE != '1'
         run: |
           $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i.log 2>&1 || true
           $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i2.log 2>&1
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/i2.log; then echo "::error::script errors on import"; exit 1; fi
       - name: Visit every area
+        if: env.DONE != '1'
         run: |
           timeout 300 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160 2>&1 | tee $RUNNER_TEMP/s.log | tail -5
           if grep -A1 -E "SCRIPT ERROR|Parse Error|missing art" $RUNNER_TEMP/s.log | head -40 | grep .; then echo "::error::the game logs errors while running"; exit 1; fi
       - name: Export and verify
+        if: env.DONE != '1'
         run: |
           mkdir -p out; $RUNNER_TEMP/godot --headless --path project --export-release Android $GITHUB_WORKSPACE/out/MaSoeurLaLune.apk 2>&1 | tee $RUNNER_TEMP/e.log | tail -20
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
@@ -65,6 +81,7 @@ jobs:
           S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk
           $S/aapt dump badging out/MaSoeurLaLune.apk > $RUNNER_TEMP/b.txt; grep -E "sdkVersion|native-code|^package" $RUNNER_TEMP/b.txt; grep -q "sdkVersion:'30'" $RUNNER_TEMP/b.txt; ls -la out
       - name: Release
+        if: env.DONE != '1'
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           T=ma-soeur-la-lune-$VER
@@ -73,6 +90,7 @@ jobs:
           if [ "$GITHUB_REF_NAME" = main ]; then K=--latest; else K=--prerelease; fi
           gh release create "$T" out/MaSoeurLaLune.apk --target "$GITHUB_SHA" $K --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
       - name: Newest download
+        if: env.DONE != '1'
         # one address that never changes: every build, pre-release or not, replaces the file behind it
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
