@@ -12,5 +12,5 @@ for w in sys.argv[2:]:
     H=(y+h+3)//4*4; A=np.zeros((H,W,4),np.uint8); N=np.zeros((H,W,3),np.uint8); N[:]=(255,128,128); fr={}; bo={}
     for t,(x,y) in zip(it,pos): hh,ww=t[5].shape[:2]; A[y:y+hh,x:x+ww]=t[5]; N[y:y+hh,x:x+ww]=t[6]; fr.setdefault(t[0],{})[t[1]]=[x,y,ww,hh,round(t[2],1),round(t[3],1)]; bo.setdefault(t[0],{})[t[1]]=t[4]
     for a in fr: assert sorted(fr[a])==list(range(len(fr[a]))),(w,a,'missing frames',len(fr[a]))
-    cv2.imwrite(f'{OUT}/tex/ch_{w}.png',A); cv2.imwrite(f'{OUT}/tex/ch_{w}_n.png',cv2.resize(N,(W//2,H//2),interpolation=cv2.INTER_AREA)); ppm={'keeper':200}.get(w,180)
+    cv2.imwrite(f'{OUT}/tex/ch_{w}.png',A); cv2.imwrite(f'{OUT}/tex/ch_{w}_n.png',cv2.resize(N,(W//2,H//2),interpolation=cv2.INTER_AREA)); ppm={'keeper':190}.get(w,180)
     json.dump(dict(ppm=ppm,sub=SUB,anims={a:dict(f=[fr[a][i] for i in range(len(fr[a]))],b=[bo[a][i] for i in range(0,len(bo[a]),SUB)]) for a in fr}),open(f'{OUT}/data/ch_{w}.json','w'),separators=(',',':')); print(w,W,H,len(it),{a:len(fr[a]) for a in fr})
