@@ -1,0 +1,364 @@
+class_name Hud extends Control
+## Touch controls, health, light, prompts, toasts. Everything is anchored to the safe area and scales to any screen.
+var m: Node
+var a := 0.0
+var shown := false
+var sf := Vector4(0,0,0,0)     # safe margins l,t,r,b
+var stick_id := -1
+var so := Vector2.ZERO
+var sp := Vector2.ZERO
+var sv := Vector2.ZERO
+var stick_a := 0.0
+var B := {}                    # name -> {p,r,id,h,act,vis}
+var wipers := {}
+var taps := {}
+var hp_show := 5.0
+var hp_flash := 0.0
+var light_flash := 0.0
+var fl_t := 0.0
+var area_l: Label
+var area_t := 0.0
+var toasts: Array = []
+var tq: Array = []
+var note_n := 0
+var note_m := 0
+var note_t := 0.0
+var bossv := 0.0
+var bosson := false
+var bhp := 3.0
+var bh := 3.0
+var hint_t := 0.0
+var hint_s := ""
+var hint_i := ""
+var quest_t := 0.0
+var big_s := ""
+var big_t := 0.0
+var btn_seen := {}
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for q in [["jump","jump",84],["flare","flare",66],["dash","dash",66],["use","use",62],["menu","menu",40]]:
+		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1]}
+	G.toast.connect(func(k,t,s): tq.append([k,t,s]))
+	G.changed.connect(func(): if G.d.hp < hp_show: hp_flash = 1.0)
+	area_l = UI.label("",UI.ftw,78,UI.SIL,HORIZONTAL_ALIGNMENT_CENTER)
+	UI.outline(area_l,14,Color(.01,.004,.01,.7))
+	area_l.modulate.a = 0
+	add_child(area_l)
+	resized.connect(layout)
+	layout()
+func layout() -> void:
+	var s := size
+	var win := DisplayServer.window_get_size()
+	var sa := DisplayServer.get_display_safe_area()
+	sf = Vector4(28,22,28,22)
+	if OS.has_feature("mobile") and win.x > 0 and sa.size.x > 0:
+		var k := s.x/win.x
+		sf = Vector4(maxf(28,sa.position.x*k+10),maxf(22,sa.position.y*k+8),maxf(28,(win.x-sa.end.x)*k+10),maxf(22,(win.y-sa.end.y)*k+8))
+	var c: float = G.cfg.scale
+	var r := s.x-sf.z
+	var b := s.y-sf.w
+	B.jump.p = Vector2(r-140*c,b-130*c)
+	B.flare.p = Vector2(r-318*c,b-104*c)
+	B.dash.p = Vector2(r-122*c,b-312*c)
+	B.use.p = Vector2(r-300*c,b-272*c)
+	B.menu.p = Vector2(r-50,sf.y+48)
+	for k in ["jump","flare","dash","use"]:
+		B[k].r = {"jump":84,"flare":66,"dash":66,"use":62}[k]*c
+	area_l.size = Vector2(s.x,104)
+	area_l.position = Vector2(0,s.y*.27)
+func active() -> bool:
+	return shown and not m.busy and m.playing and not m.paused
+func vis(k: String) -> bool:
+	if not active() or not m.world.pl.ctl:
+		return false
+	match k:
+		"flare":
+			return G.flag("flare")
+		"dash":
+			return G.has("brooch")
+		"use":
+			return not m.world.near.is_empty()
+	return true
+func press(k: String, on: bool) -> void:
+	var q = B[k]
+	if k == "menu":
+		if on:
+			m.open_menu()
+			return
+	if k == "use":
+		if on:
+			m.world.use_near()
+			return
+	if on:
+		Input.action_press(q.act)
+		FX.buzz(8,.22)
+	else:
+		Input.action_release(q.act)
+func release_all() -> void:
+	for k in B:
+		if B[k].id >= 0:
+			B[k].id = -1
+			if k in ["jump","flare","dash"]:
+				Input.action_release(k)
+	stick_id = -1
+	sv = Vector2.ZERO
+	for x in ["left","right"]:
+		Input.action_release(x)
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			if m.qte_ui and m.qte_ui.live:
+				m.qte_ui.touch(e.position,true)
+				return
+			m.lens.wipe(e.position/size,6.0)
+			if not active():
+				return
+			for k in B:
+				if vis(k) and B[k].id < 0 and e.position.distance_to(B[k].p) < B[k].r*1.32:
+					B[k].id = e.index
+					B[k].h = 1.0
+					press(k,true)
+					return
+			if m.world.touch_world(e.position/size):
+				return
+			if stick_id < 0 and e.position.x < size.x*.46 and e.position.y > size.y*.26:
+				stick_id = e.index
+				so = e.position
+				sp = so
+				sv = Vector2.ZERO
+			else:
+				wipers[e.index] = e.position
+		else:
+			if m.qte_ui and m.qte_ui.live:
+				m.qte_ui.touch(e.position,false)
+			wipers.erase(e.index)
+			if e.index == stick_id:
+				stick_id = -1
+				sv = Vector2.ZERO
+			for k in B:
+				if B[k].id == e.index:
+					B[k].id = -1
+					press(k,false)
+	elif e is InputEventScreenDrag:
+		if m.qte_ui and m.qte_ui.live:
+			m.qte_ui.drag(e.position,e.relative)
+		if e.index == stick_id:
+			sp = e.position
+			var R: float = 92.0*G.cfg.scale
+			var d := sp-so
+			if d.length() > R*1.35:
+				so = sp-d.normalized()*R*1.35
+			sv = ((sp-so)/R).limit_length(1.0)
+		else:
+			m.lens.wipe(e.position/size,7.5)
+	elif m.playing and not m.busy and not m.paused:
+		if e.is_action_pressed("use"):
+			m.world.use_near()
+		elif e.is_action_pressed("menu"):
+			m.open_menu()
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED:
+		release_all()
+var sdir := 0
+func _process(dt: float) -> void:
+	var rdt := dt/maxf(.05,Engine.time_scale)
+	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
+	if stick_id >= 0 or sdir != 0:
+		var x := sv.x if absf(sv.x) > .20 else 0.0
+		var nd := int(signf(x))
+		if nd != sdir and sdir != 0:
+			Input.action_release("left" if sdir < 0 else "right")
+		if nd != 0:
+			Input.action_press("left" if nd < 0 else "right", clampf(absf(x)*1.35,.3,1.0))
+		sdir = nd
+	if not active() and (stick_id >= 0 or B.jump.id >= 0):
+		release_all()
+	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else .30,1.0-exp(-rdt*10))
+	hp_flash = maxf(0,hp_flash-rdt*1.6)
+	hp_show = lerpf(hp_show,G.d.hp,1.0-exp(-rdt*8))
+	light_flash = maxf(0,light_flash-rdt*2.2)
+	fl_t = maxf(0,fl_t-rdt*2.0)
+	for k in B:
+		B[k].h = lerpf(B[k].h,1.0 if B[k].id >= 0 else 0.0,1.0-exp(-rdt*14))
+		B[k].v = move_toward(B[k].v,1.0 if vis(k) else 0.0,rdt*6.0)
+	area_t = maxf(0,area_t-rdt)
+	area_l.modulate.a = smoothstep(0,1,minf(area_t,1.0))*smoothstep(0,1,minf(4.0-area_t,1.0)) *(1.0-m.dlg.a if m.dlg else 1.0) if area_t > 0 else 0.0
+	if tq.size() > 0 and toasts.size() < 2:
+		var q = tq.pop_front()
+		toasts.append({"k":q[0],"t":q[1],"s":q[2],"u":0.0})
+		Snd.play("jingle_item" if q[0]=="item" else ("ui_skill" if q[0]=="shard" else "page"),-9 if q[0]=="item" else -5)
+	for i in range(toasts.size()-1,-1,-1):
+		toasts[i].u += rdt
+		if toasts[i].u > 4.6:
+			toasts.remove_at(i)
+	bossv = move_toward(bossv,1.0 if bosson else 0.0,rdt*1.5)
+	bh = lerpf(bh,bhp,1.0-exp(-rdt*5))
+	hint_t = maxf(0,hint_t-rdt)
+	note_t = maxf(0,note_t-rdt)
+	quest_t = maxf(0,quest_t-rdt)
+	big_t = maxf(0,big_t-rdt)
+	queue_redraw()
+func area(n: String) -> void:
+	area_l.text = n
+	area_t = 4.0
+	quest_t = 9.0
+func hint(s: String, i: String) -> void:
+	hint_s = s
+	hint_i = i
+	hint_t = 5.5
+func big(s: String) -> void:
+	big_s = s
+	big_t = 1.6
+	FX.buzz(80,1.0)
+func notes(n: int, mm: int) -> void:
+	note_n = n
+	note_m = mm
+	note_t = 6.0
+func boss(on: bool) -> void:
+	bosson = on
+	bhp = 3
+	bh = 3
+func boss_hp(h: int) -> void:
+	bhp = h
+func flash_light() -> void:
+	light_flash = 1.0
+func flare_used() -> void:
+	fl_t = 1.0
+func saved() -> void:
+	tq.append(["save","The shrine remembers you","Saved"])
+	await get_tree().create_timer(.4).timeout
+func _draw() -> void:
+	var L := sf.x
+	var T := sf.y
+	if a > .01:
+		# health: phases of a red moon
+		var n := G.max_hp()
+		for i in n:
+			var o := Vector2(L+30+i*46,T+34)
+			var full: bool = i < G.d.hp
+			var c := Color(.90,.16,.15,a) if full else Color(.5,.52,.62,a*.35)
+			var pul := 1.0+(.10*sin(FX.t*7.0) if G.d.hp <= 1 and full else 0.0)+(hp_flash*.35 if i == G.d.hp else 0.0)
+			draw_circle(o,18.5,Color(0,0,0,a*.35),true,-1,true)
+			if full:
+				draw_circle(o,14*pul,c,true,-1,true)
+				draw_circle(o+Vector2(4.5,-3.5),10.5*pul,Color(1,.42,.34,a*.35),true,-1,true)
+			draw_arc(o,17*pul,0,TAU,30,Color(c.r,c.g,c.b,a*.7),1.4,true)
+			if i == G.d.hp and hp_flash > 0:
+				draw_circle(o,14+(1-hp_flash)*26,Color(1,.2,.15,hp_flash*.6),false,2.5,true)
+		if G.flag("flare"):
+			var w := n*46.0-18
+			var y := T+68.0
+			draw_line(Vector2(L+16,y),Vector2(L+16+w,y),Color(0,0,0,a*.5),7,true)
+			var li: float = m.world.pl.light if m.world and m.world.pl else 1.0
+			var ac := UI.AMB.lerp(Color(1,.2,.15),light_flash)
+			draw_line(Vector2(L+16,y),Vector2(L+16+w*li,y),Color(ac.r,ac.g,ac.b,a),3.4+light_flash*3,true)
+			draw_circle(Vector2(L+16+w*li,y),4.5+fl_t*6,Color(1,.85,.6,a),true,-1,true)
+		# quest line
+		if quest_t > 0:
+			var qa := a*minf(1,quest_t)
+			var st: int = G.qstep("main")
+			UI.txt(self,UI.fi,Vector2(L+14,T+118),G.QUESTS.main.n,32,Color(.96,.40,.36,qa))
+			draw_multiline_string_outline(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,8,Color(.008,.004,.01,qa*.62))
+			draw_multiline_string(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,Color(.90,.90,.96,qa))
+		# stick
+		var bc := so if stick_id >= 0 else Vector2(sf.x+190*G.cfg.scale,size.y-sf.w-170*G.cfg.scale)
+		var R: float = 92*G.cfg.scale
+		var sa := a*stick_a
+		draw_circle(bc,R,Color(.02,.03,.06,sa*.35),true,-1,true)
+		draw_arc(bc,R,0,TAU,64,Color(.85,.87,.95,sa*.55),1.8,true)
+		draw_arc(bc,R*1.09,FX.t*.2,FX.t*.2+PI*.7,30,Color(.85,.87,.95,sa*.3),1.2,true)
+		var kn := bc+sv*R*.62
+		draw_circle(kn,38*G.cfg.scale,Color(.75,.12,.13,sa*(.28+.5*sv.length())),true,-1,true)
+		draw_arc(kn,38*G.cfg.scale,0,TAU,40,Color(1,.9,.88,sa*.85),2.0,true)
+		if stick_id < 0:
+			UI.icon(self,"left",bc-Vector2(R*.62,0),16,Color(1,1,1,sa*.8),1.6)
+			UI.icon(self,"right",bc+Vector2(R*.62,0),16,Color(1,1,1,sa*.8),1.6)
+	for k in B:
+		var q = B[k]
+		var v: float = q.v*a if k != "menu" else a
+		if v <= .01:
+			continue
+		var r: float = q.r*(1.0-.10*q.h)*(.7+.3*q.v)
+		var p: Vector2 = q.p
+		var cc := UI.SIL
+		if k == "use":
+			cc = Color(1,.80,.58)
+			r *= 1.0+.045*sin(FX.t*5.0)
+		draw_circle(p,r,Color(.018,.022,.045,v*.42).lerp(Color(.55,.06,.08,v*.62),q.h),true,-1,true)
+		draw_arc(p,r,0,TAU,64,Color(cc.r,cc.g,cc.b,v*(.55+.45*q.h)),2.0,true)
+		draw_arc(p,r*.88,-FX.t*.3,-FX.t*.3+PI*1.2,40,Color(cc.r,cc.g,cc.b,v*.22),1.2,true)
+		if q.h > .03:
+			draw_arc(p,r*(1.0+.35*(1.0-q.h)),0,TAU,64,Color(1,.4,.35,v*q.h*.8),2.6,true)
+		if k == "flare":
+			var li: float = m.world.pl.light
+			draw_arc(p,r*1.0,-PI/2,-PI/2+TAU*li,64,Color(UI.AMB.r,UI.AMB.g,UI.AMB.b,v),3.6,true)
+		if k == "dash":
+			var ready_: bool = m.world.pl.can_dash and m.world.pl.dash_cd <= 0
+			UI.icon(self,"dash",p,r*.74,Color(cc.r,cc.g,cc.b,v*(1.0 if ready_ else .35)))
+		else:
+			UI.icon(self,q.act,p,r*(.72 if k != "menu" else .95),Color(cc.r,cc.g,cc.b,v))
+		if k == "use" and not m.world.near.is_empty():
+			var tx: String = m.world.near.l
+			UI.txtc(self,UI.fi,p+Vector2(0,-r-18),tx,42,Color(1,.90,.78,v),11)
+	if area_t > 0:
+		UI.orn(self,Vector2(size.x/2,size.y*.27+122),230*area_l.modulate.a,Color(.9,.3,.28,area_l.modulate.a))
+	var ty := T+14.0
+	for i in toasts.size():
+		var q = toasts[i]
+		var u: float = smoothstep(0,.35,q.u)*smoothstep(4.6,4.1,q.u)
+		var inm: bool = q.s in G.ITEMS
+		var ic: String = q.s if inm else {"quest":"letter","shard":"brooch","save":"lantern","item":"lantern"}.get(q.k,"use")
+		var sub: String = "" if inm else q.s
+		var cw := minf(size.x*.44,760.0)
+		var sw := UI.fb.get_multiline_string_size(sub,0,cw,28,2) if sub != "" else Vector2.ZERO
+		var w := maxf(UI.fi.get_string_size(q.t,0,-1,40).x,sw.x)+142.0
+		var h := 88.0+(sw.y-4.0 if sub != "" else 0.0)
+		var o := Vector2(size.x/2-w/2,ty-(1.0-u)*34)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(.022,.016,.034,.90*u)
+		sb.set_corner_radius_all(16)
+		sb.set_border_width_all(1)
+		sb.border_color = Color(.90,.55,.52,.45*u)
+		sb.shadow_color = Color(0,0,0,.35*u)
+		sb.shadow_size = 14
+		draw_style_box(sb,Rect2(o,Vector2(w,h)))
+		UI.corners(self,Rect2(o+Vector2(8,8),Vector2(w-16,h-16)),Color(1,.45,.4,.6*u),16)
+		draw_circle(o+Vector2(58,h/2),32,Color(.42,.04,.05,.65*u),true,-1,true)
+		draw_arc(o+Vector2(58,h/2),32,0,TAU,40,Color(1,.7,.65,.7*u),1.4,true)
+		UI.icon(self,ic,o+Vector2(58,h/2),25,Color(1,.95,.94,u))
+		draw_string(UI.fi,o+Vector2(110,57 if sub == "" else 49),q.t,0,w-124,40,Color(1,.93,.90,u))
+		if sub != "":
+			draw_multiline_string(UI.fb,o+Vector2(110,84),sub,0,cw,28,2,Color(.80,.80,.88,u))
+		ty += (h+12.0)*u
+	var clear_: float = 1.0-(m.dlg.a if m.dlg else 0.0)
+	if hint_t > 0 and clear_ > .02:
+		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*clear_
+		var w := UI.fi.get_string_size(hint_s,0,-1,42).x
+		var o := Vector2(size.x/2-w/2,size.y*.73)
+		draw_line(o+Vector2(-20,22),o+Vector2(w+20,22),Color(.95,.3,.27,.5*u),1.4,true)
+		UI.txt(self,UI.fi,o,hint_s,42,Color(1,.94,.91,u),12)
+		if hint_i != "":
+			UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(1,.55,.48,u),3)
+	if note_t > 0 and note_m > 0 and clear_ > .5:
+		for i in note_m:
+			var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.16,ty+34))
+			var u := minf(1,note_t)
+			draw_circle(o,20,Color(.01,.01,.03,u*.55),true,-1,true)
+			draw_arc(o,19,0,TAU,30,Color(.8,.86,1,u*.8),1.8,true)
+			if i < note_n:
+				draw_circle(o,12,Color(.65,.80,1,u),true,-1,true)
+	if bossv > 0:
+		var w := size.x*.36
+		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)
+		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"Le Veilleur, Keeper of the Lake",44,Color(1,.9,.88,bossv),12)
+		draw_line(o,o+Vector2(w,0),Color(0,0,0,bossv*.6),10,true)
+		draw_line(o,o+Vector2(w*bh/3.0,0),Color(.85,.12,.12,bossv),6,true)
+		for i in 4:
+			draw_circle(o+Vector2(w*i/3.0,0),5,Color(.9,.9,.96,bossv),true,-1,true)
+	if big_t > 0:
+		var u := minf(1,big_t*2)
+		var fs := int(170+(1.6-big_t)*46)
+		var w := UI.ftw.get_string_size(big_s,0,-1,fs).x
+		draw_string_outline(UI.ftw,Vector2(size.x/2-w/2,size.y*.50),big_s,0,-1,fs,22,Color(.03,0,.005,u*.8))
+		draw_string(UI.ftw,Vector2(size.x/2-w/2,size.y*.50),big_s,0,-1,fs,Color(.95,.10,.10,u))

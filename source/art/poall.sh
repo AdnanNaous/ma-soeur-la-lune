@@ -1,0 +1,2 @@
+cd /home/claude/work; while pgrep -f "for w in margaux elodie weeper" >/dev/null; do sleep 2; done
+for q in margaux:MASK:h elodie:MASK:h margaux:fear:fear margaux:sad:sad elodie:sad:sad margaux:blink:blink margaux:anger:anger elodie:blink:blink; do w=${q%%:*}; r=${q#*:}; e=${r%%:*}; o=${r#*:}; EXP=$e SPP=40 nice -n 3 python3 portrait.py -- $w 2>&1 | grep -E "Error|  File|PO"; python3 popost.py ${w}_$o; done; echo ALLDONE

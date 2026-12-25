@@ -1,0 +1,38 @@
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D world : filter_linear, repeat_disable;
+uniform sampler2D b1 : filter_linear, repeat_disable;
+uniform sampler2D b2 : filter_linear, repeat_disable;
+uniform sampler2D rays : filter_linear, repeat_disable;
+uniform float bloom = 1.0;
+uniform float ray = 0.7;
+uniform float vig = 0.55;
+uniform float grain = 0.035;
+uniform float fear = 0.0;
+uniform float ab = 0.0;
+uniform float mem = 0.0;
+uniform float sat = 1.0;
+uniform float black = 0.0;
+uniform float hatch = 1.0;
+uniform vec2 focus = vec2(0.5,0.55);
+uniform vec2 wave_c = vec2(0.5); uniform float wave_r = 0.0; uniform float wave_a = 0.0; uniform float asp = 1.777;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void fragment(){
+	vec2 uv = UV; vec2 cc = uv-0.5;
+	uv += cc*fear*0.012*sin(TIME*5.0)*dot(cc,cc)*4.0;
+	if (wave_a > 0.001) { vec2 q=(uv-wave_c)*vec2(asp,1.0); float d=length(q); float w=smoothstep(0.10,0.0,abs(d-wave_r)); uv -= normalize(q+1e-5)/vec2(asp,1.0)*w*wave_a*0.035; }
+	float k = ab + fear*0.0035 + 0.0006; vec2 o = cc*k*2.0;
+	vec3 c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b);
+	vec3 bl = texture(b1,uv).rgb*0.55 + texture(b2,uv).rgb*0.85;
+	c += bl*bloom; c += texture(rays,uv).rgb*vec3(1.10,0.72,0.70)*ray;
+	{ float mx = max(c.r,max(c.g,c.b)); float k = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k; }
+	float l = dot(c,vec3(0.25,0.6,0.15));
+	c = mix(vec3(l), c, sat*(1.0-0.45*fear));
+	c = mix(c, vec3(l)*vec3(0.95,0.98,1.12)+vec3(0.02,0.02,0.05), mem*0.8);
+	c = mix(c*vec3(0.90,0.98,1.10), c, smoothstep(0.0,0.45,l));
+	c = pow(max(c,0.0), vec3(0.96,0.97,0.94)) * 1.08;
+	{ float lh = dot(c,vec3(0.25,0.6,0.15)); vec2 fc = UV*vec2(asp,1.0)*1080.0; float h1 = abs(fract((fc.x+fc.y)*0.155)-0.5)*2.0; float h2 = abs(fract((fc.x-fc.y)*0.155)-0.5)*2.0; float k1 = smoothstep(0.16,0.05,lh)*smoothstep(0.012,0.035,lh); float k2 = smoothstep(0.07,0.03,lh)*smoothstep(0.008,0.02,lh); c *= 1.0 - hatch*(k1*smoothstep(0.55,0.95,h1)*0.45 + k2*smoothstep(0.55,0.95,h2)*0.35); }
+	float v = smoothstep(0.35,1.05,length((uv-mix(vec2(0.5),focus,0.35))*vec2(1.15,1.0)*1.25)); c *= 1.0-v*(vig+fear*0.35);
+	c += (h(uv+fract(TIME*0.37))-0.5)*(grain+mem*0.03);
+	COLOR = vec4(c*(1.0-black),1.0);
+}

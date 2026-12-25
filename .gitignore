@@ -1,0 +1,7 @@
+.godot/
+*.apk
+*.keystore
+!source/ci-test.keystore
+*.pw
+*.idsig
+__pycache__/

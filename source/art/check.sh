@@ -1,0 +1,1 @@
+cd /home/claude/game; for f in scripts/*.gd; do timeout 60 /home/claude/kit/tools/godot --headless --path . --check-only --script $f 2>&1 | grep -A1 -E "Parse Error|Compile Error" | grep -vE "^--" | head -${1:-6}; done

@@ -1,0 +1,339 @@
+class_name Dlg extends Control
+## Visual-novel dialogue: living portraits (expressions, blinking, breathing, hair physics), typewriter text, choices, tap anywhere to advance.
+signal next_
+signal chosen(i)
+const WHO := {"m":"margaux","e":"elodie","v":"watchman","b":"bastien","c":"corbeau"}
+const VOX := {"m":1.25,"e":1.5,"v":.7,"b":1.0,"c":.9}
+var box: ColorRect
+var tx: RichTextLabel
+var nm: Label
+var por: TextureRect
+var deco: Deco
+var cap: Label
+var live := false
+var typing := false
+var a := 0.0
+var ch: Array = []
+var sp := ""
+var pa := 0.0
+var px := 0.0
+var vt := 0.0
+var ca := 0.0
+var ct := 0.0
+var bh := 250.0
+# portrait state
+var pm: ShaderMaterial
+var expr := {}
+var cur := "neutral"
+var want := "neutral"
+var mixv := 0.0
+var bl_t := 3.0
+var bl := -1.0
+var spr := 0.0
+var spv := 0.0
+var talk := 0.0
+var fearv := 0.0
+var tw := 0.0
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	por = TextureRect.new()
+	por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	por.stretch_mode = TextureRect.STRETCH_SCALE
+	por.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(por)
+	if ResourceLoader.exists("res://shaders/portrait.gdshader"):
+		pm = FX.mat("portrait")
+		por.material = pm
+	box = UI.glass(24,Color(.014,.015,.032,.86))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(box)
+	deco = Deco.new()
+	deco.d = self
+	add_child(deco)
+	nm = UI.label("",UI.fi,48,Color(1,.62,.56))
+	add_child(nm)
+	tx = RichTextLabel.new()
+	tx.bbcode_enabled = false
+	tx.scroll_active = false
+	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tx.add_theme_color_override("default_color",UI.SIL)
+	tx.add_theme_constant_override("line_separation",4)
+	font_for("m")
+	add_child(tx)
+	cap = UI.para("",UI.fi,54,Color(.98,.95,.96))
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	UI.outline(cap,12)
+	add_child(cap)
+	resized.connect(layout)
+	layout()
+	for c in [box,deco,nm,tx,por,cap]:
+		c.modulate.a = 0
+func font_for(s: String) -> void:
+	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
+	tx.add_theme_font_size_override("normal_font_size",56 if s == "k" else 40)
+func layout() -> void:
+	var s := size
+	if s.x < 10:
+		return
+	var sf: Vector4 = G.main.hud.sf if G.main and G.main.hud else Vector4(28,22,28,22)
+	var w := minf(s.x-sf.x-sf.z-60,1500.0)
+	var ph := minf(s.y*.86,1040.0)
+	por.size = Vector2(ph*.82,ph)
+	por.pivot_offset = Vector2(por.size.x*.5,por.size.y*.92)
+	cap.size = Vector2(minf(s.x*.82,1500),220)
+	cap.position = Vector2((s.x-cap.size.x)/2,s.y*.92-220)
+	var hasp := por.texture != null and WHO.has(sp)
+	var tw_ := w-100.0-(por.size.x*.58 if hasp else 0.0)
+	var f: Font = tx.get_theme_font("normal_font")
+	var fs: int = tx.get_theme_font_size("normal_font_size")
+	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
+	bh = maxf(236.0,th+(118.0 if nm.text != "" else 92.0))
+	box.size = Vector2(w,bh)
+	box.position = Vector2((s.x-w)/2,s.y-bh-sf.w-12)
+	deco.position = box.position
+	deco.size = box.size
+	tw = tw_
+	place()
+func place() -> void:
+	var left := sp in ["m","e"]
+	var hasp := por.texture != null and WHO.has(sp)
+	var d := -1.0 if left else 1.0
+	var pw := por.size.x*.58 if hasp else 0.0
+	por.position = Vector2((box.position.x-por.size.x*.06 if left else box.position.x+box.size.x-por.size.x*.94)+px*d,size.y-por.size.y+10.0)
+	var x := box.position.x+50.0+(pw if left else 0.0)
+	nm.position = Vector2(x,box.position.y+16)
+	tx.position = Vector2(x,box.position.y+(84.0 if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
+	tx.size = Vector2(tw,bh-70)
+	deco.tx = x-box.position.x
+	deco.tw = tw
+func _input(e: InputEvent) -> void:
+	if not live or ch.size() > 0:
+		return
+	if (e is InputEventScreenTouch and e.pressed) or e.is_action_pressed("jump") or e.is_action_pressed("use"):
+		adv()
+		get_viewport().set_input_as_handled()
+func adv() -> void:
+	if typing:
+		typing = false
+		tx.visible_characters = -1
+	else:
+		next_.emit()
+func play(id: String) -> void:
+	await run(Story.get_(id))
+func run(L: Array) -> void:
+	live = true
+	var i := 0
+	while i < L.size():
+		var q = L[i]
+		if q is Array:
+			await say(q[0],q[1],q[2] if q.size() > 2 else "")
+		elif q.has("c"):
+			var r: int = await choose(q.c)
+			i = find(L,q.c[r][1])
+			continue
+		elif q.has("go"):
+			i = find(L,q.go)
+			continue
+		elif q.has("do"):
+			q.do.call()
+		i += 1
+	live = false
+	typing = false
+	sp = ""
+	expr.clear()
+func find(L: Array, l: String) -> int:
+	for i in L.size():
+		if L[i] is Dictionary and L[i].get("l","") == l:
+			return i+1
+	return L.size()
+# ------------------------------------------------------------------ portraits
+func ptex(s: String, e: String) -> Texture2D:
+	if not WHO.has(s):
+		return null
+	var b: String = "po_"+WHO[s]
+	var n := b+"_"+e
+	if e != "neutral" and ResourceLoader.exists("res://tex/%s.png" % n):
+		return FX.tex(n)
+	return FX.tex(b)
+func face_has(s: String, e: String) -> bool:
+	return WHO.has(s) and ResourceLoader.exists("res://tex/po_%s_%s.png" % [WHO[s],e])
+func set_face(s: String) -> void:
+	cur = expr.get(s,"neutral")
+	want = cur
+	mixv = 0.0
+	bl = -1.0
+	por.texture = ptex(s,cur)
+	por.modulate.a = 0
+	if pm:
+		pm.set_shader_parameter("mixv",0.0)
+		pm.set_shader_parameter("next_tex",por.texture)
+		pm.set_shader_parameter("seed",float(s.unicode_at(0)%7) if s != "" else 0.0)
+		var h := face_has(s,"h")
+		pm.set_shader_parameter("has_hair",1.0 if h else 0.0)
+		if h:
+			pm.set_shader_parameter("hair",FX.tex("po_%s_h" % WHO[s]))
+func animate_face(rd: float) -> void:
+	# the hair swings on a spring: wind pushes it, a new line jolts it
+	spv += (-spr*60.0-spv*5.5)*rd
+	spr += spv*rd
+	talk = lerpf(talk,1.0 if typing and WHO.has(sp) else 0.0,1.0-exp(-rd*10.0))
+	fearv = lerpf(fearv,1.0 if want == "fear" else 0.0,1.0-exp(-rd*6.0))
+	if pm == null:
+		if want != cur:
+			cur = want
+			por.texture = ptex(sp,cur)
+		return
+	if want != cur:
+		if bl >= 0.0:
+			bl = -1.0
+			mixv = 0.0
+		if mixv <= 0.0:
+			pm.set_shader_parameter("next_tex",ptex(sp,want))
+		mixv += rd/.18
+		if mixv >= 1.0:
+			cur = want
+			por.texture = ptex(sp,cur)
+			mixv = 0.0
+	elif cur in ["neutral","sad"] and face_has(sp,"blink"):
+		if bl < 0.0:
+			bl_t -= rd
+			if bl_t <= 0.0:
+				bl = 0.0
+				bl_t = randf_range(2.5,5.0) if randf() > .15 else .22
+				pm.set_shader_parameter("next_tex",ptex(sp,"blink"))
+		else:
+			bl += rd
+			mixv = clampf(minf(bl/.035,(.13-bl)/.045),0.0,1.0)
+			if bl >= .13:
+				bl = -1.0
+				mixv = 0.0
+	pm.set_shader_parameter("mixv",clampf(mixv,0,1))
+	pm.set_shader_parameter("gust",clampf(FX.wind*.45+spr,-1,1))
+	pm.set_shader_parameter("talk",talk)
+func pose_face() -> void:
+	var t := FX.t
+	var br := sin(t*1.25)
+	por.scale = Vector2(1.0+br*.0022,1.0+br*.0062)
+	por.position.y += -br*2.0
+	por.rotation = 0.0
+	if sp in ["v","b","c"]:
+		por.rotation = sin(t*.42+float(sp.unicode_at(0)))*.018+sin(t*.17)*.012+spr*.03
+	elif WHO.has(sp):
+		por.rotation = sin(t*.5)*.004
+	if fearv > .01:
+		por.position += Vector2(sin(t*41.0),sin(t*53.0+1.0))*1.7*fearv
+		por.rotation += sin(t*37.0)*.0016*fearv
+# ------------------------------------------------------------------ lines
+func say(s: String, t: String, e := "") -> void:
+	if e != "":
+		expr[s] = e
+	font_for(s)
+	nm.text = Story.N.get(s,"")
+	tx.text = t
+	tx.visible_characters = 0
+	typing = true
+	vt = 0
+	if s != sp:
+		sp = s
+		pa = 0.0
+		px = 80.0
+		set_face(s)
+		spv += 5.0
+	else:
+		want = expr.get(s,"neutral")
+		spv += 2.4 if s in ["m","e"] else 1.0
+	if want == "fear" or want == "anger":
+		spv += 2.5
+	layout()
+	if s == "k":
+		FX.shake(.4)
+		FX.buzz(60,.6)
+		Snd.play("keeper_roar",-10,.8)
+	while typing:
+		await get_tree().process_frame
+	if G.bot:
+		await get_tree().process_frame
+		return
+	await next_
+	Snd.play("ui_tap",-10)
+func choose(o: Array) -> int:
+	ch = []
+	var y := box.position.y-26.0-o.size()*98
+	for k in o.size():
+		var b := UI.Btn.new(o[k][0],"",40)
+		b.f = UI.fi
+		b.dark = true
+		b.size = Vector2(820,84)
+		b.position = Vector2(size.x/2-410,y+k*98)
+		b.modulate.a = 0
+		add_child(b)
+		var kk: int = k
+		b.tapped.connect(func(): chosen.emit(kk))
+		ch.append(b)
+		var t := b.create_tween()
+		t.tween_interval(k*.08)
+		t.tween_property(b,"modulate:a",1.0,.22)
+	if G.bot:
+		bot_pick()
+	var r: int = await chosen
+	for b in ch:
+		b.queue_free()
+	ch = []
+	return r
+func bot_pick() -> void:
+	await get_tree().process_frame
+	chosen.emit(0)
+func caption(t: String, dur: float) -> void:
+	if t != "":
+		cap.text = t
+	ct = dur
+func _process(dt: float) -> void:
+	var rd := minf(dt/maxf(.05,Engine.time_scale),.1)
+	a = move_toward(a,1.0 if live else 0.0,rd*5.0)
+	for c in [box,deco,nm,tx]:
+		c.modulate.a = a
+		c.visible = a > .001
+	pa = move_toward(pa,1.0,rd*4.0)
+	px = lerpf(px,0.0,1.0-exp(-rd*9.0))
+	por.modulate.a = a*pa
+	por.visible = a > .001
+	if a > .001:
+		animate_face(rd)
+		place()
+		pose_face()
+	if typing:
+		vt += rd*(52.0 if sp != "k" else 26.0)*(999.0 if G.bot else 1.0)
+		var n := int(vt)
+		if n > tx.visible_characters and n%3 == 0 and VOX.has(sp):
+			Snd.play("voice_%d" % (randi()%4),-10,VOX[sp],.1)
+		tx.visible_characters = n
+		if n >= tx.text.length():
+			typing = false
+			tx.visible_characters = -1
+	ct = maxf(0,ct-rd)
+	ca = move_toward(ca,1.0 if ct > 0 else 0.0,rd*1.8)
+	cap.modulate.a = ca
+	cap.visible = ca > .001
+	deco.queue_redraw()
+class Deco extends Control:
+	var d: Dlg
+	var tx := 50.0
+	var tw := 800.0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		UI.corners(self,Rect2(Vector2(20,20),size-Vector2(40,40)),Color(.95,.40,.36,.55),26)
+		if d.nm.text != "":
+			var w := d.nm.get_theme_font("font").get_string_size(d.nm.text,0,-1,48).x
+			var y := 72.0
+			var x := tx+w+28.0
+			if tx+tw-x > 60:
+				draw_line(Vector2(x,48),Vector2(minf(tx+tw,x+260),48),Color(1,.5,.45,.35),1.4,true)
+				World.draw_moon(self,Vector2(x-6,48),6,2,Color(.95,.25,.22))
+		if not d.typing and d.ch.is_empty() and d.live and d.a > .9:
+			var o := Vector2(size.x-54,size.y-44+sin(FX.t*4)*4)
+			World.draw_moon(self,o,12,4,Color(.92,.18,.16))
+			draw_arc(o,19,0,TAU,34,Color(1,.6,.55,.6),1.4,true)
