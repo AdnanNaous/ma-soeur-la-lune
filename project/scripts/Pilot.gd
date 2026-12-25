@@ -96,8 +96,12 @@ func _ready() -> void:
 	set_physics_process(false)
 var pk := 0.0
 var beat := 0.0
+var gl := ""
 func _process(dt: float) -> void:
 	beat += dt
+	if m and m.playing and w and is_instance_valid(w) and G.goal() != gl:   # what the corner tells the player, and when
+		gl = G.goal()
+		say("GOAL [%s x %d] %s" % [w.zone,int(p.position.x) if p else 0,gl])
 	if beat > 20.0:
 		beat = 0
 		var u := []
