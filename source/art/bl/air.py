@@ -125,10 +125,10 @@ def _splat(im,X,D,dep,soft):
     """discs of light with the size of their blur; each is hidden by what stands in front of it. X: x,y,x2,y2,radius,r,g,b"""
     H,W=dep.shape
     for q in range(X.shape[0]):
-        x0,y0,x1,y1,R,r,g,b=X[q]; m=R+1.5; xa=max(0,int(min(x0,x1)-m)); xb=min(W-1,int(max(x0,x1)+m)+1); ya=max(0,int(min(y0,y1)-m)); yb=min(H-1,int(max(y0,y1)+m)+1); dx=x1-x0; dy=y1-y0; l2=dx*dx+dy*dy; n=1.0/(3.1416*R*R+2*R*math.sqrt(l2)+1e-6)
+        x0,y0,x1,y1,R,r,g,b=X[q]; m=R*1.35+1.5; xa=max(0,int(min(x0,x1)-m)); xb=min(W-1,int(max(x0,x1)+m)+1); ya=max(0,int(min(y0,y1)-m)); yb=min(H-1,int(max(y0,y1)+m)+1); dx=x1-x0; dy=y1-y0; l2=dx*dx+dy*dy; n=1.0/(3.1416*R*R+2*R*math.sqrt(l2)+1e-6)
         for y in range(ya,yb+1):
             for x in range(xa,xb+1):
-                u=0.0 if l2<1e-6 else min(1.0,max(0.0,((x-x0)*dx+(y-y0)*dy)/l2)); d=math.sqrt((x-x0-u*dx)**2+(y-y0-u*dy)**2); a=(R-d)/soft+.5
+                u=0.0 if l2<1e-6 else min(1.0,max(0.0,((x-x0)*dx+(y-y0)*dy)/l2)); d=math.sqrt((x-x0-u*dx)**2+(y-y0-u*dy)**2); a=(R-d)/(soft+R*.55)+.5
                 if a<=0: continue
                 if a>1: a=1.0
                 o=(dep[y,x]-D[q])/(.06*D[q])+.5; 
@@ -137,7 +137,7 @@ def _splat(im,X,D,dep,soft):
                 a*=n; im[y,x,0]+=r*a; im[y,x,1]+=g*a; im[y,x,2]+=b*a
 def motes(im,cam,P0,P1,size,col,dep,focus=8.,fst=2.8,blurk=1.0,minr=.55):
     """P0,P1: where each one is while the shutter opens and closes; size in metres; col [n,3] light"""
-    a=cam.px(P0); b=cam.px(P1); z=a[:,2]; ok=(z>.25)&(a[:,0]>-60)&(a[:,0]<cam.W+60)&(a[:,1]>-60)&(a[:,1]<cam.H+60); f=cam.lens/1000; coc=np.abs(z-focus)/np.maximum(z,.05)*f*f/(fst*max(focus-f,.1))/.036*cam.W*.5*blurk; pr=size/np.maximum(z,.05)/cam.tx*.5*cam.W; R=np.sqrt(np.maximum(pr,0)**2+coc**2+minr**2); e=(np.pi*np.maximum(pr,.05)**2)[:,None]*np.asarray(col); X=np.concatenate([a[:,:2],b[:,:2],R[:,None],e],1)[ok]; _splat(im,X.astype(np.float64),np.linalg.norm(P0-cam.C,axis=1)[ok].astype(np.float64),dep.astype(np.float32),1.6); return im
+    a=cam.px(P0); b=cam.px(P1); z=a[:,2]; ok=(z>.25)&(a[:,0]>-60)&(a[:,0]<cam.W+60)&(a[:,1]>-60)&(a[:,1]<cam.H+60); f=cam.lens/1000; coc=np.abs(z-focus)/np.maximum(z,.05)*f*f/(fst*max(focus-f,.1))/.036*cam.W*.5*blurk; pr=size/np.maximum(z,.05)/cam.tx*.5*cam.W; mx=.0075*cam.W; coc=mx*(1-np.exp(-coc/mx)); R=np.sqrt(np.maximum(pr,0)**2+coc**2+minr**2); e=(np.pi*np.maximum(pr,.05)**2)[:,None]*np.asarray(col); X=np.concatenate([a[:,:2],b[:,:2],R[:,None],e],1)[ok]; _splat(im,X.astype(np.float64),np.linalg.norm(P0-cam.C,axis=1)[ok].astype(np.float64),dep.astype(np.float32),1.6); return im
 def box_flow(n,lo,hi,vel,t,seed=0,sway=.15,freq=.5):
     """points that drift through a box for ever"""
     R=np.random.RandomState(seed); lo,hi=np.asarray(lo,float),np.asarray(hi,float); p=R.uniform(0,1,(n,3)); ph=R.uniform(0,6.28,(n,3)); k=R.uniform(.55,1.35,(n,1)); q=lo+((p+np.asarray(vel,float)*k*t/(hi-lo))%1)*(hi-lo); return q+sway*np.sin(ph+t*freq*6.28*R.uniform(.5,1.4,(n,3)))*np.array([1,1,.35]),R
