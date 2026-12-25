@@ -185,6 +185,11 @@ func go(m) -> void:
 			await snap("at_wake_%d" % i)
 		get_tree().quit()
 		return
+	if ex.begins_with("pz:"):
+		var z = load("res://scripts/PzShots.gd").new()
+		add_child(z)
+		await z.go(self,m,ex.substr(3),N)
+		return
 	if ex == "audit":
 		audit(m.world)
 		get_tree().quit()

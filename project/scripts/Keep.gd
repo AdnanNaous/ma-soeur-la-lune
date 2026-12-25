@@ -595,6 +595,12 @@ func show_hour(now := false) -> void:
 	if now:
 		gy_ = 3.6 if G.flag("kgate") else 0.0
 # ------------------------------------------------------------------ below: two stone girls and one lamp
+## one stands near the lamp, the other a long way behind her: that is why their shadows are not the same size,
+## and why they pass each other when the lamp moves. Nothing here is a trick, the wall is calculated the way light does it
+const STA := [Vector2(50.60,-2.2),Vector2(52.40,-4.6)]      # x and depth of the two plinths
+const HAND := Vector2(-.14,.34)                             # the outstretched hand, seen from above
+const LZ := 1.0                                             # the lamp's depth, and the wall's
+const WALLZ := BACK+.05
 func chapel() -> void:
 	var X := K0/100.0
 	var stone := mat("castle_wall_slates",.9,Color(.70,.72,.80))
@@ -602,7 +608,7 @@ func chapel() -> void:
 	box(X+48.6,X+56.6,1.6,7.4,BACK,BACK+.05,plain(Color(.42,.40,.42),.95))
 	for i in 2:
 		var p := Node3D.new()
-		p.position = Vector3(X+[51.35,52.45][i],1.0,-2.2)
+		p.position = Vector3(X+STA[i].x,1.0,STA[i].y)
 		root.add_child(p)
 		cyl(Vector3.ZERO,.42,.36,.42,stone,p,false,8)
 		var s := model("statue_%s.glb" % ["margaux","elodie"][i],Vector3(0,.42,0),.74,0.0,p,stone)
@@ -657,7 +663,7 @@ func collide() -> void:
 		ivy[-1].collision_layer = 0
 	cart = Cart.new()
 	cart.k = self
-	cart.position = Vector2(K0+4900,LOW)
+	cart.position = Vector2(K0+5470,LOW)
 	w.add_child(cart)
 class Cart extends StaticBody2D:
 	## the lamp on its rail
@@ -675,8 +681,8 @@ class Cart extends StaticBody2D:
 	func shove(d: float, dt: float) -> void:
 		if G.flag("kshadow"):
 			return
-		# the rail has a notch where the lamp once stood: it slows down there
-		var sl := .45 if absf(position.x-(K0+5190.0)) < 34.0 else 1.0
+		# the nearer the two hands are on the wall, the heavier the lamp gets
+		var sl := clampf(.30+absf(k.gap())*.55,.30,1.0)
 		position.x = clampf(position.x+d*120.0*sl*dt,K0+4790,K0+5610)
 		snd -= dt
 		if snd < 0:
@@ -689,8 +695,8 @@ func things() -> void:
 	w.inter("kpot",Vector2(K0+2700,LAND),62,"Look",func(): await pot(),func(): return not (hour() == 2 and G.flag("kseed")))
 	w.inter("kcrank",Vector2(K0+2380,-764),80,"Take",func(): await take("kcrank","kcrank"),func(): return not G.flag("kcrank"))
 	w.inter("kwinch",Vector2(K0+3205,LAND),78,"Turn",func(): await winch(),func(): return not G.flag("kgate"))
-	w.inter("kst0",Vector2(K0+5120,LOW),54,"Turn her",func(): await spin(0),func(): return not G.flag("kshadow"))
-	w.inter("kst1",Vector2(K0+5262,LOW),54,"Turn her",func(): await spin(1),func(): return not G.flag("kshadow"))
+	w.inter("kst0",Vector2(K0+5060,LOW),70,"Turn her",func(): await spin(0),func(): return not G.flag("kshadow"))
+	w.inter("kst1",Vector2(K0+5240,LOW),70,"Turn her",func(): await spin(1),func(): return not G.flag("kshadow"))
 	w.inter("kdoor",Vector2(K0+7360,LAND),100,"Open",func(): await leave(),func(): return G.flag("kshadow") and G.flag("siege_keep"))
 	w.inter("kdoor0",Vector2(K0+7360,LAND),100,"Look",func(): await w.read_note("k_seal" if not G.flag("kshadow") else "k_seal2"),func(): return not G.flag("kshadow") or not G.flag("siege_keep"))
 	w.trig("kg0",K0+3240,K0+3330,func(): await w.read_note("k_gate"),func(): return not G.flag("kgate") and w.pl.position.y > -560)
@@ -748,27 +754,48 @@ func winch() -> void:
 	w.lock(false)
 	G.shard("keep1")
 	G.save()
+var help := Pz.Help.new([func(): br = 1.0,
+	func(): G.main.hud.say("Do not look at them. Look at the wall.",Vector2(K0+5300.0,-560),4.8),
+	func(): G.set_flag("kst_told"); Pz.want("Make their shadows hold hands: turn them to each other, then move the lamp.")],[30.0,55.0,90.0])
+var br := 0.0
+var near_ := 9.0
 func turns() -> Array:
 	if not G.d.has("kturn"):
-		G.d["kturn"] = [2,5]
+		G.d["kturn"] = [5,1]
 	return G.d.kturn
 func spin(i: int) -> void:
 	var T := turns()
 	T[i] = (int(T[i])+1)%8
+	help.step()
 	Snd.at("drag",Vector2(K0+5150,LOW),-6,1.2)
 	w.pl.act.play("interact",30,false)
 	await get_tree().create_timer(.05 if G.bot else .35).timeout
-func aligned() -> bool:
-	## her hand and her sister's hand, thrown against the wall, meet when the lamp stands between them
+func palm(i: int) -> Vector2:
+	## where the hand of a stone girl is: x and depth, in metres
+	var an := PI*.5+float(turns()[i])*PI*.25
+	return STA[i]+Vector2(HAND.x*cos(an)+HAND.y*sin(an),-HAND.x*sin(an)+HAND.y*cos(an))
+func grow_(i: int) -> float:
+	return (LZ-WALLZ)/(LZ-palm(i).y)
+func gap() -> float:
+	## metres between the two hands on the wall. 9 when they are not reaching for each other
 	var T := turns()
-	return int(T[0]) == 0 and int(T[1]) == 4 and absf(cart.position.x-(K0+5190.0)) < 26.0
+	if not int(T[0]) in [7,0,1] or not int(T[1]) in [3,4,5]:
+		return 9.0
+	var l: float = (cart.position.x-K0)/100.0
+	return (l+(palm(1).x-l)*grow_(1))-(l+(palm(0).x-l)*grow_(0))
+func best() -> float:
+	## where the lamp has to stand for them to touch, as they are turned now
+	return K0+100.0*clampf((palm(0).x*grow_(0)-palm(1).x*grow_(1))/(grow_(0)-grow_(1)),47.9,56.1)
+func aligned() -> bool:
+	return absf(gap()) < .20
 func solved() -> void:
 	G.set_flag("kshadow")
 	w.lock()
-	cart.position.x = K0+5190.0
+	Pz.want("")
+	create_tween().tween_property(cart,"position:x",best(),.6).set_trans(Tween.TRANS_SINE)
 	Snd.play("hum",-4)
 	Snd.music("memory",2.0)
-	w.focus = Vector2(K0+5190.0,-420)
+	w.focus = Vector2(K0+5300.0,-420)
 	w.zoom_t = .92
 	await get_tree().create_timer(.05 if G.bot else 3.6).timeout
 	await G.main.dlg.play("k_hands")
@@ -854,5 +881,16 @@ func _process(dt: float) -> void:
 	cart.collision_layer = 0 if G.flag("kshadow") else 1
 	cartm.position = Vector3(cart.position.x/100.0,1.0,0)
 	seal.visible = not G.flag("kshadow")
+	if not G.flag("kshadow"):
+		var gp := absf(gap())
+		help.run(dt,G.flag("kgate") and w.pl.position.x > K0+4650.0 and w.pl.position.x < K0+5700.0)
+		cartl.light_energy = lerpf(cartl.light_energy,3.0+2.2*clampf(1.0-gp,0.0,1.0)+br*(.8+.8*sin(t*3.2)),1.0-exp(-dt*5.0))
+		if gp < 1.2 and gp < near_-.18:
+			# every hand's width closer sounds
+			near_ = gp
+			Snd.play("mbox_%d" % clampi(5-int(gp*4.0),1,5),-9,1.0,0.0)
+			help.step()
+		elif gp > near_+.35:
+			near_ = gp
 	if not G.flag("kshadow") and aligned() and w.pl.ctl and not G.main.busy and w.pl.is_on_floor():
 		solved()

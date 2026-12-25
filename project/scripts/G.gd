@@ -193,6 +193,8 @@ func quest(id: String, step: int) -> void:
 		toast.emit("quest", QUESTS[id].n, QUESTS[id].s[step])
 func goal() -> String:
 	## what to do now, in one line
+	if Pz.goal != "":
+		return Pz.goal
 	return Goals.now()
 func qstep(id: String) -> int:
 	return int(d.q.get(id, -1))

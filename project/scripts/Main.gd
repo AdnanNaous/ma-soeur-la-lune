@@ -214,6 +214,10 @@ func boot() -> void:
 				var pr = load("res://scripts/Probe.gd").new()
 				add_child(pr)
 				pr.go(self)
+			if x.begins_with("--trick="):
+				var tk = load("res://scripts/Tricks.gd").new()
+				add_child(tk)
+				tk.go(self)
 			if x == "--play":
 				var pb = load("res://scripts/Play.gd").new()
 				add_child(pb)
@@ -245,7 +249,7 @@ func boot() -> void:
 	Snd.ambience("amb_wood",2.0)
 	black(0.0,1.6)
 	lscreen.fade()
-	if G.bot or "--pilot" in OS.get_cmdline_user_args() or " ".join(OS.get_cmdline_user_args()).contains("--wrong="):
+	if G.bot or "--pilot" in OS.get_cmdline_user_args() or " ".join(OS.get_cmdline_user_args()).contains("--wrong=") or " ".join(OS.get_cmdline_user_args()).contains("--trick="):
 		await get_tree().create_timer(.4).timeout
 		start(OS.has_feature("editor") and load("res://scripts/Pilot.gd").preset())
 		return

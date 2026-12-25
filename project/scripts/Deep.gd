@@ -288,7 +288,7 @@ func build_castle() -> void:
 	for i in 7:
 		bird(Vector2(R+520+i*190.0,-1700.0-(i%3)*60.0))
 	w.trig("roof",R+700,R+900,func(): await birds_come(R),func(): return not G.flag("birds"))
-	w.trig("roof2",R+1500,R+1640,func(): await see_light(),func(): return not G.flag("see_light"))
+	w.trig("roof2",R+1400,R+1920,func(): await see_light(),func(): return not G.flag("see_light") and G.flag("tower_lamp"),false)
 	w.prop("bigdoor",R+1790,-1464,.70,-9,false,0.0,1.3)
 	w.inter("roof_out",Vector2(R+1790,-1460),100,"Leave",func(): await leave(),func(): return G.flag("see_light"))
 	paint()
@@ -333,7 +333,7 @@ func birds_come(R: float) -> void:
 	Snd.music("boss",.6)
 	G.main.hud.big("Black wings.")
 	FX.shake(.5)
-	for i in 9:
+	for i in 6:
 		var b := bird(Vector2(R+randf_range(300,1700),-2000.0-randf()*200.0))
 		b.angry = true
 		b.cd = 1.0+i*.55
@@ -383,6 +383,7 @@ class Bird extends Node2D:
 	var hit := false
 	var flap := randf()*9.0
 	var aim := Vector2.ZERO
+	var blown := 0.0         # the wind on the roof has it (Flame)
 	func _ready() -> void:
 		z_index = 6
 		light_mask = 0
@@ -406,6 +407,13 @@ class Bird extends Node2D:
 		t += dt
 		flap += dt*(26.0 if st in ["dive","tell","flee"] else 11.0)
 		if pl == null or absf(position.x-d.w.cam_pos.x) > 1700:
+			return
+		if blown > 0 and st != "gone":
+			blown -= dt
+			position += Vector2(-760.0,-90.0+sin(t*9.0)*160.0)*dt
+			st = "back"
+			t = 0
+			queue_redraw()
 			return
 		var to = pl.position+Vector2(0,-86)-position
 		match st:

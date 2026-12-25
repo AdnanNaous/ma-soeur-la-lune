@@ -29,11 +29,13 @@ var use_cd := 0.0
 var dropk := 0.0
 var skill := 1.0
 var AB = load("res://scripts/Main.gd").Ability
-const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","inn_up","read_stone_6","siege_street","millopen","saw_mill","qte_seen"]
+const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","inn_up","read_stone_6","siege_street","millopen","saw_mill","qte_seen","race","race_in"]
 const PRE := {
+	"mill":["mill",5,["lantern","key","letter"],["-race","-race_in"]],
 	"crypt":["crypt",6,["lantern","key","letter"],[]],
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
+	"roof":["roof",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","siege_red"]],
 	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]],
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
 	"spirit":["spirit",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in"]],
@@ -52,7 +54,7 @@ static func preset() -> bool:
 			G.d.q.main = q[1]
 			G.d["items"] = q[2].duplicate()
 			for k in BASE+q[3]:
-				G.d.flags[k] = true
+				G.d.flags[k.trim_prefix("-")] = not k.begins_with("-")
 			G.save()
 			return true
 	return false
@@ -90,6 +92,8 @@ func go(mm) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--skill="):
 			skill = float(a.substr(8))
+		if a == "--noroad":
+			skip_road = true
 	say("start")
 	set_physics_process(true)
 func _ready() -> void:
@@ -116,6 +120,13 @@ func flat(x: float) -> float:
 	return w.gy(x,p.position.y)
 ## what a player would do next, from the state of the story alone
 func goal() -> Dictionary:
+	# in the air she finishes the jump she began
+	if not p.is_on_floor() and lhop.has("hop") and w.zone in ["crypt","chapel","cistern"] and p.st == "move" and not (w.zone == "cistern" and w.cist.wet_):
+		return lhop
+	lhop = goal_()
+	return lhop
+var lhop := {}
+func goal_() -> Dictionary:
 	var z = w.zone
 	var up := p.position.y < -300
 	match z:
@@ -144,18 +155,20 @@ func goal() -> Dictionary:
 				return {"k":"kwinch"} if kh == 0 else {"k":"kclock"}
 			if not G.flag("kshadow"):
 				var T = w.keep.turns()
-				if int(T[0]) != 0:
+				if not int(T[0]) in [0,1]:
 					return {"k":"kst0"}
 				if int(T[1]) != 4:
 					return {"k":"kst1"}
 				var cx: float = w.keep.cart.position.x
-				var sd := 1.0 if cx < Keep.K0+5190 else -1.0   # push from the far side
+				var sd := 1.0 if cx < w.keep.best() else -1.0   # push from the far side
 				if (p.position.x-cx)*sd > -30.0:
 					return {"hop":Vector2(cx-sd*88.0,-100)}
 				return {"x":cx+sd*400.0}
 			if not G.flag("siege_keep"):
 				return {"x":Keep.K0+5190}
 			return {"k":"kdoor"}
+		"mill":
+			return {"k":"raceout"}
 		"castle":
 			if not G.flag("candles"):
 				return {"k":"cand0"} if not w.deep.cand[0].on else {"k":"cand3"}
@@ -163,6 +176,8 @@ func goal() -> Dictionary:
 				return {"x":54960.0}
 			return {"climb":true}
 		"roof":
+			if not G.flag("tower_lamp"):
+				return {"flame":true}
 			return {"k":"roof_out"} if G.flag("see_light") else {"x":57060.0}
 		"village":
 			if not G.has("key"):
@@ -209,19 +224,43 @@ func goal() -> Dictionary:
 					back = true
 				elif p.position.x < w.crate.position.x-84:
 					back = false
+				if w.crate.locked:
+					return {"slam":Crypt.PLATE-150.0}
 				return {"over":true} if back else {"push":true}
 			if not G.flag("beam"):
-				var sol := [1,3,3,1]
-				for i in [0,1,2,3]:
-					if w.mirrors[i].k != sol[i]:
+				if w.mirrors[0].k != World.MSOL[0]:
+					return {"mir":0} if absf(p.position.x-22560.0) < 60.0 else {"x":22560.0}
+				if not w.crypt.held:
+					if p.position.y < -120:
+						return {"down":true}
+					return {"lead":true}
+				for i in [2,3]:
+					if w.mirrors[i].k != World.MSOL[i]:
+						var y := p.position.y
+						if y > -150 and p.is_on_floor():
+							return {"hop":Vector2(22820,-190)}
+						if (y > -290 and p.position.x < 23200.0) or (i == 2 and absf(p.position.x-23160.0) > 260.0):
+							return {"hop":Vector2(23080,-345)}
+						if i == 3 and p.position.x < 23380.0:
+							return {"hop":Vector2(23500,-300)}
+						if i == 3 and p.position.x < 23740.0:
+							return {"hop":Vector2(23860,-345)}
 						return {"mir":i}
 				return {"wait":true}
 			return {"k":"brooch"} if not G.has("brooch") else {"k":"lift"}
 		"cistern":
 			if not G.flag("cist_gate"):
-				for i in 2:
-					if not w.cist.open_v[i]:
-						return {"k":"valve%d" % i,"soft":true}
+				var C: Cistern = w.cist
+				var bx: float = C.raft.position.x
+				if C.tank == 0 and bx < Cistern.HIGH_X-330.0:
+					return {"raft":true}
+				if C.tank == 0:
+					return {"k":"valve0","soft":true}
+				if p.position.y < Cistern.LEDGE+20.0:
+					return {"k":"valve1"}
+				if p.position.y < C.raft.position.y+8.0 and p.is_on_floor():
+					return {"hop":Vector2(Cistern.HIGH_X-(60.0 if bx < Cistern.HIGH_X else -60.0),Cistern.LEDGE)} if C.lv < Cistern.TOP+12.0 else {"stay":bx}
+				return {"onraft":true}
 			if p.position.x < 38960:
 				return {"x":39060.0}
 			if p.position.y < -1720:
@@ -246,8 +285,18 @@ func goal() -> Dictionary:
 					if not G.flag("salt%d" % i):
 						return {"k":"salt%d" % i}
 			if not G.flag("bells"):
-				var n = w.bell_in.size()
-				return {"bell":World.MEL[n]}
+				var D = w.duet
+				if D.ph == 0:
+					return {"x":6990.0}
+				if D.ph == 3 or (D.ph == 1 and (D.sing >= 0 or D.called == 0 or (D.i == 0 and D.t > 9.5))):
+					return {"wait":true}
+				var b: int = D.half()[mini(D.i,2)]
+				if b == 2:
+					if p.position.y > -120:
+						return {"hop":Vector2(7205,w.bells[1].y)}
+					if p.position.y > -280:
+						return {"hop":Vector2(7400,w.bells[2].y)}
+				return {"bell":b}
 			if not G.has("feather"):
 				return {"k":"altar"}
 			return {"cliff":true}
@@ -258,6 +307,8 @@ func goal() -> Dictionary:
 				return {"cliff":true}
 			if p.position.x < 8960:
 				return {"x":8990.0}
+			if w.march.on():
+				return {"hide":true}
 			return {"x":13420.0} if not G.flag("chased") or not w.lk.has("wa") else {"boss":true}
 	return {"wait":true}
 var skip_road := false
@@ -368,13 +419,11 @@ func _physics_process(dt: float) -> void:
 	for c in m.ui.get_children():
 		if c is LetterPz or c is Moonlock or is_instance_of(c,AB):
 			rd += rdt
-			if c is LetterPz and rd > 26.0 and not c.fin:
+			if c is LetterPz and rd > 45.0 and not c.fin:
 				c.finish()
 				rd = 0
-			elif c is Moonlock and rd > 30.0 and not c.solved:
-				for i in 3:
-					c.ang[i] = -c.GOAL[i]*TAU/8
-				c.check()
+			elif c is Moonlock and rd > 40.0 and not c.solved:
+				c.solve()
 				rd = 0
 			elif is_instance_of(c,AB) and rd > 5.0:
 				c.end = true
@@ -396,7 +445,7 @@ func _physics_process(dt: float) -> void:
 		release()
 		return
 	var g := goal()
-	var key = str(g.keys()[0])+str(g.values()[0])+w.zone
+	var key = str(g.keys()[0])+("" if g.has("stay") or (g.has("hop") and w.zone == "under") else str(g.values()[0]))+w.zone
 	if key != last:
 		last = key
 		cur = key
@@ -466,7 +515,9 @@ func act(g: Dictionary, dt: float) -> void:
 		boss()
 		return
 	if e != null and (w.fight != null or not (w.zone == "lake")):
-		if e.kind == "weeper":
+		if e.kind == "weeper" and (g.has("lead") or g.has("mir")):
+			pass
+		elif e.kind == "weeper":
 			if absf(e.position.x-x) < 210:
 				face_to(e.position.x)
 				if e.st != "stun" and p.light > .36 and use_cd < 0:
@@ -589,17 +640,90 @@ func act(g: Dictionary, dt: float) -> void:
 		dropk = .3
 		if p.position.y > -460:
 			mv = -.4
+	elif g.has("hide"):
+		var cx: float = w.march.near(x)
+		if absf(cx-x) > 40.0:
+			walk(cx,1.0)
+	elif g.has("flame"):
+		# from stone to stone while the air is still. At the lamp: past it, turn round, light it
+		var F: Flame = w.flame
+		var q := F.lee(x)
+		var last := Flame.R+Flame.LAMP
+		var sp: bool = F.ph == 0 and F.t < 1.6
+		if x > last-30.0:
+			if absf(last+70.0-x) > 30.0:
+				walk(last+70.0,1.0)
+			elif use_cd < 0 and F.ph == 0:
+				use_cd = 1.2
+				press_once("flare")
+			if p.light < .34:
+				fl_back = true
+		if fl_back:
+			walk(Flame.R+Flame.LEE[2]-20.0,1.0)
+			if q == 2 and p.light > .95:
+				fl_back = false
+			return
+		if x <= last-30.0:
+			if q >= 0 and not (sp and p.light > .9):
+				if absf(Flame.R+Flame.LEE[q]-30.0-x) > 24.0:
+					walk(Flame.R+Flame.LEE[q]-30.0,.6)
+			else:
+				var to := last+70.0
+				for z in Flame.LEE:
+					if Flame.R+z-30.0 > x+80.0:
+						to = Flame.R+z-30.0
+						break
+				walk(to,1.0)
+	elif g.has("raft"):
+		# from the left side, in short pushes, and quietly when somebody is close
+		var bx: float = w.cist.raft.position.x
+		if x < bx-260.0:
+			walk(bx,.55 if x > 35700 else 1.0)
+		elif x > bx-130.0:
+			mv = -1.0
+			if x-bx < 200.0 and p.is_on_floor():
+				jump_now(.4)
+		else:
+			mv = 1.0
+	elif g.has("onraft"):
+		var bx: float = w.cist.raft.position.x
+		mv = signf(bx-x)
+		if not w.cist.wet_ and absf(bx-x) > 240.0:
+			walk(bx,1.0)
+			return
+		if p.is_on_floor() and absf(bx-x) < 190.0:
+			jump_now(.4)
+	elif g.has("slam"):
+		if absf(float(g.slam)-x) > 16:
+			walk(g.slam,.8)
+		else:
+			face_to(x+100)
+			if hv <= 0 and sc < 0 and w.crypt.stone.st == 0:
+				hv = 1.05
+				sc = 2.4
+	elif g.has("lead"):
+		# stand on the far side of the empty stone, back turned, and look round when the light falls on her
+		var her: Shade = w.crypt.her
+		var side := -1.0 if her.position.x >= Crypt.PLINTH-60.0 else 1.0
+		var tx := Crypt.PLINTH+side*230.0
+		if absf(tx-x) > 26 and not w.crypt.in_place():
+			walk(tx,.9)
+		elif w.crypt.in_place():
+			lead_t += dt
+			if lead_t > .18/skill:
+				face_to(her.position.x)
+		else:
+			lead_t = 0.0
+			face_to(x+side*100.0)
 	elif g.has("mir"):
 		var i: int = g.mir
 		var mp: Vector2 = w.mirrors[i].p
-		if absf(mp.x-x) > 500:
-			walk(mp.x-300,1.0)
-		elif use_cd < 0:
+		if use_cd < 0:
 			use_cd = .7
 			w.touch_world(w.to_uv(mp))
 	elif g.has("bell"):
 		var b = w.bells[g.bell]
-		if absf(b.x-x) > 300:
+		if absf(b.x-x) > 80:
 			walk(b.x,.55 if absf(b.x-x) < 900 else 1.0)
 		elif use_cd < 0 and p.is_on_floor():
 			use_cd = .9
@@ -654,6 +778,8 @@ func face_to(x: float) -> void:
 	if signf(x-p.position.x) != p.face:
 		mv = signf(x-p.position.x)*.3
 var hv := 0.0
+var fl_back := false
+var lead_t := 0.0
 var upk := 0.0
 var used := {}
 func swing() -> void:

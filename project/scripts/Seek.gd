@@ -11,6 +11,7 @@ var tried := {}
 var n_wrong := 0
 var t := 0.0
 var dim := 0.0
+var held := 0.0            # she holds her breath: after a wrong guess there is no map for a while
 func on() -> bool:
 	return G.flag("hide_on") and not G.flag("hide_done")
 func step() -> int:
@@ -56,6 +57,7 @@ func place() -> void:
 func wrong(k: String) -> void:
 	tried[k] = true
 	n_wrong += 1
+	held = 4.0+minf(3.0,n_wrong)
 	Snd.play("creak",-4,.8)
 	w.pl.act.play("interact",26,false)
 	await get_tree().create_timer(.05 if G.bot else .7).timeout
@@ -65,6 +67,7 @@ func wrong(k: String) -> void:
 func found(k: int) -> void:
 	w.lock()
 	tried = {}
+	held = 0.0
 	if hum:
 		hum.stop()
 	w.pl.act.play("interact",22,false)
@@ -110,6 +113,11 @@ func _process(dt: float) -> void:
 	if G.main.busy or not w.pl.ctl:
 		return
 	place()
+	held = maxf(0.0,held-dt)
+	if held > 0:
+		hum.volume_db = -60.0
+		leak.modulate.a = move_toward(leak.modulate.a,0.0,dt)
+		return
 	var p: Vector2 = AT[step()]
 	var d = w.pl.position-p
 	var far := absf(d.x)+absf(d.y)*1.5
