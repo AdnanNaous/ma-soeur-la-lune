@@ -2226,8 +2226,9 @@ func recover(p: Vector2) -> Vector2:
 	return p
 const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle","keep","under"]
 var zlock := ""
-const BLOOD := {"village":.06,"wood":.08,"chapel":.16,"lake":.55,"black":1.0,"spirit":.0,"castle":.85,"roof":.9}
-var moon_red := .06
+# the moon rule: white only before the ice broke (memories) and after the end. In every one of the nine nights it is red
+const BLOOD := {"village":.80,"wood":.82,"chapel":.86,"lake":.94,"black":1.0,"spirit":.0,"castle":.90,"roof":.95}
+var moon_red := .80
 var kick := 0.0      # the lens jumps toward a blow that lands
 func zone_at(x: float) -> String:
 	if zlock != "":
@@ -2263,7 +2264,7 @@ func set_zone(z: String, instant := false) -> void:
 	skym.set_shader_parameter("glow", 0.0 if q.moon_s < 5 else 1.0)
 	tw.tween_property(self,"moon_uv",q.muv,t).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(self,"moon_size",q.moon_s,t).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(self,"moon_red",BLOOD.get(z,.06),t)
+	tw.tween_property(self,"moon_red",BLOOD.get(z,.80),t)
 	pfx.fire.emitting = z in ["wood","chapel"]
 	pfx.leaf.emitting = z in ["wood","village","chapel"]
 	pfx.snow.emitting = z in ["lake","black"]
