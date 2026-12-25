@@ -120,7 +120,7 @@ func bag() -> void:
 		var id: String = it[i]
 		c.tapped.connect(func(): sel = id; show_tab("bag"))
 	if G.flag("flare"):
-		var b := Word.new("Hum the lullaby",42,1)
+		var b := Word.new("Play the music box",42,1)
 		put(b,Vector2(w*.5-240,body.size.y-104),Vector2(480,96))
 		b.tapped.connect(hum.bind(w*.5))
 func hum(x: float) -> void:

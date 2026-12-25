@@ -124,7 +124,7 @@ func phys(dt: float) -> void:
 	coyote = maxf(0, coyote-dt)
 	att_buf = maxf(0, att_buf-dt)
 	root = maxf(0, root-dt)
-	light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08))
+	light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08)*(1.2 if G.flag("v_up") else 1.0))   # v_up: Monsieur Vautrin gave some of the oil back
 	RenderingServer.global_shader_parameter_set("push", Vector4(position.x, position.y-10, clampf(velocity.x/900.0,-1,1), 70.0))
 	inp = 0.0
 	if ctl:
@@ -515,6 +515,13 @@ func flare(free := false) -> void:
 	if not G.flag("flare") and not free:
 		return
 	var cost := .24 if G.skill("l2") else .34
+	if light < cost and not free and int(G.d.get("matches",0)) > 0:   # one of Bastien's matches
+		G.d["matches"] = int(G.d.matches)-1
+		light = 1.0
+		Snd.play("lamp",-4,1.3)
+		G.main.hud.hint("One of Bastien's matches. %s" % ["None left.","One left.","Two left."][mini(2,int(G.d.matches))],"")
+		if int(G.d.matches) <= 0:
+			G.d.items.erase("matches")
 	if light < cost and not free:
 		Snd.play("flare_empty", -4)
 		G.main.hud.flash_light()
@@ -555,6 +562,12 @@ func hurt(from: Vector2, dmg := 1) -> void:
 			G.d.hp = 2
 			G.changed.emit()
 			G.toast.emit("shard","Her hand in mine","Élodie would not let you fall")
+			FX.burst("moth", w.fxroot, position+Vector2(0,-80), 20, 40)
+		elif G.has("thread"):   # Madame Corbeau's thread, once in the whole story
+			G.d.items.erase("thread")
+			G.d.hp = 2
+			G.changed.emit()
+			G.toast.emit("save","The black thread breaks","It held you once")
 			FX.burst("moth", w.fxroot, position+Vector2(0,-80), 20, 40)
 		else:
 			die()

@@ -513,15 +513,22 @@ def glyphs():
         B(A,X,[(-.46,.60),(-.50,.10),(-.10,-.46),(.44,-.72),(.42,-.20),(.06,.30)],.42); L(A,X,[(-.56,.76),(-.20,.20),(.44,-.70)],11,1,(.5,.1))
         for k in range(5): u=k/5; L(A,X,[(-.34+.62*u,.42-.9*u),(-.10+.56*u,.36-.80*u)],7,.6)
     def mask(A,X):
-        B(A,X,[(-.48,-.44),(0,-.64),(.48,-.44),(.42,.18),(0,.70),(-.42,.18)],.62)
-        for s in (-1,1): D(A,X,(s*.19,-.12),.115,1,0); A.c.drawPath((lambda q:(q.addCircle(*X(s*.19,-.12),.125*U),q)[1])(skia.Path()),skia.Paint(AntiAlias=True,BlendMode=skia.BlendMode.kClear))
-        L(A,X,[(.10,-.60),(.02,-.30),(.12,-.02)],5,1)
+        # the dark, held out in two open hands: a round nothing with a rim of light, and the hands under it
+        D(A,X,(0,-.20),.44,.85,10); A.c.drawPath((lambda q:(q.addCircle(*X(0,-.18),.36*U),q)[1])(skia.Path()),skia.Paint(AntiAlias=True,BlendMode=skia.BlendMode.kClear))
+        for s in (-1,1):
+            L(A,X,[(s*.10,.52),(s*.38,.42),(s*.58,.16),(s*.62,-.06)],15,1,(.2,.6)); L(A,X,[(s*.34,.44),(s*.44,.22),(s*.42,.10)],9,.8,(.2,.6)); L(A,X,[(s*.22,.56),(s*.30,.76)],13,.8,(.2,.7))
+    def matches(A,X):
+        for x,t,h in ((-.34,-.10,1),(0,.02,1),(.34,.13,1)):
+            L(A,X,[(x,.66),(x+t*.5,.05),(x+t,-.46)],11,.95,(.1,.1)); B(A,X,[(x+t-.075,-.42),(x+t,-.66),(x+t+.085,-.42),(x+t,-.32)],1)
+    def thread(A,X):
+        L(A,X,arc(0,-.02,.52,-pi*.05,pi*1.55,18,.34),9,1,(.05,.05)); L(A,X,arc(.02,.06,.50,pi*.1,pi*1.75,18,.33),7,.75,(.05,.05))
+        D(A,X,(.50,-.08),.075,1); L(A,X,[(.50,-.08),(.66,.24),(.52,.50),(.64,.78)],8,.95,(.2,.7)); L(A,X,[(.50,-.08),(.40,.22),(.36,.44)],7,.8,(.2,.7))
     def moon(k):
         def f(A,X):
             D(A,X,(0,0),.62,1)
             if k<4:
                 q=skia.Path(); q.addCircle(*X(.34,-.10),.58*U); A.c.drawPath(q,skia.Paint(AntiAlias=True,BlendMode=skia.BlendMode.kClear))
         return f
-    for n,f in dict(jump=jump,strike=strike,flare=flare,dash=dash,use=use,menu=menu,left=arrow(-1,0),right=arrow(1,0),up=arrow(0,-1),down=arrow(0,1),hand=hand,lantern=lantern,ribbon=ribbon,key=key,musicbox=musicbox,letter=letter,oil=oil,salt=salt,book=book,feather=feather,mask=mask,full=moon(4),crescent=moon(1)).items(): mk(n,f)
+    for n,f in dict(jump=jump,strike=strike,flare=flare,dash=dash,use=use,menu=menu,left=arrow(-1,0),right=arrow(1,0),up=arrow(0,-1),down=arrow(0,1),hand=hand,lantern=lantern,ribbon=ribbon,key=key,musicbox=musicbox,letter=letter,oil=oil,salt=salt,book=book,feather=feather,mask=mask,matches=matches,thread=thread,full=moon(4),crescent=moon(1)).items(): mk(n,f)
 if __name__=='__main__':
     a=sys.argv[1:]; globals()[a[0]](*a[1:])

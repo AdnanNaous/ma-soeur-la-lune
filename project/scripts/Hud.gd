@@ -40,7 +40,9 @@ var wvm := 0
 var wvt := 0.0
 var gtip := 0
 var news := false
-var qlast := -9
+var glast := ""
+var gt_ := 0.0
+var rest_ := 0.0
 var idle_t := 0.0
 var soft := 1.0
 func _ready() -> void:
@@ -237,9 +239,17 @@ func _process(dt: float) -> void:
 		B[k].v = move_toward(B[k].v,1.0 if vis(k) else 0.0,rdt*6.0)
 	idle_t = 0.0 if stick_id >= 0 or B.jump.id >= 0 or B.flare.id >= 0 or B.dash.id >= 0 or B.strike.id >= 0 else idle_t+rdt
 	soft = 1.0 if idle_t < 3.0 else move_toward(soft,.82,rdt*.8)
-	if m.playing and G.qstep("main") != qlast:
-		qlast = G.qstep("main")
-		quest_t = 5.0
+	# the goal shows itself when it changes, and again when the hands have been still for a while
+	gt_ += rdt
+	if m.playing and gt_ > .2:
+		gt_ = 0.0
+		var g := G.goal()
+		if g != glast:
+			glast = g
+			quest_t = 6.0
+		rest_ = rest_+.2 if active() and m.world.pl.st == "move" and absf(m.world.pl.velocity.x) < 8.0 and m.world.fight == null else 0.0
+		if rest_ > 6.0:
+			quest_t = minf(1.6,quest_t+.45)
 	area_t = maxf(0,area_t-rdt)
 	area_l.modulate.a = smoothstep(0,1,minf(area_t,1.0))*smoothstep(0,1,minf(4.0-area_t,1.0)) *(1.0-m.dlg.a if m.dlg else 1.0) if area_t > 0 else 0.0
 	if tq.size() > 0 and toasts.size() < 2:

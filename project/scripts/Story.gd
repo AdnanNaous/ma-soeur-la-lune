@@ -49,6 +49,7 @@ const MEM2 := {
 	"hide":"She always hid where I could find her. Now she is the one who looks.",
 	"s11":"She painted moons on all the walls. They were white. All of them were white.",
 	"siege_street":"I sewed her blue ribbon. I made it too long. It was not long enough.",
+	"lamp_wood":"It has not rained once since I woke up. My hair is still wet.",
 	"s_sheet":"When she has bad dreams I lie down behind her. She says my name. She does not turn around.",
 	"siege_ossuary":"The lake froze early that winter. Not all of it."}
 static func mem(i: int) -> String:
@@ -139,7 +140,7 @@ static func vautrin() -> Array:
 	return [["s","The oil takes the flame. The light climbs up to his hat, and finds nothing under it but two small lamps."],["v","Now lift your lantern. Let me see your face."],{"c":[["Lift the lantern","up"],["Keep it down","dn"]]},
 		{"l":"up"},["s","You lift it. He looks for a long time."],["v","There is still a light in you. Here. Take some of the oil back. It will burn longer."],["v","But keep it down when the moon opens its eye. It learns faces. It keeps the ones it knows."],{"do":func(): G.set_flag("v_up")},{"go":"z"},
 		{"l":"dn"},["v","No? … Good. Somebody taught you well."],["v","The moon learns faces, and it keeps the ones it knows. We all put ours away the night it turned red."],["v","It will need longer to find yours."],{"do":func(): G.set_flag("v_down")},{"go":"z"},
-		{"l":"z"},["m","And my sister?","sad"],["v","Nine nights ago I counted two girls going to the lake. I counted one coming back."],["m","That was me.","fear"],["s","He does not answer. He looks at the wet stones under your feet."],["v","She goes to the lake every night. She has a lantern, and she calls a name until her voice is gone."],["m","What name?","fear"],["v","… Take the key. It opens your house."],["v","The wood is barred. The only way to the lake goes down through your cellar."],["v","The tall house, back up the street. Warm yourself first. You look cold."],{"do":func(): G.give("key"); G.quest("main",2)}]
+		{"l":"z"},["m","And my sister?","sad"],["v","Nine nights ago I counted two girls going to the lake. I counted one coming back."],["m","That was me.","fear"],["v","It has not rained for nine nights."],["s","He is looking at the stones under your feet."],["v","She goes to the lake every night. She has a lantern, and she calls a name until her voice is gone."],["m","What name?","fear"],["v","… Take the key. It opens your house."],["v","The wood is barred. The only way to the lake goes down through your cellar."],["v","The tall house, back up the street. Warm yourself first. You look cold."],{"do":func(): G.give("key"); G.quest("main",2)}]
 # ------------------------------------------------------------------ Bastien
 static func bastien() -> Array:
 	if G.flag("oil_ask") and not G.flag("oil_done") and not G.has("oil"):
@@ -170,7 +171,7 @@ static func bastien() -> Array:
 static func corbeau() -> Array:
 	if not G.flag("met_corbeau"):
 		G.set_flag("met_corbeau")
-		var L := [["c","Sit, sit. No? The new ones never sit."],["m","The new what?","anger"],["c","I tell fortunes. Yours is short. Your sister is alive."],["m","Alive! Then where is she?","fear"],["c","One question, child. I am old, and it is late."],{"c":[["Where is Élodie?","up"],["Why am I so cold?","cold"]]},
+		var L := [["c","Sit, sit. No? The new ones never sit."],["m","The new what?","anger"],["c","Then stand by the door. You are dripping on my floor."],["c","I tell fortunes. Yours is short. Your sister is alive."],["m","Alive! Then where is she?","fear"],["c","One question, child. I am old, and it is late."],{"c":[["Where is Élodie?","up"],["Why am I so cold?","cold"]]},
 			{"l":"up"},["c","Above you. When it is darkest, look up. There will be a light, and she will be holding it."],{"do":func(): G.set_flag("c_up")},{"go":"z"},
 			{"l":"cold"},["c","Because nobody dried your hair."],["c","Give me your hand. A black thread, round the wrist. When you fall, hold on to it."],{"do":func(): G.give("thread")},{"go":"z"},
 			{"l":"z"},["c","Now something for me. Three graves by the chapel are standing open. The bells will wake what is in them."],["c","Take this salt. One hand of it for each grave, before you play the bells."],["m","It burns my fingers.","fear"],["c","I know. Carry it in the bag. Salt first. Then the bells."],{"do":func(): G.give("salt"); G.quest("salt",0)}]
@@ -367,7 +368,7 @@ static func get_(id: String) -> Array:
 			var L := [["k","YOU KNOW NOW. AND STILL YOU PULL AT HER HAND."]]
 			if String(G.d.get("choice","")) == "mask":
 				L = [["k","YOU WORE OUR DARK FOR ONE BREATH. IT DID NOT HURT."],["m","I forgot her name. That hurt.","anger"]]
-			return L+[["k","IF SHE HOLDS ON, SHE FALLS IN. EVERY ONE OF US WAS HELD BY SOMEBODY."],["m","Let me go up. Only to say goodbye.","sad"],["k","THAT IS WHAT WE ALL SAID."]]
+			return L+[["k","THE WATER STILL RUNS OUT OF YOUR SLEEVES. YOU NEVER LEFT THE LAKE."],["k","IF SHE HOLDS ON, SHE FALLS IN. EVERY ONE OF US WAS HELD BY SOMEBODY."],["m","Let me go up. Only to say goodbye.","sad"],["k","THAT IS WHAT WE ALL SAID."]]
 		"last_after":
 			return [["k","… IT IS SO WARM, YOUR LANTERN."],["k","GO. SHE IS BREAKING THE ICE."],["m","No. Élodie, no. Stay up there!","fear"]]
 	return Traces.text(id)
