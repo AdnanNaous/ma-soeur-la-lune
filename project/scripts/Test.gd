@@ -28,7 +28,7 @@ func go(mm: Node) -> void:
 			sd = int(a.substr(7))
 	seed(sd)
 	if not "unit" in L:
-		await until(func(): return is_instance_valid(m.tscreen) and m.tscreen != null or m.cine.pics.cur != null,30.0)
+		await loaded(func(): return is_instance_valid(m.tscreen) and m.tscreen != null)
 	for s in L:
 		suite = s
 		var p := "res://scripts/Test%s.gd" % s.capitalize().replace(" ","")
@@ -85,6 +85,14 @@ func until(c: Callable, lim: float) -> bool:
 		await get_tree().process_frame
 		e += get_process_delta_time()/maxf(.02,Engine.time_scale)
 	return c.call()
+func loaded(c: Callable, lim := 240.0) -> bool:
+	## waits for the disk: its clock is the real one
+	var e := Time.get_ticks_msec()+int(lim*1000.0)
+	while Time.get_ticks_msec() < e:
+		if c.call():
+			return true
+		await get_tree().process_frame
+	return c.call()
 # ------------------------------------------------------------------ the game
 func w() -> World:
 	return m.world
@@ -109,6 +117,7 @@ func start(d: Dictionary, write := true) -> bool:
 		G.d = d.duplicate(true)
 		G.save()
 	m.start(true)
+	await loaded(func(): return m.playing)
 	return await until(func(): return m.playing and m.world != null and is_instance_valid(m.world) and not m.busy and p().ctl and m.ink.visible == false,40.0)
 func state(from: String, more := {}) -> Dictionary:
 	## the save of one of the pilot's presets ("" is a new game), with changes on top

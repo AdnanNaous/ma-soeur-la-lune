@@ -2245,12 +2245,13 @@ func set_zone(z: String, instant := false) -> void:
 	zone = z
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z)
+	if not touring:      # the loading screen walks through every room without a sound
+		Snd.set_space(z)
 	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
-	if not (keeper and is_instance_valid(keeper) and keeper.active):
+	if not touring and not (keeper and is_instance_valid(keeper) and keeper.active):
 		Snd.music(q.mus)
 		Snd.ambience(q.am)
 	var tw := create_tween().set_parallel(true)

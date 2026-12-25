@@ -15,6 +15,7 @@ var lock_t := -1.0           # since when the picture is open and the hands are 
 var trail: FileAccess = null
 var last_state := ""
 var loud := true
+var off := false             # a test stages something no player can see
 const SEEN := .97
 func go(mm: Node) -> void:
 	m = mm
@@ -69,7 +70,7 @@ func view() -> String:
 func _process(dt: float) -> void:
 	var rd := dt/maxf(.02,Engine.time_scale)
 	T += rd
-	if m == null:
+	if m == null or off:
 		return
 	record()
 	var c := curtain()

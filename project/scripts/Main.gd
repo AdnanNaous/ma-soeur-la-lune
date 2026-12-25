@@ -270,6 +270,7 @@ func start(cont: bool) -> void:
 func load_world() -> void:
 	await lscreen.preload_all(true)
 	world = World.new()
+	world.touring = true
 	world.view = lsize
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.visible = false
@@ -321,8 +322,8 @@ func load_world() -> void:
 	wp.texture = FX.tex("paper")
 	await get_tree().process_frame
 	wp.get_parent().queue_free()
-	world.touring = false
 	world.set_zone(keep[1],true)
+	world.touring = false
 	world.snap_cam()
 	world.visible = false
 	if title:
@@ -497,6 +498,7 @@ func to_title() -> void:
 		vp.add_child(title)
 		title.build_title()
 	Snd.cur = "x"
+	Snd.still(.8)
 	Snd.music("title")
 	Snd.ambience("amb_wood")
 	black(0,.01)
