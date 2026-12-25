@@ -157,6 +157,8 @@ func phys(dt: float) -> void:
 		"dead","hold":
 			velocity.y = minf(velocity.y+G_DN*dt, MAXF)
 			velocity.x = move_toward(velocity.x, 0, 2400*dt)
+			if position.y > w.kill_y(position)+60.0:   # nobody follows her further down than this
+				velocity = Vector2.ZERO
 			move_and_slide()
 	act.face = lerpf(act.face, face, 1.0-exp(-dt*26.0)) if absf(act.face-face) > 0.02 else face
 	if absf(act.face) < 0.12:
@@ -285,6 +287,7 @@ func swing_now(id: String) -> void:
 	FX.buzz(int(6+4*m.wt),.25)
 	w.noise(position,360)
 func strikes(dt: float) -> void:
+	slid = maxf(0.0,slid-dt)
 	att_w = maxf(0,att_w-dt)
 	var fl := is_on_floor()
 	if att > 0:
@@ -297,9 +300,10 @@ func strikes(dt: float) -> void:
 			velocity.x *= .90
 			if not att_hit and w.strike(self,position+Vector2(face*m.x,-20),Vector2(m.hw,m.hh),m.d,true,mv):
 				att_hit = true
-				velocity.y = -720
-				can_dash = true
-				can_dj = true
+				if slid <= 0.0:
+					velocity.y = -720
+					can_dash = true
+					can_dj = true
 				att = 0
 				mv = ""
 			elif fl:
@@ -357,6 +361,12 @@ func strikes(dt: float) -> void:
 			swing_now(["one","two","three"][att_n])
 var slammed := false
 var n_used := {}
+var slid := 0.0
+func slip(d: float) -> void:
+	## there is no standing on him: she slides off his shoulder and lands on her feet, some way off
+	slid = .6
+	velocity = Vector2(d*560.0,-360.0)
+	can_dj = false
 func drop_charge() -> void:
 	ch = -1.0
 	if gat:

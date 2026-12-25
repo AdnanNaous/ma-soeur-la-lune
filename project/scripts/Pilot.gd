@@ -38,8 +38,8 @@ const PRE := {
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
 	"spirit":["spirit",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in"]],
 	"keep":["keep",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white"]],
-	"castle":["castle",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white"]],
-	"lake":["lake",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","candles","castle_done"]]}
+	"castle":["castle",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater"]],
+	"lake":["lake",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","castle_done"]]}
 static func preset() -> bool:
 	## --from=wood writes a save at that point of the story and continues it
 	for a in OS.get_cmdline_user_args():
@@ -459,8 +459,11 @@ func act(g: Dictionary, dt: float) -> void:
 		return
 	if e != null and (w.fight != null or not (w.zone == "lake")):
 		if e.kind == "weeper":
-			if absf(e.position.x-x) < 170:
+			if absf(e.position.x-x) < 210:
 				face_to(e.position.x)
+				if e.st != "stun" and p.light > .36 and use_cd < 0:
+					use_cd = 1.4
+					press_once("flare")
 				swing()
 				return
 			if signf(e.position.x-x) == signf(mv) or true:
@@ -707,6 +710,17 @@ func boss() -> void:
 				use_cd = 1.2
 				press_once("flare")
 			swing()
+	elif k.opening():
+		# his blow has gone past: now
+		if absf(dx) > 175:
+			mv = signf(dx)
+		else:
+			face_to(k.position.x)
+			swing()
+	elif k.mode == "shrug":
+		mv = -signf(dx)
+		if k.t > .20 and p.is_on_floor():
+			jump_now(.42)
 	elif k.mode in ["swipe","slam","reach"] and k.t < 1.1:
 		# get out from under the arm: away, or over it with both jumps
 		mv = -signf(dx) if absf(p.position.x-13870) < 700 else signf(dx)
@@ -717,11 +731,14 @@ func boss() -> void:
 	elif k.mode == "walk" and k.cd < .45:
 		if absf(dx) < 400:
 			mv = -signf(dx) if absf(p.position.x-13870) < 640 else 0.0
-	elif absf(dx) > 170:
+	elif absf(dx) > 300:
 		mv = signf(dx)
-	else:
+	elif k.mode == "walk" and k.cd > .5 and absf(dx) < 190 and hv <= 0 and sc < 0 and randf() < .02:
 		face_to(k.position.x)
-		swing()
+		hv = 1.05
+		sc = 1.6
+	elif absf(dx) < 210 and k.mode == "walk":
+		mv = -signf(dx) if absf(p.position.x-13870) < 640 else 0.0
 func finish() -> void:
 	say("blows %s" % str(p.n_used))
 	say("CREDITS. total %.1f min, deaths %d, hearts lost %d, swings %d, siege time %.0fs, gazes %d, shards %d, lamps %d, feathers %d" % [T/60.0,deaths,hits,swings,fights,gazes,G.d.shards.size(),G.d.lamps.size(),int(G.d.crows)])

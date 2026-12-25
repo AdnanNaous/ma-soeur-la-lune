@@ -431,8 +431,8 @@ class Straw extends Node2D:
 		if live:
 			tell()
 	func _process(d: float) -> void:
-		if live and absf(w.pl.position.x-position.x) > 900:
-			w.pl.position.x = clampf(w.pl.position.x,position.x-900,position.x+900)
+		if live and absf(w.pl.position.x-position.x) > 900:   # she walked away: he waits until she asks Bastien again
+			live = false
 		v += (-a*60.0-v*2.6)*d
 		a += v*d
 		if is_visible_in_tree():

@@ -13,13 +13,18 @@ var ai := 0
 var danger_t := 0.0
 var duck := 0.0
 var tw := {}
+var ear: AudioListener3D
+var pool3: Array[AudioStreamPlayer3D] = []
+var bed: AudioStreamPlayer
+var cur_bed := ""
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for n in ["Music","SFX","Amb"]:
+	# World: sounds with a place. Far: the same, behind a wall of air. Both end in SFX, which holds the echo of the room
+	for n in ["Music","SFX","Amb","World","Far"]:
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count-1
 		AudioServer.set_bus_name(i, n)
-		AudioServer.set_bus_send(i, "Master")
+		AudioServer.set_bus_send(i, "Master" if not n in ["World","Far"] else "SFX")
 	var lim := AudioEffectHardLimiter.new()
 	lim.ceiling_db = -0.6
 	AudioServer.add_bus_effect(0, lim)
@@ -32,7 +37,45 @@ func _ready() -> void:
 	var lp := AudioEffectLowPassFilter.new()
 	lp.cutoff_hz = 20500
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), lp)
-	for i in 18:
+	var dl := AudioEffectDelay.new()        # the first answer of the walls, a little later in the other ear
+	dl.dry = 1.0
+	dl.tap1_active = true
+	dl.tap1_pan = -.75
+	dl.tap2_active = true
+	dl.tap2_pan = .75
+	dl.feedback_active = false
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"), dl)
+	var fl := AudioEffectLowPassFilter.new()
+	fl.cutoff_hz = 1500
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Far"), fl)
+	var wd := AudioEffectStereoEnhance.new()  # the air is wider than the head
+	wd.pan_pullout = 1.35
+	wd.surround = .22
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Amb"), wd)
+	var co := AudioEffectCompressor.new()     # the music makes room for a blow
+	co.threshold = -24.0
+	co.ratio = 3.0
+	co.attack_us = 900.0
+	co.release_ms = 320.0
+	co.sidechain = "SFX"
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), co)
+	ear = AudioListener3D.new()
+	add_child(ear)
+	ear.make_current()
+	for i in 20:
+		var q := AudioStreamPlayer3D.new()
+		q.bus = "World"
+		q.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		q.panning_strength = 1.0
+		q.max_db = 6.0
+		q.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+		add_child(q)
+		pool3.append(q)
+	bed = AudioStreamPlayer.new()
+	bed.bus = "Amb"
+	bed.volume_db = -60
+	add_child(bed)
+	for i in 14:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)
@@ -95,12 +138,36 @@ func play(n: String, vol := 0.0, pitch := 1.0, vary := 0.05) -> AudioStreamPlaye
 	best.pitch_scale = maxf(0.05, pitch*randf_range(1.0-vary, 1.0+vary))
 	best.play()
 	return best
-func at(n: String, pos: Vector2, vol := 0.0, pitch := 1.0) -> void:
-	var c: Vector2 = FX.cam
-	var dist := absf(pos.x-c.x)
-	if dist > 1900:
+func put(p: AudioStreamPlayer3D) -> void:
+	## where it is, seen from the lens: left and right, up and down, and a little in front. Headphones and surround both use this
+	var r: Vector2 = (p.get_meta("w") as Vector2)-(FX.cam as Vector2)
+	var dist := absf(r.x)
+	p.position = Vector3(r.x/120.0,-r.y/170.0,-2.6-float(p.get_meta("z")))
+	p.volume_db = float(p.get_meta("v"))-clampf((dist-300)/75.0,0,24)-clampf((absf(r.y)-420.0)/90.0,0,14)
+	p.bus = "Far" if dist > 1000.0 or absf(r.y) > 900.0 else "World"
+func at(n: String, pos: Vector2, vol := 0.0, pitch := 1.0, z := 0.0) -> void:
+	## z > 0: in the depth of the picture, z < 0: behind the player's back
+	if absf(pos.x-FX.cam.x) > 1900:
 		return
-	play(n, vol - clampf((dist-300)/75.0, 0, 24), pitch)
+	var s := st(n)
+	if s == null:
+		return
+	var best: AudioStreamPlayer3D = null
+	var far := -1.0
+	for p in pool3:
+		if not p.playing:
+			best = p
+			break
+		if p.get_playback_position() > far:
+			far = p.get_playback_position()
+			best = p
+	best.stream = s
+	best.pitch_scale = maxf(.05,pitch*randf_range(.95,1.05))
+	best.set_meta("w",pos)
+	best.set_meta("v",vol)
+	best.set_meta("z",z*3.0)
+	put(best)
+	best.play()
 func _fade(p: AudioStreamPlayer, db: float, t: float, stop := false) -> void:
 	if tw.has(p) and tw[p] and tw[p].is_valid():
 		tw[p].kill()
@@ -139,9 +206,36 @@ func ambience(n: String, t := 2.5) -> void:
 	p.volume_db = -40
 	p.play()
 	_fade(p, -2, t)
-func set_space(crypt: bool) -> void:
+## every place answers in its own voice: size, softness of the walls, how much, first echo in ms and dB, second layer
+const SPACE := {
+	"village":[.42,.70,.07,95.0,-22.0,"bed_village"],"wood":[.60,.85,.09,170.0,-20.0,"bed_wood"],"chapel":[.72,.55,.14,210.0,-18.0,"bed_village"],"lake":[.95,.35,.15,380.0,-15.0,"bed_lake"],"black":[.98,.30,.20,430.0,-14.0,"bed_lake"],
+	"crypt":[.86,.45,.30,64.0,-15.0,"bed_crypt"],"cistern":[.95,.30,.36,120.0,-13.0,"bed_crypt"],"under":[.97,.40,.40,190.0,-13.0,"bed_under"],"castle":[.93,.35,.32,110.0,-15.0,"bed_castle"],"keep":[.94,.34,.34,120.0,-14.0,"bed_castle"],"roof":[.60,.80,.08,240.0,-20.0,"bed_wood"],
+	"house":[.26,.80,.10,18.0,-19.0,"bed_house"],"inn":[.30,.85,.09,20.0,-20.0,"bed_house"],"attic":[.18,.85,.09,12.0,-19.0,"bed_house"],"spirit":[.05,1.0,.0,10.0,-60.0,""]}
+func set_space(z: String) -> void:
+	var q: Array = SPACE.get(z,SPACE.village)
 	var rv: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 0)
-	rv.wet = 0.32 if crypt else 0.05
+	var dl: AudioEffectDelay = AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 1)
+	var t := create_tween().set_parallel(true)
+	t.tween_property(rv,"room_size",q[0],1.4)
+	t.tween_property(rv,"damping",q[1],1.4)
+	t.tween_property(rv,"wet",q[2],1.4)
+	rv.hipass = .06
+	rv.spread = 1.0
+	rv.predelay_msec = clampf(float(q[3])*.35,8.0,90.0)
+	dl.tap1_delay_ms = q[3]
+	dl.tap2_delay_ms = float(q[3])*1.37
+	t.tween_property(dl,"tap1_level_db",q[4],1.4)
+	t.tween_property(dl,"tap2_level_db",float(q[4])-4.0,1.4)
+	if q[5] != cur_bed:
+		cur_bed = q[5]
+		_fade(bed,-60.0,1.2)
+		get_tree().create_timer(1.3).timeout.connect(func():
+			if cur_bed == q[5] and q[5] != "" and st(q[5],true) != null:
+				bed.stream = st(q[5],true)
+				bed.play(randf()*20.0)
+				_fade(bed,-5.0,3.0)
+			elif cur_bed == "":
+				bed.stop())
 var hushed := 0.0
 func hush(db: float) -> void:
 	## the music and the wind hold their breath
@@ -151,6 +245,9 @@ var near := 0.0
 func threat(v: float) -> void:
 	danger_t = maxf(danger_t, v)
 func _process(dt: float) -> void:
+	for p in pool3:
+		if p.playing:
+			put(p)
 	if absf(hv-hushed) > .05:
 		hv = lerpf(hv,hushed,1.0-exp(-dt/maxf(.05,Engine.time_scale)*(9.0 if hushed < hv else 1.6)))
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, G.cfg.music*0.8))+hv)

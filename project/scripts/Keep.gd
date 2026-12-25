@@ -761,10 +761,15 @@ func _process(dt: float) -> void:
 	if not here:
 		return
 	t += dt
-	var sz: Vector2i = Vector2i((Vector2(G.main.vp.size)*(1.0 if G.cfg.quality < 3 else .8)).max(Vector2(64,64)))
+	# best: every pixel the screen has, smoother edges, finer shadows. Low: less of everything, the same room
+	var ql := int(G.cfg.quality)
+	var sz: Vector2i = Vector2i((Vector2(G.main.vp.size).min(Vector2(DisplayServer.window_get_size()))*[.75,.9,1.0,1.0][ql]).max(Vector2(64,64)))
 	if vb.size != sz:
 		vb.size = sz
-		vf.size = Vector2i(Vector2(sz)*.6)
+		vf.size = Vector2i(Vector2(sz)*[.5,.6,.8,1.0][ql])
+		vb.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][ql]
+		vf.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][ql]
+		vb.positional_shadow_atlas_size = [1024,2048,2048,4096][ql]
 	var z: float = w.cam.zoom.x
 	var s = w.view/z
 	var c: Vector2 = w.cam.position

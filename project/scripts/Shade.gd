@@ -28,6 +28,8 @@ var smoke: CPUParticles2D
 var eye: Sprite2D
 var snd := 0.0
 var wound: Blade.Wound
+var home0 := Vector2.ZERO
+var chip := 0.0
 var seen := false
 var hit := false
 var hang := false
@@ -412,6 +414,24 @@ func struck(d: int, from: Vector2, fin: bool, mv := "one") -> void:
 	if not alive or st in ["drop","grab"]:
 		return
 	var dir := signf(position.x-from.x+.01)
+	# a leash is no shelter: whoever is hit from outside its ground follows the hand that did it
+	if not temp and kind != "listener" and bound == Vector2.ZERO:
+		if home0 == Vector2.ZERO:
+			home0 = Vector2(x0,x1)
+		x0 = maxf(home0.x-520.0,minf(x0,from.x-40.0))
+		x1 = minf(home0.y+520.0,maxf(x1,from.x+40.0))
+	# while she is looked at she is stone. Fire wakes her, and then she can be hurt
+	if kind == "weeper" and st != "stun" and mv != "quake" and signf(w.pl.face) == signf(position.x-w.pl.position.x):
+		chip += .34 if mv != "heavy" else .7
+		Snd.at("hit_stone_%d" % (randi()%3),position,-2,randf_range(.95,1.1))
+		FX.burst("ice",w.fxroot,position+Vector2(-dir*14.0,-110),21,7)
+		if not G.flag("stone_told"):
+			G.set_flag("stone_told")
+			G.main.hud.hint("She is stone while you look at her. Burn her first.","flare")
+		if chip < 1.0:
+			return
+		chip = 0.0
+		d = 1
 	var back := kind != "weeper" and mv != "quake" and (st == "idle" or (kind == "listener" and st in ["idle","listen"]))
 	if back:
 		d *= 3
@@ -618,8 +638,8 @@ func _draw() -> void:
 		var k := .16 if st == "idle" else .5
 		for i in 3:
 			var u := fposmod(FX.t*.45+i/3.0,1.0)
-			draw_arc(Vector2(0,-150),30+u*120,-PI*.35,PI*.35,18,Color(1,.35,.3,(1-u)*k),1.6,true)
-			draw_arc(Vector2(0,-150),30+u*120,PI*.65,PI*1.35,18,Color(1,.35,.3,(1-u)*k),1.6,true)
+			draw_arc(Vector2(0,-150),30+u*120,-PI*.35,PI*.35,18,Color(.62,.74,1.0,(1-u)*k*.7),1.6,true)
+			draw_arc(Vector2(0,-150),30+u*120,PI*.65,PI*1.35,18,Color(.62,.74,1.0,(1-u)*k*.7),1.6,true)
 func grab() -> void:
 	G.set_flag("qte_seen")
 	st = "grab"

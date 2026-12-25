@@ -270,8 +270,8 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.initial_velocity_max = 540
 			p.angular_velocity_min = -700
 			p.angular_velocity_max = 700
-			p.scale_amount_min = .12
-			p.scale_amount_max = .42
+			p.scale_amount_min = 0.050
+			p.scale_amount_max = 0.210
 			p.color = Color(.85,.82,.88)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,1),Color(1,1,1,0)],[0,.7,1])
 		"wisp":
@@ -358,8 +358,8 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.initial_velocity_max = 900
 			p.angular_velocity_min = -600
 			p.angular_velocity_max = 600
-			p.scale_amount_min = .1
-			p.scale_amount_max = .55
+			p.scale_amount_min = 0.042
+			p.scale_amount_max = 0.275
 			p.color = Color(.72,.70,.82,.95)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,0)],[.5,1])
 		"beam":

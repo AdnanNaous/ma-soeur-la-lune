@@ -19,13 +19,13 @@ var v := 0.0
 var qte_done := false
 var alpha := 0.0
 const GY := -480.0
-var guard := 9
+var guard := 10.0
 var last := false       # the second meeting: more light in him, and nothing held back
 var full := 3
 var rage := 1.0
 var seq := 0
 var dir := 1.0
-var chest := 0
+var chest := 0.0
 var mercy := 0.0
 var fr := 2.0                # until he stops moving altogether
 var fz := 0.0
@@ -61,8 +61,8 @@ func appear(p: Vector2) -> void:
 	position = p
 	mode = "none"          # drops a half-finished exit, or he would vanish in the middle of his own entrance
 	t = 0
-	guard = 9
-	chest = 0
+	guard = 10.0
+	chest = 0.0
 	reset_physics_interpolation()
 	visible = true
 	active = true
@@ -85,7 +85,8 @@ func fight() -> void:
 	# he tires of killing her: after each defeat he is a little slower and his hand a little lighter. Nobody is told
 	mercy = clampf(float(G.d.get("ld" if last else "kd",0))/4.0,0,1)
 	rage = lerpf(1.22 if last else 1.0,.96,mercy)
-	guard = 9 if mercy < .5 else 7
+	guard = full_guard()
+	anger = 0.0
 	hp = clampi(int(G.d.get("lhp",4)),1,4) if last else clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
 	G.main.hud.boss_hp(hp)
 	cd = 1.1
@@ -295,12 +296,23 @@ func _physics_process(dt: float) -> void:
 				Snd.play("keeper_roar",1)
 				FX.shake(.7)
 				G.main.wave(position+Vector2(0,-300))
-				G.main.hud.hint("Flare the light in his chest!","flare")
+				G.main.hud.hint("Flare the light in his chest, then strike it!","flare")
 				if hp < full:
 					for i in (full-hp):
 						w.hand(pl.position.x+(i*240-120)+randf_range(-60,60))
 			if t > 3.4:
 				back(.5)
+		"shrug":
+			# both arms, all the way round: jump it, or be somewhere else
+			if not hit and t > .46:
+				hit = true
+				Snd.play("keeper_swipe",2,.8)
+				FX.shake(.5)
+				G.main.wave(position+Vector2(0,-160))
+				if ad < 400 and pl.position.y > GY-190:
+					pl.hurt(position,heavy())
+			if t > 1.25:
+				back(.9)
 		"stun":
 			exposed = true
 		"dead":
@@ -320,6 +332,7 @@ func start(m: String) -> void:
 	t = 0
 	twice = false
 	struck_ = false
+	said_open = false
 	seq = 0
 	dir = signf(w.pl.position.x-position.x) if absf(w.pl.position.x-position.x) > 10 else face
 	hit = false
@@ -338,6 +351,10 @@ func start(m: String) -> void:
 			act.play("reach",12,false)
 			Snd.play("breath",0,.8)
 			Snd.at("mimic_1",position,0,.9)
+		"shrug":
+			mark(position.x,400.0,.46,Color(1,.20,.16))
+			act.play("attack2",26,false)
+			Snd.play("gaze_warn",0,1.5)
 		"swipe":
 			mark(position.x+face*190.0,185.0,.52)
 			act.play("attack",24,false)
@@ -368,7 +385,7 @@ func seize() -> void:
 		Snd.play("riposte",1)
 		Blade.impact(w,position+Vector2(face*60.0,-260),"stone",4.0,-face,"launch")
 		G.main.wave(position+Vector2(0,-300))
-		guard = 9
+		guard = full_guard()
 		start("roar")
 		t = .3
 	else:
@@ -407,29 +424,85 @@ func flared(p: Vector2, r: float) -> void:
 		return
 	var c := position+Vector2(0,-320)
 	if exposed and mode == "roar" and absf(c.x-p.x) < r+330:
-		wound()
+		# the light cracks; a hand has to finish it
+		chest += 3.5
+		act.flash(Color(1,.95,.85),.25)
+		Snd.at("mask_crack",c,2,.6)
+		FX.burst("shard",w.fxroot,c,12,12)
+		t = minf(t,1.5)
+		if chest >= 6.0:
+			chest = 0.0
+			wound()
+		else:
+			G.main.hud.pop("Now strike it",c+Vector2(0,-60))
 	elif absf(c.x-p.x) < r:
 		act.flash(Color(1,.9,.8))
 		position.x -= face*60
-func struck(d: int, _from: Vector2, _fin: bool) -> bool:
-	## blows at his legs break his guard; blows at the open chest tear at the light
-	if not active or mode in ["dead","stun","none","chase","leave"]:
+## how he takes a blow depends on when it lands. While he walks he is stone, and he learns the hand that only repeats itself;
+## while he draws back, or when his own blow has missed, he is open
+var anger := 0.0
+var lastmv := ""
+var same := 0
+func opening() -> bool:
+	match mode:
+		"swipe":
+			return t > .84
+		"slam":
+			return t > (1.12 if last else .80)
+		"charge":
+			return t > 1.78
+		"reach":
+			return t > 1.14
+		"rain":
+			return t > (2.3 if not last else 3.2)
+	return false
+func telling() -> bool:
+	return (mode == "swipe" and t < .50) or (mode == "slam" and t < .58) or (mode == "reach" and t < .82)
+func struck(d: int, _from: Vector2, _fin: bool, mv := "one") -> bool:
+	if not active or mode in ["dead","stun","none","chase","leave","held"]:
 		return false
 	act.flash(Color(1,.8,.6),.10)
+	same = same+1 if mv == lastmv or mv in ["one","two","three"] and lastmv in ["one","two","three"] else 0
+	lastmv = mv
 	if exposed:
-		chest += d
-		if chest >= 4:
+		chest += float(d)*(1.0 if same < 6 else .5)
+		if chest >= 6.0:
 			chest = 0
 			wound()
 		return true
-	guard -= d
-	if guard <= 0 and mode in ["walk","swipe","slam"]:
-		guard = 9
+	var k := .30
+	if opening():
+		k = 1.25
+		if not said_open:
+			said_open = true
+			G.main.hud.pop("Open",position+Vector2(0,-430))
+			Snd.at("parry",position,-2,.6)
+	elif telling():
+		k = 1.6
+		G.main.hud.pop("Counter",position+Vector2(0,-430))
+	elif mv in ["heavy","thrust","launch"]:
+		k = .75
+	guard -= d*k
+	if k < .5:
+		# he lets her tire herself out, and then he answers
+		anger += 1.0+.25*same
+		if anger > 5.0 and mode == "walk":
+			anger = 0.0
+			start("shrug")
+			return true
+	else:
+		anger = maxf(0.0,anger-1.5)
+	if guard <= 0 and mode in ["walk","swipe","slam","charge","reach","rain"]:
+		guard = full_guard()
+		anger = 0.0
 		G.main.hud.pop("Guard broken",position+Vector2(0,-420))
 		Snd.at("parry",position,3,.7)
 		start("roar")
 		t = .3
 	return true
+var said_open := false
+func full_guard() -> float:
+	return lerpf(10.0,7.0,mercy)
 func wound() -> void:
 	mode = "stun"
 	t = 0

@@ -45,7 +45,8 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 - `Main.settle()`: every fade, door, cutscene and fall waits here until she stands on the ground in a real pose, the camera has arrived and frames come on time. Use it for any new transition.
 - `Medic.gd`: the watchdog. Repairs a stuck moment, slow time, lost controls, dark screen, a body in a wall, a fight without enemies; prints `REPAIR ...`. The save keeps a second copy (`save.json.bak`).
 - `QTE.gd`: the slow grey moment (tap, hold, swipe). Used for grabs, throwing a blow back (`Shade.riposte`, at most every 24 s), the last enemy of an ambush (`Shade.execute`), the chase, the Keeper's reach and wounds. Keep it rare.
-- `Keeper.gd`: freezes and lurches, speaks with the sister's voice (`VOICE`), gets longer and darker with each wound (`gloom`), sends a false Élodie (`Lure`), long arm (`reach`, `seize`). Wounds stay after a death (`khp`, `lhp`), and he eases off after each defeat (`mercy` from `kd`, `ld`).
+- `Snd.gd`: `at()` puts a sound into a 3D space in front of the listener (stereo, headphones, surround); far sounds go through the `Far` bus; `SPACE` holds echo and second layer (`bed_*.ogg`, made by `beds.py`) of every area.
+- `Keeper.gd`: `struck()` weighs a blow by when it lands (`opening()`, `telling()`), counts `anger` against hammering and answers with `shrug`. He freezes and lurches, speaks with the sister's voice (`VOICE`), gets longer and darker with each wound (`gloom`), sends a false Élodie (`Lure`), long arm (`reach`, `seize`). Wounds stay after a death (`khp`, `lhp`), and he eases off after each defeat (`mercy` from `kd`, `ld`).
 - `Dread.gd`: voices with a place (`SAY`), figures on the rim of the picture (`Rim`), rooms and writing that change unseen, the loop in the Dark, humming that stops, the low tone that cuts out (`silence`). `Story.MEM2` and `G.LATER` rewrite the journal and the bag after the silver feather.
 - `Hunt.gd`: the moon's gaze and its cover list, ambush arenas, traps, falling stones, hauntings. `Cistern.gd`: the Drowned Stair. `Deep.gd`: the Dark (flare lights the level through `reveal`), the Red House, `Bird`. `Shade.gd`: all enemies.
 - `Attic.gd`: the room she wakes in. `Cine.gd` + `Pics.gd`: painted cutscenes (layers from `source/art/draw.py`). `Epilogue.gd`: credits, television, letter, last moon; it wipes the save, sets `G.cfg.ended` and quits, and the title screen then offers the letter. `World.last_fight()`: the second fight, zone `black` held by `zlock`.
@@ -54,6 +55,7 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 
 ## Checking it
 - `godot --headless --fixed-fps 60 --path project -- --pilot` plays from the first step to the credits with real button presses and logs every fight, death and stall. `--from=crypt|cistern|wood|chapel|spirit|castle|cliff|lake` starts later, `--skill=.45` plays like a slow thumb.
+- `--wrong=monkey --secs=400 --seed=3 [--from=wood]` plays with random hands and prints `BROKEN` when a rule of the world breaks (an area without its key, outside a fight, inside stone, below the world). `--wrong=mash`, `--wrong=pogo` and `--wrong=corner` try to beat the Keeper the cheap way; they must lose. Run them after every change to fights, gates or movement (`Wrong.gd`, not part of the exported game).
 - `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene, `--do=clean` hides the HUD, `--do=blows[:one,heavy]`, `--do=keeper`, `--do=dread`, `--do=last`, `--do=ui:menu_set:pic,qte_any,dlg_wake` stage fights and screens, `--do=touch` puts real fingers on every control and prints OK or FAIL (part of the build), `--do=audit` lists every prop whose foot does not reach the ground. `--bot` answers dialogue and puzzles by itself.
 
 ## Art, and how every asset was made
@@ -64,7 +66,7 @@ Python 3.11 with `numpy opencv-python skia-python numba fonttools scipy` is enou
 - **Scenery**: 3D models from Poly Haven (CC0, fetched by `ph.py`), rendered from the side in Blender Cycles by `env.py`, `env2.py`, `env3.py`, `hd.py` to colour, normal and glow maps, packed by `envpack.py`. `softfg.py` bakes the blurred foreground, `footprint.py` finds where a prop touches the ground.
 - **Castle**: Poly Haven models and textures in `m3` and `tex3`, geometry built in code by `Keep.gd`, glass windows by `glass3.py`, the two stone girls by `statue.py`. `tex3set.py` sets their import options.
 - **Illustrated 2D** (landscapes of the cutscenes, paper, interface signs): `draw.py`.
-- **Sound and music**: synthesised with numpy in `sfx.py`, `sfx2.py`, `sfx3.py`, `voices.py`, `music.py`, `music2.py`; a few basic hits from the SFXMint set (CC0).
+- **Sound and music**: synthesised with numpy in `sfx.py`, `sfx2.py`, `sfx3.py`, `beds.py`, `voices.py`, `music.py`, `music2.py`; a few basic hits from the SFXMint set (CC0).
 - After new pictures: import once, `python3 source/art/texset.py` (compression), import again, commit the `.import` files too.
 
 | Asset | Source | Licence |

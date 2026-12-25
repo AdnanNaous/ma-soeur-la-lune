@@ -171,7 +171,7 @@ func notes_draw(ci: Control, q) -> void:
 		World.draw_moon(ci,o,19,P[notes[i][0]],Color(1,.90,.68,clampf(u*4.0,0,1)*clampf(3.4-u,0,1)))
 func memory2() -> void:
 	Snd.music("memory",1.0)
-	pic("s_quarrel",{"dur":15.0,"z0":1.03,"z1":1.16,"p0":Vector2(40,0),"p1":Vector2(-20,-10)})
+	pic("s_quarrel",{"dur":15.0,"z0":1.02,"z1":1.10,"p0":Vector2(40,96),"p1":Vector2(-20,70)})
 	if await line("\"You were going to leave me. You wrote it down.\"",3.6):
 		return
 	if await line("\"I wanted to tell you tonight. At the lake.\"",3.4):

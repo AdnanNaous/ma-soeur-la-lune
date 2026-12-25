@@ -147,6 +147,7 @@ func resize() -> void:
 		c.v.size = Vector2i((lsize*s/c.d).max(Vector2(16,16)))
 		c.r.size = Vector2(c.v.size)
 		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*(1.0 if c.m.get_shader_parameter("dir") == null else 1.0))
+	Engine.max_fps = 0 if G.cfg.hz else 60   # with physics interpolation the picture may run as fast as the screen does
 	RenderingServer.global_shader_parameter_set("lq",[0.0,1.0,2.0,2.0][int(G.cfg.quality)])
 	pm.set_shader_parameter("asp",lsize.x/lsize.y)
 	pm.set_shader_parameter("crt",1.0 if G.cfg.crt else 0.0)
@@ -171,6 +172,10 @@ func boot() -> void:
 			add_child(pi)
 			pi.go(self)
 		for x in OS.get_cmdline_user_args():
+			if x.begins_with("--wrong="):
+				var wr = load("res://scripts/Wrong.gd").new()
+				add_child(wr)
+				wr.go(self)
 			if x == "--play":
 				var pb = load("res://scripts/Play.gd").new()
 				add_child(pb)
@@ -198,7 +203,7 @@ func boot() -> void:
 	Snd.ambience("amb_wood",2.0)
 	black(0.0,1.6)
 	lscreen.fade()
-	if G.bot or "--pilot" in OS.get_cmdline_user_args():
+	if G.bot or "--pilot" in OS.get_cmdline_user_args() or " ".join(OS.get_cmdline_user_args()).contains("--wrong="):
 		await get_tree().create_timer(.4).timeout
 		start(OS.has_feature("editor") and load("res://scripts/Pilot.gd").preset())
 		return

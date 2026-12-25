@@ -722,7 +722,9 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 			Blade.impact(self,b+Vector2(-dir*16.0,-10),Blade.MAT[e.kind],m.wt,dir,mv)
 			e.struck(dmg,who.position,fin,mv)
 			got = true
-	if keeper and is_instance_valid(keeper) and absf(keeper.position.x-c.x) < half.x+120 and keeper.struck(dmg,who.position,fin):
+	if keeper and is_instance_valid(keeper) and absf(keeper.position.x-c.x) < half.x+120 and who.position.y > Keeper.GY-430.0 and keeper.struck(dmg,who.position,fin,mv):
+		if mv == "plunge":
+			who.slip(signf(who.position.x-keeper.position.x+.01))
 		Blade.impact(self,Vector2(clampf(c.x,keeper.position.x-90,keeper.position.x+90),c.y-40),"stone",m.wt,who.face,mv)
 		got = true
 	for q in traps:
@@ -2241,7 +2243,7 @@ func set_zone(z: String, instant := false) -> void:
 	zone = z
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z in INDOOR)
+	Snd.set_space(z)
 	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
@@ -3480,7 +3482,7 @@ class WinFig extends Node2D:
 		P.append_array([Vector2(cx+16*k,hy+22*k),Vector2(cx+33*k,hy+36*k),Vector2(cx+36*k,o.y+H),Vector2(cx-36*k,o.y+H),Vector2(cx-33*k,hy+36*k),Vector2(cx-16*k,hy+22*k)])
 		var rc := PackedVector2Array([o,o+Vector2(W,0),o+Vector2(W,H),o+Vector2(0,H)])
 		for q in Geometry2D.intersect_polygons(P,rc):
-			draw_colored_polygon(q,c)
+			UI.poly(self,q,c)
 		if u > .95:
 			for s in [-1,1]:
 				draw_circle(Vector2(cx+s*5.5*k,hy-2*k),1.5*k,Color(1,.35,.22,.9*clampf((tm-.8)*2.0,0,1)))

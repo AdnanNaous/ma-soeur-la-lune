@@ -171,11 +171,14 @@ func settings() -> void:
 			slider("Music","music",0.0,1.0,y)
 			slider("Sounds and voices","sfx",0.0,1.0,y+118)
 			toggle("Vibration","It beats with your heart","haptics",y+236)
+			var sm: String = {AudioServer.SPEAKER_MODE_STEREO:"Stereo. Best with headphones: every sound has its place",AudioServer.SPEAKER_SURROUND_31:"Surround 3.1",AudioServer.SPEAKER_SURROUND_51:"Surround 5.1",AudioServer.SPEAKER_SURROUND_71:"Surround 7.1"}.get(AudioServer.get_speaker_mode(),"Stereo")
+			put(UI.para("Output: "+sm+".",UI.fn,33,Color(.66,.72,.86)),Vector2(0,y+374),Vector2(w,60))
 		"pic":
 			choice("Quality","Stays where you put it",["Low","Medium","High","Best"],int(G.cfg.quality),y,func(i): G.cfg.quality = i; G.cfg.auto = false; G.save_cfg(); G.main.resize())
 			toggle("Old screen","The bent glass of an old television","crt",y+118)
 			toggle("Shaking picture","When something heavy lands","shake",y+236)
 			toggle("Tilt for depth","Move the phone to look around things","tilt",y+354)
+			toggle("Full speed","As many pictures a second as the screen can show. Off: 60, cooler phone","hz",y+472)
 		"touch":
 			slider("Button size","scale",.7,1.35,y)
 			toggle("Vibration","It beats with your heart","haptics",y+118)
@@ -184,7 +187,7 @@ func settings() -> void:
 			help(y-14)
 		"about":
 			put(UI.para("Ma Sœur, la Lune\nA game by Adnan Naous (VC351).",UI.fi,46,Color(.92,.94,1.0)),Vector2(0,y),Vector2(w,130))
-			put(UI.para("Portraits, painted scenes, icon and music were made for this game. Scenery uses free (CC0) models and photographed materials from Poly Haven and Quaternius. The map of the moon is by NASA.",UI.fb,34,Color(.74,.79,.92)),Vector2(0,y+160),Vector2(w,260))
+			put(UI.para("Characters, portraits, painted scenes, icon and music were made for this game. Scenery uses free (CC0) models and photographed materials from Poly Haven and Quaternius. The map of the moon is by NASA.",UI.fb,34,Color(.74,.79,.92)),Vector2(0,y+160),Vector2(w,260))
 func slider(l: String, k: String, lo: float, hi: float, y: float) -> void:
 	var s := Sld.new()
 	s.text = l
