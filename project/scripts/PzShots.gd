@@ -73,3 +73,73 @@ func do_letter(N: int) -> void:
 	z.queue_free()
 	await w(2)
 	m.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+func do_plate(N: int) -> void:
+	W.crate.position.x = Crypt.PLATE
+	at(21450,-4)
+	await w(N*2)
+	await snap("plate_0")
+	W.crypt.stone.loosen(2.0,W.pl.position)
+	await w(110)
+	await snap("plate_1")
+func do_beam(N: int) -> void:
+	G.set_flag("weeper")
+	W.plate_on = true
+	G.set_flag("siege_ossuary")
+	for t in W.trigs:
+		t.done = true
+	W.mirrors[0].k = 1
+	W.mirrors[0].a = 45.0
+	W.redraw_beam()
+	at(23020,-4)
+	W.pl.face = -1.0
+	W.crypt.her.st = "stalk"
+	W.crypt.her.position.x = 23330
+	await w(N)
+	await snap("beam_0")
+	W.crypt.her.position.x = Crypt.PLINTH
+	W.pl.face = 1.0
+	await w(N)
+	W.crypt.take_place(true)
+	W.redraw_beam()
+	await w(N)
+	await snap("beam_1")
+	at(23150,-350)
+	W.mirrors[2].k = 3
+	W.mirrors[2].a = 135.0
+	W.redraw_beam()
+	await w(N)
+	await snap("beam_2")
+func do_water(N: int) -> void:
+	for t in W.trigs:
+		t.done = true
+	at(36100,-4)
+	await w(N)
+	await snap("water_0")
+	W.cist.raft.position.x = 36780
+	at(36900,-4)
+	await w(N)
+	await snap("water_1")
+	W.cist.tank = 2
+	W.cist.tk = 60.0
+	W.cist.lv = Cistern.TOP
+	W.cist.raft.position.y = Cistern.TOP-40.0
+	at(36800,-300)
+	await w(N*2)
+	await snap("water_2")
+	at(36500,-160)
+	await w(N*2)
+	await snap("water_3")
+func do_bells(N: int) -> void:
+	for t in W.trigs:
+		t.done = true
+	at(7430,W.bells[2].y-4)
+	W.duet.ph = 1
+	W.duet.sing = 0
+	await w(N*3)
+	await snap("bells_0")
+	W.duet.ph = 2
+	W.duet.sing = -1
+	W.duet.br = 1.0
+	at(7650,W.bells[3].y-4)
+	await w(N*2)
+	await snap("bells_1")

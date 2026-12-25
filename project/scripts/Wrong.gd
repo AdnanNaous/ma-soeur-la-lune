@@ -73,7 +73,7 @@ func go(mm) -> void:
 		await get_tree().create_timer(1.0).timeout
 	say("start %s" % mode)
 	set_physics_process(true)
-const NEED := {"house":["key","item"],"crypt":["millopen","flag"],"cistern":["brooch","item"],"spirit":["feather","item"],"keep":["white","flag"],"castle":["keep_done","flag"],"roof":["candles","flag"],}
+const NEED := {"house":["key","item"],"mill":["millopen","flag"],"crypt":["race","flag"],"cistern":["brooch","item"],"spirit":["feather","item"],"keep":["white","flag"],"castle":["keep_done","flag"],"roof":["candles","flag"],}
 func rules() -> void:
 	## what must always be true, whoever is playing
 	var z := w.zone

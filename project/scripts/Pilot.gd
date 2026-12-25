@@ -29,11 +29,13 @@ var use_cd := 0.0
 var dropk := 0.0
 var skill := 1.0
 var AB = load("res://scripts/Main.gd").Ability
-const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","inn_up","read_stone_6","siege_street","millopen","saw_mill","qte_seen"]
+const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","inn_up","read_stone_6","siege_street","millopen","saw_mill","qte_seen","race","race_in"]
 const PRE := {
+	"mill":["mill",5,["lantern","key","letter"],["-race","-race_in"]],
 	"crypt":["crypt",6,["lantern","key","letter"],[]],
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
+	"roof":["roof",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","siege_red"]],
 	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]],
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
 	"spirit":["spirit",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in"]],
@@ -52,7 +54,7 @@ static func preset() -> bool:
 			G.d.q.main = q[1]
 			G.d["items"] = q[2].duplicate()
 			for k in BASE+q[3]:
-				G.d.flags[k] = true
+				G.d.flags[k.trim_prefix("-")] = not k.begins_with("-")
 			G.save()
 			return true
 	return false
@@ -114,6 +116,13 @@ func flat(x: float) -> float:
 	return w.gy(x,p.position.y)
 ## what a player would do next, from the state of the story alone
 func goal() -> Dictionary:
+	# in the air she finishes the jump she began
+	if not p.is_on_floor() and lhop.has("hop") and w.zone in ["crypt","chapel","cistern"] and p.st == "move" and not (w.zone == "cistern" and w.cist.wet_):
+		return lhop
+	lhop = goal_()
+	return lhop
+var lhop := {}
+func goal_() -> Dictionary:
 	var z = w.zone
 	var up := p.position.y < -300
 	match z:
@@ -154,6 +163,8 @@ func goal() -> Dictionary:
 			if not G.flag("siege_keep"):
 				return {"x":Keep.K0+5190}
 			return {"k":"kdoor"}
+		"mill":
+			return {"k":"raceout"}
 		"castle":
 			if not G.flag("candles"):
 				return {"k":"cand0"} if not w.deep.cand[0].on else {"k":"cand3"}
@@ -161,6 +172,8 @@ func goal() -> Dictionary:
 				return {"x":54960.0}
 			return {"climb":true}
 		"roof":
+			if not G.flag("tower_lamp"):
+				return {"flame":true}
 			return {"k":"roof_out"} if G.flag("see_light") else {"x":57060.0}
 		"village":
 			if not G.has("key"):
@@ -290,6 +303,8 @@ func goal() -> Dictionary:
 				return {"cliff":true}
 			if p.position.x < 8960:
 				return {"x":8990.0}
+			if w.march.on():
+				return {"hide":true}
 			return {"x":13420.0} if not G.flag("chased") or not w.lk.has("wa") else {"boss":true}
 	return {"wait":true}
 var skip_road := false
@@ -617,6 +632,40 @@ func act(g: Dictionary, dt: float) -> void:
 		dropk = .3
 		if p.position.y > -460:
 			mv = -.4
+	elif g.has("hide"):
+		var cx: float = w.march.near(x)
+		if absf(cx-x) > 40.0:
+			walk(cx,1.0)
+	elif g.has("flame"):
+		# from stone to stone while the air is still. At the lamp: past it, turn round, light it
+		var F: Flame = w.flame
+		var q := F.lee(x)
+		var last := Flame.R+Flame.LAMP
+		var sp: bool = F.ph == 0 and F.t < 1.6
+		if x > last-30.0:
+			if absf(last+70.0-x) > 30.0:
+				walk(last+70.0,1.0)
+			elif use_cd < 0 and F.ph == 0:
+				use_cd = 1.2
+				press_once("flare")
+			if p.light < .34:
+				fl_back = true
+		if fl_back:
+			walk(Flame.R+Flame.LEE[2]-20.0,1.0)
+			if q == 2 and p.light > .95:
+				fl_back = false
+			return
+		if x <= last-30.0:
+			if q >= 0 and not (sp and p.light > .9):
+				if absf(Flame.R+Flame.LEE[q]-30.0-x) > 24.0:
+					walk(Flame.R+Flame.LEE[q]-30.0,.6)
+			else:
+				var to := last+70.0
+				for z in Flame.LEE:
+					if Flame.R+z-30.0 > x+80.0:
+						to = Flame.R+z-30.0
+						break
+				walk(to,1.0)
 	elif g.has("raft"):
 		# from the left side, in short pushes, and quietly when somebody is close
 		var bx: float = w.cist.raft.position.x
@@ -716,6 +765,7 @@ func face_to(x: float) -> void:
 	if signf(x-p.position.x) != p.face:
 		mv = signf(x-p.position.x)*.3
 var hv := 0.0
+var fl_back := false
 var lead_t := 0.0
 var upk := 0.0
 var used := {}

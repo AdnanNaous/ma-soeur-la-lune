@@ -13,12 +13,13 @@ const SAY := {
 	"cist_high":[["s","The other wheel sits high under the roofs. There is a ring of dry weed on the wall below it. The water stood there once."]],
 	"cist_gate":[["s","A gate with a chain. The chain goes up to a second wheel, high over the street. Nobody left a ladder."]],
 	"swim":[["m","The water is not cold.","fear"]],
-	"flame0":[["s","One candle is still burning. The wind has eaten all the others."],["m","From up here you can see the whole lake. If there was a light in this tower …","sad"],["m","I will carry it over. It must not go out.",""]],
-	"flame1":[["s","The big lamp takes the flame, and it does not let go of it again."]],
+	"flame0":[["s","The wind comes in long breaths from the lake. It has eaten every light up here but the ones behind the stones."],["m","There is a big lamp at the end of the roof.",""],["m","If it burned, she could see it from the ice.","sad"]],
+	"flame1":[["s","The big lamp has taken the flame, and it does not let go of it again."]],
+	"flame2":[["s","A lamp as tall as two men. The side that looks at the lake is broken. The wind goes in and out."],["m","Every flame I put in there will only live for a moment.",""]],
 	"duet0":[["m","Somebody is singing. Up there, on the ice.","fear"],["m","She only sings the first half. Then she waits.","sad"]],
 	"veil":[["m","The light pushes me back. The bells want something first.",""]],
-	"shaft_in":[["s","A mill, under the house. The stairs go down along the old wheel, and every board is soft with water."],["m","Slowly.",""]],
-	"shaft_out":[["m","There is no way back up.","fear"],["s","Above you, the last board lets go."]],
+	"race_in":[["s","An old mill, under the house. Black water runs below the floor, and every board is soft."],["m","Slowly.",""]],
+	"race_out":[["s","Behind you the last board lets go."],["m","Then I am not going back this way.","fear"]],
 	"march0":[["s","A bell. Then steps, many of them, all at the same time."],["m","Somebody is coming. I do not want to be seen.","fear"]],
 	"march1":[["s","The last one stops for a moment. He puts his hand on the place where you were hiding, the way you touch a bed to see if it is still warm."],["m","They were not looking for me. They were looking for somebody to carry.","fear"]]}
 static func lines(id: String) -> Array:

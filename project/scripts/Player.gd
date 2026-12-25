@@ -48,6 +48,8 @@ var att_hit := false
 var att_buf := 0.0
 var root := 0.0              # held fast by a trap
 var air_hit := false
+var hide_ := false           # she has made herself small behind something (March)
+var wind := 0.0              # how hard the air pushes her (Flame)
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
@@ -124,7 +126,8 @@ func phys(dt: float) -> void:
 	coyote = maxf(0, coyote-dt)
 	att_buf = maxf(0, att_buf-dt)
 	root = maxf(0, root-dt)
-	light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08))
+	if w.zone != "roof" or G.flag("tower_lamp"):
+		light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08))
 	RenderingServer.global_shader_parameter_set("push", Vector4(position.x, position.y-10, clampf(velocity.x/900.0,-1,1), 70.0))
 	inp = 0.0
 	if ctl:
@@ -216,6 +219,7 @@ func move(dt: float) -> void:
 		buf = 0
 		dash_buf = 0
 	strikes(dt)
+	target += wind
 	if fl:
 		velocity.x = move_toward(velocity.x, target, (ACC if inp != 0 and signf(inp)==signf(velocity.x+inp*.01) else DEC)*dt)
 	else:
@@ -665,6 +669,10 @@ func anims(dt: float) -> void:
 		return
 	var fl := is_on_floor()
 	var a := act.anim
+	if hide_ and fl and att <= 0:
+		act.play("kneel",20,false)
+		idle_t = 0
+		return
 	if att > 0:
 		return
 	if a in ["cast"] and not act.finished:

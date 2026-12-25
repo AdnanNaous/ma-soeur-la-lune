@@ -47,6 +47,9 @@ var crate: Crate
 var plate_on := false
 var crypt: Crypt
 var duet: Duet
+var race: Race
+var march: March
+var flame: Flame
 var lk := {}
 var npcs := {}
 var amb_l: Array = []
@@ -74,8 +77,9 @@ const ZN := {
 	"under":{"n":"The Road Under the Road","x":[69900.0,75700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.46,.64),"moon":Color(.38,.52,.80),"mus":"memory","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.2,.9),"gobo":.0,"cam":[70010.0,75560.0]},
 	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
+	"mill":{"n":"Under the Mill","x":[77000.0,84000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.33,.40,.56),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[78010.0,83690.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
+const CP := {"mill":Vector2(78130,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -572,6 +576,16 @@ func build(prog: Callable) -> void:
 	road.w = self
 	add_child(road)
 	road.build()
+	race = Race.new()
+	race.w = self
+	add_child(race)
+	race.build()
+	march = March.new()
+	march.w = self
+	add_child(march)
+	flame = Flame.new()
+	flame.w = self
+	add_child(flame)
 	keep = Keep.new()
 	keep.w = self
 	add_child(keep)
@@ -579,6 +593,8 @@ func build(prog: Callable) -> void:
 	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
+	march.build()
+	flame.build()
 	build_horror()
 	doorsteps()
 	cast_shadows()
@@ -763,6 +779,9 @@ func rearm() -> void:
 		crate.velocity = Vector2.ZERO
 	crypt.rearm()
 	duet.reset()
+	race.reset(true)
+	march.reset()
+	flame.reset()
 	if fight != null:
 		fight.close_()
 	gaze.stop()
@@ -2244,9 +2263,10 @@ func breathe(p: Vector2) -> void:
 		keeper.position.x = minf(keeper.position.x,p.x-620.0)
 	if cist.rising:
 		cist.wy = maxf(cist.wy,p.y+420.0)
+	race.reset()
 func recover(p: Vector2) -> Vector2:
 	return p
-const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle","keep","under"]
+const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle","keep","under","mill"]
 var zlock := ""
 # the moon rule: white only before the ice broke (memories) and after the end. In every one of the nine nights it is red
 const BLOOD := {"village":.80,"wood":.82,"chapel":.86,"lake":.94,"black":1.0,"spirit":.0,"castle":.90,"roof":.95}
@@ -2267,7 +2287,7 @@ func set_zone(z: String, instant := false) -> void:
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
 	Snd.set_space(z)
-	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","mill":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
@@ -2684,6 +2704,7 @@ func flare_at(p: Vector2, r: float, dmg: int) -> void:
 			light_lamp(id)
 	hit_enemies(p,r,dmg*2,pl)
 	deep.flared(p,r)
+	flame.flared(p,r)
 	if zone == "crypt":
 		crypt.shaken(p,.5)
 	if keeper and is_instance_valid(keeper):
@@ -2707,7 +2728,7 @@ func mill_door() -> void:
 		G.main.hud.hint("Too dark to read the rings. Warm the lantern at the hearth first.","")
 		return
 	if G.flag("millopen"):
-		await go_crypt()
+		await go_mill()
 		return
 	lock()
 	pl.act.play("interact",26,false)
@@ -2725,9 +2746,23 @@ func mill_door() -> void:
 		await get_tree().create_timer(1.4).timeout
 		lock(false)
 		G.save()
-		await go_crypt()
+		await go_mill()
 		return
 	lock(false)
+func go_mill() -> void:
+	## the first time the way down goes over the mill race. After that the boards are gone, and somebody has left a rope
+	if G.flag("race"):
+		await go_crypt()
+		return
+	lock()
+	Snd.play("stone",-4)
+	await G.main.wipe(func(): race.enter(); G.d.cp = "mill")
+	lock()
+	if not G.flag("race_in"):
+		G.set_flag("race_in")
+		await Pz.tell("race_in")
+	lock(false)
+	G.save()
 func go_crypt() -> void:
 	lock()
 	Snd.play("stone",-4)
