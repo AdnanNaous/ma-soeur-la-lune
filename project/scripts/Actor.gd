@@ -17,6 +17,7 @@ var sk := 1.0
 const INSTEAD := {"sprint":"run","push":"walk","dash":"run","climb":"jump","djump":"jump","atk1":"cast","atk2":"cast","atk3":"cast","heavy":"cast","execute":"cast","thrust":"cast","airatk":"cast","plunge":"air","knock":"hit","getup":"idle","run":"walk","walk":"talk","talk":"idle","attack2":"attack","reach":"attack","lantern":"idle","hit":"idle","attack":"talk"}
 var cloth := false
 var aura: Aura
+var drip: Drip
 var cape: Cloth
 var lantern_on := false
 var lan: Node2D
@@ -58,7 +59,16 @@ static func data(w: String) -> Dictionary:
 			for q in [["jump",r,[18,19,20,21,22,23,24,25]],["air",r,[25,26,27,0,1,0,27,26]],["djump",c,[4,5,6,7,8,9,10]]]:
 				var n := {}
 				for key in q[1]:
-					n[key] = q[1][key] if not q[1][key] is Array else q[2].map(func(i): return q[1][key][i])
+					if not q[1][key] is Array:
+						n[key] = q[1][key]
+						continue
+					var src: Array = q[1][key]
+					var out := []
+					var su: int = j.get("sub",1) if key == "f" else 1
+					for i in q[2]:
+						for h in su:
+							out.append(src[mini(i*su+h,src.size()-1)])
+					n[key] = out
 				j.anims[q[0]] = n
 		atlases[w] = j
 	return atlases[w]
@@ -91,6 +101,9 @@ func _ready() -> void:
 		cape.front = Cloth.Front.new()
 		cape.front.c = cape
 		add_child(cape.front)
+	if who.begins_with("margaux"):
+		drip = Drip.new(self)
+		add_child(drip)
 	prev_pos = global_position
 	play("idle")
 ## 0 the nightgown she wakes in, 1 the coat and the scarf, 2 the white dress they buried in an empty box
@@ -156,7 +169,7 @@ func play(a: String, spd := 24.0, lp := true, from := 0.0) -> void:
 	_li = -1
 	_show()
 func nframes(a := "") -> int:
-	return A.anims[a if a != "" else anim].f.size()
+	return A.anims[a if a != "" else anim].f.size()/int(A.get("sub",1))
 var ip: Node2D = null
 func xf() -> Transform2D:
 	var x := global_transform
@@ -165,14 +178,17 @@ func xf() -> Transform2D:
 	return x
 func _show() -> void:
 	var F = A.anims[anim].f
-	var i := clampi(int(fi), 0, F.size()-1)
+	var su: int = A.get("sub",1)          # drawings per beat of the movement: events count beats, the eye sees every drawing
+	var i := clampi(int(fi*su), 0, F.size()-1)
 	if i == _li:
 		return
+	var lb := _li/su if _li >= 0 else -1
 	_li = i
 	var f = F[i]
 	spr.region_rect = Rect2(f[0], f[1], f[2], f[3])
 	spr.offset = Vector2(f[4], f[5])
-	frame.emit(anim, i)
+	if i/su != lb or su == 1:
+		frame.emit(anim, i/su)
 func bone(b: String) -> Vector2:
 	var B = A.anims[anim].b
 	var n: int = B.size()
