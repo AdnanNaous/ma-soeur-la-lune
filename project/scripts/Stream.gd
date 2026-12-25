@@ -328,7 +328,9 @@ const DOOR := {"attic_win":520.0,"home":27150.0,"b1":27150.0,"home_out":905.0,"b
 func doors(w: World) -> void:
 	for i in w.inters:
 		if DOOR.has(i.id) and absf(i.p.x-w.pl.position.x) < 1300.0 and absf(i.p.y-w.pl.position.y) < 900.0:
+			w.rooms.keep_up(w.zone_at(DOOR[i.id]))
 			soon(DOOR[i.id])
+	w.rooms.look()
 func limit() -> int:
 	return int(Q.v("mem"))*1048576
 func waiting() -> int:
@@ -391,9 +393,9 @@ func _process(dt: float) -> void:
 		else:
 			ask(q,q.pr)
 		q.pr = 0.0
-	if not line.is_empty() and flying < (4 if wide else 2):
+	if not line.is_empty() and flying < (12 if wide else 2):
 		line.sort_custom(func(a,b): return a.pr > b.pr)
-		while flying < (4 if wide else 2) and not line.is_empty():
+		while flying < (12 if wide else 2) and not line.is_empty():
 			var q: Pic = line.pop_front()
 			q.goal = cut_of(q)
 			if q.cut == q.goal:

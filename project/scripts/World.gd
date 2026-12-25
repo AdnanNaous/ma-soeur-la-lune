@@ -40,6 +40,7 @@ var deep: Deep
 var dread: Dread
 var seek: Seek
 var keep: Keep
+var rooms: Rooms             # places that are only put up when she comes near
 var road: Road
 var kbar := false
 var crypt_gate: Node2D
@@ -528,6 +529,8 @@ func trig(id: String, x0: float, x1: float, cb: Callable, cond := Callable(), on
 func build(prog: Callable) -> void:
 	y_sort_enabled = false
 	seed(7)
+	rooms = Rooms.new()
+	rooms.w = self
 	fxroot = Node2D.new()
 	fxroot.z_index = 0
 	add_child(fxroot)
@@ -629,6 +632,7 @@ func build(prog: Callable) -> void:
 	build_hunt()
 	apply_state()
 	await prog.call(.88, "Lighting your lantern")
+	rooms.sort_()
 	snap_cam()
 	zone = ""
 	set_zone(zone_at(pl.position.x), true)
@@ -2262,6 +2266,8 @@ func set_zone(z: String, instant := false) -> void:
 		return
 	var first := zone == ""
 	zone = z
+	if rooms:
+		rooms.wake(z)
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
 	Snd.set_space(z)

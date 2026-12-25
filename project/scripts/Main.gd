@@ -312,6 +312,7 @@ func gather(n: Node, say: String, from := 0.0, to := 1.0) -> void:
 	for q in L:
 		stream.ask(q,8.0)
 	stream.wide = true
+	still = true
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec()-t0 < 30000:
 		var k := stream.share_of(L)
@@ -321,6 +322,7 @@ func gather(n: Node, say: String, from := 0.0, to := 1.0) -> void:
 			break
 		await get_tree().process_frame
 	stream.wide = false
+	still = false
 func warm_up(from: float, to: float) -> void:
 	## every shader is compiled once in a corner nobody sees, in the shapes it will be used in, so nothing stutters later
 	var L: Array = []
@@ -368,13 +370,10 @@ func load_world() -> void:
 	Stream.lazy -= 1
 	stream.scan(world)
 	world.quality()
+	stream.wide = true
+	await world.rooms.want(world.zone_at(world.pl.position.x))
 	# only the place she stands in is read now. Everything else comes when she walks there (Stream.gd)
 	world.pl.ctl = false
-	world.visible = true
-	if title:
-		title.visible = false
-		title.process_mode = Node.PROCESS_MODE_DISABLED
-	world.cam.make_current()
 	world.cam_z = 1.12
 	world.snap_cam()
 	stream.wide = true
@@ -387,6 +386,14 @@ func load_world() -> void:
 		if k >= .9999:
 			break
 		await get_tree().process_frame
+	# and drawn a few times behind the dark
+	black(1.0,.25)
+	await get_tree().create_timer(.05 if G.bot else .3).timeout
+	if title:
+		title.visible = false
+		title.process_mode = Node.PROCESS_MODE_DISABLED
+	world.visible = true
+	world.cam.make_current()
 	for k in ["blood","flare","shard","moth","ice","petal","step","smoke"]:
 		FX.burst(k,world.fxroot,world.cam_pos,20)
 	for i in 4:
@@ -399,6 +406,7 @@ func load_world() -> void:
 		title.visible = true
 		title.process_mode = Node.PROCESS_MODE_INHERIT
 		title.cam.make_current()
+	black(0.0,.4)
 	lscreen.goal(1.0,"Ready")
 	stream.songs()
 	await get_tree().create_timer(.05 if G.bot else .9).timeout
@@ -557,6 +565,7 @@ func to_title() -> void:
 	if world:
 		world.queue_free()
 		world = null
+		stream.clear()
 	lens.clear()
 	lens.frost_on = false
 	mem(0)
@@ -565,7 +574,11 @@ func to_title() -> void:
 	else:
 		title = Stage.new()
 		vp.add_child(title)
+		Stream.lazy += 1
 		title.build_title()
+		Stream.lazy -= 1
+		title.quality()
+		await gather(title,"")
 	Snd.cur = "x"
 	Snd.music("title")
 	Snd.ambience("amb_wood")
@@ -734,16 +747,18 @@ func arrive() -> void:
 		return
 	world.snap_cam()
 	stream.at(world.cam_pos.x,true)
-	if stream.ready_now():
+	var z := world.zone_at(world.pl.position.x)
+	if world.rooms.ready(z) and stream.ready_now():
 		return
+	world.rooms.want(z)
 	stream.wide = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
-	while not stream.ready_now():
+	while not (world.rooms.ready(z) and stream.ready_now()):
 		var ms := Time.get_ticks_msec()-t0
 		if ms > 350 and loader and not shown:
 			shown = true
-			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share())
+			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share()*.5+world.rooms.share(z)*.5)
 		if ms > 25000:
 			print("REPAIR a place that never came")
 			break
@@ -800,6 +815,8 @@ func wipe(cb: Callable) -> void:
 	busy = true
 	await wipe_in()
 	cb.call()
+	if world:
+		world.rooms.wake(world.zone_at(world.pl.position.x))   # her feet need the floor in this very moment
 	await settle()
 	busy = false
 	inkoff(false)

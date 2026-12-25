@@ -35,6 +35,10 @@ func go(m_) -> void:
 	var W: World = m.world
 	for t in W.trigs:
 		t.done = true
+	if "--levels" in OS.get_cmdline_user_args():
+		await levels(L)
+		get_tree().quit()
+		return
 	for k in L:
 		var p: Vector2 = PTS[k]
 		if p.y == 0:
@@ -51,3 +55,105 @@ func go(m_) -> void:
 		await w(20)
 		stat("%s (%d ms)" % [k,b-a])
 	get_tree().quit()
+
+## --probe=village,keep --levels : every pair of picture levels, while the game runs, in the menu, in a cutscene
+func put(k: String) -> void:
+	var W: World = m.world
+	var p: Vector2 = PTS[k]
+	if p.y == 0:
+		p.y = W.gy(p.x)-4.0
+	W.pl.inv = 9999
+	W.pl.place(p)
+	W.zone = ""
+	W.set_zone(W.zone_at(p.x),true)
+	W.snap_cam()
+	await m.settle()
+func light() -> Vector2:
+	## how bright the whole picture is, and how much there is in it
+	if DisplayServer.get_name() == "headless":
+		return Vector2.ONE
+	await RenderingServer.frame_post_draw
+	var im: Image = get_viewport().get_texture().get_image()
+	im.convert(Image.FORMAT_RGB8)
+	im.resize(48,22,Image.INTERPOLATE_TRILINEAR if im.has_mipmaps() else Image.INTERPOLATE_BILINEAR)
+	var a := 0.0
+	var b := 0.0
+	for y in 22:
+		for x in 48:
+			var v := im.get_pixel(x,y).get_luminance()
+			a += v
+			b += v*v
+	a /= 1056.0
+	return Vector2(a,sqrt(maxf(0,b/1056.0-a*a)))
+func go_to(i: int) -> void:
+	if m.has_method("set_quality"):
+		m.set_quality(i)
+	else:
+		G.cfg.quality = i
+		m.resize()
+func levels(L: Array) -> void:
+	var n := 6 if m.has_method("set_quality") else 4
+	for k in L:
+		await put(k)
+		m.busy = false
+		var ref := {}
+		var badn := 0
+		for a in n:
+			for b in n:
+				if a == b:
+					continue
+				go_to(a)
+				await w(2)
+				go_to(b)
+				await w(1)
+				var q: Vector2 = await light()
+				await w(2)
+				var q2: Vector2 = await light()
+				if not ref.has(b):
+					ref[b] = q2
+				var r: Vector2 = ref[b]
+				var ok: bool = q.x > r.x*.45 and q2.x > r.x*.6 and q2.x < r.x*1.7 and q2.y > r.y*.5
+				if not ok:
+					badn += 1
+					print("LEVEL BAD %s %d>%d first %s then %s, usual %s" % [k,a,b,q,q2,r])
+		print("LEVEL %s pairs done, bad %d, light per level %s" % [k,badn,ref])
+	if n == 4:
+		return
+	# in the menu: the picture behind it is new when it closes
+	m.set_quality(1)
+	await w(3)
+	m.busy = false
+	m.world.pl.ctl = true
+	m.open_menu()
+	await get_tree().create_timer(1.0,true,false,true).timeout
+	await w(6)
+	print("LEVEL menu: world off ",m.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED,"  max_fps ",Engine.max_fps)
+	m.set_quality(5)
+	await w(6)
+	var s0: Vector2i = m.vp.size
+	m.menu.close()
+	await get_tree().create_timer(1.0,true,false,true).timeout
+	await w(4)
+	print("LEVEL menu closed: world on ",m.vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS,"  size ",s0," light ",await light(),"  paused ",get_tree().paused,"  max_fps ",Engine.max_fps)
+	# in a cutscene
+	m.cine.play("memory1")
+	await get_tree().create_timer(1.6,true,false,true).timeout
+	for i in 6:
+		m.set_quality(i)
+		await w(2)
+		print("LEVEL cutscene ",i," light ",await light())
+	m.cine.skip = true
+	await get_tree().create_timer(2.0,true,false,true).timeout
+	print("LEVEL after it ",await light())
+	# the setting is kept, and it is the hand's
+	m.set_quality(5)
+	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG))
+	print("LEVEL saved ",c.quality," auto ",c.auto," fps ",c.fps)
+	# asleep and back
+	var gt: float = G.d.time
+	m.background(true)
+	await w(5)
+	print("LEVEL asleep: drawn ",m.vp.render_target_update_mode != SubViewport.UPDATE_DISABLED," paused ",get_tree().paused," scale ",Engine.time_scale," mute ",AudioServer.is_bus_mute(0))
+	m.background(false)
+	await w(8)
+	print("LEVEL awake: menu ",m.paused," scale ",Engine.time_scale," mute ",AudioServer.is_bus_mute(0)," time jumped ",snappedf(G.d.time-gt,.01))

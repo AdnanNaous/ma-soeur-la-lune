@@ -184,8 +184,45 @@ func candle(p: Vector3, h := .26, par: Node3D = null, light := 0.0) -> void:
 		l.set_meta("e",light)
 # ------------------------------------------------------------------ the building
 func build() -> void:
+	## the ground, the walls and what can be touched are always there. The building itself comes when she is near (Rooms.gd)
 	collide()
 	things()
+	w.rooms.add("keep",raise,raze)
+## everything the stone is made of is read in another thread first
+var held: Array = []
+func fetch() -> void:
+	var L: Array = []
+	for f in DirAccess.get_files_at("res://tex3"):
+		var n := "res://tex3/"+f.trim_suffix(".import").trim_suffix(".remap")
+		if not n in L and (n.ends_with(".png") or n.ends_with(".jpg")):
+			L.append(n)
+	for d in DirAccess.get_directories_at("res://m3"):
+		L.append("res://m3/%s/%s.gltf" % [d,d])
+	L.append_array(["res://m3/statue_margaux.glb","res://m3/statue_elodie.glb"])
+	L = L.filter(func(n): return ResourceLoader.exists(n))
+	for n in L:
+		ResourceLoader.load_threaded_request(n)
+	for n in L:
+		while ResourceLoader.load_threaded_get_status(n) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await w.get_tree().process_frame
+		held.append(ResourceLoader.load_threaded_get(n))
+		await breath()
+func breath() -> void:
+	await w.rooms.breath("keep")
+func raze() -> void:
+	ready_ = false
+	for q in [tb,tf,vb,vf]:
+		q.queue_free()
+	tb = null
+	tf = null
+	for L in [wins,candles,glow,sta,held]:
+		L.clear()
+	mats.clear()
+	hull = null
+	hours = [null,null,null]
+	ql_ = -1
+func raise() -> void:
+	await fetch()
 	vb = SubViewport.new()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	vb.own_world_3d = true
@@ -258,9 +295,12 @@ func build() -> void:
 	lamp.shadow_bias = .04
 	lamp.light_size = .1
 	root.add_child(lamp)
-	shell()
-	night_rooms()
+	await shell()
+	await breath()
+	await night_rooms()
+	await breath()
 	chapel()
+	await breath()
 	ready_ = true
 	show_hour(true)
 func shell() -> void:
@@ -274,6 +314,7 @@ func shell() -> void:
 	var X0 := K0/100.0
 	# floors and steps, all the way to the far wall and out to the glass
 	for i in GL.size()-1:
+		await breath()
 		var a: Array = GL[i]
 		var b: Array = GL[i+1]
 		var x0: float = X0+a[0]/100.0
@@ -293,6 +334,7 @@ func shell() -> void:
 		else:
 			var st := int(round((x1-x0)/.5))
 			for k in st:
+				await breath()
 				var u0 := x0+k*.5
 				var top := lerpf(y0,y1,(k+(1.0 if y1 > y0 else 0.0))/st)
 				box(u0,u0+.52,minf(y0,y1)-1.6,top,BACK-.3,2.6,flo)
@@ -332,6 +374,7 @@ func shell() -> void:
 	# the far wall, bay by bay, with a window in every second one
 	var bays := int(ceil((GL[GL.size()-1][0]+120.0)/480.0))
 	for i in range(-1,bays+1):
+		await breath()
 		var cx := X0+i*4.8+2.4
 		var gyw := -gyk(clampf(i*480.0+240.0,0.0,7500.0))/100.0
 		box(cx-2.4,cx+2.4,gyw-3.0,gyw+13.0,BACK-.8,BACK,wall_)
@@ -359,6 +402,7 @@ func shell() -> void:
 	model("large_castle_door/large_castle_door.gltf",Vector3(X0-.1,0,-1.0),1.25,PI*.5)
 	model("large_castle_door/large_castle_door.gltf",Vector3(X0+73.6,5.0,BACK+.42),1.25)
 	for q in [[5.2,0.0],[26.0,5.0],[50.5,1.0],[70.0,5.0]]:
+		await breath()
 		var c := model("Chandelier_01/Chandelier_01.gltf",Vector3(X0+q[0],q[1]+4.9,-1.9),1.5)
 		tube([c.position+Vector3(0,.9,0),c.position+Vector3(0,9,0)],.03,iron)
 		var l := OmniLight3D.new()
@@ -370,8 +414,10 @@ func shell() -> void:
 		root.add_child(l)
 		candles.append([null,randf()*9.0,l])
 	for q in [[7.6,0.0,-5.6],[20.2,5.0,-5.6],[33.8,5.0,-5.6],[57.5,1.0,-5.6]]:
+		await breath()
 		model("gothic_statue/gothic_statue.gltf",Vector3(X0+q[0],q[1],q[2]),1.5,0.2)
 	for q in [[3.4,0.0],[44.6,1.0],[57.0,1.0],[68.2,5.0]]:
+		await breath()
 		model("brass_candleholders/brass_candleholders.gltf",Vector3(X0+q[0],q[1]+.85,-3.6),2.2)
 		box(X0+q[0]-.7,X0+q[0]+.7,q[1],q[1]+.85,-3.95,-3.3,wood)
 		for k in 3:
@@ -469,6 +515,7 @@ func night_rooms() -> void:
 	for z in [-3.3,3.1]:
 		box(X+33.3,X+34.1,5.0,9.4,z-.35,z+.35,stone)
 	for h in 3:
+		await breath()
 		var n := Node3D.new()
 		root.add_child(n)
 		hours[h] = n
@@ -506,6 +553,7 @@ func night_rooms() -> void:
 		for k in 15:
 			var u := k/14.0
 			P.append(Vector3(X+26.1-1.7*u+sin(u*7.0+b)*.20,5.5+2.25*u+sin(u*4.0+b*2.0)*.10,-.55+.10*b-.25+sin(u*9.0+b)*.12))
+		await breath()
 		tube(P,.030+.006*(b%3),plain(Color(.09,.07,.05),.95),iv,false,6)
 		for p in P:
 			for z in 5:
