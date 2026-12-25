@@ -195,6 +195,6 @@ func _draw() -> void:
 			UI.dot(self,q,20,Color(.70,.80,1.0,.85*bar if k < i else .22*bar))
 			if k < i:
 				UI.dot(self,q,8,Color(1,1,1,bar))
-	var sw: String = {"tap":"tap","hold":"hold","swipe":"swipe"}[kind]
+	var sw: String = Desk.qte_word(kind,dir)
 	UI.dot(self,o+Vector2(0,r*1.42),130,Color(.004,.006,.016,.7*on),50)
 	UI.txtc(self,UI.fi,o+Vector2(0,r*1.42+14),sw,46,Color(.95,.96,1.0,on),0)

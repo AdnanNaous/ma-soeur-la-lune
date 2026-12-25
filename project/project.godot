@@ -12,6 +12,7 @@ config/icon="res://icon.png"
 G="*res://scripts/G.gd"
 Snd="*res://scripts/Snd.gd"
 FX="*res://scripts/FX.gd"
+Desk="*res://scripts/Desk.gd"
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080

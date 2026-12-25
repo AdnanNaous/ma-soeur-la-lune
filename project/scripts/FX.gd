@@ -45,6 +45,8 @@ func hitstop(s := 0.06, scale := 0.05) -> void:
 func buzz(ms := 18, amp := 0.4) -> void:
 	if G.cfg.haptics and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms, amp)
+	if G.cfg.haptics:
+		Desk.rumble(ms,amp)
 func tex(n: String) -> Texture2D:
 	if tex_cache.get(n) == null:
 		var p := "res://tex/%s.png" % n

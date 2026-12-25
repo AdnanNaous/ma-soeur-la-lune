@@ -151,7 +151,7 @@ func quests() -> void:
 			i -= 1
 func settings() -> void:
 	var w := body.size.x
-	var P := [["sound","Sound"],["pic","Picture"],["touch","Touch"],["help","How to play"],["about","About"]]
+	var P := [["sound","Sound"],["pic","Picture"],["touch","Touch" if Desk.mode == "touch" else "Keys"],["help","How to play"],["about","About"]]
 	var tw := 0.0
 	for q in P:
 		tw += UI.fi.get_string_size(q[1],0,-1,42).x
@@ -177,8 +177,14 @@ func settings() -> void:
 			choice("Quality","Stays where you put it",["Low","Medium","High","Best"],int(G.cfg.quality),y,func(i): G.cfg.quality = i; G.cfg.auto = false; G.save_cfg(); G.main.resize())
 			toggle("Old screen","The bent glass of an old television","crt",y+118)
 			toggle("Shaking picture","When something heavy lands","shake",y+236)
-			toggle("Tilt for depth","Move the phone to look around things","tilt",y+354)
+			if Desk.pc:
+				toggle("Full screen","F11 does the same","full",y+354)
+			else:
+				toggle("Tilt for depth","Move the phone to look around things","tilt",y+354)
 			toggle("Full speed","As many pictures a second as the screen can show. Off: 60, cooler phone","hz",y+472)
+		"touch" when Desk.mode != "touch":
+			toggle("Jump with "+Desk.name_of("up","key")+" too","Then the up arrow lifts them, together with a blow","wjump",y)
+			toggle("Vibration","A gamepad beats with your heart","haptics",y+118)
 		"touch":
 			slider("Button size","scale",.7,1.35,y)
 			toggle("Vibration","It beats with your heart","haptics",y+118)
@@ -219,6 +225,9 @@ func choice(l: String, sub: String, names: Array, cur: int, y: float, cb: Callab
 				bs[j].on = j == ii)
 func help(y: float) -> void:
 	## one line for each thing the hands can do, with the sign that is on the button
+	if Desk.mode != "touch":
+		put(Desk.page(0,0,0,title),Vector2(0,y),Vector2(body.size.x,body.size.y-y))
+		return
 	var L := [["left","Walk","Left thumb. Push further to run."],["jump","Jump","Hold it to go higher."],["strike","Lantern","Tap for three blows. Hold for a heavy one. Hit when their eyes flash and the blow goes back to them."],["use","Use","Doors, people, things on the ground."],["down","Down","Pull the left thumb down to drop through thin floors."]]
 	if title or G.flag("flare"):
 		L.append(["flare","Moon Flare","Burns the dead, lights cold lamps, opens sleeping flowers."])

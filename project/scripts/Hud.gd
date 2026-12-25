@@ -271,8 +271,8 @@ func area(n: String) -> void:
 	area_t = 4.0
 	quest_t = 5.0
 func hint(s: String, i: String) -> void:
-	hint_s = s
-	hint_i = i
+	hint_s = Desk.words(s)
+	hint_i = i if hint_s == s else ""   # the sentence names the key itself
 	hint_t = 5.5
 func big(s: String) -> void:
 	big_s = s
@@ -356,7 +356,7 @@ func _draw() -> void:
 		var g: float = G.cfg.scale
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
 		var R: float = 92*g
-		var ca := a*soft
+		var ca := a*soft*Desk.hands   # keys and gamepads need no buttons on the glass
 		UI.dot(self,bc,R*2.0,Color(.008,.012,.030,.55*ca))
 		UI.dot(self,bc,R*1.55,Color(.010,.014,.034,.72*ca))
 		UI.dot(self,bc,R*1.45,Color(.42,.54,.92,ca*.26*stick_a))
@@ -376,7 +376,7 @@ func _draw() -> void:
 		var r: float = q.r*(1.0-.10*q.h)*(.7+.3*q.v)
 		var p: Vector2 = q.p
 		var cc := Color(.88,.92,1.0)
-		var va: float = v*soft
+		var va: float = v*soft*Desk.hands
 		var fill := 1.0
 		if k == "flare":
 			fill = clampf(m.world.pl.light,0,1)
@@ -414,8 +414,10 @@ func _draw() -> void:
 			var bob := sin(FX.t*2.4)*4.0
 			UI.dot(self,o+Vector2(0,-14),hw+110,Color(.006,.009,.022,v*.62),62)
 			UI.txtc(self,UI.fi,o,tx,44,Color(.94,.95,1.0,v),0)
-			UI.dot(self,o+Vector2(0,34+bob),26,Color(.78,.87,1.0,v*.45))
-			UI.dot(self,o+Vector2(0,34+bob),10,Color(1,1,1,v*.95))
+			UI.dot(self,o+Vector2(0,34+bob),26,Color(.78,.87,1.0,v*.45*Desk.hands))
+			UI.dot(self,o+Vector2(0,34+bob),10,Color(1,1,1,v*.95*Desk.hands))
+			if Desk.hands < 1.0:
+				Desk.cap(self,o+Vector2(0,44+bob),"use",v*(1.0-Desk.hands))
 	if area_t > 0:
 		pass
 	var ty := T+14.0
@@ -446,7 +448,7 @@ func _draw() -> void:
 		UI.aura(self,Rect2(o+Vector2(-80,-46),Vector2(w+120,66)),0.0,true,u)
 		UI.txt(self,UI.fi,o,hint_s,42,Color(1,.94,.91,u),12)
 		if hint_i != "":
-			UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(.76,.88,1.0,u),3)
+			Desk.sign_(self,hint_i,o+Vector2(-50,-13),30,Color(.76,.88,1.0,u),3)
 	if note_t > 0 and note_m > 0 and clear_ > .5:
 		for i in note_m:
 			var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.27+176.0 if area_t > 0 else size.y*.16,ty+34))

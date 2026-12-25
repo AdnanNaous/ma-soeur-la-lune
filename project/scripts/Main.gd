@@ -540,7 +540,7 @@ func ability(n: String, t: String, ic: String) -> void:
 	FX.buzz(120,.7)
 	var c := Ability.new()
 	c.n = n
-	c.t = t
+	c.t = Desk.words(t)
 	c.ic = ic
 	ui.add_child(c)
 	await c.done
@@ -843,6 +843,8 @@ class TitleUI extends Control:
 		L.append(["New Game" if not G.cfg.ended else "Wake up again",func(): m.start(false)])
 		L.append(["Help",func(): var q := Menu.new(); q.title = true; q.tab = "help"; add_child(q)])
 		L.append(["Settings",func(): var q := Menu.new(); q.title = true; add_child(q)])
+		if Desk.pc and not Desk.lock:
+			L.append(["Quit",func(): m.get_tree().quit()])
 		for q in L:
 			var c := Menu.Word.new(q[0],56)
 			c.base = Color(.90,.92,1.0,.96)
@@ -950,4 +952,5 @@ class Ability extends Control:
 		var w := minf(size.x*.7,1000)
 		draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a))
 		if u > 1.2:
-			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,38).x/2,size.y*.92),"tap to continue",0,-1,38,Color(.80,.87,1.0,a*(.55+.3*sin(FX.t*2.2))))
+			var go := Desk.words("tap to continue")
+			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size(go,0,-1,38).x/2,size.y*.92),go,0,-1,38,Color(.80,.87,1.0,a*(.55+.3*sin(FX.t*2.2))))
