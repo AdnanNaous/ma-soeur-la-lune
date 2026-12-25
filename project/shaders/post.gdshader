@@ -14,6 +14,7 @@ uniform float grain = 0.022;
 uniform float fear = 0.0;
 uniform float ab = 0.0;
 uniform float mem = 0.0;
+uniform float drain = 0.0; // the held breath: only blood and moonlight keep their colour
 uniform float sat = 1.0;
 uniform float expo = 1.40;
 uniform float black = 0.0;
@@ -39,6 +40,7 @@ void fragment(){
 	float l = dot(c,vec3(0.25,0.6,0.15));
 	c = mix(vec3(l), c, sat*1.05*(1.0-0.45*fear));
 	c = mix(c, vec3(l)*vec3(0.95,0.98,1.12)+vec3(0.02,0.02,0.05), mem*0.8);
+	if (drain > 0.001) { float kr = smoothstep(0.16,0.42,c.r-max(c.g,c.b)); vec3 g = vec3(l)*vec3(0.90,0.97,1.12); g = mix(g*0.72,g*1.12,smoothstep(0.10,0.50,l)); c = mix(c,mix(g,c,kr),drain); }
 	c = mix(c*vec3(0.90,0.98,1.10), c, smoothstep(0.0,0.45,l));
 	c += (vec3(0.016,0.022,0.052)*(1.0-smoothstep(0.0,0.30,l))+vec3(0.030,0.004,-0.012)*smoothstep(0.30,0.85,l))*(1.0-mem); // colour script: night-blue shadows, ember highlights
 	c = pow(max(c,0.0), vec3(0.96,0.97,0.94)) * 1.08;

@@ -1,4 +1,5 @@
 extends Node
+static var pg := ""
 ## dev only: --at=x[:y],... saves frames to user://shots
 var out := "user://shots/"
 func snap(n: String) -> void:
@@ -77,9 +78,24 @@ func go(m) -> void:
 					m.dlg.next_.emit()
 					await w(6)
 				m.dlg.live = false
+			elif z[0] == "qte":
+				m.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				m.qte_ui.start(3,"Tear free",30.0,m.world.pl.position,z[1])
+				m.qte_ui.t = 12.0
+				m.qte_ui.kind = {"any":"tap"}.get(z[1],m.qte_ui.kind)
+				await w(N)
+				await snap("ui_"+k)
+				m.qte_ui.live = false
+				Engine.time_scale = 1.0
+				await w(3)
 			elif z[0] == "menu":
+				if z.size() > 1 and ":" in z[1]:
+					pg = z[1].get_slice(":",1)
+					z[1] = z[1].get_slice(":",0)
 				m.menu = Menu.new()
 				m.ui.add_child(m.menu)
+				if pg != "":
+					m.menu.part = pg
 				m.menu.show_tab(z[1])
 				await w(N)
 				await snap("ui_"+k)

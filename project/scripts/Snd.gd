@@ -140,10 +140,19 @@ func ambience(n: String, t := 2.5) -> void:
 func set_space(crypt: bool) -> void:
 	var rv: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 0)
 	rv.wet = 0.32 if crypt else 0.05
+var hushed := 0.0
+func hush(db: float) -> void:
+	## the music and the wind hold their breath
+	hushed = db
+var hv := 0.0
 var near := 0.0
 func threat(v: float) -> void:
 	danger_t = maxf(danger_t, v)
 func _process(dt: float) -> void:
+	if absf(hv-hushed) > .05:
+		hv = lerpf(hv,hushed,1.0-exp(-dt/maxf(.05,Engine.time_scale)*(9.0 if hushed < hv else 1.6)))
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, G.cfg.music*0.8))+hv)
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Amb"), linear_to_db(maxf(0.0001, G.cfg.sfx*0.9))+hv)
 	danger_t = maxf(0, danger_t - dt*0.45)
 	var on := clampf(danger_t, 0, 1)
 	if on > 0.02 and not danger.playing:

@@ -73,7 +73,7 @@ func fight() -> void:
 	t = 0
 	full = 4 if last else 3
 	rage = 1.22 if last else 1.0
-	hp = 4 if last else clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
+	hp = clampi(int(G.d.get("lhp",4)),1,4) if last else clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
 	G.main.hud.boss_hp(hp)
 	cd = 1.1
 func _process(dt: float) -> void:
@@ -343,8 +343,7 @@ func wound() -> void:
 	w.zoom_t = .96
 	if ok:
 		hp -= 1
-		if not last:
-			G.d["khp"] = maxi(1,hp)
+		G.d["lhp" if last else "khp"] = maxi(1,hp)
 		if G.d.hp < G.max_hp():
 			var em := Hunt.Ember.new()
 			em.w = w

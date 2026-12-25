@@ -844,7 +844,7 @@ class TitleUI extends Control:
 		var k := maxf(.3,minf(1.25,size.x/1700.0))
 		Main_title.draw(self,Vector2(sf.x+70,sf.y+190*k),1.25*k,a,true)
 		draw_string(UI.fi,Vector2(sf.x+78,sf.y+250*k),"Nine Nights" if not G.cfg.ended else "They are both home now.",0,-1,int(40*k),Color(.88,.88,.94,a))
-		var s := "18+  ·  blood, horror, sudden scares  ·  headphones"
+		var s := "18+  ·  blood and horror  ·  headphones"
 		draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-20,size.y-sf.w-16),s,0,-1,25,Color(.8,.8,.88,.75*a))
 class Ability extends Control:
 	signal done
@@ -872,14 +872,12 @@ class Ability extends Control:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.008,.018,.82*a))
 		var o := Vector2(size.x/2,size.y*.38)
-		for i in 24:
-			var g := i*TAU/24+FX.t*.12
-			draw_line(o+Vector2.from_angle(g)*150,o+Vector2.from_angle(g)*(180+26*sin(FX.t*2+i*1.7)),Color(1,.5,.4,.5*a),2,true)
-		draw_circle(o,126,Color(.35,.04,.05,.5*a),true,-1,true)
-		draw_arc(o,126,0,TAU,90,Color(1,.85,.8,a),2.5,true)
-		UI.icon(self,ic,o,92,Color(1,.96,.94,a),5)
-		draw_string(UI.ftw,Vector2(size.x/2-UI.ftw.get_string_size(n,0,-1,74).x/2,size.y*.64),n,0,-1,74,Color(1,.93,.9,a))
+		var br := 1.0+.05*sin(FX.t*1.6)
+		UI.dot(self,o,420*br,Color(.36,.48,.90,.22*a))
+		UI.dot(self,o,230*br,Color(.62,.74,1.0,.34*a))
+		UI.icon(self,ic,o,104,Color(1,1,1,a))
+		draw_string(UI.ftw,Vector2(size.x/2-UI.ftw.get_string_size(n,0,-1,74).x/2,size.y*.64),n,0,-1,74,Color(.95,.96,1.0,a))
 		var w := minf(size.x*.7,1000)
 		draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a))
 		if u > 1.2:
-			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,38).x/2,size.y*.92),"tap to continue",0,-1,38,Color(1,.6,.55,a*(.6+.4*sin(FX.t*3))))
+			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,38).x/2,size.y*.92),"tap to continue",0,-1,38,Color(.80,.87,1.0,a*(.55+.3*sin(FX.t*2.2))))

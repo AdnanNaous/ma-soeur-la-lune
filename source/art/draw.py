@@ -447,5 +447,74 @@ def icons():
     a=_front(1024,.94,600); al=a[...,3:]/255; full=(_moonbg(1024)*(1-al)+a[...,:3])[...,::-1]; w('icon.png',cv2.resize(full,(512,512),interpolation=cv2.INTER_AREA)); r=cv2.resize(full,(192,192),interpolation=cv2.INTER_AREA); Y,X=np.mgrid[0:192,0:192]; q=np.maximum(np.abs(X-95.5)-58,0)**2+np.maximum(np.abs(Y-95.5)-58,0)**2; w('icon_legacy.png',np.dstack([r,np.clip(38-np.sqrt(q)+.5,0,1)*255]))
     w('icon_bg.png',cv2.resize(_moonbg(1024,cy=.47,R=.29)[...,::-1],(432,432),interpolation=cv2.INTER_AREA)); a=_front(1024,.66,560,.62,190); k=np.maximum(a[...,3:]/255,1e-4); o=np.dstack([(a[...,:3]/k)[...,::-1],a[...,3:]]); w('icon_fg.png',cv2.resize(o,(432,432),interpolation=cv2.INTER_AREA))
     A=Art(1024,1024,2,44); skull(A,(512,580),.62,False); m=cv2.resize(A.arr(),(432,432),interpolation=cv2.INTER_AREA); l=m[...,:3].mean(2); al=m[...,3]*np.clip((l-40)/70,0,1); w('icon_mono.png',np.dstack([np.full_like(l,255)]*3+[al])); print('icons')
+# ------------------------------------------------------------------ signs made of light, for the buttons
+def glyphs():
+    """every sign in the interface as soft light: a thin warm core that dissolves into its own glow. No hard edge survives"""
+    U=158.0; Z=512
+    W=(255,255,255)
+    def mk(name,fn):
+        A=Art(Z,Z,1,3); X=lambda x,y:(Z/2+x*U,Z/2+y*U)
+        fn(A,X); a=A.sf.toarray()[...,3].astype(np.float32)/255.
+        core=cv2.GaussianBlur(a,(0,0),5.0); g1=cv2.GaussianBlur(a,(0,0),15); g2=cv2.GaussianBlur(a,(0,0),40)
+        o=1-np.exp(-(core*1.05+g1*.75+g2*.85)); yy,xx=np.mgrid[0:Z,0:Z]; r=np.hypot(xx-Z/2,yy-Z/2)/(Z/2); o*=np.clip((1-r)/.16,0,1)
+        im=np.dstack([np.full((Z,Z,3),255,np.uint8),(o*255).astype(np.uint8)]); cv2.imwrite(os.path.join(OUT,'ic_%s.png'%name),cv2.resize(im,(256,256),interpolation=cv2.INTER_AREA))
+    def L(A,X,P,w=15,a=1,t=(.12,.05)): A.stroke([X(*p) for p in P],w,W,a,t)
+    def D(A,X,o,r,a=1,b=0): q=skia.Path(); q.addCircle(*X(*o),r*U); A.fill(q,W,a,b)
+    def B(A,X,P,a=1,b=0): A.fill(blob([X(*p) for p in P]),W,a,b)
+    def arc(cx,cy,r,a0,a1,n=9,ry=None): return [(cx+math.cos(t)*r,cy+math.sin(t)*(ry or r)) for t in np.linspace(a0,a1,n)]
+    pi=math.pi
+    def jump(A,X):
+        L(A,X,[(-.60,.16),(-.24,-.22),(0,-.52)],22,1,(.05,.7)); L(A,X,[(.60,.16),(.24,-.22),(0,-.52)],22,1,(.05,.7))
+        L(A,X,[(-.42,.56),(-.17,.26),(0,.04)],15,.5,(.05,.7)); L(A,X,[(.42,.56),(.17,.26),(0,.04)],15,.5,(.05,.7))
+    def strike(A,X):
+        o=[X(*p) for p in arc(-.30,.34,1.02,-pi*.62,-pi*.02,24)]; i=[X(*p) for p in arc(-.40,.42,.92,-pi*.60,-pi*.04,24)]
+        A.fill(path(o+i[::-1]),W,1); L(A,X,arc(-.32,.36,.66,-pi*.50,-pi*.10),8,.45,(.02,.3)); D(A,X,(.66,.30),.13,1); D(A,X,(.66,.30),.26,.35,14)
+    def flare(A,X):
+        D(A,X,(0,0),.20,1); D(A,X,(0,0),.40,.35,20)
+        for k in range(8):
+            t=k*pi/4; r=.84 if k%2==0 else .60; L(A,X,[(math.cos(t)*.32,math.sin(t)*.32),(math.cos(t)*.55,math.sin(t)*.55),(math.cos(t)*r,math.sin(t)*r)],14,1,(1,.0))
+    def dash(A,X):
+        for s in (-1,1):
+            B(A,X,[(0,-.10),(s*.30,-.52),(s*.78,-.58),(s*.80,-.20),(s*.46,.06),(s*.06,.06)],.62); B(A,X,[(s*.05,.06),(s*.42,.12),(s*.50,.42),(s*.26,.66),(s*.05,.30)],.48)
+            L(A,X,[(0,-.10),(s*.30,-.46),(s*.80,-.56)],9,1,(.4,.1)); L(A,X,[(s*.02,-.22),(s*.10,-.56),(s*.26,-.74)],6,.8,(.5,.1))
+        L(A,X,[(0,-.24),(0,.06),(0,.44)],20,1,(.5,.1))
+    def use(A,X):
+        L(A,X,[(-.80,0),(-.40,-.36),(0,-.46),(.40,-.36),(.80,0)],13); L(A,X,[(-.80,0),(-.40,.36),(0,.46),(.40,.36),(.80,0)],13); D(A,X,(0,0),.21,1); D(A,X,(0,0),.36,.3,14)
+    def menu(A,X):
+        for k,(y,w,a) in enumerate(((-.42,.62,1),(0,.44,.8),(.42,.26,.6))): L(A,X,[(-w,y),(0,y-.03),(w,y)],15,a,(.02,.02))
+    def arrow(dx,dy):
+        def f(A,X):
+            n=(-dy,dx); P=lambda u,v:(dx*u+n[0]*v,dy*u+n[1]*v)
+            L(A,X,[P(-.32,-.44),P(.10,-.18),P(.36,0)],20,1,(.05,.8)); L(A,X,[P(-.32,.44),P(.10,.18),P(.36,0)],20,1,(.05,.8))
+        return f
+    def hand(A,X):
+        D(A,X,(0,0),.30,.9,4); D(A,X,(0,0),.60,.22,18)
+        for t in range(3): L(A,X,arc(0,0,.62,-pi*.42+t*pi*2/3,pi*.10+t*pi*2/3),10,.7,(.02,.02))
+    def lantern(A,X):
+        L(A,X,arc(0,-.42,.26,pi,2*pi),11); B(A,X,[(-.36,-.34),(0,-.44),(.36,-.34),(.40,.40),(0,.52),(-.40,.40)],.22); L(A,X,[(-.36,-.36),(-.40,.02),(-.38,.44)],13,1,(.6,.6)); L(A,X,[(.36,-.36),(.40,.02),(.38,.44)],13,1,(.6,.6)); L(A,X,[(-.46,-.36),(0,-.42),(.46,-.36)],14); L(A,X,[(-.48,.46),(0,.52),(.48,.46)],14)
+        B(A,X,[(0,-.26),(.15,.06),(.09,.26),(-.09,.26),(-.15,.06)],1,3)
+    def ribbon(A,X):
+        for s in (-1,1): B(A,X,[(0,0),(s*.34,-.40),(s*.72,-.30),(s*.66,.10),(s*.24,.12)],.72); L(A,X,[(0,.02),(s*.16,.36),(s*.42,.74)],20,.85,(.7,.1))
+        D(A,X,(0,0),.12,1)
+    def key(A,X):
+        L(A,X,arc(0,-.42,.26,0,pi),13); L(A,X,arc(0,-.42,.26,pi,2*pi),13); L(A,X,[(0,-.14),(0,.26),(0,.74)],15,1,(1,.7)); L(A,X,[(.02,.44),(.28,.44)],12,1); L(A,X,[(.02,.68),(.24,.68)],12,1)
+    def musicbox(A,X):
+        B(A,X,[(-.62,-.02),(0,-.06),(.62,-.02),(.58,.50),(0,.56),(-.58,.50)],.35); L(A,X,[(-.64,-.04),(0,-.08),(.64,-.04)],13); L(A,X,[(-.60,.52),(0,.58),(.60,.52)],13); L(A,X,[(-.60,0),(-.60,.50)],11); L(A,X,[(.60,0),(.60,.50)],11); L(A,X,[(-.60,-.06),(-.44,-.62),(.10,-.68),(.66,-.58)],11); D(A,X,(0,.24),.12,1); L(A,X,[(.62,.20),(.82,.16),(.84,-.02)],10)
+    def letter(A,X):
+        B(A,X,[(-.56,-.50),(.10,-.54),(.52,-.46),(.54,.20),(.46,.56),(-.10,.54),(-.56,.50)],.26); [L(A,X,[(-.38,y),(0,y-.03),(w,y)],9,.95,(.2,.1)) for y,w in ((-.26,.34),(-.02,.38),(.22,.16))]; L(A,X,[(-.56,-.50),(.10,-.54),(.52,-.46)],10); L(A,X,[(-.56,.50),(-.10,.54),(.46,.56)],10)
+    def feather(A,X):
+        B(A,X,[(-.46,.60),(-.50,.10),(-.10,-.46),(.44,-.72),(.42,-.20),(.06,.30)],.42); L(A,X,[(-.56,.76),(-.20,.20),(.44,-.70)],11,1,(.5,.1))
+        for k in range(5): u=k/5; L(A,X,[(-.34+.62*u,.42-.9*u),(-.10+.56*u,.36-.80*u)],7,.6)
+    def mask(A,X):
+        B(A,X,[(-.48,-.44),(0,-.64),(.48,-.44),(.42,.18),(0,.70),(-.42,.18)],.62)
+        for s in (-1,1): D(A,X,(s*.19,-.12),.115,1,0); A.c.drawPath((lambda q:(q.addCircle(*X(s*.19,-.12),.125*U),q)[1])(skia.Path()),skia.Paint(AntiAlias=True,BlendMode=skia.BlendMode.kClear))
+        L(A,X,[(.10,-.60),(.02,-.30),(.12,-.02)],5,1)
+    def moon(k):
+        def f(A,X):
+            D(A,X,(0,0),.62,1)
+            if k<4:
+                q=skia.Path(); q.addCircle(*X(.34,-.10),.58*U); A.c.drawPath(q,skia.Paint(AntiAlias=True,BlendMode=skia.BlendMode.kClear))
+        return f
+    for n,f in dict(jump=jump,strike=strike,flare=flare,dash=dash,use=use,menu=menu,left=arrow(-1,0),right=arrow(1,0),up=arrow(0,-1),down=arrow(0,1),hand=hand,lantern=lantern,ribbon=ribbon,key=key,musicbox=musicbox,letter=letter,feather=feather,mask=mask,full=moon(4),crescent=moon(1)).items(): mk(n,f)
 if __name__=='__main__':
     a=sys.argv[1:]; globals()[a[0]](*a[1:])

@@ -47,7 +47,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",70],["menu","menu",44]]:
-		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1]}
+		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1],"u":9.0}
 	G.toast.connect(on_toast)
 	G.changed.connect(func(): if G.d.hp < hp_show: hp_flash = 1.0)
 	area_l = UI.label("",UI.ftw,78,UI.SIL,HORIZONTAL_ALIGNMENT_CENTER)
@@ -82,7 +82,7 @@ func layout() -> void:
 	area_l.size = Vector2(s.x,104)
 	area_l.position = Vector2(0,s.y*.27)
 func active() -> bool:
-	return shown and not m.busy and m.playing and not m.paused
+	return shown and not m.busy and m.playing and not m.paused and not (m.qte_ui and m.qte_ui.live)
 func vis(k: String) -> bool:
 	if not active() or not m.world.pl.ctl:
 		return false
@@ -98,6 +98,8 @@ func vis(k: String) -> bool:
 	return true
 func press(k: String, on: bool) -> void:
 	var q = B[k]
+	if on:
+		q.u = 0.0
 	if k == "menu":
 		if on:
 			news = false
@@ -221,7 +223,8 @@ func _process(dt: float) -> void:
 	light_flash = maxf(0,light_flash-rdt*2.2)
 	fl_t = maxf(0,fl_t-rdt*2.0)
 	for k in B:
-		B[k].h = lerpf(B[k].h,1.0 if B[k].id >= 0 else 0.0,1.0-exp(-rdt*14))
+		B[k].h = lerpf(B[k].h,1.0 if B[k].id >= 0 else 0.0,1.0-exp(-rdt*(26.0 if B[k].id >= 0 else 5.0)))
+		B[k].u += rdt
 		B[k].v = move_toward(B[k].v,1.0 if vis(k) else 0.0,rdt*6.0)
 	idle_t = 0.0 if stick_id >= 0 or B.jump.id >= 0 or B.flare.id >= 0 or B.dash.id >= 0 or B.strike.id >= 0 else idle_t+rdt
 	soft = 1.0 if idle_t < 3.0 else move_toward(soft,.82,rdt*.8)
@@ -295,14 +298,6 @@ func flare_used() -> void:
 func saved() -> void:
 	tq.append(["save","The shrine remembers you","Saved"])
 	await get_tree().create_timer(.4).timeout
-## Thin feathered ring: a 2 px core with two faint, wider passes around it.
-func ring(p: Vector2, r: float, c: Color, al: float, from := 0.0, sweep := TAU) -> void:
-	var g: float = G.cfg.scale
-	for q in [[9.0,.07],[5.0,.16],[2.0,1.0]]:
-		draw_arc(p,r,from,from+sweep,72,Color(c.r,c.g,c.b,al*q[1]),q[0]*g,true)
-func glyph(k: String, p: Vector2, r: float, c: Color, al: float, w: float) -> void:
-	UI.icon(self,k,p+Vector2(0,2),r,Color(.01,.01,.03,al*.35),w+1.6)
-	UI.icon(self,k,p,r,Color(c.r,c.g,c.b,al),w)
 func _draw() -> void:
 	var L := sf.x
 	var T := sf.y
@@ -314,21 +309,22 @@ func _draw() -> void:
 			var full: bool = i < G.d.hp
 			var c := Color(.90,.16,.15,a) if full else Color(.5,.52,.62,a*.35)
 			var pul := 1.0+(.10*sin(FX.t*7.0) if G.d.hp <= 1 and full else 0.0)+(hp_flash*.35 if i == G.d.hp else 0.0)
-			draw_circle(o,18.5,Color(0,0,0,a*.35),true,-1,true)
+			UI.dot(self,o,34,Color(.004,.006,.016,a*.55))
 			if full:
-				draw_circle(o,14*pul,c,true,-1,true)
-				draw_circle(o+Vector2(4.5,-3.5),10.5*pul,Color(1,.42,.34,a*.35),true,-1,true)
-			draw_arc(o,17*pul,0,TAU,30,Color(c.r,c.g,c.b,a*.7),1.4,true)
+				UI.dot(self,o,34*pul,Color(.95,.16,.12,a*.50))
+				UI.icon(self,"full",o,15.5*pul,Color(1.0,.36,.30,a))
+			else:
+				UI.icon(self,"full",o,15.5,Color(.55,.60,.80,a*.20))
 			if i == G.d.hp and hp_flash > 0:
-				draw_circle(o,14+(1-hp_flash)*26,Color(1,.2,.15,hp_flash*.6),false,2.5,true)
+				UI.dot(self,o,30+(1-hp_flash)*70,Color(1,.2,.15,hp_flash*.8))
 		if G.flag("flare"):
 			var w := n*46.0-18
 			var y := T+68.0
-			draw_line(Vector2(L+16,y),Vector2(L+16+w,y),Color(0,0,0,a*.5),7,true)
 			var li: float = m.world.pl.light if m.world and m.world.pl else 1.0
-			var ac := UI.AMB.lerp(Color(1,.2,.15),light_flash)
-			draw_line(Vector2(L+16,y),Vector2(L+16+w*li,y),Color(ac.r,ac.g,ac.b,a),3.4+light_flash*3,true)
-			draw_circle(Vector2(L+16+w*li,y),4.5+fl_t*6,Color(1,.85,.6,a),true,-1,true)
+			var ac := Color(1,.80,.58).lerp(Color(1,.2,.15),light_flash)
+			UI.ray(self,Vector2(L+10,y),Vector2(L+22+w,y),9,Color(.004,.006,.016,a*.8))
+			UI.ray(self,Vector2(L+16,y),Vector2(L+16+w*li,y),4.5+light_flash*4,Color(ac.r,ac.g,ac.b,a))
+			UI.dot(self,Vector2(L+16+w*li,y),9+fl_t*16,Color(1,.90,.74,a*.9))
 		# quest line
 		if quest_t > 0:
 			var qa := a*minf(1,quest_t)
@@ -344,17 +340,16 @@ func _draw() -> void:
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
 		var R: float = 92*g
 		var ca := a*soft
-		var CR := Color(1,.95,.86)
-		UI.aura_c(self,bc,R*1.12,Color(.62,.74,1.0),ca*lerpf(.78,1.0,stick_a))
-		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0),"down":Vector2(0,1)}
+		UI.dot(self,bc,R*1.9,Color(.008,.012,.030,.46*ca))
+		UI.dot(self,bc,R*1.55,Color(.66,.75,1.0,ca*lerpf(.13,.30,stick_a)))
+		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0)}
 		for k in ds:
-			glyph(k,bc+ds[k]*R*.72,(15 if k != "down" else 12)*g,CR,ca*(.92 if k != "down" else .60),2.4)
+			UI.icon(self,k,bc+ds[k]*R*.82,17*g,Color(.90,.93,1.0,ca*(.26+.5*maxf(0.0,sv.dot(ds[k])))))
+		if sv.y > .3:
+			UI.icon(self,"down",bc+Vector2(0,R*.86),16*g,Color(.90,.93,1.0,ca*sv.y))
 		var kn := bc+sv*R*.62
-		var ta := ca*lerpf(.72,.95,stick_a)
-		var dt_ := FX.tex("dot")
-		for q in [[74.0,Color(.60,.74,1.0,.38)],[50.0,Color(.80,.88,1.0,.75)],[30.0,Color(1,1,1,.95)]]:
-			var z: float = q[0]*g
-			draw_texture_rect(dt_,Rect2(kn-Vector2(z,z),Vector2(z,z)*2.0),false,Color(q[1].r,q[1].g,q[1].b,q[1].a*ta))
+		UI.dot(self,kn,lerpf(56.0,92.0,stick_a)*g,Color(.70,.80,1.0,ca*lerpf(.26,.62,stick_a)))
+		UI.dot(self,kn,lerpf(30.0,40.0,stick_a)*g,Color(1,1,1,ca*lerpf(.42,.95,stick_a)))
 	for k in B:
 		var q = B[k]
 		var v: float = q.v*a if k != "menu" else a
@@ -362,36 +357,36 @@ func _draw() -> void:
 			continue
 		var r: float = q.r*(1.0-.10*q.h)*(.7+.3*q.v)
 		var p: Vector2 = q.p
-		var cc := UI.SIL
-		if k == "use":
-			cc = Color(1,.80,.58)
-			r *= 1.0+.045*sin(FX.t*5.0)
-		elif k in ["flare","strike"]:
-			cc = Color(1,.80,.42)
-		elif k == "dash":
-			cc = Color(.76,.88,1)
-		var g: float = G.cfg.scale
+		var cc := Color(.88,.92,1.0)
 		var va: float = v*soft
-		var ra := va*lerpf(.82,1.0,q.h)
-		UI.aura_c(self,p,r,cc,va,q.h)
 		var fill := 1.0
 		if k == "flare":
 			fill = clampf(m.world.pl.light,0,1)
 		elif k == "dash":
 			fill = clampf(1.0-m.world.pl.dash_cd/DASH_CD,0,1)
-		if fill < .999:
-			# while a power fills again, light climbs round it like a rising moon
-			for i in 28:
-				var u := i/28.0
-				if u < fill:
-					var z := p+Vector2.from_angle(-PI/2+TAU*u)*r*.94
-					draw_circle(z,3.2*g,Color(cc.r,cc.g,cc.b,ra*.8),true,-1,true)
-		var rdy: bool = k != "dash" or (m.world.pl.can_dash and m.world.pl.dash_cd <= 0)
-		glyph(q.act,p,r*(.72 if k != "menu" else .62),cc,va*(.96 if rdy else .34)*(1.0+.35*q.h),3.2*g)
-		if k == "menu":
-			UI.txtc(self,UI.fi,p+Vector2(0,r+32),"Menu",30,Color(1,.95,.86,va*.70),6)
-			if news:
-				draw_circle(p+Vector2(r*.72,-r*.72),7,Color(.95,.20,.17,va*(.70+.25*sin(FX.t*3.0))),true,-1,true)
+			if not m.world.pl.can_dash:
+				fill = minf(fill,.35)
+		elif k == "use":
+			r *= 1.0+.03*sin(FX.t*2.6)
+		UI.aura_c(self,p,r,Color(.72,.82,1.0),va,q.h)
+		# one slow ring of mist leaves the finger and is gone
+		if q.u < .7:
+			var uu: float = q.u/.7
+			UI.dot(self,p,r*(1.1+1.7*uu),Color(.78,.87,1.0,.42*(1.0-uu)*(1.0-uu)*va))
+		var ir = r*(.60 if k != "menu" else .66)*(1.0+.10*q.h)
+		var ia: float = va*lerpf(.46 if k != "use" else .66,1.0,q.h)
+		UI.icon(self,q.act,p,ir,Color(cc.r,cc.g,cc.b,ia*lerpf(.42,1.0,fill)))
+		if q.h > .02:
+			UI.icon(self,q.act,p,ir*1.04,Color(1,1,1,q.h*va*.8))
+		if fill < .995 and fill > .02:
+			# a power that comes back fills with light from below
+			var zq = ir/.617
+			var tx_ := FX.tex("ic_"+str(q.act))
+			var ts := tx_.get_size()
+			var hh := .20+.60*(1.0-fill)
+			draw_texture_rect_region(tx_,Rect2(p+Vector2(-zq,-zq+2.0*zq*hh),Vector2(2.0*zq,2.0*zq*(1.0-hh))),Rect2(0,ts.y*hh,ts.x,ts.y*(1.0-hh)),Color(cc.r,cc.g,cc.b,va*.5))
+		if k == "menu" and news:
+			UI.dot(self,p+Vector2(r*.66,-r*.60),16,Color(1.0,.42,.36,va*(.75+.25*sin(FX.t*3.0))))
 		if k == "use" and not m.world.near.is_empty():
 			var tx: String = m.world.near.l
 			# the word hangs over the thing it belongs to, under a small lit diamond
@@ -399,9 +394,10 @@ func _draw() -> void:
 			var hw: float = UI.fi.get_string_size(tx,0,-1,44).x/2
 			o = o.clamp(Vector2(hw+20,150),size-Vector2(hw+20,220))
 			var bob := sin(FX.t*2.4)*4.0
-			UI.txtc(self,UI.fi,o,tx,44,Color(1,.93,.84,v),12)
-			for z in [[13.0,.25],[7.0,1.0]]:
-				draw_colored_polygon(PackedVector2Array([o+Vector2(0,20+bob),o+Vector2(z[0],32+bob),o+Vector2(0,44+bob),o+Vector2(-z[0],32+bob)]),Color(1,.80,.52,v*z[1]))
+			UI.dot(self,o+Vector2(0,-14),hw+110,Color(.006,.009,.022,v*.62),62)
+			UI.txtc(self,UI.fi,o,tx,44,Color(.94,.95,1.0,v),0)
+			UI.dot(self,o+Vector2(0,34+bob),26,Color(.78,.87,1.0,v*.45))
+			UI.dot(self,o+Vector2(0,34+bob),10,Color(1,1,1,v*.95))
 	if area_t > 0:
 		pass
 	var ty := T+14.0
@@ -437,10 +433,11 @@ func _draw() -> void:
 		for i in note_m:
 			var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.27+176.0 if area_t > 0 else size.y*.16,ty+34))
 			var u := minf(1,note_t)
-			draw_circle(o,20,Color(.01,.01,.03,u*.55),true,-1,true)
-			draw_arc(o,19,0,TAU,30,Color(.8,.86,1,u*.8),1.8,true)
+			UI.dot(self,o,36,Color(.01,.01,.03,u*.6))
+			UI.dot(self,o,26,Color(.65,.80,1,u*.22))
 			if i < note_n:
-				draw_circle(o,12,Color(.65,.80,1,u),true,-1,true)
+				UI.dot(self,o,40,Color(.60,.76,1,u*.7))
+				UI.dot(self,o,16,Color(1,1,1,u))
 	for q in pops:
 		var u: float = q[2]
 		var pt: Vector2 = m.world.to_uv(q[1])*size if m.world else Vector2.ZERO
@@ -457,7 +454,7 @@ func _draw() -> void:
 				var dr := signf(cv[1]-m.world.pl.position.x)
 				var o := Vector2(size.x*(.5+.32*dr),size.y*.40)
 				var bl := .6+.4*sin(FX.t*9.0)
-				draw_circle(o,62,Color(.01,.02,.06,.6*a),true,-1,true)
+				UI.dot(self,o,120,Color(.01,.02,.06,.7*a))
 				UI.icon(self,"right" if dr > 0 else "left",o,44,Color(.60,.78,1.0,a*bl),6)
 				UI.txtc(self,UI.fi,o+Vector2(0,104),"to "+str(cv[0]),40,Color(.78,.88,1.0,a),12)
 		else:
@@ -466,10 +463,14 @@ func _draw() -> void:
 		var w := size.x*.36
 		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)
 		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"The Keeper of the Lake" if bmax == 3 else "Everyone the Water Took",44,Color(1,.9,.88,bossv),12)
-		draw_line(o,o+Vector2(w,0),Color(0,0,0,bossv*.6),10,true)
-		draw_line(o,o+Vector2(w*bh/bmax,0),Color(.85,.12,.12,bossv),6,true)
-		for i in bmax+1:
-			draw_circle(o+Vector2(w*i/float(bmax),0),5,Color(.9,.9,.96,bossv),true,-1,true)
+		# each wound still to give is a small light; it goes out when it is given
+		for i in bmax:
+			var bo := Vector2(size.x/2+(i-(bmax-1)/2.0)*64,o.y+6)
+			var bl := clampf(bh-i,0,1)
+			UI.dot(self,bo,30,Color(.004,.006,.016,bossv*.7))
+			UI.dot(self,bo,22,Color(.70,.80,1.0,bossv*.16))
+			UI.dot(self,bo,34*bl+.1,Color(1,.24,.16,bossv*bl*.8))
+			UI.dot(self,bo,11*bl+.1,Color(1,.86,.76,bossv*bl))
 	if big_t > 0:
 		# quiet, small and pale: the danger is in the picture, not in the lettering
 		var u := smoothstep(0,.9,big_t)*smoothstep(0,.35,2.6-big_t)

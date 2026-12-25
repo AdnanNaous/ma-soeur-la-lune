@@ -2,6 +2,11 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 1.8: hands and menus
+- The buttons are faint breaths of mist now. No rings, no edges, almost no colour. Touch one and it takes light.
+- A new menu: words on the dark, a painting of the story behind them, a moon that is full or dark for every switch. The guide is inside Settings.
+- When something takes hold of you the world slows, goes grey except for blood and moonlight, and one soft light asks for your finger: tap, hold or swipe.
+
 New in 1.7: two new places
 - The Dark: a level with no light at all. The Moon Flare shows you the ground for a few seconds. Three pieces of a voice, small souls that know the way, and something that moves when you look away.
 - The Red House: a castle with walls of red glass, blood running down the stone, four candles that talk to each other, a tower, and black birds as big as dogs. From the roof you can see her light on the lake.
