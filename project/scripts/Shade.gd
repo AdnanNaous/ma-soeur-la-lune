@@ -267,7 +267,7 @@ func hear(p: Vector2) -> void:
 	ear = 2.4
 func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 	## no eyes behind the mask. Walk, and it passes. Run, and it comes.
-	act.position.y = -5.0+sin(FX.t*2.0+home)*4.0
+	act.position.y = 0.0
 	act.play("talk" if st == "hunt" else "idle",16 if st == "hunt" else 7)
 	match st:
 		"idle":

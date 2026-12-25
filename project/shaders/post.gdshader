@@ -7,7 +7,7 @@ uniform sampler2D rays : filter_linear, repeat_disable;
 uniform float bloom = 1.0;
 uniform float ray = 0.7;
 uniform float vig = 0.42;
-uniform float grain = 0.035;
+uniform float grain = 0.022;
 uniform float fear = 0.0;
 uniform float ab = 0.0;
 uniform float mem = 0.0;
@@ -16,7 +16,7 @@ uniform float expo = 1.22;
 uniform float black = 0.0;
 uniform float gaze = 0.0;
 uniform float burn = 0.0;
-uniform float hatch = 0.55;
+uniform float hatch = 0.0;
 uniform vec2 focus = vec2(0.5,0.55);
 uniform vec2 wave_c = vec2(0.5); uniform float wave_r = 0.0; uniform float wave_a = 0.0; uniform float asp = 1.777;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -32,7 +32,7 @@ void fragment(){
 	{ float mx = max(c.r,max(c.g,c.b)); float k = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k; }
 	{ vec3 x = max(c,0.0)*1.05; vec3 f = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); c = mix(c,f,0.45); } // filmic shoulder
 	float l = dot(c,vec3(0.25,0.6,0.15));
-	c = mix(vec3(l), c, sat*1.16*(1.0-0.45*fear));
+	c = mix(vec3(l), c, sat*1.05*(1.0-0.45*fear));
 	c = mix(c, vec3(l)*vec3(0.95,0.98,1.12)+vec3(0.02,0.02,0.05), mem*0.8);
 	c = mix(c*vec3(0.90,0.98,1.10), c, smoothstep(0.0,0.45,l));
 	c += (vec3(0.016,0.022,0.052)*(1.0-smoothstep(0.0,0.30,l))+vec3(0.030,0.004,-0.012)*smoothstep(0.30,0.85,l))*(1.0-mem); // colour script: night-blue shadows, ember highlights

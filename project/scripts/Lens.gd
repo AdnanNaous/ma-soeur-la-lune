@@ -60,10 +60,12 @@ func rim(side: int, amt: float) -> void:
 				y = 74.0
 		splat(x,y,randf_range(6,13)*(.55+amt*.6),randf_range(.45,.85))
 func blood(amt := .5) -> void:
-	for q in 4:
-		rim(q,amt)
-	if not tip and G.cfg.tips and G.main.playing:
-		tip = true
+	rim(randi()%2,amt*.55)
+	if amt > .6:
+		rim(2+randi()%2,amt*.45)
+	if not G.cfg.wiped and G.cfg.tips and G.main.playing:
+		G.cfg.wiped = true
+		G.save_cfg()
 		G.main.hud.hint("Wipe the blood from the glass with your finger","hand")
 func smear(both: bool) -> void:
 	rim(0 if randf() < .5 else 1,1.0)
@@ -113,7 +115,7 @@ func _process(dt: float) -> void:
 				if b > 0:
 					if j < H-1 and b > 190 and (i*7+j)%5 == 0:
 						d[k+W*2] = mini(255,d[k+W*2]+56)
-					d[k] = maxi(0,b-4)
+					d[k] = maxi(0,b-26)
 					up += 1
 				var f := d[k+1]
 				if frost_on:

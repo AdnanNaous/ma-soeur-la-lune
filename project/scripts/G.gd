@@ -7,7 +7,7 @@ signal quest_changed
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
-var cfg := {"music":0.85, "sfx":0.9, "quality":2, "auto":true, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true}
+var cfg := {"music":0.85, "sfx":0.9, "quality":3, "auto":false, "wiped":false, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true}
 var main: Node = null
 var bot := false
 

@@ -529,7 +529,7 @@ func mem(v: float) -> void:
 	memt = v
 func hurt_fx() -> void:
 	hurtv = 1.0
-	lens.blood(.45)
+	lens.blood(.5)
 func wave(p: Vector2, k := 1.0) -> void:
 	if world:
 		wc = world.to_uv(p)

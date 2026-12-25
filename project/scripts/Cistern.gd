@@ -22,6 +22,8 @@ func build() -> void:
 		w.ground("crypt",[Vector2(q[0],0),Vector2((q[0]+q[1])*.5,(q[0]/20)%3*7.0),Vector2(q[1],0)],q[0] > 34000,q[1] < 39700,1.0)
 	for i in 5:
 		w.prop("wallcrypt",X0+640+i*1278.0,-200,1.0,-20,i%2==1,0.0,.80)
+		if i < 4:
+			w.prop("wallcrypt",X0+640+i*1278.0,-838,1.0,-21,i%2==0,0.0,.55)
 	for i in 3:
 		w.prop("wallcrypt",39460.0,-200-i*612.0,1.0,-20,false,0.0,.7)
 		w.prop("wallcrypt",38190.0,-812-i*612.0,1.0,-21,true,0.0,.45)
@@ -29,10 +31,23 @@ func build() -> void:
 		w.prop("pillar",x,-10,1.15,-12,false,0.0,.95)
 	for x in [34400,36260,37500,38260]:
 		w.prop("archway",x,-8,.9,-10,false,0.0,1.0)
+	# Saint-Lune was built on top of Saint-Lune. The old street is still down here, windows and all.
+	for q in [["house_b",36090,150,-.075,false,.62],["house_a",37010,210,.095,true,.62],["arch_street",36560,90,.03,false,.8],["house_c",37960,260,-.06,true,.55],["mill",38560,330,.05,false,.5],["house_a",35180,300,-.12,false,.5]]:
+		var h := w.prop(q[0],q[1],q[2],1.0,-15,q[4],0.0,q[5],true)
+		h.rotation = q[3]
+		if q[0].begins_with("house"):
+			var e := w.emis(q[0],h,.34,.35)
+			e.modulate = Color(.45,.72,1.0)
+	for q in [["lamppost",35860,30,.16],["lamppost",37260,40,-.22],["well",36800,34,.10],["cart",35470,20,-.12],["fence",36360,20,.05],["grave_b",37640,26,.14],["barrels",36250,20,.06],["rubble",36950,14,0.0],["rubble",37820,14,0.0]]:
+		w.prop(q[0],q[1],q[2],.92,-7,int(q[1])%20==0,0.0,.85,true).rotation = q[3]
 	for i in 14:
-		w.prop("rootsv",34150+i*400,-640,w.rng_(i+3,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.8 if i%3 else .3)
+		var rt := w.prop("rootsv",34150+i*400,-640,w.rng_(i+3,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.8 if i%3 else .3,true)
+		if i%3:
+			rt.material.set_shader_parameter("topf",.42)
+		else:
+			w.hang(rt,null,-640)
 	for i in 6:
-		w.prop("chains",34500+i*760,-700,1.2,-8,i%2==0,.012,.9)
+		w.hang(w.prop("chains",34500+i*760,-700,1.2,-8,i%2==0,.012,.9),null,-700)
 	for q in [[34850,250],[35555,260]]:
 		bed(q[0],q[1])
 	w.wall(X0-20,-1500,200)
@@ -61,7 +76,7 @@ func build() -> void:
 	w.add_child(gate)
 	w.prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,gate)
 	gate_b = w.wall(37440,-420,30,36)
-	w.inter("cgate",Vector2(37360,0),80,"Look",func(): await G.main.dlg.play("cist_gate"),func(): return not G.flag("cist_gate"))
+	w.inter("cgate",Vector2(37360,0),80,"Look",func(): await w.read_note("cist_gate"),func(): return not G.flag("cist_gate"))
 	w.trap_at(36420,0)
 	w.trap_at(36760,0)
 	for x in [35250,36080,37260]:
@@ -74,6 +89,9 @@ func build() -> void:
 	var P := [[39120,-150],[39420,-290],[39080,-440],[39400,-590],[39120,-740],[39470,-890],[39100,-1040],[39420,-1190],[39130,-1340],[39440,-1490],[39100,-1640],[39400,-1790]]
 	for i in P.size():
 		w.plat("p_brick" if i%3 else "p_stone_s",P[i][0],P[i][1],118.0 if i%3 else 92.0,i%2==0)
+		# slabs slung on chains from the vault
+		for s in [-1.0,1.0]:
+			w.chain(P[i][0]+s*(96.0 if i%3 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3)
 	water = ColorRect.new()
 	water.position = Vector2(38840,900)
 	water.size = Vector2(880,2600)
@@ -197,7 +215,7 @@ func _process(dt: float) -> void:
 			Snd.play("rockfall",-12,.7)
 		if randf() < dt*5.0:
 			FX.burst("step",w.fxroot,Vector2(randf_range(38880,39680),p.position.y-520),20,4)
-		if p.position.y > wy+70 and p.st != "dead" and not G.main.busy:
+		if p.position.y > wy+70 and p.position.x > 38830 and p.st != "dead" and not G.main.busy:
 			drown += dt
 			if drown > .35:
 				drown = 0

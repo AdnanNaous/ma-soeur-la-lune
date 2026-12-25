@@ -73,7 +73,7 @@ func intro() -> void:
 	cap("The moon has not set for nine nights.",2.8)
 	if await wait(3.2):
 		return
-	await shot(func(s: Stage): s.base(Vector2(.60,.40),760,"lake"); s.forest(-2,12,.8,1100); s.ice(); s.A["lan"] = s.actor("e","elodie",-70,1,"idle",10); s.A.lan = s.actor("m","margaux",60,-1,"idle",11,true); s.fx("snow",Vector2(500,-760),12); s.shaft(s,250,-1150,560,1300,.30,.7,-5); s.fogq(s,-3000,3000,60,300,.6,Color(.14,.07,.09),Color(.42,.07,.07),2.0,7); s.start_cam(Vector2(-20,-210),1.30); s.zv = .05)
+	await shot(func(s: Stage): s.base(Vector2(.60,.40),760,"lake"); s.forest(-2,12,.8,1100); s.ice(); s.A["lan"] = s.actor("e","elodie",-70,1,"idle",10); s.A.lan = s.actor("m","margaux",60,-1,"idle",11,true); s.fx("snow",Vector2(500,-760),12); s.shaft(s,250,-1150,560,1300,.30,.7,-5); s.fogq(s,-3000,3000,60,300,.6,Color(.070,.093,.135),Color(.105,.135,.205),2.0,7); s.start_cam(Vector2(-20,-210),1.30); s.zv = .05)
 	cap("My sister Élodie was afraid of the dark.",2.8)
 	if await wait(3.1):
 		return

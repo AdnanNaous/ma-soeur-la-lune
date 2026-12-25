@@ -9,7 +9,8 @@ var tx: RichTextLabel
 var nm: Label
 var por: TextureRect
 var deco: Deco
-var cap: Label
+var cap: Cap
+var bars := 0.0
 var live := false
 var typing := false
 var a := 0.0
@@ -62,10 +63,7 @@ func _ready() -> void:
 	tx.add_theme_constant_override("line_separation",4)
 	font_for("m")
 	add_child(tx)
-	cap = UI.para("",UI.fi,54,Color(.98,.95,.96))
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	UI.outline(cap,12)
+	cap = Cap.new()
 	add_child(cap)
 	resized.connect(layout)
 	layout()
@@ -313,11 +311,60 @@ func _process(dt: float) -> void:
 		if n >= tx.text.length():
 			typing = false
 			tx.visible_characters = -1
+	bars = move_toward(bars,1.0 if G.main and G.main.cine and G.main.cine.on else 0.0,rd*.9)
+	if bars > 0 or _bars_on:
+		_bars_on = bars > 0
+		queue_redraw()
 	ct = maxf(0,ct-rd)
 	ca = move_toward(ca,1.0 if ct > 0 else 0.0,rd*1.8)
 	cap.modulate.a = ca
 	cap.visible = ca > .001
 	deco.queue_redraw()
+var _bars_on := false
+func _draw() -> void:
+	if bars > 0:
+		var h := size.y*.085*smoothstep(0,1,bars)
+		draw_rect(Rect2(0,0,size.x,h),Color(0,0,0))
+		draw_rect(Rect2(0,size.y-h,size.x,h),Color(0,0,0))
+class Cap extends Control:
+	## a caption that is spoken, not printed: each word surfaces a breath after the last
+	var text := "":
+		set(v):
+			if v != text:
+				text = v
+				t = 0.0
+	var t := 0.0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(dt: float) -> void:
+		if visible:
+			t += dt/maxf(.05,Engine.time_scale)
+			queue_redraw()
+	func _draw() -> void:
+		var f: Font = UI.fi
+		var z := 58
+		var sp := f.get_string_size(" ",0,-1,z).x
+		var L: Array = [[]]
+		var W: Array = [0.0]
+		for q in text.split(" "):
+			var w := f.get_string_size(q,0,-1,z).x
+			if W[-1]+w > size.x and not L[-1].is_empty():
+				L.append([])
+				W.append(0.0)
+			L[-1].append([q,w])
+			W[-1] += w+sp
+		var i := 0
+		for k in L.size():
+			var x: float = (size.x-W[k]+sp)*.5
+			var y := size.y-(L.size()-1-k)*72.0-24.0
+			for q in L[k]:
+				var u := clampf((t-i*.085)/.60,0,1)
+				u = 1.0-pow(1.0-u,3.0)
+				var p := Vector2(x,y+(1.0-u)*20.0)
+				draw_string_outline(f,p,q[0],0,-1,z,14,Color(.004,.005,.012,u*.62))
+				draw_string(f,p,q[0],0,-1,z,Color(.97,.96,1.0,u))
+				x += q[1]+sp
+				i += 1
 class Deco extends Control:
 	var d: Dlg
 	var tx := 50.0

@@ -12,8 +12,10 @@ uniform vec4 edge : source_color = vec4(0.6,0.8,1.0,1.0);
 uniform float cloth = 0.0;
 uniform float use_nrm = 1.0;
 uniform float wet = 0.0;
+uniform float relief = 1.35;
 uniform float ink = 0.0;
-uniform float cel = 0.75;
+uniform float topf = 0.0;
+uniform float cel = 0.0;
 uniform float rimk = 0.0;
 uniform vec4 rimc : source_color = vec4(0.58,0.80,1.0,1.0);
 uniform float own = 0.0;
@@ -44,10 +46,13 @@ void fragment(){
 	}
 	alb = c.rgb*gain*vc.rgb;
 	float nl = max(0.0, dot(n, normalize(vec3(moon_dir, 0.35)))); nl = mix(nl, band(nl,3.0), cel);
-	float up = n.y*0.5+0.5; up = mix(up, band(up,3.0), cel*0.7);
-	float br = branch(wpos,wind,TIME); vec3 col = alb*(amb.rgb*(0.45+0.75*up)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br));
+	vec3 rn = normalize(vec3(n.xy*relief,n.z)); nl = pow(max(0.0,dot(rn,normalize(vec3(moon_dir,0.42)))),1.25);
+	float cav = smoothstep(0.30,0.97,n.z); // grooves, joints and turned-away faces sit in their own shade
+	float up = rn.y*0.5+0.5; up = mix(up, band(up,3.0), cel*0.7);
+	float br = branch(wpos,wind,TIME); vec3 col = alb*(amb.rgb*(0.26+0.86*up)*mix(0.46,1.06,cav)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br));
 	if (ink > 0.0) { float rl = smoothstep(0.52,0.60, dot(n.xy, normalize(moon_dir)))*smoothstep(0.75,0.45,n.z); col += moon.rgb*rl*(0.35+0.5*alb)*(1.0-line); float hl = smoothstep(0.90,0.94,dot(n,normalize(vec3(moon_dir,0.9)))); col += (moon.rgb*0.5+amb.rgb*0.6)*hl*0.22*(1.0-line); }
-	col += moon.rgb*pow(nl,14.0)*0.10*wet;
+	{ // moonlight glancing off varnish, slate and wet stone: strongest where the surface is smooth and pale edges face the light
+	float g = dot(c.rgb,vec3(0.3,0.5,0.2)); float hv = pow(max(0.0,dot(rn,normalize(vec3(moon_dir,1.15)))),26.0); float rough = clamp(1.15-g*1.6,0.25,1.0); col += (moon.rgb*0.55+amb.rgb*0.35)*hv*(0.10+0.34*g)*rough*wet; }
 	col += alb*own;
 	if (rimk > 0.0) {
 		vec2 px = TEXTURE_PIXEL_SIZE*3.2; vec2 md = normalize(vec2(moon_dir.x*fx,-moon_dir.y)); // cold moon edge, thin and exact
@@ -57,6 +62,7 @@ void fragment(){
 	}
 	col = mix(col, flash.rgb, flash.a);
 	float a = oa*vc.a;
+	if (topf > 0.0) a *= smoothstep(0.0,topf,UV.y);
 	if (dissolve > 0.0) {
 		float ns = texture(noise_tex, wpos*0.0045+vec2(0.0,-TIME*0.08)).r*0.75 + texture(noise_tex, wpos*0.016).g*0.25;
 		float d = ns - dissolve*1.15 + 0.08;
@@ -66,8 +72,9 @@ void fragment(){
 	COLOR = vec4(col, a);
 }
 void light(){
-	float nl = max(0.0,dot(NORMAL, LIGHT_DIRECTION)); nl = mix(nl, band(nl,3.0), cel);
-	float li = max(LIGHT_COLOR.r,max(LIGHT_COLOR.g,LIGHT_COLOR.b)); float lb = mix(li, band(li,6.0), cel*0.55); vec3 lc = LIGHT_COLOR.rgb*(lb/max(li,0.001));
-	float sp = pow(max(0.0, normalize(LIGHT_DIRECTION+vec3(0.0,0.0,1.0)).z*0.4+nl*0.6), 18.0)*0.25*wet;
-	LIGHT = vec4(lc*LIGHT_ENERGY*(alb*(0.22+0.80*nl)+sp*0.3), LIGHT_COLOR.a);
+	// lamps rake across the surface: low light, long relief, a tight highlight
+	vec3 L = normalize(vec3(LIGHT_DIRECTION.xy, max(LIGHT_DIRECTION.z,0.22)*0.85)); vec3 N = normalize(vec3(NORMAL.xy*relief,NORMAL.z));
+	float nl = max(0.0,dot(N,L)); float d = pow(nl,1.15); float cav = smoothstep(0.30,0.95,NORMAL.z);
+	float sp = pow(max(0.0,dot(N,normalize(L+vec3(0.0,0.0,1.0)))),34.0)*0.55*min(wet,1.4);
+	LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*(alb*(0.07*cav+1.22*d)+sp*(0.10+0.35*dot(alb,vec3(0.4)))), LIGHT_COLOR.a);
 }

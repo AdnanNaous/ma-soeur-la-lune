@@ -25,6 +25,8 @@ void vertex(){
 }
 void fragment(){
 	alb = COLOR.rgb*(0.25+0.95*tip); NORMAL_MAP = vec3(0.5,0.75,0.9);
-	COLOR = vec4(alb*amb.rgb*0.9 + COLOR.rgb*moon.rgb*pow(tip,2.2)*0.75, 1.0);
+	// dark at the root and melting into the soil, moonlight shining through the thin tips
+	vec3 g = alb*amb.rgb*0.95 + COLOR.rgb*moon.rgb*pow(tip,2.0)*0.95;
+	COLOR = vec4(g*mix(0.30,1.0,smoothstep(0.0,0.45,tip)), smoothstep(0.0,0.16,tip)*mix(1.0,0.72,smoothstep(0.7,1.0,tip)));
 }
 void light(){ LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*alb*1.05, LIGHT_COLOR.a); }

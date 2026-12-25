@@ -53,14 +53,14 @@ var touring := false         # true while the loading screen renders every zone
 var follow: Node2D           # particles following the camera
 var pfx := {}
 const ZN := {
-	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.007,.010,.022),Color(.040,.030,.055),Color(.17,.075,.085)],"amb":Color(0.300,0.375,0.540),"moon":Color(1.188,0.312,0.263),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.43,.17),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
-	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.005,.009,.018),Color(.028,.026,.046),Color(.15,.058,.066)],"amb":Color(0.232,0.315,0.450),"moon":Color(1.312,0.288,0.225),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
-	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.008,.02),Color(.040,.024,.048),Color(.20,.075,.085)],"amb":Color(0.285,0.345,0.510),"moon":Color(1.250,0.312,0.250),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
-	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.008,.020),Color(.060,.022,.042),Color(.30,.075,.075)],"amb":Color(0.300,0.330,0.495),"moon":Color(1.562,0.350,0.275),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
-	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.34,.15,.19),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
-	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.62,.20,.17),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
-	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.40,.15,.17),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
-	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.62,.19,.15),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
+	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.006,.010,.024),Color(.018,.030,.062),Color(.052,.074,.118)],"amb":Color(0.300,0.375,0.540),"moon":Color(.600,.690,.980),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.43,.17),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
+	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.004,.009,.020),Color(.013,.027,.050),Color(.040,.066,.096)],"amb":Color(0.232,0.315,0.450),"moon":Color(.520,.680,.950),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
+	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.009,.024),Color(.020,.030,.064),Color(.060,.076,.122)],"amb":Color(0.285,0.345,0.510),"moon":Color(.660,.720,1.020),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
+	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.010,.024),Color(.036,.024,.050),Color(.150,.066,.088)],"amb":Color(0.300,0.330,0.495),"moon":Color(1.100,.500,.480),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
+	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.260,.320,.480),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
+	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.460,.560,.860),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
+	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.280,.360,.540),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
+	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
 const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
@@ -116,7 +116,7 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	var l := FX.light(col, en, r)
 	l.position = Vector2(x,y)
 	add_child(l)
-	var g := FX.glow(Color(col.r,col.g,col.b,.42), r*.42)
+	var g := FX.glow(Color(col.r,col.g,col.b,.50), r*.15)
 	g.position = l.position
 	g.z_index = 7
 	add_child(g)
@@ -163,7 +163,7 @@ func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, fli
 	s.light_mask = 0
 	L.add_child(s)
 	return s
-func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Color, col2 := Color(.42,.085,.085), sp := 1.0, z := 0) -> ColorRect:
+func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Color, col2 := Color(.12,.15,.22), sp := 1.0, z := 0) -> ColorRect:
 	var r := ColorRect.new()
 	r.position = Vector2(x0, y-h)
 	r.size = Vector2(x1-x0, h)
@@ -188,7 +188,7 @@ func lite(on: bool) -> void:
 				if c is Sprite2D and i%3 == 0:
 					c.visible = not on
 		# the leaves closest to the lens are the first thing a slow phone can lose
-func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.95,.26,.20)) -> void:
+func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.58,.70,1.0)) -> void:
 	var r := ColorRect.new()
 	r.size = Vector2(wd, ln)
 	r.position = Vector2(x,y)
@@ -234,7 +234,7 @@ func smooth(pts: Array) -> PackedVector2Array:
 			out.append(Vector2(lerpf(a.x,b.x,t), lerpf(a.y,b.y,u)))
 	out.append(pts[n-1])
 	return out
-func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, deep := 1500.0) -> void:
+func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, deep := 1500.0, bare := false) -> void:
 	var p := smooth(pts)
 	grounds.append({"pts":p,"x0":p[0].x,"x1":p[p.size()-1].x,"kind":kind})
 	var V := PackedVector2Array()
@@ -275,11 +275,12 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 	mi.mesh = me
 	mi.material = FX.mat("ground", {"tex":FX.tex("g_"+kind),"nrm":FX.tex("g_"+kind+"_n"),"wet":wet,"expo":{"village":.72,"lake":.66,"forest":1.15,"crypt":1.15}.get(kind,1.0)})
 	mi.z_index = -2
+	mi.visible = not bare
 	add_child(mi)
 	var poly := Polygon2D.new()
 	var pp := PackedVector2Array()
 	for v in p:
-		pp.append(Vector2(v.x, v.y+235))   # tucked well under the textured strip, whose depth varies
+		pp.append(Vector2(v.x, v.y+(24 if bare else 235)))   # tucked well under the textured strip, whose depth varies
 	pp.append(Vector2(p[n-1].x, 2600))
 	pp.append(Vector2(p[0].x, 2600))
 	poly.polygon = pp
@@ -309,6 +310,24 @@ func wall(x: float, y0: float, y1: float, wd := 60.0) -> StaticBody2D:
 	b.add_child(c)
 	add_child(b)
 	return b
+func chain(x: float, y0: float, y1: float, z := -2, w := 11.0) -> void:
+	var l := Line2D.new()
+	l.width = w
+	l.texture = FX.tex("chainlink")
+	l.texture_mode = Line2D.LINE_TEXTURE_TILE
+	l.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	l.points = PackedVector2Array([Vector2(x,y0),Vector2(x,y1)])
+	l.z_index = z
+	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
+	add_child(l)
+func post(x: float, y0: float, y1: float, z := -3, sc := .5) -> void:
+	## a timber leg from a platform down to the ground
+	var n := int(ceil((y1-y0)/(340.0*sc)))
+	for i in n:
+		prop("post",x,y0+(i+1)*340.0*sc,sc,z,i%2==1,0.0,1.3)
+func column(x: float, y0: float, sc: float, z := -3) -> void:
+	## a broken pillar carrying a slab: its head sits right under the stone, its foot is buried
+	prop("pillar",x,y0+530.0*sc,sc,z,false,0.0,1.05)
 func plat(n: String, x: float, y: float, hw: float, flip := false) -> Plat:
 	var p := Plat.new()
 	p.position = Vector2(x,y)
@@ -340,15 +359,16 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 				kind = rng.randi()%3
 			var h: float = rng.randf_range(h0,h1)*(0.45+0.75*clump)*[.55,1.0,1.45][kind]
 			var by := gy(bx)+row+rng.randf_range(-9,9)
-			var wd: float = rng.randf_range(2.2,4.6)*[1.5,1.0,.55][kind]
+			var wd: float = rng.randf_range(1.7,3.4)*[1.4,1.0,.6][kind]
 			var ln: float = rng.randf_range(-.25,.25)*h*[2.4,1.0,1.5][kind]
 			var r := rng.randf()
-			var c: Color = (Color(.20,.16,.095) if rng.randf() < dry else Color(.075,.125,.085))*rng.randf_range(.7,1.35)*dark
+			var c: Color = (Color(.20,.175,.13) if rng.randf() < dry else Color(.085,.125,.115))*rng.randf_range(.7,1.35)*dark
 			c.a = clampf(h/160.0, 0.02, 1.0)
 			var b := V.size()
-			for s in 4:
-				var t := s/4.0
-				var w := wd*(1.0-t*t*.75)
+			# eight joints: a smooth taper and a real curve, no hard shard
+			for s in 8:
+				var t := s/8.0
+				var w := wd*(1.0-pow(t,1.7))+.25
 				var ox := ln*t*t
 				V.append(Vector3(bx+ox-w,by-h*t,0))
 				V.append(Vector3(bx+ox+w,by-h*t,0))
@@ -356,13 +376,13 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 				U.append(Vector2(r,t))
 				C.append(c)
 				C.append(c)
-				if s < 3:
+				if s < 7:
 					var q := b+s*2
 					I.append_array([q,q+1,q+2,q+1,q+3,q+2])
 			V.append(Vector3(bx+ln,by-h,0))
 			U.append(Vector2(r,1))
 			C.append(c)
-			I.append_array([b+6,b+7,b+8])
+			I.append_array([b+14,b+15,b+16])
 			if kind == 2 and rng.randf() < .55:
 				var c2 := Color(.15,.115,.085,c.a)*dark
 				c2.a = c.a
@@ -422,7 +442,7 @@ func build(prog: Callable) -> void:
 	sky.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sky.light_mask = 0
 	add_child(sky)
-	moon_g = FX.glow(Color(.95,.20,.13,.55), 900)
+	moon_g = FX.glow(Color(.95,.24,.16,.26), 900)
 	moon_g.z_index = -99
 	moon_g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(moon_g)
@@ -454,6 +474,7 @@ func build(prog: Callable) -> void:
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
 	build_horror()
+	cast_shadows()
 	await prog.call(.78, "Freezing the lake")
 	build_grass()
 	await prog.call(.84, "Sowing the grass")
@@ -658,19 +679,19 @@ func build_back() -> void:
 	lay_z = "out"
 	var L := layer(.03,-90,.02)
 	for i in range(-1,3):
-		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.30,.135,.165)})
+		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.158,.209,.303)})
 	L = layer(.07,-84,.04)
 	for i in range(-1,3):
-		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.235,.115,.150),"sway":.002})
-	fogq(L,-3000,5200,240,620,.80,Color(.27,.13,.165),Color(.30,.07,.07),.6)
+		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.131,.173,.251),"sway":.002})
+	fogq(L,-3000,5200,240,620,.80,Color(.132,.175,.254),Color(.105,.135,.205),.6)
 	L = layer(.13,-78,.08)
 	for i in range(-1,4):
-		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.70,"bright":.12,"fog_col":Color(.180,.095,.132),"sway":.004})
-	fogq(L,-3000,6000,300,680,.78,Color(.215,.11,.15),Color(.30,.065,.065),.8)
+		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.70,"bright":.12,"fog_col":Color(.106,.140,.203),"sway":.004})
+	fogq(L,-3000,6000,300,680,.78,Color(.111,.147,.212),Color(.105,.135,.205),.8)
 	# village roofs + houses in depth
 	L = layer(.24,-72,.16)
 	for i in range(0,2):
-		bgs(L,"roofs",-900+i*2040.0,150,.95,{"fog":.60,"bright":.14,"fog_col":Color(.145,.082,.120)})
+		bgs(L,"roofs",-900+i*2040.0,215,.95,{"fog":.60,"bright":.14,"fog_col":Color(.090,.119,.173)})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var firs := ["fir_a","fir_b","fir_c","fir_a","tree_d","fir_b"]
@@ -678,8 +699,8 @@ func build_back() -> void:
 		var x := -1600.0+i*150.0+rng.randf_range(-60,60)
 		if x > -350 and x < 1300:
 			continue
-		bgs(L,firs[rng.randi()%6],x,150+rng.randf_range(0,30),rng.randf_range(.50,.78),{"fog":.58,"bright":.24,"fog_col":Color(.130,.076,.110),"sway":.008,"lod":.6}, rng.randf()<.5)
-	fogq(L,-4000,5400,300,600,.80,Color(.165,.092,.13),Color(.32,.065,.065),1.0)
+		bgs(L,firs[rng.randi()%6],x,265+rng.randf_range(0,30),rng.randf_range(.50,.78),{"fog":.58,"bright":.24,"fog_col":Color(.082,.109,.157),"sway":.008,"lod":.6}, rng.randf()<.5)
+	fogq(L,-4000,5400,300,600,.80,Color(.090,.119,.173),Color(.105,.135,.205),1.0)
 	L = layer(.42,-64,.30)
 	var tr := ["tree_a","tree_b","fir_c","tree_c","tree_d","fir_a","tree_e","fir_b"]
 	for i in 32:
@@ -688,15 +709,15 @@ func build_back() -> void:
 			continue
 		if x > 4000:
 			continue
-		bgs(L,tr[rng.randi()%8],x,120+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.42,"fog_low":.20,"bright":.30,"fog_col":Color(.092,.060,.092),"sway":.010,"rim":.5}, rng.randf()<.5)
+		bgs(L,tr[rng.randi()%8],x,215+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.42,"fog_low":.20,"bright":.30,"fog_col":Color(.063,.083,.121),"sway":.010,"rim":.5}, rng.randf()<.5)
 	for h in [["house_b",-60,.82],["house_c",420,.86],["house_a",860,.80],["house_b",1330,.84]]:
-		var s := bgs(L,h[0],h[1],118,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.092,.060,.092),"rim":.4})
+		var s := bgs(L,h[0],h[1],150,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.063,.083,.121),"rim":.4})
 		var e := emis(h[0],s,.55,.10)
 	shaft(L,300,-900,520,1250,.42,.55)
 	shaft(L,1900,-900,640,1300,.40,.75)
 	shaft(L,2700,-950,520,1300,.44,.65)
 	shaft(L,-300,-900,620,1250,.40,.6)
-	fogq(L,-5200,5200,260,480,.80,Color(.125,.080,.115),Color(.34,.062,.062),1.2)
+	fogq(L,-5200,5200,260,480,.80,Color(.074,.098,.143),Color(.105,.135,.205),1.2)
 	L = layer(.68,-54,.55)
 	for i in 30:
 		var x := -1300.0+i*255.0+rng.randf_range(-90,90)
@@ -704,24 +725,24 @@ func build_back() -> void:
 			continue
 		if x > 6150:
 			continue
-		bgs(L,tr[rng.randi()%8],x,82+rng.randf_range(0,30),rng.randf_range(.92,1.2),{"fog":.22,"fog_low":.22,"bright":.36,"fog_col":Color(.062,.046,.072),"sway":.011,"rim":.95}, rng.randf()<.5)
+		bgs(L,tr[rng.randi()%8],x,150+rng.randf_range(0,30),rng.randf_range(.92,1.2),{"fog":.22,"fog_low":.22,"bright":.36,"fog_col":Color(.046,.061,.089),"sway":.011,"rim":.95}, rng.randf()<.5)
 		if i%2 == 0:
-			bgs(L,["shrub","rocks_a","bush_a","log"][rng.randi()%4],x+150,72,rng.randf_range(.8,1.1),{"fog":.24,"bright":.30,"fog_col":Color(.062,.046,.072),"sway":.010})
+			bgs(L,["shrub","rocks_a","bush_a","log"][rng.randi()%4],x+150,72,rng.randf_range(.8,1.1),{"fog":.24,"bright":.30,"fog_col":Color(.046,.061,.089),"sway":.010})
 	for x in [2550,3300,4100,5000]:
 		shaft(L,x,-1000,560,1400,.42,.85)
 	shaft(L,5300,-1000,620,1400,-.36,.8)
-	fogq(L,-5600,6400,215,360,.80,Color(.098,.074,.105),Color(.34,.062,.062),1.5)
+	fogq(L,-5600,6400,215,360,.80,Color(.065,.086,.124),Color(.105,.135,.205),1.5)
 	# plane .80: the yards just behind the houses
 	L = layer(.80,-40,.72)
 	for q in [["fence",-260,.9],["lamppost",130,.86],["cart",330,.9],["grave_a",470,.9],["fence",620,1.0],["tree_c",1395,.86],["barrels",1470,.95],["fence",1560,1.0],["lamppost",2080,.88],["well",2150,.8],["tree_a",2380,.80],["fence",2440,1.0],["grave_b",3010,.9],["tree_e",3080,.86],["fence",3170,1.0]]:
-		var s := bgs(L,q[0],q[1]*.80,gy(q[1])*.72+34,q[2],{"fog":.24,"fog_low":.30,"bright":.40,"fog_col":Color(.078,.054,.082),"rim":.8,"sway":.008 if q[0].begins_with("tree") else 0.0},int(q[1])%3==0)
+		var s := bgs(L,q[0],q[1]*.80,gy(q[1])*.72+34,q[2],{"fog":.24,"fog_low":.30,"bright":.40,"fog_col":Color(.055,.073,.106),"rim":.8,"sway":.008 if q[0].begins_with("tree") else 0.0},int(q[1])%3==0)
 		if q[0] == "lamppost":
 			emis("lamppost",s,.6,.2)
 	for i in 14:
 		var x := 3650.0+i*225.0+rng.randf_range(-60,60)
 		if x < 4900 or x > 6000:
-			bgs(L,["fir_a","tree_b","shrub","fern","fir_c","log"][i%6],x*.80,gy(x)*.72+30,rng.randf_range(.8,1.05),{"fog":.18,"fog_low":.30,"bright":.38,"fog_col":Color(.060,.046,.072),"rim":.9,"sway":.010},i%2==0)
-	fogq(L,-700*.8,9400*.8,190,330,.85,Color(.105,.078,.112),Color(.32,.066,.068),1.7)
+			bgs(L,["fir_a","tree_b","shrub","fern","fir_c","log"][i%6],x*.80,gy(x)*.72+30,rng.randf_range(.8,1.05),{"fog":.18,"fog_low":.30,"bright":.38,"fog_col":Color(.046,.061,.088),"rim":.9,"sway":.010},i%2==0)
+	fogq(L,-700*.8,9400*.8,190,330,.85,Color(.069,.091,.132),Color(.105,.135,.205),1.7)
 	# crypt backdrop
 	lay_z = "crypt"
 	L = layer(.55,-60,.5)
@@ -729,12 +750,40 @@ func build_back() -> void:
 		bgs(L,"wallcrypt",11000.0*.0+19400*.55+i*1278.0,150,1.0,{"fog":.30,"bright":.62,"fog_col":Color(.016,.020,.032)}).position.y = -200
 	for i in 7:
 		bgs(L,"pillar",19500*.55+i*520.0,190,1.35,{"fog":.16,"bright":.62,"fog_col":Color(.014,.018,.030),"rim":.0})
-	fogq(L,19000*.55-400,26000*.55,220,420,.5,Color(.05,.065,.095),Color(.10,.05,.06),.7)
+	fogq(L,19000*.55-400,26000*.55,220,420,.5,Color(.05,.065,.095),Color(.050,.066,.095),.7)
 	lay_z = ""
+func mist(x0: float, x1: float, h: float, den: float, z: int, col := Color(.17,.21,.31), dy := 34.0) -> void:
+	## low mist in overlapping sheets that follow the slope of the ground
+	var x := x0
+	while x < x1:
+		var r := ColorRect.new()
+		var y := maxf(gy(x),gy(minf(x1,x+900.0)))
+		r.size = Vector2(1080,h)
+		r.position = Vector2(x-90.0,y+dy-h)
+		r.material = FX.mat("mist",{"density":den,"col":col})
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.light_mask = 0
+		r.z_index = z
+		add_child(r)
+		x += 640.0
+func ao(p: Vector2, sz: Vector2, dir: Vector2, a: float, z: int) -> void:
+	var r := ColorRect.new()
+	r.position = p
+	r.size = sz
+	r.material = FX.mat("grad",{"dir":dir,"col":Color(.0,.0,.012,a)})
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.light_mask = 0
+	r.z_index = z
+	add_child(r)
 func mist_mid() -> void:
+	for q in [[-420.0,3520.0,190.0,.62],[3520.0,4960.0,240.0,.80],[5930.0,8640.0,230.0,.76]]:
+		mist(q[0],q[1],q[2],q[3],6)
+		mist(q[0]-200.0,q[1]+200.0,q[2]*1.5,q[3]*.8,-3,Color(.13,.165,.25),-30.0)
+	mist(20000,24600,170,.55,6,Color(.10,.13,.20))
+	mist(34040,39600,190,.62,6,Color(.10,.14,.21))
 	## the thin sheet of mist that lies between the houses and the street
 	for q in [[-400,3500],[3500,5000],[5900,8700]]:
-		fogq(self,q[0],q[1],gy((q[0]+q[1])/2.0)+40,300,.46,Color(.115,.085,.12),Color(.30,.07,.075),1.3,-12)
+		fogq(self,q[0],q[1],gy((q[0]+q[1])/2.0)+40,300,.46,Color(.075,.099,.143),Color(.105,.135,.205),1.3,-12)
 func gprop(n: String, x: float, dy := -6.0, sc := 1.0, z := -8, flip := false, sway := 0.0, gain := 1.15) -> Sprite2D:
 	return prop(n,x,gy(x)+dy,sc,z,flip,sway,gain)
 func build_village() -> void:
@@ -773,13 +822,18 @@ func build_village() -> void:
 	lamp("village",2470,gy(2470)-8)
 	shrine("village",770)
 	# balconies and planks: the high road between the two houses
-	balcony("bal1",1262,-332)
-	plat("p_wood",1560,-392,150)
-	plat("p_wood",1880,-462,150,true)
-	plat("p_branch",2180,-420,170)
-	balcony("bal2",2452,-436)
-	laundry(1410,1720,-640,3)
-	laundry(2000,2330,-690,3)
+	balcony("bal1",1128,-332)
+	plat("p_wood",1480,-392,150)
+	plat("p_wood",1850,-462,150,true)
+	plat("p_branch",2190,-420,170)
+	balcony("bal2",2590,-436)
+	# scaffold legs and brackets: every plank of the high road is carried by something
+	for q in [[1365,-380],[1595,-380],[1735,-450],[1965,-450]]:
+		post(q[0],q[1],gy(q[0])-30,-6)
+	for q in [[1365,1595,-200],[1735,1965,-250]]:
+		beam_(q[0],q[2]-120,q[1],q[2]+90,-6)
+	laundry(1225,1500,-560,3)
+	laundry(2030,2470,-600,4)
 	if not G.has("ribbon"):
 		var r := Ribbon.new()
 		r.position = Vector2(70,gy(70)-112)
@@ -794,8 +848,8 @@ func build_village() -> void:
 	inter("well", Vector2(2300,gy(2300)), 90, "Look", func(): await read_note("well"))
 	inter("home", Vector2(905,gy(905)), 80, "Enter", func(): await enter_home())
 	inter("innd", Vector2(2765,gy(2765)), 80, "Enter", func(): G.set_flag("inn_seen"); await door_to(Vector2(31000,-2),1,"door_inn"))
-	inter("b1", Vector2(1190,-332), 80, "Go in", func(): await door_to(Vector2(27150,-472),1),func(): return G.flag("home_in"))
-	inter("b2", Vector2(2520,-436), 80, "Go in", func(): await door_to(Vector2(31850,-472),-1))
+	inter("b1", Vector2(1100,-332), 80, "Go in", func(): await door_to(Vector2(27150,-472),1),func(): return G.flag("home_in"))
+	inter("b2", Vector2(2600,-436), 80, "Go in", func(): await door_to(Vector2(31850,-472),-1))
 	gprop("gate",3500,8,1.0,-7)
 	emis("gate",get_child(-1),1.0,.05)
 	gate_d = prop("gate_door",3500,gy(3490)-6,.98,-8,false,0.0,1.2,true)
@@ -805,6 +859,14 @@ func build_village() -> void:
 func balcony(_id: String, x: float, y: float) -> void:
 	var p := plat("balcony",x,y,158)
 	p.still = true
+func beam_(x0: float, y0: float, x1: float, y1: float, z: int) -> void:
+	var l := Line2D.new()
+	l.width = 11
+	l.points = PackedVector2Array([Vector2(x0,y0),Vector2(x1,y1)])
+	l.default_color = Color(.085,.080,.095)
+	l.z_index = z
+	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.0})
+	add_child(l)
 func laundry(x0: float, x1: float, y: float, n: int) -> void:
 	## sheets on a line between the roofs, each a small cloth simulation
 	var l := Line2D.new()
@@ -836,13 +898,13 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	var n := int(ceil((x1-x0)/1280.0))
 	for f in 2:
 		for i in n:
-			prop("iwall",x0+640+i*1280.0,-470.0*f,1.0,-20,false,0.0,2.3)
+			prop("iwall",x0+640+i*1280.0,-470.0*f-26.0,1.0,-20,false,0.0,2.3)
 	for i in n+1:
 		prop("ibeam",x0+640+i*1280.0,-938,1.0,-6,false,0.0,1.7)
 	var u := up0
-	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8)
+	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8,1500.0,true)
 	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0,0,1.0,-1,false,0.0,1.7)
+		prop("ifloor",x0+640+i*1280.0,2,1.0,-2,false,0.0,1.5)
 	var fl := Plat.new()
 	fl.position = Vector2((up0+up1)/2,-470)
 	fl.hw = (up1-up0)/2
@@ -858,6 +920,15 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	add_child(clip)
 	for i in n+1:
 		prop("ibeam",x0+640+i*1280.0-up0,90,1.0,0,false,0.0,1.7,false,clip)
+		prop("ifloor",x0+640+i*1280.0-up0,92,1.0,0,false,0.0,1.5,false,clip)
+	# occlusion: under each ceiling, along each skirting board, into each corner
+	for f in 2:
+		var b := -470.0*f
+		ao(Vector2(x0,b-470),Vector2(x1-x0,150),Vector2(0,-1),.78,-19)
+		ao(Vector2(x0,b-120),Vector2(x1-x0,96),Vector2(0,1),.72,-19)
+		ao(Vector2(x0,b-470),Vector2(210,470),Vector2(-1,0),.86,-19)
+		ao(Vector2(x1-210,b-470),Vector2(210,470),Vector2(1,0),.86,-19)
+	room_shadows(x0,x1)
 	for q in [[x0-900.0,x0],[x1,x1+900.0]]:
 		var r := ColorRect.new()
 		r.color = Color(.004,.005,.009)
@@ -880,6 +951,22 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	wall(x0-24,-1500,60,60)
 	wall(x1+24,-1500,60,60)
 	u += 0
+var shadows: Array = []
+func room_shadows(x0: float, x1: float) -> void:
+	shadows.append(Vector2(x0,x1))
+func cast_shadows() -> void:
+	## every piece of furniture throws its own shadow on the wall, and it slides as the lantern passes
+	for c in get_children():
+		if not (c is Sprite2D and c.texture is CanvasTexture) or c.z_index < -12 or c.z_index > -4 or c.region_enabled:
+			continue
+		var inside := false
+		for q in shadows:
+			inside = inside or (c.position.x > q.x and c.position.x < q.y)
+		if inside or (c.position.x > 19900 and c.position.x < 24700) or c.position.x > 34000:
+			var w := WallShadow.new()
+			w.src = c
+			w.w = self
+			add_child(w)
 func stairs(foot: float, top: float) -> void:
 	## one-way flight: walk under it freely, climb it from its foot, hold down to drop
 	var b := StaticBody2D.new()
@@ -906,7 +993,7 @@ func build_houses() -> void:
 	stairs(28850,28400)
 	prop("iwindow",27400,-120,1.0,-18,false,0.0,1.75)
 	emis("iwindow",get_child(-1),.34,.05)
-	shaft(self,27320,-330,210,460,.35,.8,-4,Color(1.0,.42,.30))
+	shaft(self,27320,-330,210,460,.35,.8,-4,Color(.55,.68,1.0))
 	drape(27300,-372,66,300,Color(.42,.06,.08),-9)
 	drape(27440,-372,66,300,Color(.42,.06,.08),-9)
 	prop("bookshelf",27230,-4,1.0,-10,false,0.0,1.75)
@@ -942,7 +1029,7 @@ func build_houses() -> void:
 	lamp_light(28310,U-130,330,.9)
 	prop("bigdoor",27110,U-4,.62,-12,false,0.0,1.75)
 	inter("home_out", Vector2(27110,0), 80, "Leave", func(): await door_to(Vector2(905,gy(905)-2),1))
-	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1230,-334),1))
+	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1120,-334),1))
 	prop("bigdoor",27110,-4,.68,-12,false,0.0,1.75)
 	inter("hearth", Vector2(28040,0), 90, "Kneel", func(): await kneel("house"))
 	shr["house"] = 28040.0
@@ -990,12 +1077,12 @@ func build_houses() -> void:
 	prop("bigdoor",31880,U-4,.62,-12,false,0.0,1.75)
 	lamp_light(31300,U-160,300,.5)
 	inter("p3", Vector2(31560,U), 80, "Look", func(): await painting(3))
-	inter("inn_bal", Vector2(31880,U), 80, "Balcony", func(): await door_to(Vector2(2452,-438),-1))
+	inter("inn_bal", Vector2(31880,U), 80, "Balcony", func(): await door_to(Vector2(2590,-438),-1))
 	inter("sheet", Vector2(31080,U), 80, "Look", func(): await sheet())
 	for q in [[27100,-1.0],[28700,1.0],[30300,1.0],[31900,-1.0]]:
 		prop("chains",q[0],-900,1.0,8,q[1]<0,.01,.3)
-	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.14,.05,.055),.6,6)
-	fogq(self,29900,32100,70,190,.45,Color(.07,.06,.08),Color(.16,.05,.055),.6,6)
+	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.058,.076,.111),.6,6)
+	fogq(self,29900,32100,70,190,.45,Color(.050,.066,.095),Color(.062,.082,.119),.6,6)
 var watchers: Array = []
 var shr := {}
 func build_chapel() -> void:
@@ -1022,6 +1109,8 @@ func build_chapel() -> void:
 		var y0 = gy(x)+by[i]
 		if by[i] < 0:
 			plat("p_stone_s" if i != 2 else "p_stone",x,y0,92.0 if i != 2 else 150.0)
+			for dx in ([0.0] if i != 2 else [-82.0,82.0]):
+				column(x+dx,y0+18,.62,-8)
 		var f := prop("bellframe",x,y0-6,.80,-6)
 		var piv := Node2D.new()
 		piv.position = Vector2(x,y0-262)
@@ -1073,9 +1162,19 @@ func build_wood() -> void:
 		f.w = self
 		add_child(f)
 		flowers.append(f)
+		var st := Line2D.new()
+		for k in 14:
+			st.add_point(Vector2(q[0]+sin(k*.55)*k*2.6,q[1]+92+k*52.0))
+		st.width = 13
+		st.width_curve = FX.curve([Vector2(0,.7),Vector2(1,2.2)])
+		st.default_color = Color(.055,.13,.12)
+		st.z_index = -2
+		st.joint_mode = Line2D.LINE_JOINT_ROUND
+		st.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
+		add_child(st)
 	for i in 3:
 		prop("rootsv",5120+i*300,190+i*40,1.2,-3,i%2==0)
-	fogq(self,4900,6000,560,620,1.0,Color(.085,.06,.085),Color(.36,.06,.06),1.4,-1)
+	fogq(self,4900,6000,560,620,1.0,Color(.054,.071,.103),Color(.105,.135,.205),1.4,-1)
 	enemy(6350,6110,6620)
 	enemy(6180,6110,6620,"crawler",true)
 	gprop("tent",6560,-8,.9,-9)
@@ -1090,12 +1189,17 @@ func build_wood() -> void:
 func build_crypt() -> void:
 	for i in 4:
 		prop("wallcrypt",20450.0+i*1278.0,-200,1.0,-20,false,0.0,.75)
+		prop("wallcrypt",20450.0+i*1278.0,-838,1.0,-21,true,0.0,.55)
 	for x in [20080,20700,21450,22420,22960,23560,24180]:
 		prop("pillar",x,-14,1.12,-12,false,0.0,.95)
 	for x in [20390,21950,24420]:
 		prop("archway",x,-10,.86,-10,false,0.0,1.0)
 	for i in 14:
-		prop("rootsv",19950+i*350,-640,rng_(i,.8,1.25),(-11 if i%3 else 8),i%2==0,.012,.9 if i%3 else .25)
+		var rt := prop("rootsv",19950+i*350,-640,rng_(i,.8,1.25),(-11 if i%3 else 8),i%2==0,.012,.9 if i%3 else .25,true)
+		if i%3:
+			rt.material.set_shader_parameter("topf",.42)
+		else:
+			hang(rt,null,-640)
 	for x in [20560,21300,22700,23900]:
 		prop("rocks_a",x,2,.62,-9,x>21500,0.0,.9)
 	shrine("crypt",20350)
@@ -1115,12 +1219,19 @@ func build_crypt() -> void:
 	prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,crypt_gate)
 	crypt_gate_b = wall(21900,-1400,30,36)
 	inter("plate", Vector2(21660,0), 90, "Look", func(): await read_note("plate"), func(): return not plate_on)
-	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.10,.04,.05),1.0,-1)
+	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.044,.059,.085),1.0,-1)
 	# moonbeam and mirrors
 	plat("p_brick",23130,-345,150)
+	column(23060,-323,0.72,-8)
+	column(23200,-323,0.72,-8)
 	plat("p_brick",23510,-300,150)
+	column(23440,-278,0.72,-8)
+	column(23580,-278,0.72,-8)
 	plat("p_brick",23900,-345,150)
+	column(23830,-323,0.72,-8)
+	column(23970,-323,0.72,-8)
 	plat("p_stone_s",22820,-190,88)
+	column(22820,-168,0.62,-8)
 	var init := [1,2,0,1]
 	var pos := [Vector2(22600,-112),Vector2(23260,-112),Vector2(23260,-470),Vector2(23800,-470)]
 	for i in 4:
@@ -1226,61 +1337,113 @@ func build_lake() -> void:
 func build_grass() -> void:
 	for r in [[3500,4980,21.0,.2],[5930,8690,21.0,.24]]:
 		grass(r[0],r[1],r[2]*2.2,26,78,-1,-30,int(r[0]),r[3],.8)
-		grass(r[0],r[1],r[2]*1.8,30,96,4,-6,int(r[0])+1,r[3],1.0)
-		grass(r[0],r[1],r[2]*2.0,36,112,10,36,int(r[0])+2,r[3],.50)
+		grass(r[0],r[1],r[2]*1.8,30,96,4,-10,int(r[0])+1,r[3],1.0)
+		grass(r[0],r[1],r[2]*2.0,34,100,10,13,int(r[0])+2,r[3],.62)
 	grass(-320,3440,12.0,14,44,-1,-52,77,.45,.7)
-	grass(-320,3440,9.0,16,50,10,42,78,.4,.45)
+	grass(-320,3440,8.0,14,40,10,12,78,.4,.62)
 	grass(-320,420,16.0,24,76,4,-4,79,.35,.9)
 	grass(8740,9900,16.0,18,52,4,-6,90,.9,1.1)
-	grass(8740,9900,12.0,20,60,10,34,91,.9,.6)
-func fg(L: Node2D, f: float, n: String, wx: float, y: float, sc: float, flip := false, sway := .014, lod := 1.6, br := .05, solid := true) -> void:
+	grass(8740,9900,12.0,18,50,10,12,91,.9,.8)
+func fg(L: Node2D, f: float, n: String, wx: float, y: float, sc: float, flip := false, sway := .014, lod := 1.6, br := .05, solid := true) -> Sprite2D:
 	## a real object between the camera and the street; it dims when it would hide Margaux
-	var s := bgs(L,n,wx*f,y,sc,{"fog":.34,"fog_col":Color(.030,.020,.034),"bright":br*1.5,"lod":lod,"sway":sway,"rim":.16,"blur":3.0+lod*2.2},flip)
+	var s := bgs(L,n,wx*f,y,sc,{"fog":.34,"fog_col":Color(.021,.028,.041),"bright":br*1.5,"lod":lod,"sway":sway,"rim":.16,"blur":3.0+lod*2.2},flip)
 	fgs.append({"s":s,"x":wx*f,"f":f,"L":L,"w":float(meta(n).w)/float(meta(n).ppm)*50.0*sc,"o":float(meta(n).ox)/maxf(1.0,float(meta(n).w)),"solid":solid,"a":1.0})
+	return s
+## Banks: strips of real earth nearer to the lens than the street. Whatever grows in front of Margaux grows out of them.
+var banks := {}
+var hangs: Array = []
+func bank(L: Node2D, f: float, x0: float, x1: float, off: float, fy: float, tex_: String, dark: float, soft: float) -> void:
+	var V := PackedVector3Array()
+	var U := PackedVector2Array()
+	var C := PackedColorArray()
+	var I := PackedInt32Array()
+	var x := x0
+	var n := 0
+	while x <= x1:
+		var y := bank_y(x,off,fy)
+		var e := clampf(minf(x-x0,x1-x)/160.0,0,1)
+		for r in [[-46.0,.03,1.0],[0.0,.16,1.0],[70.0,.30,.80],[260.0,.62,.34],[620.0,.98,0.0],[1500.0,.99,0.0]]:
+			V.append(Vector3(x*f,y+r[0]+(1.0-e)*150.0,0))
+			U.append(Vector2(x*f/1100.0,r[1]))
+			C.append(Color(r[2],0,0,smoothstep(0,.5,e)))
+		n += 1
+		x += 44.0
+	for i in n-1:
+		for j in 5:
+			var a := i*6+j
+			I.append_array([a,a+6,a+1,a+6,a+7,a+1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_COLOR] = C
+	arr[Mesh.ARRAY_INDEX] = I
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	var mi := MeshInstance2D.new()
+	mi.mesh = me
+	mi.light_mask = 0
+	mi.material = FX.mat("bank",{"tex":FX.tex(tex_),"nrm":FX.tex(tex_+"_n"),"dark":dark,"soft":soft})
+	L.add_child(mi)
+func bank_y(x: float, off: float, fy: float) -> float:
+	return gy(x)*fy+off+sin(x*.0061)*16.0+sin(x*.0173+1.3)*7.0
+func hang(s: Node2D, L, y: float) -> void:
+	## things that hang from above are carried by the top of the picture, so their cut end can never come into view
+	hangs.append([s,L,y])
 func build_front() -> void:
 	mist_mid()
 	var L := layer(1.22,34,1.10)
 	var M := layer(1.42,40,1.22)
-	# plane 1.10: weeds, stones and fence posts at her feet
 	var N := layer(1.10,31,1.06)
 	var rg := RandomNumberGenerator.new()
 	rg.seed = 40
-	for i in 46:
-		var x := -360.0+i*200.0+rg.randf_range(-70,70)
-		if x < 4900 or x > 6000:
-			bgs(N,["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)],x*1.10,gy(x)*1.06+168+rg.randf_range(0,26),rg.randf_range(.55,.85),{"fog":.20,"fog_col":Color(.045,.034,.052),"bright":.17,"lod":.5,"blur":1.6,"rim":.5,"sway":.014},rg.randf()<.5)
-	# plane 1.75: leaves and twigs too close to focus
+	# plane 1.10: the near verge, with weeds, stones and old graves standing in it
+	for i in 62:
+		var x := -380.0+i*150.0+rg.randf_range(-60,60)
+		if x < 4850 or x > 6060:
+			var n: String = ["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
+			var sc := rg.randf_range(.55,.85)
+			root(N,1.10,n,x,bank_y(x,176,1.06),sc,{"fog":.16,"fog_col":Color(.050,.058,.085),"bright":.24,"lod":.4,"rim":.6,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
+	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4930.0,"g_forest"],[5990.0,8900.0,"g_forest"]]:
+		bank(N,1.10,q[0],q[1],176,1.06,q[2],.34,1.0)
+	# plane 1.22: fence, barrels, a cart left where it broke
+	for q in [["fg_fence",-60,1.15],["fg_fence",1080,1.15],["barrels",1960,1.3],["grave_a",560,1.3],["fg_fence",2360,1.15],["cart",3080,1.25],["rubble",2700,1.3]]:
+		var s := fg(L,1.22,q[0],q[1],bank_y(q[1],292,1.10)+seat(q[0],q[2]),q[2],int(q[1])%2==0,0.0)
+	for q in [3700,4100,4420,4760,6180,6520,6900,7300,7960,8420]:
+		var n: String = ["shrub","fern","bush_a","log","fern"][(q/20)%5]
+		fg(L,1.22,n,q,bank_y(q,292,1.10)+seat(n,1.35),1.35,q%40==0,.016)
+	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4900.0,"g_forest"],[6020.0,8900.0,"g_forest"]]:
+		bank(L,1.22,q[0],q[1],292,1.10,q[2],.17,2.4)
+	for q in [420,3860,6320,7780]:
+		fg(M,1.42,"fg_trunk",q,760,1.55,q%2==0,.003,1.6,.13)
+	# everything overhead hangs from the top of the frame
+	for q in [["fg_branch_a",180,-640],["fg_branch_b",860,-600],["fg_branch_a",1650,-690],["fg_branch_b",2560,-700],["fg_branch_a",3280,-760],["fg_branch_b",3760,-700],["fg_branch_a",4360,-620],["fg_branch_b",5100,-600],["fg_branch_a",6000,-640],["fg_branch_b",6700,-600],["fg_branch_a",7460,-660],["fg_branch_b",8160,-660],["fg_branch_a",9300,-1130],["fg_branch_b",10900,-1140],["fg_branch_a",12900,-1130],["fg_branch_b",14700,-1140]]:
+		hang(fg(L,1.22,q[0],q[1],q[2],1.15,int(q[1])%3==0,.030),L,q[2])
+	for q in [[-330,"a",.9],[3150,"a",.9],[3900,"b",1.1],[4640,"a",1.05],[6260,"b",1.0],[7080,"a",.95],[7820,"b",1.05]]:
+		hang(fg(M,1.42,"fg_canopy_"+q[1],q[0],-880,q[2]*1.1,int(q[0])%4==0,.016,2.2,.16),M,-880)
 	var Z := layer(1.75,44,1.4)
 	for i in 13:
-		bgs(Z,["fg_branch_a","fg_branch_b"][i%2],(-200.0+i*730.0)*1.75,-1010,1.5,{"fog":.45,"fog_col":Color(.040,.024,.036),"bright":.06,"lod":3.2,"blur":9.0,"sway":.045},i%3==0)
-	fogq(Z,-900,16000,520,420,.34,Color(.09,.065,.09),Color(.26,.06,.06),3.2)
-	# village: fence, lamppost, cart wheel, hanging branches and washing pass close to the lens
-	for q in [["fg_fence",-60,gy(-60)+190,1.15],["fg_fence",1080,240,1.15],["barrels",1960,270,1.3],["grave_a",560,250,1.3],["fg_fence",2360,235,1.15],["cart",3080,170,1.25],["rubble",2700,210,1.3]]:
-		fg(L,1.22,q[0],q[1],q[2],q[3],int(q[1])%2==0,0.0)
-	for q in [["fg_branch_a",180,-640],["fg_branch_b",860,-600],["fg_branch_a",1650,-690],["fg_branch_b",2560,-700],["fg_branch_a",3280,-760],["fg_branch_b",3760,-700],["fg_branch_a",4360,-620],["fg_branch_b",5100,-600],["fg_branch_a",6000,-640],["fg_branch_b",6700,-600],["fg_branch_a",7460,-660],["fg_branch_b",8160,-660]]:
-		fg(L,1.22,q[0],q[1],q[2],1.15,int(q[1])%3==0,.030)
-	for q in [420,3860,6240,7780]:
-		fg(M,1.42,"fg_trunk",q,700,1.45,q%2==0,.004,1.6,.13)
-	for q in [3700,4100,4420,4880,6080,6520,6900,7300,7960,8420]:
-		fg(L,1.22,["shrub","fern","bush_a","log","fern"][(q/20)%5],q,gy(q)+225,1.35,q%40==0,.016)
-	for i in 22:
-		var x := -900.0+i*470.0
-		if x > 3300:
-			bgs(L,"fg_grass",x*1.22,gy(x)+262,.95,{"fog":0.0,"bright":.05,"lod":1.0,"sway":.05,"tint":Vector3(.8,1,.95)})
-	for q in [[-230,-560,"a",1.0],[620,-660,"b",1.0],[1430,-700,"a",.92],[2260,-720,"b",1.05],[3060,-790,"a",1.0],[3900,-700,"b",1.1],[4640,-640,"a",1.05],[6260,-660,"b",1.0],[7080,-680,"a",.95],[7820,-700,"b",1.05]]:
-		fg(M,1.42,"fg_canopy_"+q[2],q[0],q[1]-300,q[3]*1.1,int(q[0])%4==0,.016,2.2,.035)
-	for q in [9000,9700,10900,12100,13500,14900]:
-		fg(L,1.22,["fir_b","fg_branch_a","rocks_a","fg_branch_b","rocks_a","log"][int(q/900)%6],q,-300 if q > 9600 else -380,1.2,q%200==0,.02)
-	# crypt and rooms
+		hang(bgs(Z,["fg_branch_a","fg_branch_b"][i%2],(-200.0+i*730.0)*1.75,-1010,1.5,{"fog":.45,"fog_col":Color(.030,.036,.055),"bright":.06,"lod":3.2,"blur":9.0,"sway":.045},i%3==0),Z,-1010)
+	fogq(Z,-900,16000,520,420,.34,Color(.075,.09,.13),Color(.11,.12,.17),3.2)
+	# the lake: stones and drift logs frozen into the near ice
+	for q in [["rocks_a",9250,-330],["log",10250,-250],["rocks_a",13000,-260],["rocks_a",13900,-255],["log",14900,-250]]:
+		fg(L,1.22,q[0],q[1],q[2],1.1,q[1]%200==0,0.0)
+	# crypt: a near colonnade, its feet below the frame
 	for i in 4:
-		fg(L,1.22,"pillar",20120+i*1240.0,330,1.35,false,0.0,1.6,.12)
+		fg(L,1.22,"pillar",20120+i*1240.0,470,1.5,false,0.0,.6,.26)
 	for i in 6:
-		fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.4,.05,false)
-	for q in [["table_set",27560,215,1.35],["chains",28560,-620,1.2],["bookshelf",30420,235,1.35],["barrels",31480,210,1.4],["chains",31200,-620,1.2]]:
-		fg(L,1.22,q[0],q[1],q[2],q[3],false,0.0,2.0,.04)
+		hang(fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.0,.10,false),L,-560)
+	for q in [28560,31200]:
+		hang(fg(L,1.22,"chains",q,-620,1.2,false,0.0,1.0,.08),L,-620)
 	var F := layer(1.10,30,1.0)
-	fogq(F,-900,9800,250,330,.40,Color(.075,.055,.075),Color(.32,.055,.055),2.0)
-	fogq(F,19000*1.10,27400,240,300,.45,Color(.045,.055,.08),Color(.09,.04,.05),1.2)
+	fogq(F,-900,9800,250,330,.40,Color(.075,.085,.12),Color(.12,.13,.18),2.0)
+	fogq(F,19000*1.10,27400,240,300,.45,Color(.045,.055,.08),Color(.07,.075,.10),1.2)
+func seat(n: String, sc: float) -> float:
+	## how far to drop a prop so its lowest pixel sits a hand's breadth inside the earth
+	var m := meta(n)
+	return 14.0-float(m.get("fb",0.0))*100.0/float(m.ppm)*sc
+func root(L: Node2D, f: float, n: String, x: float, y: float, sc: float, u: Dictionary, flip := false) -> Sprite2D:
+	return bgs(L,n,x*f,y+seat(n,sc),sc,u,flip)
 # ------------------------------------------------------------------ blood and scares
 var decals: Array = []
 func gore(p: Vector2, dir: float, n := 18) -> void:
@@ -1386,7 +1549,7 @@ func far_sound() -> void:
 		"crypt","cistern":
 			Snd.at(["drip","drip","stone","whisper"][randi()%4],p,-8,randf_range(.7,1.0))
 func build_physics() -> void:
-	for q in [[1175,-318,46,1],[1345,-318,40,0],[2380,-422,44,1],[2530,-422,40,0],[905,-262,30,1],[2765,-262,30,1],[1849,-262,28,0],[3330,-420,90,1],[4180,-520,120,1],[6560,-420,60,0]]:
+	for q in [[1030,-318,46,1],[1226,-318,40,0],[2490,-422,44,1],[2690,-422,40,0],[905,-262,30,1],[2765,-262,30,1],[1849,-262,28,0],[3330,-420,90,1],[4180,-520,120,1],[6560,-420,60,0]]:
 		var y: float = q[1] if q[0] != 4180 and q[0] < 3300 and q[1] < -300 else gy(q[0])+q[1]
 		var s := Swing.new()
 		s.w = self
@@ -1446,10 +1609,10 @@ func build_threats() -> void:
 var threat_n := 0
 func build_horror() -> void:
 	build_threats()
-	for q in [[21000,-120,.7],[22900,-200,.8],[24000,-90,.6],[27960,-560,.45],[31060,-520,.5],[31480,-120,.6]]:
+	for q in [[22900,-200,.6],[31060,-520,.4]]:
 		smear(q[0],q[1],q[2],randf()*6.0,-13 if q[0] < 9000 else (-11 if q[0] < 26000 else -17))
-	for x in [2600,2720,2900,3160,3300,3420,5960,6060,6200,20600,20800,21400,22600,23200]:
-		blood(Vector2(x,0),4)
+	for x in [3160,6060,21400,23200]:
+		blood(Vector2(x,0),3)
 	writing(1235,-190,"she looked up",38,-.04)
 	writing(20640,-300,"DON'T LOOK AWAY",50,-.03)
 	writing(23000,-560,"she only moves when you turn",36,.02)
@@ -1740,6 +1903,12 @@ func contact(n: Node2D, w := 74.0, y := 3.0) -> void:
 		c.dot = s
 		n.add_child(c)
 		n.move_child(c,0)
+		if n is Shade:
+			var fs := FoeShadow.new()
+			fs.a = a
+			fs.w = self
+			add_child(fs)
+			n.tree_exited.connect(func(): if is_instance_valid(fs): fs.queue_free())
 func apply_state() -> void:
 	if G.flag("gate"):
 		gate_d.modulate.a = 0
@@ -1822,7 +1991,7 @@ func set_zone(z: String, instant := false) -> void:
 	pfx.dust.emitting = true
 	pfx.bokeh.emitting = true
 	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05}[z]
-	if z == "chapel" and G.qstep("main") == 8:
+	if z == "chapel" and G.qstep("main") == 8 and not touring and G.main.playing:
 		G.quest("main",9)
 	if not first and G.main.playing:
 		G.main.hud.area(q.n)
@@ -1884,7 +2053,7 @@ func _process(dt: float) -> void:
 		if c and l.energy > 0:
 			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
 			l.offset = Vector2(sin(FX.t*7+i)*3, cos(FX.t*9+i)*3)
-			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.42/128.0*fl, .5)
+			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.15/128.0*fl, .5)
 	gobo_v = lerpf(gobo_v,gobo_t,1.0-exp(-dt*1.5))
 	RenderingServer.global_shader_parameter_set("gobo",gobo_v)
 	for a in watchers:
@@ -1954,6 +2123,10 @@ func update_view(_dt: float) -> void:
 	moon_g.visible = moon_s.visible
 	if follow:
 		follow.position = c
+	var top = c.y-vs.y*.5-14.0
+	for h in hangs:
+		var ly: float = h[1].position.y if h[1] else 0.0
+		h[0].position.y = minf(h[2],top-ly)
 	if pl:
 		var ps: Vector2 = pl.ipos()
 		for g in fgs:
@@ -2639,6 +2812,63 @@ static func draw_moon(ci: CanvasItem, o: Vector2, r: float, ph: int, c: Color) -
 		var a := PI/2-PI*i/24.0
 		P.append(o+Vector2(s*k*cos(a)*r, sin(a)*r))
 	ci.draw_colored_polygon(P,c)
+class WallShadow extends Sprite2D:
+	var src: Sprite2D
+	var w: World
+	var m: ShaderMaterial
+	func _ready() -> void:
+		texture = (src.texture as CanvasTexture).diffuse_texture
+		centered = false
+		offset = src.offset
+		scale = src.scale*1.03
+		z_index = -18
+		light_mask = 0
+		m = FX.mat("shade",{"k":.5,"soft":2.4})
+		material = m
+	func _process(_dt: float) -> void:
+		if not is_instance_valid(src):
+			queue_free()
+			return
+		visible = absf(src.position.x-w.cam_pos.x) < 1300 and w.pl != null
+		if not visible:
+			return
+		var l: Vector2 = w.pl.act.lan.global_position if w.pl.act.lan else w.pl.position
+		var d := src.position+Vector2(0,-90)-l
+		var on := 1.0 if w.pl.act.lantern_on else .25
+		var k := clampf(1.0-d.length()/760.0,0,1)*on
+		position = src.position+Vector2(lerpf(16.0,clampf(d.x*.16,-58,58),k),lerpf(4.0,clampf(d.y*.05,-14,14),k))
+		m.set_shader_parameter("k",lerpf(.46,.74,k))
+		m.set_shader_parameter("soft",lerpf(3.0,2.0,k))
+class FoeShadow extends Sprite2D:
+	## whatever hunts her is thrown huge on the wall by her own lantern before it reaches her
+	var a: Actor
+	var w: World
+	var m: ShaderMaterial
+	func _ready() -> void:
+		texture = a.A.tex.diffuse_texture
+		centered = false
+		region_enabled = true
+		z_index = -17
+		light_mask = 0
+		m = FX.mat("shade",{"k":0.0,"soft":2.0})
+		material = m
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	func _process(_dt: float) -> void:
+		visible = w.zone in ["house","inn","crypt","cistern"] and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
+		if not visible:
+			return
+		var l: Vector2 = w.pl.act.lan.global_position
+		var d := a.global_position-l
+		var k := clampf(1.0-absf(d.x)/620.0,0,1)
+		if k <= .02:
+			visible = false
+			return
+		region_rect = a.spr.region_rect
+		offset = a.spr.offset
+		var g := 1.12+.42*k
+		scale = a.spr.scale*g
+		global_position = a.global_position+Vector2(clampf(d.x*.42,-190,190),10.0)
+		m.set_shader_parameter("k",.70*smoothstep(0.0,.35,k))
 class Beam extends Node2D:
 	var a := Vector2.ZERO
 	var b := Vector2.ZERO
@@ -2656,12 +2886,14 @@ class Beam extends Node2D:
 		if visible:
 			queue_redraw()
 	func _draw() -> void:
+		# a soft round shaft, not a ruled line
 		var n := (b-a).normalized().orthogonal()
-		var w := 1.0+.08*sin(FX.t*3.0)
-		for q in [[30.0,.05],[17.0,.10],[8.0,.22],[2.6,.85]]:
-			var c := Color(.60,.80,1.0,q[1])
-			var e := Color(.60,.80,1.0,0.0 if fade else q[1])
-			draw_polygon(PackedVector2Array([a+n*q[0]*w,b+n*q[0]*w,b-n*q[0]*w,a-n*q[0]*w]),PackedColorArray([c,e,e,c]))
+		var w := 1.0+.05*sin(FX.t*1.7)
+		var tx := FX.tex("light")
+		for q in [[92.0,.16],[40.0,.30],[13.0,.62]]:
+			var c := Color(.56,.74,1.0,1.0)*float(q[1])
+			var e := Color(0,0,0,0) if fade else c
+			draw_polygon(PackedVector2Array([a+n*q[0]*w,b+n*q[0]*w,b-n*q[0]*w,a-n*q[0]*w]),PackedColorArray([c,e,e,c]),PackedVector2Array([Vector2(.5,.02),Vector2(.5,.02),Vector2(.5,.98),Vector2(.5,.98)]),tx)
 		for i in 9:
 			var t := fposmod(i*.111+FX.t*.05*(1+i%3),1.0)
 			var p := a.lerp(b,t)+n*sin(FX.t+i*2.0)*12.0
@@ -2969,7 +3201,7 @@ class Swing extends Node2D:
 		s.offset = Vector2(0,112)
 		add_child(s)
 		if lit:
-			g = FX.glow(Color(1,.52,.2,.40),120)
+			g = FX.glow(Color(1,.56,.24,.42),52)
 			add_child(g)
 			l = FX.light(Color(1,.58,.28),.75,330)
 			add_child(l)
@@ -3059,7 +3291,7 @@ class Pile extends Node2D:
 		material = FX.mat("lit",{"use_nrm":0.0,"gain":1.5})
 		for i in N:
 			var x := randfn(0,62)
-			L.append({"p":Vector2(x,0),"v":Vector2.ZERO,"r":randf()*TAU,"w":0.0,"g":true,"s":randf_range(4.5,8.5),"c":[Color(.34,.10,.05),Color(.26,.13,.06),Color(.20,.07,.05)][i%3]})
+			L.append({"p":Vector2(x,0),"v":Vector2.ZERO,"r":randf()*TAU,"w":0.0,"g":true,"s":randf_range(4.5,8.5),"c":[Color(.24,.17,.10),Color(.19,.14,.09),Color(.15,.11,.09)][i%3]})
 	func _process(dt: float) -> void:
 		if w.pl == null or absf(position.x-w.cam_pos.x) > 1300:
 			return

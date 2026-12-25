@@ -20,7 +20,7 @@ func base(muv: Vector2, ms: float, z: String) -> void:
 	add_child(sky)
 	moon_uv = muv
 	moon_size = ms
-	moon_g = FX.glow(Color(.95,.20,.13,.60),900)
+	moon_g = FX.glow(Color(.95,.24,.16,.30),900)
 	moon_g.z_index = -99
 	add_child(moon_g)
 	moon_s = Sprite2D.new()
@@ -46,15 +46,15 @@ func forest(n0 := -2, sd := 4, dens := 1.0, bare := 0.0) -> void:
 	rng.seed = sd
 	var L := layer(.04,-90,.03)
 	for i in range(n0,3):
-		bgs(L,"mount",i*2040.0,120,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.30,.135,.165)})
+		bgs(L,"mount",i*2040.0,120,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.158,.209,.303)})
 	L = layer(.10,-84,.06)
 	for i in range(n0,3):
-		bgs(L,"conif_b",i*2044.0-300,130,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.235,.115,.150),"sway":.002})
-	fogq(L,-4000,5000,220,460,.6,Color(.12,.055,.068),Color(.32,.07,.07),.6)
+		bgs(L,"conif_b",i*2044.0-300,130,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.131,.173,.251),"sway":.002})
+	fogq(L,-4000,5000,220,460,.6,Color(.057,.076,.109),Color(.105,.135,.205),.6)
 	L = layer(.2,-78,.15)
 	for i in range(n0,3):
-		bgs(L,"conif_a",i*2040.0-700,150,1.0,{"fog":.68,"bright":.12,"fog_col":Color(.180,.095,.132),"sway":.004})
-	fogq(L,-4000,5000,260,520,.6,Color(.10,.05,.066),Color(.34,.065,.065),.9)
+		bgs(L,"conif_a",i*2040.0-700,150,1.0,{"fog":.68,"bright":.12,"fog_col":Color(.106,.140,.203),"sway":.004})
+	fogq(L,-4000,5000,260,520,.6,Color(.050,.067,.097),Color(.105,.135,.205),.9)
 	var T := ["fir_a","tree_b","fir_c","tree_d","fir_b","tree_a","tree_e","tree_c"]
 	for q in [[.42,-66,.7,.28,.26,24],[.70,-56,1.0,.10,.30,16]]:
 		L = layer(q[0],q[1],q[0]*.8)
@@ -62,8 +62,8 @@ func forest(n0 := -2, sd := 4, dens := 1.0, bare := 0.0) -> void:
 			var x: float = -2600.0+i*(5200.0/(q[5]*dens))+rng.randf_range(-70,70)
 			if absf(x) < bare*q[0]:
 				continue
-			bgs(L,T[rng.randi()%8],x,95+rng.randf_range(0,30),q[2]*rng.randf_range(.85,1.15),{"fog":q[3],"bright":q[4],"fog_col":Color(.040,.028,.042),"sway":.010,"rim":.9},rng.randf()<.5)
-		fogq(L,-4000,4000,200,380,.62,Color(.085,.058,.078),Color(.34,.062,.062),1.3)
+			bgs(L,T[rng.randi()%8],x,95+rng.randf_range(0,30),q[2]*rng.randf_range(.85,1.15),{"fog":q[3],"bright":q[4],"fog_col":Color(.029,.038,.055),"sway":.010,"rim":.9},rng.randf()<.5)
+		fogq(L,-4000,4000,200,380,.62,Color(.052,.069,.100),Color(.105,.135,.205),1.3)
 func hill(kind := "forest", w := 3000.0, y := 0.0) -> void:
 	ground(kind,[Vector2(-w,y+30),Vector2(-w*.4,y+10),Vector2(0,y),Vector2(w*.4,y+12),Vector2(w,y+34)],false,false,.6)
 func ice(y := 0.0, w := 4000.0) -> void:
@@ -100,8 +100,10 @@ func start_cam(p: Vector2, z: float) -> void:
 	frame(0)
 func frame(dt: float) -> void:
 	t += dt
-	cam_pos += pan_v*dt
-	zc += zv*dt
+	# moves breathe in and out instead of starting like a machine
+	var e := smoothstep(0.0,1.6,t)
+	cam_pos += pan_v*dt*e+Vector2(cos(t*.61)*2.2,sin(t*.83)*1.6)*dt*e
+	zc += zv*dt*e*(1.0+.35*sin(t*.5))
 	var fit := maxf(1.0,maxf(view.y/1080.0, view.x/2560.0))
 	cam_z = zc*fit
 	update_view(dt)
@@ -132,7 +134,7 @@ func build_title() -> void:
 	A["lan"] = actor("m","margaux",190,1,"idle",11,true)
 	shaft(self,350,-1150,560,1400,.36,.8,-5)
 	shaft(self,-500,-1150,480,1400,.36,.55,7)
-	fogq(self,-3000,3000,120,360,.62,Color(.085,.058,.078),Color(.38,.065,.065),1.5,7)
+	fogq(self,-3000,3000,120,360,.62,Color(.052,.069,.100),Color(.105,.135,.205),1.5,7)
 	var L := layer(1.35,40,1.1)
 	for x in [-1500,-820,1050,1700]:
 		bgs(L,"fg_grass",x,300,1.1,{"fog":0.0,"bright":.03,"lod":2.0,"sway":.05})

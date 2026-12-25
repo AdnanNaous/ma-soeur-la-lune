@@ -55,6 +55,23 @@ def thorns():
         for i in range(2,len(pts)-1):
             for _ in range(2): d=V(rnd.uniform(-1,1),rnd.uniform(-1,.3),rnd.uniform(-.3,.8)).normalized(); m.tube([pts[i],pts[i]+d*rnd.uniform(.10,.22)],lambda t:.017*(1-t)+.001,5)
     m.obj('th',flat('thm',(.085,.030,.036),.5,spec=.5)); shot('thorns',(0,0,2.3),2.6,5.0,120,elev=2,samples=18)
+@asset
+def ifloor():
+    """boards that really recede: back edge meets the wall, front edge is a cut beam"""
+    fl=pbr('wood_floor_worn',.625,(.60,.52,.50),.85,.55,1.5,name='flr'); w=dkw(); rnd=random.Random(9); D0,D1=1.25,-1.45; n=9; bw=(D0-D1)/n
+    for k in(-1,0,1):
+        r2=random.Random(4)
+        for i in range(n):
+            x=0
+            while x<P-.01:
+                L=min(P-x,r2.uniform(1.6,3.4)); L=P-x if P-x-L<.8 else L; box((k*P-P/2+x+L/2,D0-bw*(i+.5),-.03+r2.uniform(-.007,.007)),(L-.008,bw-.012,.06),fl,(r2.uniform(-.5,.5),0,0),.006); x+=L
+        box((k*P,D1-.05,-.15),(P,.12,.30),w,bevel=.012); box((k*P,D1+.1,-.40),(P,.1,.22),wd(),bevel=0)
+        for i in range(8): box((k*P-P/2+1.6*(i+.5),D1-.10,-.16),(.16,.10,.22),wd(),bevel=.015)
+    shot('ifloor',(0,0,-.10),P,1.15,150,elev=14,samples=18)
+@asset
+def post():
+    """one length of scaffold timber; stacked to reach the ground"""
+    w=wd(); box((0,0,1.7),(.17,.17,3.42),w,(0,.6,0),.018); box((.0,-.10,.55),(.23,.05,.10),M('iron'),bevel=.008); box((.02,-.10,2.75),(.23,.05,.10),M('iron'),bevel=.008); m=MB(); m.tube([V(-.10,-.11,1.2+.02*i) if i%2 else V(.10,-.11,1.21+.02*i) for i in range(9)],lambda t:.013,5); m.obj('rp',flat('rope',(.30,.26,.20),.95)); shot('post',(0,0,1.7),.6,3.42,150,elev=0,samples=16)
 def bastien():
     """half-length portrait in the manner of portrait.py, built from primitives"""
     s=bpy.context.scene; n=s.world.node_tree.nodes['Background']; n.inputs[0].default_value=(.20,.26,.42,1); n.inputs[1].default_value=.16; rnd=random.Random(2)

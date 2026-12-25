@@ -317,9 +317,16 @@ func _draw() -> void:
 		if quest_t > 0:
 			var qa := a*minf(1,quest_t)
 			var st: int = G.qstep("main")
-			UI.txt(self,UI.fi,Vector2(L+14,T+118),G.QUESTS.main.n,32,Color(.96,.40,.36,qa))
-			draw_multiline_string_outline(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,8,Color(.008,.004,.01,qa*.62))
-			draw_multiline_string(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,Color(.90,.90,.96,qa))
+			var qh := UI.fb.get_multiline_string_size(G.QUESTS.main.s[st],0,540,30,3)
+			var qb := StyleBoxFlat.new()
+			qb.bg_color = Color(.010,.013,.026,.66*qa)
+			qb.set_corner_radius_all(10)
+			qb.shadow_color = Color(.010,.013,.026,.42*qa)
+			qb.shadow_size = 22
+			draw_style_box(qb,Rect2(L+2,T+84,qh.x+40,qh.y+62))
+			draw_line(Vector2(L+4,T+94),Vector2(L+4,T+136+qh.y),Color(.92,.26,.22,qa),3.0,true)
+			UI.txt(self,UI.fi,Vector2(L+22,T+118),G.QUESTS.main.n,34,Color(.96,.40,.36,qa))
+			draw_multiline_string(UI.fb,Vector2(L+22,T+154),G.QUESTS.main.s[st],0,540,30,3,Color(.95,.95,.99,qa))
 		# stick
 		var g: float = G.cfg.scale
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
@@ -374,8 +381,14 @@ func _draw() -> void:
 				draw_circle(p+Vector2(r*.72,-r*.72),7,Color(.95,.20,.17,va*(.70+.25*sin(FX.t*3.0))),true,-1,true)
 		if k == "use" and not m.world.near.is_empty():
 			var tx: String = m.world.near.l
-			var hw: float = UI.fi.get_string_size(tx,0,-1,42).x/2
-			UI.txtc(self,UI.fi,Vector2(minf(p.x,p.x+r*.7-hw),p.y-r-18),tx,42,Color(1,.90,.78,v),11)
+			# the word hangs over the thing it belongs to, under a small lit diamond
+			var o: Vector2 = m.world.to_uv(m.world.near.p+Vector2(0,-208))*size
+			var hw: float = UI.fi.get_string_size(tx,0,-1,44).x/2
+			o = o.clamp(Vector2(hw+20,150),size-Vector2(hw+20,220))
+			var bob := sin(FX.t*2.4)*4.0
+			UI.txtc(self,UI.fi,o,tx,44,Color(1,.93,.84,v),12)
+			for z in [[13.0,.25],[7.0,1.0]]:
+				draw_colored_polygon(PackedVector2Array([o+Vector2(0,20+bob),o+Vector2(z[0],32+bob),o+Vector2(0,44+bob),o+Vector2(-z[0],32+bob)]),Color(1,.80,.52,v*z[1]))
 	if area_t > 0:
 		UI.orn(self,Vector2(size.x/2,size.y*.27+122),230*area_l.modulate.a,Color(.9,.3,.28,area_l.modulate.a))
 	var ty := T+14.0
