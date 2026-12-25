@@ -28,6 +28,21 @@ func go(m) -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
 	G.changed.emit()
+	if ex == "last":
+		m.world.last_fight()
+		for i in 3:
+			await w(N)
+			await snap("at_last_%d" % i)
+		get_tree().quit()
+		return
+	if ex == "wake":
+		G.bot = false
+		m.opening()
+		for i in 5:
+			await w(N)
+			await snap("at_wake_%d" % i)
+		get_tree().quit()
+		return
 	if ex == "audit":
 		audit(m.world)
 		get_tree().quit()

@@ -3,7 +3,7 @@
 Read this first if you continue the game in another session.
 
 ## What the owner wants
-One finished horror metroidvania of 20 minutes or more for Android flagship phones, in the spirit of modern side-view gothic action games, with original art and characters only. Real 3D scenery and characters seen from the side (pre-rendered 3D sprites with normal maps, lit live by the red moon), several depth planes, foreground objects that pass the camera and fade when they would hide the player, uneven ground, enterable buildings with upper floors, a dungeon, a boss, an open ending. Keep the story, UI and portraits. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images.
+One finished horror metroidvania of 20 minutes or more for Android flagship phones, in the spirit of modern side-view gothic action games, with original art and characters only. Real 3D scenery and characters seen from the side (pre-rendered 3D sprites with normal maps, lit live by the red moon), several depth planes, foreground objects that pass the camera and fade when they would hide the player, uneven ground, enterable buildings with upper floors, a dungeon, a boss, an open ending. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images: portraits, cutscene pictures and the icon are drawn by `draw.py`. No stats, no skill tree, no map; shrines give the skills.
 
 ## Look (decided from the owner's notes, keep to it)
 - Nothing floats. Foreground weeds and graves stand in earth banks (`bank()`, `root()`, `seat()`), branches and chains hang from the top of the frame (`hang()`), platforms have posts, columns or chains, a light without a lantern has no visible orb (`lamp_light(..., false)`).
@@ -17,6 +17,8 @@ One finished horror metroidvania of 20 minutes or more for Android flagship phon
 - World layout by x: village -9000..3500, wood 3500..6700, chapel 6700..8640, lake 8640..17000, crypt 19000..26000, Maison Aubert 26000..29500, inn 29500..33000, the Drowned Stair 33500..40600.
 - Flow: street, watchman gives the house key, home, hearth (Moon Flare), Elodie's room (letter puzzle), three paintings, street ambush, cellar moon lock, crypt (weights, mirrors, Weeping Woman, Moth Step), Drowned Stair (thorn pits, two valves among the deaf, the twins, the flood), wood, chapel bells (double jump), graveyard ambush, cliff, lake chase, Keeper, ending.
 - `Hunt.gd`: lantern swing, the moon's gaze and its cover list, ambush arenas, traps, falling stones, hauntings. `Cistern.gd`: the Drowned Stair. `Shade.gd`: all enemies.
+- `Attic.gd`: the room she wakes in. `Cine.gd` + `Pics.gd`: painted cutscenes (layers from `source/art/draw.py`). `Epilogue.gd`: credits, television, letter, last moon; it wipes the save, sets `G.cfg.ended` and quits, and the title screen then offers the letter. `World.last_fight()`: the second fight, zone `black` held by `zlock`.
+- Story truth: Margaux drowned saving Élodie and fell back as a soul. Élodie breaks the ice on the ninth night and dies holding her. Words stay simple.
 - Missing art never breaks the game: `FX.tex` returns a blank and logs `missing art: name` once.
 
 ## Checking it
@@ -24,6 +26,7 @@ One finished horror metroidvania of 20 minutes or more for Android flagship phon
 - `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene, `--do=clean` hides the HUD, `--do=audit` lists every prop whose foot does not reach the ground. `--bot` answers dialogue and puzzles by itself.
 
 ## Art
+- `source/art/draw.py portraits|splash|paper|icons` draws everything illustrated (needs `skia-python`). `music2.py` writes the letter's music.
 - `source/art/env.py`, `env2.py`, `env3.py` render scenery from 3D models in Blender (colour, normal, emission), `rchar.py` the characters, `envpack.py` and `pack.py` pack them, `sfx2.py` synthesizes the newer sounds, `texset.py` sets texture compression. `hd.py` renders every scenery piece at 1.6 times the pixels with raking light, `glass.py` paints the mirror glass, `footprint.py` measures where each piece touches the ground, `softfg.py` bakes the blurred foreground copies. They expect a work folder at `/home/claude/work` with Poly Haven files fetched by `ph.py`; `pip install bpy` is enough, no Blender install needed.
 
 ## Building the APK

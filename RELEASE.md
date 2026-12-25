@@ -2,7 +2,16 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
-New in 1.4
+New in 1.5: the whole story, from the first night to the last page
+- A new opening: something falls out of the sky, and Margaux wakes in a wet bed behind a nailed door.
+- Hand-drawn 2D portraits for everyone, and painted flashbacks that move and melt into each other.
+- A real ending: a second fight with the Keeper on black ice, the last scene, long credits, an old television going dark, two minutes with Élodie's last page, and a red moon. Then the game closes itself. Open it again.
+- Dialogue in plain words, in a clean box. Soft buttons without outlines. A help page.
+- No skill tree, no map, no numbers: every shrine teaches you something the first time you kneel.
+- The best picture quality is the default and stays the way you set it.
+- A new icon.
+
+From 1.4
 - Nothing floats any more: grass grows out of dark turf, near plants stand in earth, branches hang from above the picture, platforms have posts, columns, boulders or chains, wall lanterns hang on iron brackets, mirrors stand on pedestals.
 - Every wall, house, tree, rock and piece of furniture was rendered again at higher resolution with deeper relief, and takes light from the side.
 - Cold night palette. Red is left to the moon, blood and danger.

@@ -59,12 +59,12 @@ func build() -> void:
 	lan.texture = FX.tex("lantern")
 	lan.scale = Vector2.ONE*.30*151.0/lan.texture.get_width()
 	lan.offset = Vector2(0,-.46*lan.texture.get_height())
-	lan.position = Vector2(42662,-112)
+	lan.position = Vector2(42650,-86)
 	lan.z_index = -7
 	lan.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.6})
 	w.add_child(lan)
 	glow = FX.glow(Color(1,.60,.26,.55),70)
-	glow.position = Vector2(42662,-134)
+	glow.position = Vector2(42650,-108)
 	glow.z_index = -6
 	w.add_child(glow)
 	w.inter("attic_lan",Vector2(42680,0),90,"Take",func(): await take(),func(): return not G.flag("lan"))

@@ -70,7 +70,7 @@ jobs:
       - name: Visit every area
         if: env.DONE != '1'
         run: |
-          timeout 300 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160 2>&1 | tee $RUNNER_TEMP/s.log | tail -5
+          timeout 300 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160,42700:-4 2>&1 | tee $RUNNER_TEMP/s.log | tail -5
           if grep -A1 -E "SCRIPT ERROR|Parse Error|missing art" $RUNNER_TEMP/s.log | head -40 | grep .; then echo "::error::the game logs errors while running"; exit 1; fi
       - name: Export and verify
         if: env.DONE != '1'

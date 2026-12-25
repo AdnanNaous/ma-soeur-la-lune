@@ -339,6 +339,8 @@ func opening() -> void:
 	# she lies on the bed; her body is lifted off the floor until she puts her feet down
 	pl.act.position = Vector2(-20,Attic.BED.y)
 	pl.act.play("wake",0,false)
+	if pl.act.cape:
+		pl.act.cape.reset()
 	black(0.0,3.0)
 	Snd.play("heartbeat",-2)
 	await get_tree().create_timer(.05 if G.bot else 3.0).timeout
