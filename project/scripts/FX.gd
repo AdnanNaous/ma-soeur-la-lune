@@ -377,6 +377,25 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.color = Color(1,.72,.62,.7)
 			p.color_ramp = ramp([Color(1,1,1,0),Color(1,1,1,1),Color(1,1,1,0)],[0,.5,1])
 			p.material = add_mat()
+		"page":
+			p.texture = tex("page")
+			p.amount = 8
+			p.lifetime = 1.5
+			p.one_shot = true
+			p.explosiveness = .9
+			p.gravity = Vector2(0,110)
+			p.direction = Vector2(0,-1)
+			p.spread = 90
+			p.initial_velocity_min = 70
+			p.initial_velocity_max = 330
+			p.damping_min = 120
+			p.damping_max = 220
+			p.angular_velocity_min = -420
+			p.angular_velocity_max = 420
+			p.angle_max = 360
+			p.scale_amount_min = .10
+			p.scale_amount_max = .24
+			p.color_ramp = ramp([Color(.86,.88,1,1),Color(.72,.78,1,1),Color(.5,.6,1,0)],[0,.6,1])
 		"petal":
 			p.texture = tex("leaf")
 			p.amount = 14

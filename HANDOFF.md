@@ -1,11 +1,29 @@
 # Handoff: Ma Sœur, la Lune
 
-Read this first if you continue the game in another session.
+A complete guide for whoever continues this game, person or program. No code from outside is needed to follow it. It contains spoilers.
+
+Other files: `ROADMAP.md` (plans), `TODO.md` (open work), `PLAY_RELEASE.md` (Google Play), `RELEASE.md` (notes shown with every download).
 
 ## What the owner wants
-One finished horror metroidvania of 20 minutes or more for Android flagship phones, in the spirit of modern side-view gothic action games, with original art and characters only. Real 3D scenery and characters seen from the side (pre-rendered 3D sprites with normal maps, lit live by the red moon), several depth planes, foreground objects that pass the camera and fade when they would hide the player, uneven ground, enterable buildings with upper floors, a dungeon, a boss, an open ending. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images: portraits, cutscene pictures and the icon are drawn by `draw.py`. No stats, no skill tree, no map; shrines give the skills.
+One finished horror adventure for Android flagship phones, about half an hour with a real ending, in the spirit of modern side-view gothic action games (Bloodstained, Hollow Knight, Silksong, Little Nightmares, Limbo), with original art and characters only. Several depth planes, uneven ground, enterable buildings, underground places, one castle in real 3D, a boss, a true ending. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images. No stats, no skill tree, no map; shrines give the skills. Simple English. Restraint: sad and quiet, never cheap.
+
+## Quick start
+1. Godot 4.6.3 (standard build, no C#). Open `project/project.godot`. The first import takes a while (about 1 GB of textures are compressed).
+2. Play in the editor, or build the APK by raising the number in `BUILD` and pushing (see Building the APK).
+3. Before you push, run the test player (see Checking it).
+
+| Folder | What is in it |
+|---|---|
+| `project/scripts` | all game code (GDScript), one class per file |
+| `project/shaders` | `lit` lights every sprite, `post` is the lens, `slash` the blows, `logo` the title, the rest is weather and water |
+| `project/tex`, `project/audio`, `project/fonts` | finished 2D art, sounds and music, fonts |
+| `project/tex3`, `project/m3` | textures and models of the 3D castle |
+| `project/data` | frames and joints of the characters (`ch_*.json`), size and foot point of every prop (`env.json`) |
+| `source/art` | every script that made the art and the sounds |
+| `.github/workflows/apk.yml` | the build |
 
 ## Look (decided from the owner's notes, keep to it)
+- **Characters** are ink drawings made from 3D shapes: a large head that is only darkness with two glowing eyes, thin limbs, big simple cloth shapes, hair in thick clumps, hard steps of light and shadow, a black line around everything. No detailed faces, ever: feeling comes from the eyes, the body, the hair and the cloth. Palette: ivory `E4EAF0`, blue grey `5B7F9E`, slate `1F344D`, one amber, and red only for the scarf, blood, danger.
 - Nothing floats. Foreground weeds and graves stand in earth banks (`bank()`, `root()`, `seat()`), branches and chains hang from the top of the frame (`hang()`), platforms have posts, columns or chains, a light without a lantern has no visible orb (`lamp_light(..., false)`).
 - No dark slab may cross the picture: a near object must read as what it is, or stay out.
 - Cold blue and grey. Red belongs to the moon, blood and danger. Blood on the lens is rare and fades.
@@ -17,9 +35,15 @@ One finished horror metroidvania of 20 minutes or more for Android flagship phon
 
 ## How it works
 - **`project/scripts/*.gd` is the only copy of the game code.** The compact copy in `source/scripts_src` is gone: the two had drifted apart and the shipped one was the older. After an edit run `source/art/build.sh /path/to/godot`; it repairs type inference and prints parse errors.
-- World layout by x: village -9000..3500, wood 3500..6700, chapel 6700..8640, lake 8640..17000, crypt 19000..26000, Maison Aubert 26000..29500, inn 29500..33000, the Drowned Stair 33500..40600, her bedroom 41500..44500, the Dark 45500..50500, the Red House 51500..55440, its roof 55440..58500.
-- Flow: street, watchman gives the house key, home, hearth (Moon Flare), Elodie's room (letter puzzle), hide and seek (`Seek.gd`), three paintings, street ambush, cellar moon lock, crypt (weights, mirrors, Weeping Woman, Moth Step), Drowned Stair (thorn pits, two valves among the deaf, the twins, the flood), wood, the funeral (`Dread.Walkers`), chapel bells (double jump), the Dark, the Red House and its roof, graveyard ambush, cliff, lake chase, Keeper, ending.
+- World layout by x: village -9000..3500, wood 3500..6700, chapel 6700..8640, lake 8640..17000, crypt 19000..26000, Maison Aubert 26000..29500, inn 29500..33000, the Drowned Stair 33500..40600, her bedroom 41500..44500, the Dark 45500..50500, the Red House 51500..55440, its roof 55440..58500, the Stair of Nine Nights (3D) 60000..67560, the hidden road 70000..75560.
+- Flow: street, Monsieur Vautrin wants oil, Bastien's straw man (the fighting lesson), oil back, house key, home, hearth (Moon Flare), Elodie's room (letter puzzle), hide and seek (`Seek.gd`), three paintings, street ambush, cellar moon lock, crypt (a hollow wall on the far left opens the hidden road and the Book of Names, optional; weights, mirrors, Weeping Woman, Moth Step), Drowned Stair (thorn pits, two valves among the deaf, the twins, the flood), wood, the funeral (`Dread.Walkers`), Madame Corbeau's salt, Bastien's last lamp, three open graves, chapel bells (double jump), the Dark, the Stair of Nine Nights, the Red House and its roof, graveyard ambush, cliff, lake chase, Keeper, ending.
 - `Blade.gd`: the table of every blow (`MV`: time, reach, weight, arc, sound), impact by material (flesh, bone, spirit, stone), pieces with physics (`Bits`), charge, shockwave. `Player.strikes()` picks the blow: tap chain, hold = heavy, up + tap = lift, in the air, down + tap in the air = fall, out of the Moth Step = thrust.
+- `Road.gd`: the errands (straw man, salt, last lamp), the hollow wall, the hidden road (`Lift` moves, `Crumble` falls), the book as a second weapon (`Tome` hovers behind her; `Blade.of()` changes every blow while the flag `book_on` is set, the Bag switches it), and the bodies in the world.
+- `Keep.gd`: the castle in real 3D. One metre is 100 pixels, and the 3D camera sits exactly where the 2D camera sits, so she stands on real steps and her lantern is a real light with shadows. Two viewports: behind her and in front of her. Three nights of the same room (`hour()`), then a shadow puzzle.
+- `Actor.gd`: a figure: sheet, normal map (its blue channel marks what shines by itself, the eyes), scarf (`Cloth`), the dark that leaks out of the face (`Aura`), the lantern. `INSTEAD` says what to do when a figure never learned a movement. `wear()` changes Margaux's outfit and unloads the others.
+- Camera (`World.watch`): a point with a dead zone, look-ahead only when she really runs, steady height through a jump, a spring without overshoot, zoom from the fight and the room.
+- `Main.settle()`: every fade, door, cutscene and fall waits here until she stands on the ground in a real pose, the camera has arrived and frames come on time. Use it for any new transition.
+- `Medic.gd`: the watchdog. Repairs a stuck moment, slow time, lost controls, dark screen, a body in a wall, a fight without enemies; prints `REPAIR ...`. The save keeps a second copy (`save.json.bak`).
 - `QTE.gd`: the slow grey moment (tap, hold, swipe). Used for grabs, throwing a blow back (`Shade.riposte`, at most every 24 s), the last enemy of an ambush (`Shade.execute`), the chase, the Keeper's reach and wounds. Keep it rare.
 - `Keeper.gd`: freezes and lurches, speaks with the sister's voice (`VOICE`), gets longer and darker with each wound (`gloom`), sends a false Élodie (`Lure`), long arm (`reach`, `seize`). Wounds stay after a death (`khp`, `lhp`), and he eases off after each defeat (`mercy` from `kd`, `ld`).
 - `Dread.gd`: voices with a place (`SAY`), figures on the rim of the picture (`Rim`), rooms and writing that change unseen, the loop in the Dark, humming that stops, the low tone that cuts out (`silence`). `Story.MEM2` and `G.LATER` rewrite the journal and the bag after the silver feather.
@@ -32,9 +56,26 @@ One finished horror metroidvania of 20 minutes or more for Android flagship phon
 - `godot --headless --fixed-fps 60 --path project -- --pilot` plays from the first step to the credits with real button presses and logs every fight, death and stall. `--from=crypt|cistern|wood|chapel|spirit|castle|cliff|lake` starts later, `--skill=.45` plays like a slow thumb.
 - `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene, `--do=clean` hides the HUD, `--do=blows[:one,heavy]`, `--do=keeper`, `--do=dread`, `--do=last`, `--do=ui:menu_set:pic,qte_any,dlg_wake` stage fights and screens, `--do=touch` puts real fingers on every control and prints OK or FAIL (part of the build), `--do=audit` lists every prop whose foot does not reach the ground. `--bot` answers dialogue and puzzles by itself.
 
-## Art
-- `source/art/draw.py portraits|splash|paper|icons|glyphs` draws everything illustrated (needs `skia-python`). `music2.py` writes the letter's music.
-- `source/art/env.py`, `env2.py`, `env3.py` render scenery from 3D models in Blender (colour, normal, emission), `rchar.py` the characters, `envpack.py` and `pack.py` pack them, `sfx2.py` and `sfx3.py` synthesize the newer sounds, `texset.py` sets texture compression. `hd.py` renders every scenery piece at 1.6 times the pixels with raking light, `glass.py` paints the mirror glass, `footprint.py` measures where each piece touches the ground, `softfg.py` bakes the blurred foreground copies. They expect a work folder at `/home/claude/work` with Poly Haven files fetched by `ph.py`; `pip install bpy` is enough, no Blender install needed.
+## Art, and how every asset was made
+Python 3.11 with `numpy opencv-python skia-python numba fonttools scipy` is enough for everything under `toon`; `bpy` (Blender as a Python package) for the scenery.
+
+- **Characters** (`source/art/toon`): no body model and no 3D program at run time. `skel.npz` holds the joints of 78 movements from the Quaternius Universal Animation Library 1 and 2 (CC0), written once by `skel.py`. `core.py` bends them to our proportions, builds limbs, cloth and hair as shapes for each frame, rasterises them with its own depth buffer, shades them in hard steps and inks them. `cast.py` is the wardrobe: one class per figure. `acts.py` says which movement each figure uses, how many drawings, how it leans and where the hair goes. `build.py NAME` or `build.py all` writes `tex/ch_NAME.png`, `_n.png`, `data/ch_NAME.json` (two minutes per figure). `t.py out.png margaux:run:4 shade:idle:0` previews single drawings.
+- `portrait3.py` the faces in conversations, `scenes.py` the people in the painted cutscenes, `icon3.py` icon, `logo.py` title lettering, `props.py` bodies, hands, the sheet, `book.py` the book, `button.py` the download button. They all use the same figures, so a change in `cast.py` changes everything.
+- **Scenery**: 3D models from Poly Haven (CC0, fetched by `ph.py`), rendered from the side in Blender Cycles by `env.py`, `env2.py`, `env3.py`, `hd.py` to colour, normal and glow maps, packed by `envpack.py`. `softfg.py` bakes the blurred foreground, `footprint.py` finds where a prop touches the ground.
+- **Castle**: Poly Haven models and textures in `m3` and `tex3`, geometry built in code by `Keep.gd`, glass windows by `glass3.py`, the two stone girls by `statue.py`. `tex3set.py` sets their import options.
+- **Illustrated 2D** (landscapes of the cutscenes, paper, interface signs): `draw.py`.
+- **Sound and music**: synthesised with numpy in `sfx.py`, `sfx2.py`, `sfx3.py`, `voices.py`, `music.py`, `music2.py`; a few basic hits from the SFXMint set (CC0).
+- After new pictures: import once, `python3 source/art/texset.py` (compression), import again, commit the `.import` files too.
+
+| Asset | Source | Licence |
+|---|---|---|
+| Characters, portraits, cutscene pictures, icon, lettering, interface | made for this game by the scripts above | belongs to the owner |
+| Skeleton motion | Quaternius, Universal Animation Library 1 and 2 | CC0 |
+| Models and textures of scenery and castle | Poly Haven | CC0 |
+| Moon map | NASA Scientific Visualization Studio | public domain |
+| Fonts | Cormorant Garamond, EB Garamond | OFL |
+| Music and most sounds | made for this game | belongs to the owner |
+| Some basic sounds | GAME STUDIO DEV KIT, SFXMint | CC0 |
 
 ## Building the APK
 Raise the version in `BUILD` and push: the workflow checks the game, exports it and publishes a pre-release (a full release from `main`). Every build also replaces the file behind the fixed address `releases/download/newest/MaSoeurLaLune.apk`, the one the README button uses. Without sign-in it only opens while the repository is public.
@@ -42,4 +83,10 @@ Raise the version in `BUILD` and push: the workflow checks the game, exports it 
 ## Not verified
 Nothing here has run on a real phone yet: frame rate, heat, touch feel and vibration need a device.
 
-The Android signing key is private and is not in this repository. An update to an installed APK must be signed with the same key.
+## Signing
+A phone only accepts an update signed with the same key as the installed app.
+
+- The build looks for three repository secrets: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. If they exist, it signs with that key.
+- If they do not exist it falls back to `source/ci-test.keystore`. That key is public. It is good for testing and must never be used for a store release: anybody could sign a file that installs over a test build.
+- `source/new_key.sh` makes a private key and prints the three values to paste. Keep the file and the password somewhere safe; without them no update is possible.
+- The first build with a new key cannot update an app signed with the old one: remove the app once, then install.

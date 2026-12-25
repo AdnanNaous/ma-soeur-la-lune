@@ -78,7 +78,7 @@ func overhead() -> void:
 func below() -> void:
 	silence(24.0)
 	Snd.play("drag",-3)
-	var t := w.prop("table_set",27235,-2,1.0,-8,true,0.0,1.6)
+	var t = w.prop("table_set",27235,-2,1.0,-8,true,0.0,1.6)
 	t.modulate = Color(.8,.8,.9)
 	for c in w.get_children():
 		if c is Sprite2D and c.position == Vector2(27880,-250):
@@ -91,7 +91,7 @@ func below() -> void:
 		Snd.play("knock",-8,.8)
 func bed() -> void:
 	## her bed is made. Somebody is in it, the way children hide
-	var s := w.prop("corpse_sheet",28040,-516,.72,-8,true,0.0,1.6)
+	var s = w.prop("corpse_sheet",28040,-516,.72,-8,true,0.0,1.6)
 	Snd.at("creak",Vector2(28040,-480),-6,.7)
 	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
 	G.main.hud.say("I was only sleeping.",Vector2(28040,-640),4.2)
@@ -119,13 +119,13 @@ func funeral() -> void:
 func again() -> void:
 	## the flame blinks, and the floor behind you is the floor in front of you
 	loops += 1
-	var pl := w.pl
+	var pl = w.pl
 	silence(40.0)
 	pl.act.lantern_on = false
 	G.main.dark(1.0,.05)
 	Snd.play("flare_empty",-6,.7)
 	await get_tree().create_timer(.05 if G.bot else .45).timeout
-	var vx := pl.velocity
+	var vx = pl.velocity
 	pl.place(Vector2(Deep.S0+150.0,w.gy(Deep.S0+150.0)-4.0))
 	pl.velocity = vx
 	w.snap_cam()
@@ -134,7 +134,7 @@ func again() -> void:
 	loop_n = Node2D.new()
 	w.add_child(loop_n)
 	var x := Deep.S0+395.0
-	var b := w.prop("bed",x,w.gy(x)-4,.92,-9,false,0.0,1.25,false,loop_n)
+	var b = w.prop("bed",x,w.gy(x)-4,.92,-9,false,0.0,1.25,false,loop_n)
 	b.modulate = Color(.9,.92,1.0)
 	if loops > 1:
 		w.prop("corpse_sheet",x,w.gy(x)-46,.84,-8,false,0.0,1.6,false,loop_n)
@@ -159,7 +159,7 @@ func _process(dt: float) -> void:
 	elif hv < -65.0 and hum_.playing:
 		hum_.stop()
 	hum_.volume_db = hv
-	var x := w.pl.position.x
+	var x = w.pl.position.x
 	for q in words:
 		var l: Label = q[0]
 		var d: float = absf(l.position.x+150.0-x)
@@ -216,7 +216,7 @@ class Walkers extends Node2D:
 	func _process(d: float) -> void:
 		t += d
 		var x := x0-t*96.0
-		var gone := x+900.0 < w.cam_pos.x-w.view.x/w.cam_z*.5 or not w.zone in ["wood","chapel"]
+		var gone = x+900.0 < w.cam_pos.x-w.view.x/w.cam_z*.5 or not w.zone in ["wood","chapel"]
 		a = move_toward(a,0.0 if gone else 1.0,d*.8)
 		modulate.a = a
 		if gone and a <= 0.0:
@@ -262,6 +262,6 @@ class Rim extends Node2D:
 		Snd.at("creak",position,-14,.5)
 	func _process(d: float) -> void:
 		t += d
-		var u := w.to_uv(position)
+		var u = w.to_uv(position)
 		if u.x > .10 and u.x < .90 and t > .35 or t > 14.0 or G.main.busy:
 			queue_free()

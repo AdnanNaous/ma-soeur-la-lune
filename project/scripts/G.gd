@@ -20,6 +20,9 @@ const ITEMS := {
 	"brooch":["Moth Brooch","A silver moth. When I hold my breath, it holds its breath too."],
 	"crow":["Black Feathers","Madame Corbeau says they are hers. They are warm, and they have a heartbeat."],
 	"feather":["Silver Feather","It weighs nothing. I think I weigh nothing too."],
+	"oil":["A Flask of Oil","It is warm. Bastien said to keep it under my coat. For Monsieur Vautrin's lamp."],
+	"salt":["A Bag of Salt","For three open graves by the chapel. Before the bells, Madame Corbeau said. Not after."],
+	"book":["The Book of Names","Every name the lake ever learned. It is angry, and it is on my side."],
 	"mask":["White Mask","There is no face on it yet. It fits me perfectly."]}
 const SKILLS := {
 	"l1":{"n":"Wider Glow","b":0,"c":1,"r":"","t":"The lantern reaches a third further into the dark."},
@@ -35,6 +38,9 @@ const SKILLS := {
 	"m3":{"n":"Steady Hands","b":2,"c":2,"r":"m2","t":"Timed prompts close more slowly."},
 	"m4":{"n":"Her Hand in Mine","b":2,"c":2,"r":"m3","t":"Once between shrines, she catches you when you fall."}}
 const QUESTS := {
+	"salt":{"n":"Salt","main":false,"s":[
+		"Lay salt on the three open graves by the chapel, before you play for the bells.",
+		"The graves are closed. What was in them will stay there."]},
 	"lamps":{"n":"The Lamplighter","main":false,"s":[
 		"Four lamps went cold: the street, the crypt, the wood, the chapel. Wake them with a flare.",
 		"All four lamps burn. Tell Bastien.",
@@ -44,17 +50,17 @@ const QUESTS := {
 		"I have all three feathers. Take them to her tent.",
 		"She sewed them to my shadow."]},
 	"main":{"n":"Nine Nights","main":true,"s":[
-		"Follow the street. Somebody must have seen Élodie.",
-		"Ask the watchman about Élodie.",
-		"Go home. Our house is back up the street.",
-		"Go to the fire.",
+		"Go down the street to the man with the lamp. He sees everybody who passes.",
+		"Ask Monsieur Vautrin about Élodie.",
+		"Open our front door with the key. It is the tall house, back up the street.",
+		"Warm the lantern at the fire in our kitchen.",
 		"Search Élodie's room, upstairs.",
 		"The cellar door has three moons. Find Élodie's three paintings.",
-		"Find a way through the crypt under the village.",
+		"Go through the crypt. The crying comes from the other end.",
 		"There is a second village down here. Climb out of it.",
 		"Cross the Hollow Wood.",
 		"Play our song on the chapel bells.",
-		"Climb the cliff. Reach the lake.",
+		"Climb the cliff behind the chapel, up to the lake.",
 		"Run.",
 		"Face the Keeper.",
 		"Go to her."]}}
@@ -100,40 +106,61 @@ func _inputs() -> void:
 		e.axis_value = ax[2]
 		InputMap.action_add_event(ax[0], e)
 
-const LATER := {"lantern":"It was burning beside the hole in the ice. It gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
+const LATER := {"book":"The page after mine is still empty. I look every time.","lantern":"It was burning beside the hole in the ice. It gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
 func item_text(i: String) -> String:
 	## the things in the bag do not change. What she knows about them does
 	return LATER[i] if has("feather") and LATER.has(i) else ITEMS[i][1]
 func bot_skip_intro() -> bool:
 	return bot and not "--intro" in OS.get_cmdline_user_args()
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE)
+	return not read_save(SAVE).is_empty() or not read_save(SAVE+".bak").is_empty()
 func save() -> void:
+	## written beside the old one first; the last good save is kept, so a dead battery costs one shrine at most
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(JSON.stringify(d))
 	f.close()
+	if not read_save(SAVE).is_empty():
+		DirAccess.copy_absolute(SAVE, SAVE + ".bak")
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
-func load_save() -> bool:
-	if not has_save():
-		return false
-	var x = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+func read_save(p: String) -> Dictionary:
+	if not FileAccess.file_exists(p):
+		return {}
+	var js := JSON.new()
+	if js.parse(FileAccess.get_file_as_string(p)) != OK:
+		return {}
+	var x = js.data
 	if not (x is Dictionary) or not x.has("cp") or int(x.get("v",0)) != 3:
-		return false
+		return {}
 	var b := fresh()
 	for k in x:
+		if b.has(k) and typeof(b[k]) in [TYPE_DICTIONARY,TYPE_ARRAY] and typeof(x[k]) != typeof(b[k]):
+			continue   # a damaged field falls back to the value of a new game
 		b[k] = x[k]
-	b.hp = maxi(1,int(b.hp))
+	b.hp = clampi(int(b.hp),1,9)
 	b.pts = int(b.pts)
 	b.crows = int(b.crows)
 	for k in b.q:
 		b.q[k] = int(b.q[k])
-	d = b
-	return true
+	if not World.CP.has(b.cp):
+		b.cp = "start"
+	if b.items.is_empty():
+		b.items = ["lantern"]
+	return b
+func load_save() -> bool:
+	for p in [SAVE,SAVE+".bak"]:
+		var b := read_save(p)
+		if not b.is_empty():
+			if p != SAVE:
+				print("REPAIR save restored from the copy")
+			d = b
+			return true
+	return false
 func wipe_save() -> void:
-	if has_save():
-		DirAccess.remove_absolute(SAVE)
+	for p in [SAVE,SAVE+".bak"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
 func save_cfg() -> void:
 	var f := FileAccess.open(CFG, FileAccess.WRITE)
 	if f:
@@ -167,9 +194,17 @@ func quest(id: String, step: int) -> void:
 	if step > 0 or id != "main":
 		toast.emit("quest", QUESTS[id].n, QUESTS[id].s[step])
 func goal() -> String:
+	if not has("key") and flag("oil_ask"):
+		if has("oil"):
+			return "Take the oil to Monsieur Vautrin, up the street."
+		return "Hit Bastien's straw man." if flag("straw_on") and not flag("straw") else "Ask Bastien for oil. He is by the well, further down the street."
 	## what to do now, in one line
 	if flag("spirit_in") and not flag("white"):
 		return "Find three pieces of her voice in the dark."
+	if flag("white") and not flag("keep_done") and main and main.world and main.world.zone == "keep":
+		if not flag("kgate"):
+			return "The clock on the landing remembers other nights." if flag("kclock") else "Go up the great stair."
+		return "Make their shadows hold hands." if not flag("kshadow") else "Leave by the door at the end."
 	if flag("white") and not flag("castle_done"):
 		return "Get out of the Red House." if flag("candles") else "Light all four candles at the same time."
 	if flag("hide_on") and not flag("hide_done"):

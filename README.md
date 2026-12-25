@@ -1,14 +1,12 @@
 <div align="center">
 
-<img src="shots/banner.jpg" width="100%" alt="Ma Sœur, la Lune">
-
-# Ma Sœur, la Lune
+<img src="shots/title.jpg" width="100%" alt="Ma Sœur, la Lune">
 
 A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
 
 <br>
 
-<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game (APK)"></a>
+<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game"></a>
 
 **Android 11 or newer · Made for flagship phones · About half an hour, with a real ending · Adults only: blood and horror**
 
@@ -16,9 +14,18 @@ A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone,
 
 ## Install
 
-1. Press the button and wait for the download.
+1. Press the button. The whole game is one file (about 700 MB), so use Wi-Fi.
 2. Open the file. If Android asks, allow installs from your browser.
 3. Use headphones. Play in the dark.
+
+If Android says the app was not installed, remove the old version first and open the file again.
+
+### Other ways to get it
+
+- **Direct link, always the newest version:** `https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk`
+- **All versions:** open [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases) and take `MaSoeurLaLune.apk` under Assets.
+- **From a computer:** download the same file, connect the phone with a cable and run `adb install -r MaSoeurLaLune.apk`.
+- **On a phone with little space:** download on a computer, copy the file to the phone's Downloads folder and open it there.
 
 ## Controls
 
@@ -33,22 +40,24 @@ A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone,
 | Hold the stick down | Drop through thin floors |
 | Touch the world | Open doors, take stairs, turn mirrors, ring bells, wipe the blood off the glass |
 
-<div align="center">
+A game pad works too.
 
-<img src="shots/1.jpg" width="100%" alt="The village under a white moon">
-<img src="shots/2.jpg" width="49%" alt="The Keeper of the Lake"> <img src="shots/3.jpg" width="49%" alt="The Red House">
-<img src="shots/4.jpg" width="49%" alt="A slow moment"> <img src="shots/5.jpg" width="49%" alt="The moonbeam under the village">
+## For developers
+
+Everything is in this repository: the Godot 4.6 project, the scripts that draw every picture, the sounds and the test player. Start with [HANDOFF.md](HANDOFF.md). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md), and the way to Google Play in [PLAY_RELEASE.md](PLAY_RELEASE.md).
+
+<div align="center">
 
 ## Made by VC351
 
 **Adnan Naous**
 
-<a href="https://linktr.ee/VC351"><img src="https://img.shields.io/badge/Linktree-VC351-43E55E?style=for-the-badge&logo=linktree&logoColor=white" height="42" alt="Linktree VC351"></a>
-<a href="https://github.com/AdnanNaous"><img src="https://img.shields.io/badge/GitHub-AdnanNaous-181717?style=for-the-badge&logo=github&logoColor=white" height="42" alt="GitHub AdnanNaous"></a>
+<a href="https://linktr.ee/VC351"><img src="https://img.shields.io/badge/Linktree-VC351-0A0E1E?style=for-the-badge&logo=linktree&logoColor=DDE6FF&labelColor=0A0E1E" height="42" alt="Linktree VC351"></a>
+<a href="https://github.com/AdnanNaous"><img src="https://img.shields.io/badge/GitHub-AdnanNaous-0A0E1E?style=for-the-badge&logo=github&logoColor=DDE6FF&labelColor=0A0E1E" height="42" alt="GitHub AdnanNaous"></a>
 
-<img src="https://github-readme-stats.vercel.app/api?username=AdnanNaous&show_icons=true&theme=radical&hide_border=true" height="170" alt="GitHub stats">
-<img src="https://github-readme-stats.vercel.app/api/top-langs/?username=AdnanNaous&layout=compact&theme=radical&hide_border=true" height="170" alt="Top languages">
+<img src="https://github-readme-stats.vercel.app/api?username=AdnanNaous&show_icons=true&bg_color=0A0E1E&title_color=DDE6FF&text_color=9FB2E0&icon_color=9FB2E0&hide_border=true" height="170" alt="GitHub stats">
+<img src="https://github-readme-stats.vercel.app/api/top-langs/?username=AdnanNaous&layout=compact&bg_color=0A0E1E&title_color=DDE6FF&text_color=9FB2E0&icon_color=9FB2E0&hide_border=true" height="170" alt="Top languages">
 
-<sub>Engine: Godot. Portraits, cutscene pictures and icon: drawn for this game. Models and textures: Poly Haven, Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
+<sub>Engine: Godot. Characters, portraits, cutscene pictures, title lettering and icon: made for this game. Models and textures: Poly Haven (CC0). Skeleton motion: Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
 
 </div>

@@ -39,6 +39,8 @@ var attic: Attic
 var deep: Deep
 var dread: Dread
 var seek: Seek
+var keep: Keep
+var road: Road
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
@@ -67,10 +69,12 @@ const ZN := {
 	"attic":{"n":"Your Room","x":[41500.0,44500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.20,.24,.38),"moon":Color(.460,.560,.860),"mus":"","am":"amb_wood","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[42000.0,43500.0]},
 	"spirit":{"n":"The Dark","x":[45500.0,50500.0],"sky":[Color(.002,.003,.006),Color(.002,.003,.006),Color(.002,.003,.006)],"amb":Color(.012,.016,.030),"moon":Color(.03,.04,.07),"mus":"","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.4,.7),"gobo":.0,"cam":[46000.0,49760.0]},
 	"castle":{"n":"The Red House","x":[51500.0,55440.0],"sky":[Color(.010,.004,.010),Color(.014,.006,.012),Color(.030,.010,.018)],"amb":Color(.34,.27,.38),"moon":Color(.70,.40,.46),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[52000.0,55420.0]},
+	"keep":{"n":"The Stair of Nine Nights","x":[59900.0,67700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.40,.38,.52),"moon":Color(.62,.50,.62),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[59960.0,67540.0]},
+	"under":{"n":"The Road Under the Road","x":[69900.0,75700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.46,.64),"moon":Color(.38,.52,.80),"mus":"memory","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.2,.9),"gobo":.0,"cam":[70010.0,75560.0]},
 	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"roof":Vector2(55650,-1464)}
+const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -563,6 +567,14 @@ func build(prog: Callable) -> void:
 	seek.w = self
 	add_child(seek)
 	seek.build()
+	road = Road.new()
+	road.w = self
+	add_child(road)
+	road.build()
+	keep = Keep.new()
+	keep.w = self
+	add_child(keep)
+	keep.build()
 	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
@@ -634,7 +646,7 @@ func build_hunt() -> void:
 	trig("siege_street",1360,1760,func(): siege("street",1090,1980,[["crawler"],["shade","crawler"],["shade","shade","crawler"]]),func(): return G.flag("inn_up") and not G.flag("siege_street") and fight == null)
 	trig("siege_ossuary",21300,21700,func(): siege("ossuary",20520,21860,[["crawler","crawler"],["shade","crawler"]]),func(): return plate_on and not G.flag("siege_ossuary") and fight == null)
 	trig("siege_clearing",4180,4480,func(): siege("clearing",4090,4890,[["crawler","crawler"],["shade","shade"],["crawler","shade","crawler"]]),func(): return not G.flag("siege_clearing") and fight == null)
-	trig("siege_graves",7200,8060,func(): siege("graves",7120,8180,[["crawler","crawler","crawler"],["shade","listener"],["shade","shade","crawler"]]),func(): return G.flag("bells") and not G.flag("siege_graves") and not G.has("feather") and fight == null)
+	trig("siege_graves",7200,8060,func(): siege("graves",7120,8180,[["crawler","crawler","crawler"],["shade","listener"],["shade","shade","crawler"]] if not G.flag("salted") else [["crawler","shade"],["shade","listener"]]),func(): return G.flag("bells") and not G.flag("siege_graves") and not G.has("feather") and fight == null)
 	trig("chand",27680,27860,func(): drop_chandelier(),func(): return G.flag("letter_done") and pl.position.y > -200)
 func falling(x: float, y: float, t: String, sc: float, top: float) -> Hunt.Fall:
 	var r = Hunt.Fall.new()
@@ -700,7 +712,7 @@ func my_turn(me: Shade) -> bool:
 var rip_cd := 6.0            # the next chance to throw a blow back in slow time
 func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "one") -> bool:
 	var got := false
-	var m: Dictionary = Blade.MV.get(mv,Blade.MV.one)
+	var m: Dictionary = Blade.of(mv)
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not e.alive or e.hang or e.st in ["drop","grab"]:
 			continue
@@ -716,6 +728,8 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 	for q in traps:
 		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
 			q.snap(false)
+	if road.strike(c,half,mv,float(m.wt)):
+		got = true
 	if deep.strike(c,half):
 		Blade.impact(self,c,"flesh",m.wt,who.face,mv)
 		got = true
@@ -2208,7 +2222,7 @@ func breathe(p: Vector2) -> void:
 		cist.wy = maxf(cist.wy,p.y+420.0)
 func recover(p: Vector2) -> Vector2:
 	return p
-const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle"]
+const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle","keep","under"]
 var zlock := ""
 const BLOOD := {"village":.06,"wood":.08,"chapel":.16,"lake":.55,"black":1.0,"spirit":.0,"castle":.85,"roof":.9}
 var moon_red := .06
@@ -2228,7 +2242,7 @@ func set_zone(z: String, instant := false) -> void:
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
 	Snd.set_space(z in INDOOR)
-	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone"}.get(z,"grass")
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
@@ -2253,7 +2267,7 @@ func set_zone(z: String, instant := false) -> void:
 	pfx.snow.emitting = z in ["lake","black"]
 	pfx.dust.emitting = true
 	pfx.bokeh.emitting = true
-	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05,"attic":.06,"black":.8,"spirit":.0,"castle":.05,"roof":.7}[z]
+	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05,"attic":.06,"black":.8,"spirit":.0,"castle":.05,"roof":.7,"under":.10,"keep":.04}.get(z,.1)
 	if z == "chapel" and G.qstep("main") == 8 and not touring and G.main.playing:
 		G.quest("main",9)
 	if not first and G.main.playing:
@@ -2265,12 +2279,80 @@ var gobo_t := 0.0
 var gobo_v := 0.0
 # ------------------------------------------------------------------ frame
 func snap_cam() -> void:
-	look = pl.face*120 if pl else 0.0
+	look = pl.face*90 if pl else 0.0
+	if pl:
+		foc = pl.ipos()
+		gfoc = foc.y
+	lead = 0.0
+	cam_v = Vector2.ZERO
+	z_v = 0.0
 	cam_pos = cam_target()
 	update_view(0)
-func cam_target() -> Vector2:
+# ------------------------------------------------------------------ the camera
+## It watches a point, not the girl. She can move a little inside the frame before the point follows;
+## it looks ahead only when she really goes somewhere; it holds its height through a jump and settles when she lands;
+## it comes closer when she is still or fighting one, and steps back when there are many or the room is large.
+var foc := Vector2.ZERO
+var gfoc := 0.0
+var lead := 0.0
+var cam_v := Vector2.ZERO
+var z_v := 0.0
+var z_auto := 1.0
+var calm_t := 0.0
+var duel := Vector2.ZERO
+const DEAD := Vector2(38,26)
+static func damp(x: float, to: float, v: float, st: float, dt: float) -> Vector2:
+	## a spring that never overshoots: returns the new value and its speed
+	var om := 2.0/maxf(st,.0001)
+	var e := om*dt
+	var ex := 1.0/(1.0+e+.48*e*e+.235*e*e*e)
+	var c := x-to
+	var tm := (v+om*c)*dt
+	return Vector2(to+(c+tm)*ex,(v-om*tm)*ex)
+func watch(dt: float) -> void:
 	var p := pl.ipos()
-	var t := p + Vector2(look, -228) + cam_off
+	var v := pl.velocity
+	var was := foc
+	foc.x = clampf(foc.x,p.x-DEAD.x,p.x+DEAD.x)
+	var fl := pl.is_on_floor() or pl.st in ["climb","hang","hold"]
+	if fl:
+		gfoc = p.y
+	# a normal jump does not move the picture; leaving the ledge, or a long climb, does
+	if p.y < gfoc-170.0:
+		gfoc = p.y+170.0
+	elif p.y > gfoc+DEAD.y:
+		gfoc = p.y
+	foc.y = damp(foc.y,gfoc,0.0,.16 if p.y > foc.y+90.0 else .30,dt).x if absf(gfoc-foc.y) > .5 else gfoc
+	var going := absf(v.x) > 90.0 and signf(foc.x-was.x) == signf(v.x)
+	var want := pl.face*(70.0+clampf(absf(v.x),0,620)*.21) if going else pl.face*70.0
+	lead = lerpf(lead,1.0 if going else .35,1.0-exp(-dt*2.2))
+	look = lerpf(look,want,1.0-exp(-dt*(.9+1.7*lead)))
+	calm_t = calm_t+dt if absf(v.x) < 20.0 and fl else 0.0
+	# who is she fighting
+	var n := 0
+	var mid := 0.0
+	var far := 0.0
+	for e in enemies:
+		if is_instance_valid(e) and e.visible and e.alive and e.st not in ["idle","drop","dead"] and absf(e.position.y-p.y) < 260.0 and absf(e.position.x-p.x) < 620.0:
+			n += 1
+			mid += e.position.x-p.x
+			far = maxf(far,absf(e.position.x-p.x))
+	duel = duel.lerp(Vector2(clampf(mid/maxf(1,n)*.30,-120,120),0) if n > 0 else Vector2.ZERO,1.0-exp(-dt*1.8))
+	var zt := 1.0
+	if n == 1:
+		zt = 1.09 if far < 330.0 else 1.02
+	elif n > 1:
+		zt = clampf(1.02-(n-1)*.03-maxf(0.0,far-380.0)*.0003,.88,1.04)
+	elif zone in ["keep","spirit"]:
+		zt = .90
+	elif absf(v.x) > 430.0:
+		zt = .955
+	elif calm_t > 2.5:
+		zt = 1.045
+	z_auto = lerpf(z_auto,zt,1.0-exp(-dt*(1.5 if n > 0 else .75)))
+func cam_target() -> Vector2:
+	var p := foc if foc != Vector2.ZERO else pl.ipos()
+	var t := p + Vector2(look+duel.x, -228) + cam_off
 	var q = ZN[zone_at(p.x)]
 	var hw := view.x/cam_z/2
 	var lo: float = q.cam[0]
@@ -2289,7 +2371,7 @@ func _process(dt: float) -> void:
 	var pz := zone_at(pl.position.x)
 	if pz != zone and pl.st != "dead":
 		set_zone(pz)
-	look = lerpf(look, pl.face*(150.0+absf(pl.velocity.x)*.14), 1.0-exp(-dt*2.1))
+	watch(dt)
 	var t := cam_target()
 	if focus != null:
 		focus_w = minf(1.0, focus_w+dt*1.1)
@@ -2300,10 +2382,14 @@ func _process(dt: float) -> void:
 	if focus_w > 0 and lk.has("fp"):
 		t = t.lerp(lk.fp, smoothstep(0,1,focus_w))
 	var air := absf(t.y-cam_pos.y)
-	cam_pos.x = lerpf(cam_pos.x, t.x, 1.0-exp(-dt*7.5))
-	cam_pos.y = lerpf(cam_pos.y, t.y, 1.0-exp(-dt*(4.0+air*.018)))
-	var base := maxf(maxf(1.76 if zone == "attic" else (1.46 if zone in ["house","inn"] else 1.32), view.y/1080.0), view.x/2500.0)
-	cam_z = lerpf(cam_z, base*zoom_t/1.12, 1.0-exp(-dt*2.4))
+	var cx := damp(cam_pos.x,t.x,cam_v.x,.17 if focus == null else .34,dt)
+	var cy := damp(cam_pos.y,t.y,cam_v.y,clampf(.34-air*.0007,.12,.34),dt)
+	cam_pos = Vector2(cx.x,cy.x)
+	cam_v = Vector2(cx.y,cy.y)
+	var base := maxf(maxf(1.76 if zone == "attic" else (1.52 if zone in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
+	var zz := damp(cam_z,base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w),z_v,.48,dt)
+	cam_z = zz.x
+	z_v = zz.y
 	update_view(dt)
 	update_inter()
 	update_trigs()

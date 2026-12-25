@@ -27,6 +27,7 @@ var cd := 0.0
 var smoke: CPUParticles2D
 var eye: Sprite2D
 var snd := 0.0
+var wound: Blade.Wound
 var seen := false
 var hit := false
 var hang := false
@@ -48,7 +49,7 @@ func _ready() -> void:
 	if kind == "crawler":
 		smoke.emission_rect_extents = Vector2(70,8)
 	add_child(smoke)
-	eye = FX.glow(Color(1,.10,.06,.55), 30)
+	eye = FX.glow(Color(.86,.90,1.0,.30) if kind != "weeper" else Color(1,.12,.07,.45), 30)
 	add_child(eye)
 	hp = HP[kind]
 	act.play("idle", 10)
@@ -70,6 +71,8 @@ func reset() -> void:
 		return
 	act.rotation = 0
 	act.position = Vector2.ZERO
+	act.spr.visible = true
+	act.aura.visible = true
 	up = 0.0
 	vup = 0.0
 	lie = 0.0
@@ -103,6 +106,13 @@ func _process(dt: float) -> void:
 	if kind == "crawler":
 		act.position = act.position.lerp(Vector2(0,62),1.0)
 	# weight: thrown up, turning, coming down, lying there, getting up again
+	var body: bool = act.A.anims.has("knock")
+	if body and (up > 0 or lie > 0) and st != "drop":
+		if up > 0 or lie > .55:
+			if act.anim != "knock":
+				act.play("knock",22,false)
+		elif act.anim != "getup":
+			act.play("getup",26,false)
 	if up > 0:
 		vup -= 2300.0*dt
 		up += vup*dt
@@ -123,16 +133,16 @@ func _process(dt: float) -> void:
 		tilt = lerpf(tilt,0.0,1.0-exp(-dt*9.0))
 	act.position.y = (62.0 if kind == "crawler" else 0.0)-up
 	if not hang and st != "drop":
-		act.rotation = tilt
+		act.rotation = tilt*(.25 if body and (up > 0 or lie > 0) else 1.0)
 func _physics_process(dt: float) -> void:
 	if not alive or w.pl == null:
 		return
 	t += dt
 	cd = maxf(0,cd-dt)
 	snd -= dt
-	var pl := w.pl
+	var pl = w.pl
 	var dx := to_player()
-	var dy := pl.position.y-position.y
+	var dy = pl.position.y-position.y
 	var ad := absf(dx)
 	glint = maxf(0,glint-dt*3.2)
 	ear = maxf(0,ear-dt)
@@ -164,11 +174,10 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 		"idle":
 			if hang:
 				if wake or (ad < 210 and absf(w.pl.position.y-w.gy(position.x,hy)) < 260):
-					st = "drop"
-					visible = true
-					vy = 0
-					Snd.at("shade_alert",position,2,1.4)
-					face = signf(dx)
+					st = "drop" if temp else "warn"
+					t = -delay
+					visible = false
+					Snd.at("creak",Vector2(position.x,w.gy(position.x,hy)-400.0),-3,1.3)
 				return
 			v = 0
 			act.play("walk" if fposmod(FX.t*.2+home,1.0) < .5 else "idle", 9)
@@ -188,39 +197,21 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			elif snd < 0:
 				snd = randf_range(4,8)
 				Snd.at("shade_idle",position,-6,1.3 if cr else 1.0)
+		"warn":
+			# dust first, then a sound, then it lets go of the ceiling
+			var gy0 = w.gy(position.x,hy)
+			if randf() < dt*26.0:
+				FX.burst("step",w.fxroot,Vector2(position.x+randf_range(-40,40),gy0-randf_range(300,620)),6,2)
+			if t > .75:
+				st = "drop"
+				visible = true
+				vy = 0
+				Snd.at("shade_alert",position,2,1.4)
+				face = signf(dx)
+			return
 		"drop" when temp:
-			# the dead do not climb out of the ground here: they are let down, in a pillar of cold light
-			if beam == null:
-				beam = Pillar.new()
-				beam.h = 1100.0
-				w.add_child(beam)
-				position.x = clampf(position.x,x0,x1)
-				fy = w.gy(position.x,hy)
-				beam.position = Vector2(position.x,fy)
-				t = -float(get_instance_id()%5)*.12
-				Snd.at("gaze_warn",beam.position,-4,1.3)
-			var u := clampf(t/1.15,0,1)
-			position.y = lerpf(fy-520.0,fy,1.0-pow(1.0-u,2.2))
-			act.position.x = sin(t*5.0)*5.0*(1.0-u)
-			act.play("idle",6)
-			face = signf(dx)
-			act.mat.set_shader_parameter("dissolve",1.0-smoothstep(0.0,.75,u))
-			act.mat.set_shader_parameter("edge",Color(.72,.86,1.0))
-			if u >= 1.0:
-				beam.go()
-				beam = null
-				act.position.x = 0
-				act.mat.set_shader_parameter("dissolve",0.0)
-				act.mat.set_shader_parameter("edge",Color(1,.18,.12))
-				position.y = fy
-				st = "chase" if kind != "listener" else "listen"
-				t = 0
-				hang = false
-				glint = 1.0
-				cd = .5
-				Snd.at("land_heavy",position)
-				FX.shake(.35)
-				FX.burst("moth",w.fxroot,position+Vector2(0,-40),6,12)
+			enter(dt,dx)
+			return
 		"drop":
 			vy += 2600*dt
 			position.y += vy*dt
@@ -301,6 +292,84 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 var parried := false
 var beam: Pillar = null
 var fy := 0.0
+var ent := "light"           # how it arrives: down a pillar of light, up through the ground, or out of the fog
+var delay := 0.0
+var mk: Keeper.Mark = null
+func enter(dt: float, dx: float) -> void:
+	## nothing pops into the world. The place where it will stand says so first
+	if fy == 0.0 and t < 0.0 and beam == null and mk == null and not visible:
+		position.x = clampf(position.x,x0,x1)
+	fy = w.gy(position.x,hy)
+	if t < 0.0:
+		visible = false
+		position.y = fy
+		return
+	face = signf(dx)
+	var L: float = {"light":2.0,"ground":1.7,"fog":2.1}[ent]
+	if mk == null:
+		mk = Keeper.Mark.new()
+		mk.r = 120.0 if ent != "ground" else 95.0
+		mk.T = L*.55
+		mk.c = {"light":Color(.50,.68,1.0),"ground":Color(1.0,.34,.24),"fog":Color(.40,.48,.70)}[ent]
+		mk.position = Vector2(position.x,fy+4)
+		w.add_child(mk)
+		match ent:
+			"light":
+				beam = Pillar.new()
+				beam.h = 1100.0
+				w.add_child(beam)
+				beam.position = Vector2(position.x,fy)
+				Snd.at("gaze_warn",beam.position,-6,1.3)
+			"ground":
+				Snd.at("rockfall",Vector2(position.x,fy),-7,.7)
+				FX.shake(.16)
+			"fog":
+				Snd.at("breath",Vector2(position.x,fy),2,.8)
+				set_meta("fx",signf(position.x-w.pl.position.x+.01))
+	visible = true
+	var u := clampf((t-L*.30)/(L*.70),0,1)      # the first third belongs to the warning
+	var gone_ := 1.0
+	match ent:
+		"light":
+			position.y = lerpf(fy-420.0,fy,1.0-pow(1.0-u,2.2))
+			act.position.x = sin(t*5.0)*5.0*(1.0-u)
+			gone_ = 1.0-smoothstep(0.0,.7,u)
+			act.play("idle",6)
+			act.mat.set_shader_parameter("edge",Color(.72,.86,1.0))
+		"ground":
+			# hands first
+			position.y = fy+lerpf(120.0,0.0,smoothstep(0.0,1.0,u))
+			gone_ = 1.0-smoothstep(0.0,.35,u)
+			act.rotation = sin(t*9.0)*.10*(1.0-u)
+			act.play("climb" if act.A.anims.has("climb") else "walk",8.0 if act.A.anims.has("climb") else 16.0,not act.A.anims.has("climb"))
+			if randf() < dt*22.0*(1.0-u*.7):
+				FX.burst("step",w.fxroot,Vector2(position.x+randf_range(-46,46),fy),6,4)
+		"fog":
+			var s: float = get_meta("fx",1.0)
+			act.position.x = s*150.0*(1.0-u)
+			position.y = fy
+			gone_ = 1.0-smoothstep(.05,.85,u)
+			act.play("walk",14)
+			act.mat.set_shader_parameter("edge",Color(.10,.12,.18))
+	act.mat.set_shader_parameter("dissolve",gone_)
+	if u >= 1.0:
+		if beam:
+			beam.go()
+			beam = null
+		mk = null
+		act.position.x = 0
+		act.rotation = 0
+		act.mat.set_shader_parameter("dissolve",0.0)
+		act.mat.set_shader_parameter("edge",Color(1,.18,.12))
+		position.y = fy
+		hang = false
+		# it has arrived. It looks at you for a breath before it moves
+		st = "alert" if kind != "listener" else "listen"
+		t = -.35
+		glint = 1.0
+		cd = .9
+		Snd.at("shade_alert",position,1,1.4 if kind == "crawler" else .9)
+		FX.shake(.18)
 class Pillar extends Node2D:
 	## light falling through a hole in the night
 	var h := 1100.0
@@ -475,7 +544,17 @@ func hear(p: Vector2) -> void:
 func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 	## no eyes behind the mask. Walk, and it passes. Run, and it comes.
 	act.position.y = 0.0
-	act.play("talk" if st == "hunt" else "idle",16 if st == "hunt" else 7)
+	if up <= 0 and lie <= 0 and st != "stun":
+		match st:
+			"hunt":
+				act.play("run",26)
+			"idle":
+				act.play("walk",13)
+			"attack":
+				if act.anim != "attack":
+					act.play("attack",22,false)
+			_:
+				act.play("idle",8)
 	match st:
 		"idle":
 			v = move_toward(v,face*52.0,160*dt)
@@ -623,6 +702,12 @@ func damage(d: int, from: Vector2) -> void:
 		return
 	hp -= d
 	act.flash(Color(1,.9,.75))
+	if wound == null:
+		wound = Blade.Wound.new()
+		act.add_child(wound)
+	wound.add(Vector2(randf_range(-14,14),(-132 if kind != "crawler" else -42)+randf_range(-26,34)),({"two":-.62,"launch":-1.15,"heavy":1.05,"thrust":.05}.get(w.pl.mv,.5)+randf_range(-.2,.2))*signf(position.x-from.x+.01),randf_range(26,40))
+	if act.A.anims.has("hit") and up <= 0 and lie <= 0 and hp-0 > 0:
+		act.play("hit",18,false)
 	Snd.at("mask_crack",position,-5)
 	FX.burst("shard",w.fxroot,position+Vector2(0,(-150 if kind != "crawler" else -40)-up),20,5)
 	if hp <= 0:
@@ -650,12 +735,11 @@ func die() -> void:
 	var top := position+Vector2(0,(-150 if kind != "crawler" else -40)-up)
 	Blade.bits(w,top,signf(dv),7,"bone",1.6)
 	Blade.bits(w,position+Vector2(0,-90-up),signf(dv),5,"cloth",1.2)
-	create_tween().tween_method(func(u: float):
-		position.x = p0.x+dv*.55*(1.0-pow(1.0-u,2.0))
-		position.y = w.gy(position.x,hy)
-		act.position.y = (62.0 if kind == "crawler" else 0.0)-maxf(0.0,(u0+150.0*4.0*u*(1.0-u)*.55)*(1.0-u*u))
-		act.rotation = signf(dv)*1.45*minf(1.0,u*1.5),0.0,1.0,.62)
-	act.dissolve(0.0,1.0,1.25,Color(1,.2,.12))
+	var ang: float = {"two":-.62,"launch":-1.15,"heavy":1.05,"execute":.95,"three":.35,"thrust":.04,"plunge":1.45,"air":.8}.get(w.pl.mv,.5)*signf(dv)
+	w.fxroot.add_child(Blade.Halves.make(w,act,top+Vector2(0,34.0 if kind != "crawler" else 6.0),ang,signf(dv),hy))
+	act.spr.visible = false
+	act.aura.visible = false
+	FX.burst("ember",w.fxroot,top,21,16)
 	w.pl.light = minf(1.0,w.pl.light+.34)
 	if G.d.hp < G.max_hp() and randf() < (.5 if G.d.hp <= 2 else .24):
 		var em = Hunt.Ember.new()

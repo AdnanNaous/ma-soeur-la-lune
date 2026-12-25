@@ -46,8 +46,7 @@ func shot(f: Callable, fade := .5) -> void:
 	m.vp.add_child(st)
 	st.view = m.lsize
 	f.call(st)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await m.settle(30)
 	m.black(0.0,fade)
 	if diss:
 		var tw := create_tween()
@@ -90,7 +89,7 @@ func play(n: String) -> void:
 		m.hide_world(false)
 		Snd.cur = "x"
 		Snd.music(World.ZN[m.world.zone].mus,2.0)
-	await get_tree().process_frame
+	await m.settle()
 	m.black(0.0,.7)
 	on = false
 	await get_tree().create_timer(.3).timeout

@@ -5,16 +5,34 @@ const COLD := Color(.62,.78,1.0)
 const WHITE := Color(1,.90,.76)
 ## T length, on/off active window, x reach, hw/hh half box, d damage, wt weight (hit-stop, shake, push), a arc, R radius
 const MV := {
-	"one":{"T":.27,"on":.05,"off":.20,"x":80.0,"hw":84.0,"hh":92.0,"d":1,"wt":1.0,"push":210.0,"an":"cast","sp":34.0,"a":[-2.2,1.05],"R":106.0,"snd":"whoosh_0","pit":1.0,"c":WARM},
-	"two":{"T":.27,"on":.05,"off":.20,"x":80.0,"hw":84.0,"hh":92.0,"d":1,"wt":1.0,"push":210.0,"an":"interact","sp":62.0,"a":[1.25,-2.15],"R":108.0,"snd":"whoosh_1","pit":1.08,"c":WARM},
-	"three":{"T":.36,"on":.07,"off":.24,"x":92.0,"hw":100.0,"hh":96.0,"d":2,"wt":2.0,"push":330.0,"an":"cast","sp":30.0,"a":[-2.7,2.1],"R":130.0,"snd":"whoosh_2","pit":.86,"c":WHITE,"fin":true},
-	"heavy":{"T":.50,"on":.13,"off":.34,"x":106.0,"hw":124.0,"hh":130.0,"d":4,"wt":3.4,"push":420.0,"an":"cast","sp":20.0,"a":[-2.95,1.35],"R":160.0,"snd":"whoosh_heavy","pit":1.0,"c":WHITE,"fin":true,"slam":true},
-	"launch":{"T":.34,"on":.06,"off":.22,"x":84.0,"hw":88.0,"hh":118.0,"d":1,"wt":1.8,"push":120.0,"an":"interact","sp":46.0,"a":[2.0,-2.1],"R":132.0,"snd":"whoosh_1","pit":.78,"c":COLD,"up":820.0},
-	"air":{"T":.26,"on":.04,"off":.20,"x":76.0,"hw":92.0,"hh":110.0,"d":1,"wt":1.2,"push":0.0,"an":"cast","sp":36.0,"a":[-2.8,1.7],"R":116.0,"snd":"whoosh_0","pit":1.22,"c":WARM},
-	"plunge":{"T":1.2,"on":.05,"off":1.1,"x":18.0,"hw":70.0,"hh":90.0,"d":2,"wt":2.8,"push":0.0,"an":"dash","sp":10.0,"a":[1.5,1.62],"R":118.0,"snd":"whoosh_heavy","pit":1.25,"c":COLD,"fin":true},
-	"thrust":{"T":.30,"on":.03,"off":.20,"x":128.0,"hw":150.0,"hh":70.0,"d":2,"wt":2.0,"push":640.0,"an":"dash","sp":22.0,"a":[-.16,.10],"R":172.0,"snd":"whoosh_thrust","pit":1.0,"c":COLD,"fin":true},
-	"riposte":{"T":.40,"on":9.0,"off":9.0,"x":100.0,"hw":0.0,"hh":0.0,"d":4,"wt":3.6,"push":520.0,"an":"cast","sp":26.0,"a":[2.4,-2.7],"R":166.0,"snd":"whoosh_heavy","pit":1.2,"c":COLD,"fin":true},
-	"execute":{"T":.46,"on":9.0,"off":9.0,"x":100.0,"hw":0.0,"hh":0.0,"d":9,"wt":4.5,"push":380.0,"an":"cast","sp":16.0,"a":[-3.1,2.6],"R":178.0,"snd":"whoosh_heavy","pit":.8,"c":WHITE,"fin":true}}
+	"one":{"T":.27,"on":.05,"off":.20,"x":80.0,"hw":84.0,"hh":92.0,"d":1,"wt":1.0,"push":210.0,"an":"atk1","sp":34.0,"a":[-2.2,1.05],"R":106.0,"snd":"whoosh_0","pit":1.0,"c":WARM},
+	"two":{"T":.27,"on":.05,"off":.20,"x":80.0,"hw":84.0,"hh":92.0,"d":1,"wt":1.0,"push":210.0,"an":"atk2","sp":31.0,"a":[1.25,-2.15],"R":108.0,"snd":"whoosh_1","pit":1.08,"c":WARM},
+	"three":{"T":.36,"on":.07,"off":.24,"x":92.0,"hw":100.0,"hh":96.0,"d":2,"wt":2.0,"push":330.0,"an":"atk3","sp":38.0,"a":[-2.7,2.1],"R":130.0,"snd":"whoosh_2","pit":.86,"c":WHITE,"fin":true},
+	"heavy":{"T":.50,"on":.13,"off":.34,"x":106.0,"hw":124.0,"hh":130.0,"d":4,"wt":3.4,"push":420.0,"an":"heavy","sp":23.0,"a":[-2.95,1.35],"R":160.0,"snd":"whoosh_heavy","pit":1.0,"c":WHITE,"fin":true,"slam":true},
+	"launch":{"T":.34,"on":.06,"off":.22,"x":84.0,"hw":88.0,"hh":118.0,"d":1,"wt":1.8,"push":120.0,"an":"atk2","sp":25.0,"a":[2.0,-2.1],"R":132.0,"snd":"whoosh_1","pit":.78,"c":COLD,"up":820.0},
+	"air":{"T":.26,"on":.04,"off":.20,"x":76.0,"hw":92.0,"hh":110.0,"d":1,"wt":1.2,"push":0.0,"an":"airatk","sp":32.0,"a":[-2.8,1.7],"R":116.0,"snd":"whoosh_0","pit":1.22,"c":WARM},
+	"plunge":{"T":1.2,"on":.05,"off":1.1,"x":18.0,"hw":70.0,"hh":90.0,"d":2,"wt":2.8,"push":0.0,"an":"plunge","sp":14.0,"a":[1.5,1.62],"R":118.0,"snd":"whoosh_heavy","pit":1.25,"c":COLD,"fin":true},
+	"thrust":{"T":.30,"on":.03,"off":.20,"x":128.0,"hw":150.0,"hh":70.0,"d":2,"wt":2.0,"push":640.0,"an":"thrust","sp":32.0,"a":[-.16,.10],"R":172.0,"snd":"whoosh_thrust","pit":1.0,"c":COLD,"fin":true},
+	"riposte":{"T":.40,"on":9.0,"off":9.0,"x":100.0,"hw":0.0,"hh":0.0,"d":4,"wt":3.6,"push":520.0,"an":"airatk","sp":22.0,"a":[2.4,-2.7],"R":166.0,"snd":"whoosh_heavy","pit":1.2,"c":COLD,"fin":true},
+	"execute":{"T":.46,"on":9.0,"off":9.0,"x":100.0,"hw":0.0,"hh":0.0,"d":9,"wt":4.5,"push":380.0,"an":"execute","sp":27.0,"a":[-3.1,2.6],"R":178.0,"snd":"whoosh_heavy","pit":.8,"c":WHITE,"fin":true}}
+static var _bk := {}
+static func of(id: String) -> Dictionary:
+	## with the book in her hand every blow is wider, colder and a little slower, and it is made of paper
+	if not MV.has(id):
+		id = "one"
+	if not (G.flag("book_on") and G.has("book")):
+		return MV[id]
+	if not _bk.has(id):
+		var q: Dictionary = MV[id].duplicate()
+		q.T *= 1.10
+		q.R *= 1.24
+		q.hw *= 1.16
+		q.hh *= 1.10
+		q.sp *= .92
+		q["c"] = Color(.78,.74,1.0)
+		q["book"] = true
+		_bk[id] = q
+	return _bk[id]
 const MAT := {"shade":"spirit","crawler":"flesh","weeper":"flesh","listener":"bone","keeper":"stone","bird":"flesh"}
 static func impact(w: World, p: Vector2, mat: String, wt: float, dir: float, mv := "") -> void:
 	## one blow, felt in four places: ear, thumb, eye and ground
@@ -55,28 +73,71 @@ static func bits(w: World, p: Vector2, dir: float, n: int, kind: String, power :
 	for i in n:
 		b.add(p,Vector2(dir*randf_range(80,360)*(.6+.35*power)+randf_range(-120,120),-randf_range(160,560)*(.7+.2*power)))
 class Spark extends Node2D:
-	## the instant of contact: a soft star along the line of the blow. Real time, so it lives through the hit-stop
+	## the instant of contact: one long cut, a hard star, needles thrown along the blow, and a splash of ink behind them.
+	## Real time, so it lives through the hit-stop
 	var t := 0.0
 	var k := 1.0
 	var c := Color.WHITE
 	var dir := 1.0
 	var rot := .5
+	var N: Array = []
+	var B: Array = []
+	var blot: Blot
 	func _ready() -> void:
 		z_index = 22
 		light_mask = 0
 		material = FX.add_mat()
 		rotation = rot+randf_range(-.18,.18)
+		for i in int(7+6*k):
+			N.append([randf_range(-.75,.75)+(0.0 if randf() < .72 else PI),randf_range(60,210)*k,randf_range(.5,1.0),randf_range(1.6,3.4)])
+		blot = Blot.new()
+		blot.k = k
+		blot.dir = dir
+		add_child(blot)
 	func _process(dt: float) -> void:
 		t += dt/maxf(.05,Engine.time_scale)
-		if t > .26:
+		if t > .30:
 			queue_free()
+		blot.t = t
+		blot.queue_redraw()
 		queue_redraw()
+	func needle(a: float, r0: float, r1: float, h: float, col: Color) -> void:
+		if h < .35 or absf(r1-r0) < 2.0:
+			return
+		var d := Vector2.from_angle(a)
+		var n := Vector2(-d.y,d.x)*h
+		UI.poly(self,PackedVector2Array([d*r0,d*lerpf(r0,r1,.35)+n,d*r1,d*lerpf(r0,r1,.35)-n]),col)
 	func _draw() -> void:
-		var u := t/.26
+		var u := t/.30
 		var a := pow(1.0-u,1.6)
-		UI.dot(self,Vector2.ZERO,(70.0+120.0*u)*k,Color(c.r,c.g,c.b,.75*a))
-		UI.dot(self,Vector2.ZERO,(200.0+170.0*u)*k,Color(1,1,1,a),(11.0-8.0*u)*k)
-		UI.dot(self,Vector2.ZERO,(8.0-5.0*u)*k,Color(c.r,c.g,c.b,.8*a),(90.0+60.0*u)*k)
+		UI.dot(self,Vector2.ZERO,(60.0+110.0*u)*k,Color(c.r,c.g,c.b,.60*a))
+		# the cut itself crosses the whole body
+		var L := (150.0+190.0*(1.0-pow(1.0-u,3.0)))*k
+		var h := (9.0*(1.0-u)+.6)*k
+		needle(0.0,-L*.15,L,h,Color(1,.98,.94,a))
+		needle(PI,-L*.15,L*.8,h,Color(1,.98,.94,a))
+		if u < .55:
+			for i in 4:
+				needle(PI*.25+i*PI*.5,0.0,(54.0+40.0*u)*k,(5.0*(1.0-u))*k,Color(c.r,c.g,c.b,.9*a))
+		for q in N:
+			var r: float = q[1]*(1.0-pow(1.0-u,2.6))*(1.0 if dir > 0 else 1.0)
+			needle(q[0] if dir > 0 else PI-float(q[0]),r*.55,r+26.0*q[2]*(1.0-u),q[3]*(1.0-u),Color(1,.88,.70,a))
+	class Blot extends Node2D:
+		var t := 0.0
+		var k := 1.0
+		var dir := 1.0
+		var S: Array = []
+		func _ready() -> void:
+			show_behind_parent = true
+			light_mask = 0
+			for i in 9:
+				S.append([randf_range(-.9,.9),randf_range(30,120),randf_range(5,15)])
+		func _draw() -> void:
+			var u := t/.30
+			for q in S:
+				var a: float = q[0] if dir > 0 else PI-float(q[0])
+				var p := Vector2.from_angle(a)*float(q[1])*k*(1.0-pow(1.0-u,3.0))
+				draw_circle(p,float(q[2])*k*(1.0-u*.9),Color(.010,.012,.026,.85*(1.0-u*u)))
 class Bits extends Node2D:
 	## pieces with weight: they fly, turn, hit the ground, hop, slide and lie still before the night takes them
 	var w: World
@@ -108,7 +169,7 @@ class Bits extends Node2D:
 				q.v = q.v.lerp(Vector2(sin(t*4.0+q.g*9.0)*60.0,130),1.0-exp(-dt*2.4))
 			q.p += q.v*dt
 			q.a += q.w*dt
-			var y := w.gy(q.p.x,hy)-3.0
+			var y = w.gy(q.p.x,hy)-3.0
 			if q.p.y > y and q.v.y > 0:
 				q.p.y = y
 				if absf(q.v.y) > 130 and kind != "cloth":
@@ -130,23 +191,44 @@ class Bits extends Node2D:
 		for q in L:
 			draw_set_transform(q.p,q.a,Vector2.ONE)
 			var lit := .55+.45*sin(q.a+1.0)
-			draw_colored_polygon(q.P,Color(c0.r*q.g*lit,c0.g*q.g*lit,c0.b*q.g*lit,al))
+			UI.poly(self,q.P,Color(c0.r*q.g*lit,c0.g*q.g*lit,c0.b*q.g*lit,al))
 			for i in 2:
 				draw_line(q.P[i],q.P[(i+1)%q.P.size()],Color(c0.r*1.6,c0.g*1.7,c0.b*1.9,al*.55*lit),1.4,true)
 		draw_set_transform(Vector2.ZERO)
 class Swing extends Node2D:
-	## the lantern on its chain, drawn as a burning crescent; also moves the real lantern light through the arc
+	## the lantern on its chain. The stroke is a painted crescent with a hard bright edge, wide where the blow is heavy,
+	## and it breaks up along its bristles. It also moves the real lantern light through the arc
+	const W := {"one":.44,"two":.44,"three":.60,"heavy":.80,"launch":.52,"air":.50,"plunge":.42,"thrust":.34,"riposte":.62,"execute":.86}
 	var pl: Player
 	var m: Dictionary
 	var id := "one"
 	var t := 0.0
 	var f := 1.0
 	var tr: Array = []
+	var sm: ShaderMaterial
+	var gl: Tip
+	var born := Vector2.ZERO
+	var gone := 0.0
+	var bk: Sprite2D
 	func _ready() -> void:
-		material = FX.add_mat()
+		var tome: bool = m.has("book")
+		sm = FX.mat("slash",{"col":m.c,"seed":randf()*9.0,"heat":0.0 if tome else (1.0 if id in ["heavy","execute","three"] else .35),"core":Color(.90,.95,1.0) if m.c == COLD or tome else Color(1,.97,.91)})
+		if tome:
+			bk = Sprite2D.new()
+			bk.texture = pl.w.ctex("pr_book_shut" if id in ["heavy","plunge","three","execute"] else "pr_book_open")
+			bk.material = FX.mat("lit",{"gain":1.5,"cel":1.0,"own":.35,"rimk":1.0})
+			bk.z_index = 1
+			add_child(bk)
+			Snd.play("page_%d" % (randi()%3),-4,randf_range(.85,1.15))
+			if id in ["heavy","plunge","execute"]:
+				Snd.play("book_slam",-3,randf_range(.9,1.05))
+		material = sm
 		light_mask = 0
 		z_index = 7
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		gl = Tip.new()
+		gl.s = self
+		add_child(gl)
 	func tip(u: float) -> Vector2:
 		u = clampf(u,0,1)
 		# held back, let go, carried through
@@ -163,47 +245,82 @@ class Swing extends Node2D:
 		var u := t/T
 		var alive: bool = u < 1.0 or (id == "plunge" and pl.mv == "plunge")
 		if alive:
-			for s in 2:   # twice a frame: the line stays round when it is fast
-				tr.append(tip(u-(.5-.5*s)*dt/T))
-			pl.act.lan_over = tip(u)-Vector2(0,20)
-			if id in ["heavy","execute","riposte","three"] and randf() < .7:
+			for s in 3:   # three points a frame: the stroke stays round when it is fast
+				tr.append(tip(u-(1.0-(s+1)/3.0)*dt/T))
+			if bk:
+				var z := (.30+.24*float(m.wt)*.5)*(.55+.65*sin(clampf(u,0,1)*PI))*1.25
+				bk.position = tip(u)
+				bk.scale = Vector2(f,1)*z
+				bk.rotation = (tip(u)-Vector2(16*f,-90)).angle()+PI*.5
+				FX.burst("page",pl.w.fxroot,position+tip(u),12,1)
+			else:
+				pl.act.lan_over = tip(u)-Vector2(0,20)
+			if bk == null and randf() < (.9 if id in ["heavy","execute","riposte","three"] else .35):
 				FX.burst("ember",pl.w.fxroot,position+tip(u),21,1)
-		elif not tr.is_empty():
-			for s in 3:
-				if not tr.is_empty():
-					tr.pop_front()
+		else:
+			gone += dt/(.22 if id not in ["heavy","execute","riposte"] else .34)
 			if pl.swing == self:
 				pl.act.lan_over = null
-		while tr.size() > (30 if id in ["heavy","execute","riposte"] else 22):
+			if bk:
+				bk.modulate.a = 1.0-gone
+				bk.scale *= 1.0-dt*3.0
+		while tr.size() > (60 if id != "plunge" else 26):
 			tr.pop_front()
+		sm.set_shader_parameter("age",clampf(gone,0,1))
 		queue_redraw()
-		if not alive and tr.is_empty():
+		gl.queue_redraw()
+		if gone >= 1.0:
 			queue_free()
 	func _draw() -> void:
 		var n := tr.size()
-		if n < 2:
+		if n < 4:
 			return
 		var hub := Vector2(16*f,-90)
-		var c: Color = m.c
-		var wd: float = .30+.10*float(m.wt)
-		for ly in 2:
-			var P := PackedVector2Array()
-			var C := PackedColorArray()
-			var I := PackedInt32Array()
-			for i in n:
-				var k := float(i)/(n-1)
-				var p: Vector2 = tr[i]
-				var o := p+(p-hub).normalized()*(8.0 if ly == 0 else 2.0)
-				P.append(o)
-				P.append(p.lerp(hub,(.08+wd*k) if ly == 0 else .05*k+.02))
-				var cc := c if ly == 0 else Color(1,.96,.90)
-				C.append(Color(cc.r,cc.g,cc.b,k*k*(.70 if ly == 0 else .95)))
-				C.append(Color(c.r*.7,c.g*.3,c.b*.3,0))
-				if i < n-1:
-					var b := i*2
-					I.append_array([b,b+1,b+2,b+1,b+3,b+2])
-			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),I,P,C)
-		UI.dot(self,tr[n-1],26.0+10.0*float(m.wt),Color(c.r,c.g,c.b,.55))
+		var wd: float = W.get(id,.45)
+		var P := PackedVector2Array()
+		var C := PackedColorArray()
+		var U := PackedVector2Array()
+		var I := PackedInt32Array()
+		var len := 0.0
+		for i in n:
+			var k := float(i)/(n-1)
+			var p: Vector2 = tr[i]
+			var o: Vector2
+			var q: Vector2
+			if id == "thrust" or id == "plunge":   # a lance: both edges burn, the point is at the flame
+				var d: Vector2 = Vector2(f,0) if id == "thrust" else Vector2(0,1)
+				var nr := Vector2(-d.y,d.x)
+				var h := (30.0 if id == "thrust" else 44.0)*sin(minf(1.0,k*1.15)*PI)*.9+2.0
+				o = p+nr*h+d*(26.0*k)
+				q = p-nr*h*.55+d*(26.0*k)
+			else:
+				var r := (p-hub)
+				o = hub+r*(1.10+.06*sin(k*PI))
+				q = hub+r*(1.10-wd*(.35+.65*sin(minf(1.0,k*1.05)*PI)))
+			P.append(o)
+			P.append(q)
+			U.append(Vector2(k,0))
+			U.append(Vector2(k,1))
+			C.append(Color(1,1,1,1))
+			C.append(Color(1,1,1,1))
+			if i < n-1:
+				var b := i*2
+				I.append_array([b,b+1,b+2,b+1,b+3,b+2])
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),I,P,C,U)
+	class Tip extends Node2D:
+		var s: Swing
+		func _ready() -> void:
+			material = FX.add_mat()
+			light_mask = 0
+			physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		func _draw() -> void:
+			if s.tr.is_empty() or s.gone > .3:
+				return
+			var p: Vector2 = s.tr[s.tr.size()-1]
+			var c: Color = s.m.c
+			var k := 1.0+.28*float(s.m.wt)
+			UI.dot(self,p,30.0*k,Color(c.r,c.g,c.b,.45))
+			UI.dot(self,p,9.0*k,Color(1,.97,.92,.9))
 class Gather extends Node2D:
 	## the flame drinking the dark while the hand waits
 	var pl: Player
@@ -246,3 +363,98 @@ class Ring extends Node2D:
 		UI.dot(self,Vector2.ZERO,R*u*1.3,Color(c.r,c.g,c.b,.55*a),26.0+18.0*u)
 		for s in [-1.0,1.0]:
 			UI.dot(self,Vector2(s*R*u,-10),40,Color(c.r,c.g,c.b,.8*a),64)
+
+# ------------------------------------------------------------------ cut apart
+class Halves extends Node2D:
+	## the drawing of a body, cut along the last blow. Both parts keep their weight, fall their own way, and burn from the cut outward
+	var w: World
+	var P: Array = []
+	var t := 0.0
+	var hy := 0.0
+	var life := 1.5
+	var ac := 0.0
+	static func make(wd: World, act: Actor, at: Vector2, ang: float, dir: float, floor_y: float) -> Halves:
+		var h := Halves.new()
+		h.w = wd
+		h.hy = floor_y
+		h.z_index = 5
+		var x := act.global_transform
+		var c := x.affine_inverse()*at
+		for s in [1.0,-1.0]:
+			var piv := Node2D.new()
+			var sp := Sprite2D.new()
+			sp.centered = false
+			sp.region_enabled = true
+			sp.texture = act.spr.texture
+			sp.region_rect = act.spr.region_rect
+			sp.offset = act.spr.offset
+			sp.scale = act.spr.scale
+			var m: ShaderMaterial = act.mat.duplicate()
+			# the line of the cut in the pixels of the drawing
+			var n = Vector2.from_angle(ang+PI*.5)*s
+			var o := c/sp.scale
+			var nl = (n*sp.scale).normalized()
+			m.set_shader_parameter("cut",Vector3(nl.x,nl.y,nl.dot(o)))
+			m.set_shader_parameter("cut_on",1.0)
+			m.set_shader_parameter("flash",Color(1,1,1,0))
+			m.set_shader_parameter("dissolve",0.0)
+			m.set_shader_parameter("edge",Color(1.0,.46,.14))
+			sp.material = m
+			sp.position = -c
+			sp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			piv.add_child(sp)
+			piv.position = at
+			piv.rotation = act.global_rotation
+			h.add_child(piv)
+			var up = n.y > 0   # the kept side lies against the normal
+			h.P.append({"n":piv,"m":m,"v":Vector2(dir*(randf_range(230,330) if up else randf_range(40,110)),-randf_range(240,360) if up else -40.0),"w":dir*(randf_range(2.2,4.4) if up else randf_range(.5,1.2)),"y":at.y+(8.0 if up else 0.0),"up":up,"rest":0.0})
+		return h
+	func _process(dt: float) -> void:
+		t += dt
+		ac += dt*46.0
+		var u := smoothstep(.22,life,t)
+		for q in P:
+			var n: Node2D = q.n
+			q.v.y += 1500.0*dt
+			n.position += q.v*dt
+			n.rotation += q.w*dt
+			var fl = w.gy(n.position.x,hy)-(26.0 if q.up else minf(120.0,hy-q.y if hy-q.y > 20.0 else 40.0)*(1.0 if absf(n.rotation) < .6 else .45))
+			if n.position.y > fl:
+				n.position.y = fl
+				if absf(q.v.y) > 220:
+					Snd.at("land",n.position,-9,.75)
+					FX.burst("step",w.fxroot,Vector2(n.position.x,w.gy(n.position.x,hy)),6,5)
+				q.v.y *= -.18
+				q.v.x *= exp(-dt*9.0)
+				q.w *= exp(-dt*8.0)
+			q.m.set_shader_parameter("dissolve",u)
+			while ac > 1.0 and t < life:
+				ac -= 1.0
+				FX.burst("ember",w.fxroot,n.position+Vector2(randf_range(-46,46),randf_range(-70,40)),21,1)
+		if t > life+.1:
+			queue_free()
+class Wound extends Node2D:
+	## the mark a blow leaves: a glowing line that cools down into the drawing
+	var L: Array = []
+	func _ready() -> void:
+		material = FX.add_mat()
+		light_mask = 0
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	func add(p: Vector2, ang: float, l: float) -> void:
+		L.append([p,ang,l,0.0])
+		if L.size() > 6:
+			L.pop_front()
+	func _process(dt: float) -> void:
+		for i in range(L.size()-1,-1,-1):
+			L[i][3] += dt
+			if L[i][3] > 3.2:
+				L.remove_at(i)
+		queue_redraw()
+	func _draw() -> void:
+		for q in L:
+			var u: float = q[3]/3.2
+			var d := Vector2.from_angle(q[1])*float(q[2])
+			var n := Vector2(-d.y,d.x).normalized()*lerpf(5.0,1.5,sqrt(u))
+			var c := Color(1,.86,.62).lerp(Color(.85,.10,.06),smoothstep(0.0,.35,u))
+			c.a = pow(1.0-u,1.3)
+			UI.poly(self,PackedVector2Array([q[0]-d,q[0]+n,q[0]+d,q[0]-n]),c)
