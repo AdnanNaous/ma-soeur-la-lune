@@ -170,7 +170,32 @@ func phys(dt: float) -> void:
 	if position.y > w.kill_y(position) and st != "dead":
 		fall_out()
 	was_floor = is_on_floor()
+func swim(dt: float) -> void:
+	## the drowned street holds her up to the chest. She cannot fight in it, and it does not hurt her
+	var to: float = w.cist.lv+96.0+sin(FX.t*1.9)*4.0
+	drop_charge()
+	att = 0
+	mv = ""
+	att_buf = 0
+	dash_buf = 0
+	velocity.x = move_toward(velocity.x,signf(inp)*210.0 if inp != 0 else 0.0,900.0*dt)
+	velocity.y = move_toward(velocity.y,clampf((to-position.y)*4.0,-330.0,240.0),2600.0*dt)
+	if inp != 0:
+		face = signf(inp)
+	if buf > 0 and position.y < to+40.0:
+		velocity.y = -720.0
+		buf = 0
+		Snd.play("splash",-8,1.4)
+	can_dash = true
+	coyote = 0
+	fall_v = 0
+	move_and_slide()
+	if inp != 0:
+		try_ledge()
 func move(dt: float) -> void:
+	if w.zone == "cistern" and w.cist.deep_at(position) and velocity.y > -500.0:
+		swim(dt)
+		return
 	var fl := is_on_floor()
 	if fl:
 		coyote = 0.12
@@ -643,6 +668,10 @@ func anims(dt: float) -> void:
 	if att > 0:
 		return
 	if a in ["cast"] and not act.finished:
+		return
+	if w.zone == "cistern" and w.cist.wet_:
+		act.play("air" if absf(velocity.x) > 60.0 else "idle",7)
+		idle_t = 0
 		return
 	if not fl:
 		if a in ["jump","djump","dash"] and not act.finished:

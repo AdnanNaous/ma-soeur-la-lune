@@ -111,13 +111,13 @@ func road() -> void:
 		w.hang(w.prop("rootsv",R0+200+i*640,-760,w.rng_(i+9,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.7 if i%3 else .28,true),null,-760)
 	# stones that do not wait
 	stone(Crumble.new(),R0+1230,-14,88)
-	stone(Crumble.new(),R0+1470,-74,88)
+	stone(World.Plat.new(),R0+1470,-74,88)      # somewhere to stand and watch the next one come
 	lift(Vector2(R0+1730,-96),Vector2(R0+2170,-96),4.6,.0,104)
 	w.plat("p_brick",R0+2380,-150,118)
 	w.column(R0+2380,-128,1.6,-8)
 	lift(Vector2(R0+2610,-140),Vector2(R0+2610,-440),4.8,.4,92)
 	stone(Crumble.new(),R0+2820,-452,80)
-	stone(Crumble.new(),R0+3030,-430,80)
+	stone(World.Plat.new(),R0+3030,-430,80)
 	lift(Vector2(R0+3190,-400),Vector2(R0+3400,-190),4.4,.0,96)
 	var wt := ColorRect.new()
 	wt.position = Vector2(R0+1040,400)

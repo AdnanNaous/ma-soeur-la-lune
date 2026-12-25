@@ -553,6 +553,8 @@ func execute() -> void:
 func hear(p: Vector2) -> void:
 	if not alive or hang or kind != "listener" or st in ["attack","stun","drop","dead"]:
 		return
+	if w.zone == "cistern" and w.cist.deep_at(position):
+		return
 	if p.x < x0-80 or p.x > x1+80 or absf(p.y-position.y) > 420:
 		return
 	tgt = clampf(p.x,x0,x1)
@@ -565,6 +567,18 @@ func hear(p: Vector2) -> void:
 func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 	## no eyes behind the mask. Walk, and it passes. Run, and it comes.
 	act.position.y = 0.0
+	if w.zone == "cistern" and w.cist.deep_at(position):
+		# under water they only stand there and sway
+		st = "idle"
+		v = 0.0
+		ear = 0.0
+		act.play("idle",5)
+		act.position.x = sin(FX.t*.9+home)*9.0
+		act.rotation = sin(FX.t*.7+home)*.05
+		position.y = w.gy(position.x,hy)
+		queue_redraw()
+		return
+	act.position.x = 0.0
 	if up <= 0 and lie <= 0 and st != "stun":
 		match st:
 			"hunt":
@@ -634,7 +648,7 @@ func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 		Snd.threat(clampf(1.2-ad/700.0,0,1))
 	queue_redraw()
 func _draw() -> void:
-	if kind == "listener" and alive and not hang:
+	if kind == "listener" and alive and not hang and not (w.zone == "cistern" and w.cist.deep_at(position)):
 		# the reach of its hearing, drawn as rings around the mask
 		var k := .16 if st == "idle" else .5
 		for i in 3:

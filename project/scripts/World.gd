@@ -28,7 +28,6 @@ var lamps := {}
 var bells: Array = []
 var mirrors: Array = []
 var eye := {}
-var bell_in: Array = []
 var beam_nodes: Array = []
 var beam_t := 0.0
 var gate_d: Sprite2D
@@ -729,6 +728,11 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 			who.slip(signf(who.position.x-keeper.position.x+.01))
 		Blade.impact(self,Vector2(clampf(c.x,keeper.position.x-90,keeper.position.x+90),c.y-40),"stone",m.wt,who.face,mv)
 		got = true
+	if zone == "chapel":   # a bell is a bell, whatever hits it
+		for i in bells.size():
+			if absf(bells[i].x-c.x) < half.x+34.0 and absf(bells[i].y-215.0-c.y) < half.y+70.0 and absf(bells[i].v) < 2.0:
+				ring(i,false)
+				got = true
 	for q in traps:
 		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
 			q.snap(false)
@@ -758,6 +762,7 @@ func rearm() -> void:
 		crate.position = Vector2(20800,-1)
 		crate.velocity = Vector2.ZERO
 	crypt.rearm()
+	duet.reset()
 	if fight != null:
 		fight.close_()
 	gaze.stop()
@@ -1357,6 +1362,10 @@ func build_chapel() -> void:
 		f.z_index = -6
 		var ii := i
 		inter("bell%d" % i, Vector2(x,y0), 92, "Ring", func(): await ring(ii))
+	duet = Duet.new()
+	duet.w = self
+	add_child(duet)
+	duet.build()
 	veil = FX.glow(Color(.5,.7,1.0,.8), 400, "smoke")
 	veil.position = Vector2(8290,gy(8290)-140)
 	veil.z_index = 6
@@ -1365,7 +1374,7 @@ func build_chapel() -> void:
 	emis("altar",get_child(-1),1.0)
 	lamp_light(8290,gy(8290)-200,340,.8)
 	inter("altar", Vector2(8290,gy(8290)), 130, "Kneel", func(): await feather(), func(): return G.flag("bells") and not G.has("feather"))
-	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await read_note("veil"), func(): return not G.flag("bells"))
+	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await Pz.note(self,"veil"), func(): return not G.flag("bells"))
 	inter("name", Vector2(8010,gy(8010)), 80, "Read", func(): await read_note("statue"))
 	inter("cliff", Vector2(8620,-60), 80, "Look", func(): await read_note("cliff"), func(): return not G.has("feather"))
 func build_wood() -> void:
@@ -1870,7 +1879,7 @@ func build_horror() -> void:
 	writing(1235,-190,"she looked up",38,-.04)
 	writing(20640,-300,"DON'T LOOK AWAY",50,-.03)
 	writing(23000,-560,"she only moves when you turn",36,.02)
-	writing(7010,-420,"4 5 3 1 2 3",34,.05)
+	writing(7010,-420,"she sings first      I sing last",34,.03)
 	writing(27220,-700,"it still has her face",34,-.03)
 	trig("lights",1120,1500,func(): lights_out())
 	trig("shadow0",560,760,func(): run_shadow(pl.position.x+1500,pl.position.x-1500,-40,3.2); await get_tree().create_timer(.5).timeout; Snd.play("sting",-5))
@@ -1993,7 +2002,7 @@ func touch_world(uv: Vector2) -> bool:
 				return true
 	if zone == "chapel":
 		for i in bells.size():
-			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 900:
+			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 260:
 				ring(i)
 				return true
 	for f in flowers.size():
@@ -2859,7 +2868,7 @@ func go_wood() -> void:
 		await G.main.dlg.play("wood_in")
 	lock(false)
 	G.save()
-func ring(i: int) -> void:
+func ring(i: int, hand_ := true) -> void:
 	var b = bells[i]
 	Snd.play("bell_%d" % (i+1),1.0,1.0,0.0)
 	noise(Vector2(b.x,b.y),1500)
@@ -2869,47 +2878,25 @@ func ring(i: int) -> void:
 	FX.buzz(30,.5)
 	FX.burst("flare",fxroot,Vector2(b.x,b.y-240),6,10)
 	G.main.wave(Vector2(b.x,b.y-240),.5)
-	pl.act.play("interact",34,false)
+	if hand_:
+		pl.act.play("interact",34,false)
 	if G.flag("bells"):
 		return
-	bell_in.append(i)
-	var n := bell_in.size()
-	if bell_in[n-1] != MEL[n-1]:
-		var keep := i == MEL[0]
-		bell_in = [i] if keep else []
-		if n > 1:
-			await get_tree().create_timer(.4).timeout
-			Snd.play("ui_error",-6)
-			for q in bells:
-				q.g.wrong()
-			if n > 2 and enemies.filter(func(e): return is_instance_valid(e) and e.alive and e.position.x > 6700 and e.position.x < 8640).size() < 2:
-				var sx := pl.position.x+(420 if randf() < .5 else -420)
-				sx = clampf(sx,6900,8100)
-				Snd.play("sting",-3)
-				enemy(sx,6800,8300,"crawler" if randf() < .5 else "shade",true)
-		G.main.hud.notes(bell_in.size(), MEL.size())
-		return
-	G.main.hud.notes(n, MEL.size())
-	if n == MEL.size():
-		G.set_flag("bells")
-		lock()
-		await get_tree().create_timer(1.0).timeout
-		for q in MEL:
-			Snd.play("bell_%d" % (q+1),-2,1.0,0.0)
-			bells[q].v += 4.0
-			bells[q].g.pulse()
-			await get_tree().create_timer(.42).timeout
-		focus = Vector2(8290,-330)
-		Snd.play("jingle_item",-2)
-		await get_tree().create_timer(1.2).timeout
-		Snd.play("stone",-4)
-		create_tween().tween_property(veil,"scale",Vector2.ZERO,1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		await get_tree().create_timer(1.8).timeout
-		veil.visible = false
-		focus = null
-		await G.main.dlg.play("bells")
-		lock(false)
-		G.save()
+	await duet.rung(i)
+func open_veil() -> void:
+	## the song is whole: the light over the chapel door folds up (called by Duet with the controls held)
+	G.set_flag("bells")
+	focus = Vector2(8290,-330)
+	Snd.play("jingle_item",-2)
+	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
+	Snd.play("stone",-4)
+	create_tween().tween_property(veil,"scale",Vector2.ZERO,1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await get_tree().create_timer(.05 if G.bot else 1.8).timeout
+	veil.visible = false
+	focus = null
+	await G.main.dlg.play("bells")
+	lock(false)
+	G.save()
 func feather() -> void:
 	lock()
 	pl.act.play("kneel",22,false)

@@ -284,7 +284,9 @@ func _draw() -> void:
 	var fl := 1.0+.04*sin(FX.t*11.0)+.03*sin(FX.t*23.0)
 	var pu := br*(.5+.5*sin(FX.t*3.2))
 	UI.dot(self,lan,(330.0+70.0*pu)*k*fl,Color(1,.60,.28,(.34+.16*pu)*a))
-	draw_rect(Rect2(org,Vector2(W,H)*k),Color(.06,.045,.036,.30*a))
+	# where the page lay for years the wood is paler
+	draw_rect(Rect2(org,Vector2(W,H)*k),Color(.42,.31,.22,.13*a))
+	draw_rect(Rect2(org,Vector2(W,H)*k),Color(.62,.50,.38,.16*a),false,2.0)
 	# what the pen left in the wood
 	for z in seen:
 		var p: Vector2 = org+(z[1] as Vector2)*k

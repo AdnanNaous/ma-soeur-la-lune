@@ -90,6 +90,8 @@ func go(mm) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--skill="):
 			skill = float(a.substr(8))
+		if a == "--noroad":
+			skip_road = true
 	say("start")
 	set_physics_process(true)
 func _ready() -> void:
@@ -205,19 +207,43 @@ func goal() -> Dictionary:
 					back = true
 				elif p.position.x < w.crate.position.x-84:
 					back = false
+				if w.crate.locked:
+					return {"slam":Crypt.PLATE-150.0}
 				return {"over":true} if back else {"push":true}
 			if not G.flag("beam"):
-				var sol := [1,3,3,1]
-				for i in [0,1,2,3]:
-					if w.mirrors[i].k != sol[i]:
+				if w.mirrors[0].k != World.MSOL[0]:
+					return {"mir":0} if absf(p.position.x-22560.0) < 60.0 else {"x":22560.0}
+				if not w.crypt.held:
+					if p.position.y < -120:
+						return {"down":true}
+					return {"lead":true}
+				for i in [2,3]:
+					if w.mirrors[i].k != World.MSOL[i]:
+						var y := p.position.y
+						if y > -150 and p.is_on_floor():
+							return {"hop":Vector2(22820,-190)}
+						if (y > -290 and p.position.x < 23200.0) or (i == 2 and absf(p.position.x-23160.0) > 260.0):
+							return {"hop":Vector2(23080,-345)}
+						if i == 3 and p.position.x < 23380.0:
+							return {"hop":Vector2(23500,-300)}
+						if i == 3 and p.position.x < 23740.0:
+							return {"hop":Vector2(23860,-345)}
 						return {"mir":i}
 				return {"wait":true}
 			return {"k":"brooch"} if not G.has("brooch") else {"k":"lift"}
 		"cistern":
 			if not G.flag("cist_gate"):
-				for i in 2:
-					if not w.cist.open_v[i]:
-						return {"k":"valve%d" % i,"soft":true}
+				var C: Cistern = w.cist
+				var bx: float = C.raft.position.x
+				if C.tank == 0 and bx < Cistern.HIGH_X-330.0:
+					return {"raft":true}
+				if C.tank == 0:
+					return {"k":"valve0","soft":true}
+				if p.position.y < Cistern.LEDGE+20.0:
+					return {"k":"valve1"}
+				if p.position.y < C.raft.position.y+8.0 and p.is_on_floor():
+					return {"hop":Vector2(Cistern.HIGH_X-(60.0 if bx < Cistern.HIGH_X else -60.0),Cistern.LEDGE)} if C.lv < Cistern.TOP+12.0 else {"stay":bx}
+				return {"onraft":true}
 			if p.position.x < 38960:
 				return {"x":39060.0}
 			if p.position.y < -1720:
@@ -242,8 +268,18 @@ func goal() -> Dictionary:
 					if not G.flag("salt%d" % i):
 						return {"k":"salt%d" % i}
 			if not G.flag("bells"):
-				var n = w.bell_in.size()
-				return {"bell":World.MEL[n]}
+				var D = w.duet
+				if D.ph == 0:
+					return {"x":6990.0}
+				if D.ph == 3 or (D.ph == 1 and (D.sing >= 0 or D.called == 0 or (D.i == 0 and D.t > 9.5))):
+					return {"wait":true}
+				var b: int = D.half()[mini(D.i,2)]
+				if b == 2:
+					if p.position.y > -120:
+						return {"hop":Vector2(7205,w.bells[1].y)}
+					if p.position.y > -280:
+						return {"hop":Vector2(7400,w.bells[2].y)}
+				return {"bell":b}
 			if not G.has("feather"):
 				return {"k":"altar"}
 			return {"cliff":true}
@@ -386,7 +422,7 @@ func _physics_process(dt: float) -> void:
 		release()
 		return
 	var g := goal()
-	var key = str(g.keys()[0])+str(g.values()[0])+w.zone
+	var key = str(g.keys()[0])+("" if g.has("stay") or (g.has("hop") and w.zone == "under") else str(g.values()[0]))+w.zone
 	if key != last:
 		last = key
 		cur = key
@@ -456,7 +492,9 @@ func act(g: Dictionary, dt: float) -> void:
 		boss()
 		return
 	if e != null and (w.fight != null or not (w.zone == "lake")):
-		if e.kind == "weeper":
+		if e.kind == "weeper" and (g.has("lead") or g.has("mir")):
+			pass
+		elif e.kind == "weeper":
 			if absf(e.position.x-x) < 210:
 				face_to(e.position.x)
 				if e.st != "stun" and p.light > .36 and use_cd < 0:
@@ -579,17 +617,51 @@ func act(g: Dictionary, dt: float) -> void:
 		dropk = .3
 		if p.position.y > -460:
 			mv = -.4
+	elif g.has("raft"):
+		# from the left side, in short pushes, and quietly when somebody is close
+		var bx: float = w.cist.raft.position.x
+		if x > bx-130.0:
+			mv = -1.0
+			if x-bx < 200.0 and p.is_on_floor():
+				jump_now(.4)
+		else:
+			mv = 1.0
+	elif g.has("onraft"):
+		var bx: float = w.cist.raft.position.x
+		mv = signf(bx-x)
+		if p.is_on_floor() and absf(bx-x) < 190.0:
+			jump_now(.4)
+	elif g.has("slam"):
+		if absf(float(g.slam)-x) > 16:
+			walk(g.slam,.8)
+		else:
+			face_to(x+100)
+			if hv <= 0 and sc < 0 and w.crypt.stone.st == 0:
+				hv = 1.05
+				sc = 2.4
+	elif g.has("lead"):
+		# stand on the far side of the empty stone, back turned, and look round when the light falls on her
+		var her: Shade = w.crypt.her
+		var side := -1.0 if her.position.x >= Crypt.PLINTH-60.0 else 1.0
+		var tx := Crypt.PLINTH+side*230.0
+		if absf(tx-x) > 26 and not w.crypt.in_place():
+			walk(tx,.9)
+		elif w.crypt.in_place():
+			lead_t += dt
+			if lead_t > .18/skill:
+				face_to(her.position.x)
+		else:
+			lead_t = 0.0
+			face_to(x+side*100.0)
 	elif g.has("mir"):
 		var i: int = g.mir
 		var mp: Vector2 = w.mirrors[i].p
-		if absf(mp.x-x) > 500:
-			walk(mp.x-300,1.0)
-		elif use_cd < 0:
+		if use_cd < 0:
 			use_cd = .7
 			w.touch_world(w.to_uv(mp))
 	elif g.has("bell"):
 		var b = w.bells[g.bell]
-		if absf(b.x-x) > 300:
+		if absf(b.x-x) > 80:
 			walk(b.x,.55 if absf(b.x-x) < 900 else 1.0)
 		elif use_cd < 0 and p.is_on_floor():
 			use_cd = .9
@@ -644,6 +716,7 @@ func face_to(x: float) -> void:
 	if signf(x-p.position.x) != p.face:
 		mv = signf(x-p.position.x)*.3
 var hv := 0.0
+var lead_t := 0.0
 var upk := 0.0
 var used := {}
 func swing() -> void:
