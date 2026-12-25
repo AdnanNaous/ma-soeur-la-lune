@@ -4,6 +4,10 @@ const HP := {"shade":4,"crawler":2,"weeper":7,"listener":6}
 var wake := false            # drops and hunts at once
 var temp := false            # called up by an ambush: never comes back
 var bound := Vector2.ZERO
+var poise := 0.0             # how much of being pushed about it has taken in the last moments
+var armor := 0.0             # for a breath, light blows do not stop it
+var ho_ := false             # this blow has already caught one of its own
+const POISE := {"shade":4.0,"crawler":9.0,"weeper":4.0,"listener":3.0}
 var undying := false         # she cannot be put down until she is back in her place
 var tgt := 0.0
 var pace := 1.0
@@ -80,6 +84,8 @@ func reset() -> void:
 	vup = 0.0
 	lie = 0.0
 	tilt = 0.0
+	poise = 0.0
+	armor = 0.0
 	v = 0.0
 	tgt = home
 	alive = true
@@ -149,6 +155,8 @@ func _physics_process(dt: float) -> void:
 	var ad := absf(dx)
 	glint = maxf(0,glint-dt*3.2)
 	ear = maxf(0,ear-dt)
+	poise = maxf(0.0,poise-dt*.9)
+	armor = maxf(0.0,armor-dt)
 	if (up > 0 or lie > .12) and st != "grab":
 		st = "stun"
 		t = minf(t,.2)
@@ -237,8 +245,18 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 			var sp := 330.0 if cr else 205.0
 			sp *= 1.0-.09*G.d.lamps.size()
 			# only two press the attack; the rest circle and wait for your back
-			if ad < 250 and not w.my_turn(self):
-				sp = -90.0 if ad < 190 else 0.0
+			if ad < 270 and cd > 0.0 or ad < 250 and not w.my_turn(self):
+				# waiting its turn: it paces, it does not stand
+				sp = -120.0 if ad < 190 else 46.0*sin(FX.t*1.7+home)
+				if cr and t > 1.1 and ad < 260 and ad > 90 and crowded(dx) and up <= 0:
+					st = "vault"
+					t = 0
+					vx0 = position.x
+					vx1 = clampf(w.pl.position.x+signf(dx)*230.0,x0-100.0,x1+100.0)
+					if bound != Vector2.ZERO:
+						vx1 = clampf(vx1,bound.x,bound.y)
+					Snd.at("shade_alert",position,-4,1.7)
+					return
 			v = move_toward(v, face*sp, 900*dt)
 			position.x = clampf(position.x+v*dt, x0-140, x1+140)
 			act.play("walk", 46 if cr else 30)
@@ -254,6 +272,9 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				st = "attack"
 				t = 0
 				hit = false
+				ho_ = false
+				w.last_atk = FX.t
+				w.last_by = self
 				glint = 1.0
 				lunged = false
 				act.play("attack", 16 if cr else 25, false)
@@ -279,10 +300,41 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 					grab()
 				else:
 					w.pl.hurt(position)
+			if lunged and not ho_ and t < w0+.30:
+				ho_ = catch_own(74.0 if cr else 118.0,2)
 			if t > w0+(.52 if cr else .60):
 				st = "chase"
 				cd = (.8 if cr else 1.0)*randf_range(.8,1.5)
 				position.y = w.gy(position.x,hy)
+		"vault":
+			# over her head, to where her back is. It crouches first
+			var u := clampf((t-.24)/.62,0,1)
+			act.play("leap" if act.A.anims.has("leap") else "attack",14,false)
+			if t < .24:
+				act.squash = Vector2(1.12,.84)
+				face = signf(dx) if ad > 14 else face
+			position.x = lerpf(vx0,vx1,u)
+			position.y = w.gy(position.x,hy)-sin(u*PI)*250.0
+			if u >= 1.0:
+				st = "chase"
+				t = 0
+				v = 0.0
+				cd = maxf(cd,.45)
+				face = signf(w.pl.position.x-position.x+.01)
+				Snd.at("land_heavy",position,-8,1.3)
+				FX.burst("step",w.fxroot,position,6,8)
+			return
+		"flee":
+			# the light is still in its eyes
+			face = fdir
+			v = move_toward(v,fdir*(470.0 if cr else 330.0),2200*dt)
+			position.x = clampf(position.x+v*dt,x0-140,x1+140)
+			act.play("run" if act.A.anims.has("run") else "walk",40)
+			if t > (1.5 if cr else 1.15):
+				st = "chase"
+				t = 0
+				cd = .5
+				face = signf(dx)
 		"stun":
 			v = move_toward(v,0,1300*dt)
 			position.x = clampf(position.x+v*dt,x0-200,x1+200)
@@ -290,9 +342,38 @@ func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 				parried = false
 				st = "chase"
 				cd = .35
-	if st != "drop" and st != "attack":
+	if st != "drop" and st != "attack" and st != "vault":
 		position.y = w.gy(position.x,hy)
 var parried := false
+var vx0 := 0.0
+var vx1 := 0.0
+var fdir := 1.0
+func crowded(dx: float) -> bool:
+	## another one already stands on this side of her
+	for e in w.enemies:
+		if is_instance_valid(e) and e != self and e.alive and not e.hang and e.kind != "listener" and absf(e.position.x-w.pl.position.x) < 320.0 and signf(w.pl.position.x-e.position.x) == signf(dx):
+			return true
+	return false
+func scare(p: Vector2) -> void:
+	## the blind do not see it, and the crying one only turns to stone
+	if not alive or hang or kind in ["listener","weeper"] or st in ["drop","grab","warn"] or up > 60.0:
+		return
+	st = "flee"
+	t = 0
+	fdir = signf(position.x-p.x+.01)
+	lie = 0.0
+func catch_own(reach: float, d: int) -> bool:
+	## claws do not ask whose skin it is: whoever leads a blow into another one of them has a helper
+	for e in w.enemies.duplicate():
+		if is_instance_valid(e) and e != self and e.alive and not e.hang and not e.st in ["drop","grab","warn"] and absf(e.position.y-position.y) < 100.0 and (e.position.x-position.x)*face > 0.0 and absf(e.position.x-position.x) < reach:
+			Blade.impact(w,e.position+Vector2(0,-90),Blade.MAT[e.kind],1.6,face)
+			e.damage(d,position)
+			if e.alive:
+				e.toss(330.0)
+				e.v = face*420.0
+			G.main.hud.pop("Not you",e.position+Vector2(0,-190))
+			return true
+	return false
 var beam: Pillar = null
 var fy := 0.0
 var ent := "light"           # how it arrives: down a pillar of light, up through the ground, or out of the fog
@@ -452,8 +533,35 @@ func struck(d: int, from: Vector2, fin: bool, mv := "one") -> void:
 		return
 	act.squash = Vector2(1.18,.84)
 	tilt = dir*(.16+.10*float(Blade.MV.get(mv,Blade.MV.one).wt))
+	var held_ := armor > 0.0 and mv in ["one","two","air","launch"] and not parried
+	var st0 := st
 	damage(d,from)
 	if not alive:
+		return
+	if from.y-position.y > 100.0 and kind != "weeper":
+		# hit from below, where it cannot reach: it goes away from the edge
+		scare(from)
+		if st == "flee":
+			return
+	if held_:
+		st = st0 if st0 != "stun" else ("hunt" if kind == "listener" else "chase")
+		tgt = w.pl.position.x
+		v = dir*60.0
+		return
+	poise += {"one":1.0,"two":1.0,"three":1.3,"air":.8,"launch":1.0}.get(mv,0.0)
+	if poise >= float(POISE[kind]) and not parried and up <= 0:
+		# it has had enough of being pushed about: the next one will not stop it
+		poise = 0.0
+		armor = 1.3
+		glint = 1.0
+		cd = 0.0
+		lie = 0.0
+		st = "hunt" if kind == "listener" else ("stun" if kind == "weeper" else "chase")
+		tgt = w.pl.position.x
+		ear = 2.0
+		v = -dir*80.0
+		act.flash(Color(.70,.86,1.0),.25)
+		Snd.at("shade_alert",position,0,.7)
 		return
 	if not parried and not fin and kind != "crawler" and mv in ["one","two"]:
 		t = .22
@@ -621,6 +729,8 @@ func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 				v = face*420
 			v = move_toward(v,0,900*dt)
 			position.x = clampf(position.x+v*dt,x0-60,x1+60)
+			if lunged and not ho_ and t < .66:
+				ho_ = catch_own(122.0,4)
 			if not hit and lunged and t < .66 and ad < 122 and absf(dy) < 130:
 				hit = true
 				w.pl.hurt(position,2)
@@ -639,6 +749,7 @@ func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 		st = "attack"
 		t = 0
 		hit = false
+		ho_ = false
 		lunged = false
 		glint = 1.0
 		face = signf(dx) if absf(dx) > 4 else face

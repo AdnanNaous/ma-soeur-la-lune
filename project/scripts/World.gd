@@ -720,12 +720,17 @@ func alive_near(x: float, r: float) -> int:
 		if is_instance_valid(e) and e.alive and absf(e.position.x-x) < r and not (e.hang and not e.wake):
 			n += 1
 	return n
+var last_atk := 0.0          # when somebody last raised an arm, and who
+var last_by: Shade = null
 func my_turn(me: Shade) -> bool:
+	## two at once at the most, never in the same breath, and only one when she is almost out
+	if last_by != me and FX.t-last_atk < (.55 if G.d.hp > 2 else .85) and FX.t >= last_atk:
+		return false
 	var n := 0
 	for e in enemies:
 		if is_instance_valid(e) and e != me and e.alive and e.st == "attack":
 			n += 1
-	return n < 2
+	return n < (2 if G.d.hp > 2 else 1)
 var rip_cd := 6.0            # the next chance to throw a blow back in slow time
 func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "one") -> bool:
 	var got := false
@@ -2703,6 +2708,9 @@ func flare_at(p: Vector2, r: float, dmg: int) -> void:
 		if Vector2(lamps[id].p.x-p.x,(lamps[id].p.y-p.y)*.5).length() < r:
 			light_lamp(id)
 	hit_enemies(p,r,dmg*2,pl)
+	for e in enemies:   # whatever is left of them runs from the light
+		if is_instance_valid(e) and e.alive and (e.position+Vector2(0,-80)).distance_to(p) < r*1.5:
+			e.scare(p)
 	deep.flared(p,r)
 	flame.flared(p,r)
 	if zone == "crypt":

@@ -143,3 +143,71 @@ func do_bells(N: int) -> void:
 	at(7650,W.bells[3].y-4)
 	await w(N*2)
 	await snap("bells_1")
+func do_race(N: int) -> void:
+	at(Race.X0+420,-4)
+	await w(N)
+	await snap("race_0")
+	at(Race.X0+1500,-20)
+	W.race.start(0)
+	W.race.calm_ = 0.0
+	W.race.fx_ = Race.X0+1360
+	await w(N*2)
+	await snap("race_1")
+	at(Race.X0+2300,-4)
+	await w(N)
+	await snap("race_2")
+	at(Race.X0+3600,-150)
+	await w(N)
+	await snap("race_3")
+func do_march(N: int) -> void:
+	for t in W.trigs:
+		t.done = true
+	G.set_flag("march_said")
+	at(9330,W.gy(9330)-4)
+	W.march.st = 2
+	W.march.form(9330.0+300.0)
+	await w(N*3)
+	await snap("march_0")
+	W.march.x0 = 9330.0-1300.0
+	at(9610,W.gy(9610)-4)
+	W.march.x0 = 9610.0-1900.0
+	await w(N*3)
+	await snap("march_1")
+	W.march.x0 = 9610.0-2150.0
+	at(9450,W.gy(9450)-4)
+	W.march.seen = .7
+	await w(N)
+	await snap("march_2")
+func do_roof(N: int) -> void:
+	for t in W.trigs:
+		t.done = true
+	at(Flame.R+990,-1470)
+	await w(N)
+	await snap("roof_0")
+	W.flame.ph = 2
+	W.flame.t = 0.0
+	at(Flame.R+1240,-1470)
+	await w(N*3)
+	await snap("roof_1")
+	G.set_flag("tower_lamp")
+	W.flame.lit()
+	at(Flame.R+1720,-1470)
+	await w(N*2)
+	await snap("roof_2")
+func do_shadow(N: int) -> void:
+	for k in ["white","kgate","kclock"]:
+		G.set_flag(k)
+	for t in W.trigs:
+		t.done = true
+	at(Keep.K0+5330,-104)
+	await w(N*2)
+	await snap("shadow_0")
+	G.d["kturn"] = [0,4]
+	W.keep.cart.position.x = W.keep.best()+90.0
+	await w(N*2)
+	await snap("shadow_1")
+	W.pl.ctl = false
+	W.keep.cart.position.x = W.keep.best()
+	print("BEST ",W.keep.best()-Keep.K0," gap ",W.keep.gap())
+	await w(N*2)
+	await snap("shadow_2")

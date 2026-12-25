@@ -206,7 +206,7 @@ func goal() -> String:
 	if flag("white") and not flag("keep_done") and main and main.world and main.world.zone == "keep":
 		if not flag("kgate"):
 			return "The clock on the landing remembers other nights." if flag("kclock") else "Go up the great stair."
-		return "Make their shadows hold hands." if not flag("kshadow") else "Leave by the door at the end."
+		return ("Make their shadows hold hands." if flag("kst_told") else "The two stone girls are still apart.") if not flag("kshadow") else "Leave by the door at the end."
 	if flag("white") and not flag("castle_done"):
 		return "Get out of the Red House." if flag("candles") else "Light all four candles at the same time."
 	if flag("hide_on") and not flag("hide_done"):

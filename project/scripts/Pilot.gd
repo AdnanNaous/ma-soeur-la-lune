@@ -151,12 +151,12 @@ func goal_() -> Dictionary:
 				return {"k":"kwinch"} if kh == 0 else {"k":"kclock"}
 			if not G.flag("kshadow"):
 				var T = w.keep.turns()
-				if int(T[0]) != 0:
+				if not int(T[0]) in [0,1]:
 					return {"k":"kst0"}
 				if int(T[1]) != 4:
 					return {"k":"kst1"}
 				var cx: float = w.keep.cart.position.x
-				var sd := 1.0 if cx < Keep.K0+5190 else -1.0   # push from the far side
+				var sd := 1.0 if cx < w.keep.best() else -1.0   # push from the far side
 				if (p.position.x-cx)*sd > -30.0:
 					return {"hop":Vector2(cx-sd*88.0,-100)}
 				return {"x":cx+sd*400.0}

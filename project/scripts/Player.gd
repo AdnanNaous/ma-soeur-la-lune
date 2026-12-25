@@ -18,6 +18,7 @@ var coyote := 0.0
 var buf := 0.0
 var dash_buf := 0.0
 var dash_cd := 0.0
+var dash_n := 0.0
 var can_dash := true
 var can_dj := true
 var face := 1.0
@@ -124,6 +125,7 @@ func phys(dt: float) -> void:
 	buf = maxf(0, buf-dt)
 	dash_buf = maxf(0, dash_buf-dt)
 	coyote = maxf(0, coyote-dt)
+	dash_n = maxf(0.0,dash_n-dt*1.05)
 	att_buf = maxf(0, att_buf-dt)
 	root = maxf(0, root-dt)
 	if w.zone != "roof" or G.flag("tower_lamp"):
@@ -155,7 +157,10 @@ func phys(dt: float) -> void:
 			velocity.y += G_DN*dt
 			velocity.x = move_toward(velocity.x, 0, 900*dt)
 			move_and_slide()
-			if stt > 0.32:
+			# a quick hand gets out of it sooner
+			if stt > .15 and dash_buf > 0 and G.has("brooch") and can_dash and dash_cd <= 0 and root <= 0:
+				start_dash()
+			elif stt > 0.32 or (stt > .20 and buf > 0 and is_on_floor()):
 				set_state("move")
 		"dead","hold":
 			velocity.y = minf(velocity.y+G_DN*dt, MAXF)
@@ -233,6 +238,9 @@ func move(dt: float) -> void:
 		gr *= 2.1
 	velocity.y = minf(velocity.y + gr*dt, MAXF)
 	if buf > 0:
+		if att > 0 and mv != "" and mv != "plunge" and (att_hit or Blade.of(mv).T-att > Blade.of(mv).off):
+			att = 0      # the blow has done its work: the jump may have the rest of it
+			mv = ""
 		if coyote > 0:
 			jump(JUMP)
 			act.play("jump", 30, false)
@@ -444,7 +452,9 @@ func start_dash() -> void:
 	act.lan_over = null
 	dash_buf = 0
 	can_dash = false
-	dash_cd = 0.42
+	# one step, and another. After the third she needs a breath
+	dash_n = dash_n+1.0
+	dash_cd = .42+.30*maxf(0.0,dash_n-2.0)
 	if inp != 0:
 		face = signf(inp)
 	velocity = Vector2(face*1180.0, 0)
