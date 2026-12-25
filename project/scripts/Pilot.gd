@@ -112,6 +112,10 @@ func goal() -> Dictionary:
 	var z := w.zone
 	var up := p.position.y < -300
 	match z:
+		"attic":
+			return {"k":"attic_win"} if G.flag("lan") else {"k":"attic_lan"}
+		"black":
+			return {"boss":true}
 		"village":
 			if not G.has("key"):
 				return {"k":"vautrin"}
@@ -239,11 +243,18 @@ func _physics_process(dt: float) -> void:
 			m.dlg.next_.emit()
 		release()
 		return
+	for l in m.get_children():
+		for z in l.get_children():
+			if z is Epilogue:
+				if z.ph != eph:
+					eph = z.ph
+					say("epilogue: %s" % eph)
+				if z.ph == "last":
+					finish()
+					set_physics_process(false)
+				release()
+				return
 	for c in m.ui.get_children():
-		if is_instance_of(c,load("res://scripts/Main.gd").Credits):
-			finish()
-			set_physics_process(false)
-			return
 		if c is LetterPz or c is Moonlock or is_instance_of(c,AB):
 			rd += rdt
 			if c is LetterPz and rd > 26.0 and not c.fin:
@@ -438,6 +449,7 @@ func act(g: Dictionary, dt: float) -> void:
 				jump_now(.42)
 			elif p.velocity.y > -60 and p.can_dj and jt < -.05:
 				jump_now(.42)
+var eph := ""
 var climbing := false
 var back := false
 var ctgt := Vector2.ZERO

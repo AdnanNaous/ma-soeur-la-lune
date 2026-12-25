@@ -148,6 +148,25 @@ static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, w :=
 			ci.draw_arc(o-Vector2(0,r*.06),r*.52,0,PI,24,Color(c.r,c.g,c.b,c.a),w,true)
 			for s in [-1,1]:
 				ci.draw_circle(o+Vector2(s*r*.20,-r*.10),r*.09,c,true,-1,true)
+## a soft pool of dusk under the words that turns to moonlight when it is touched. No outline anywhere
+static func aura(ci: CanvasItem, r: Rect2, h: float, on := true, k := 1.0) -> void:
+	var t := FX.tex("dot")
+	var g := r.grow_individual(r.size.x*.16,r.size.y*.55,r.size.x*.16,r.size.y*.55)
+	ci.draw_texture_rect(t,g,false,Color(.010,.014,.034,(.86 if on else .5)*k))
+	ci.draw_texture_rect(t,r.grow_individual(r.size.x*.06,r.size.y*.20,r.size.x*.06,r.size.y*.20),false,Color(.13,.18,.34,(.34 if on else .12)*k))
+	if h > .01:
+		var b := .85+.15*sin(FX.t*4.0)
+		ci.draw_texture_rect(t,g.grow(r.size.y*.12*h),false,Color(.46,.60,.98,.42*h*b*k))
+static func aura_c(ci: CanvasItem, o: Vector2, r: float, c: Color, a: float, h := 0.0) -> void:
+	## the same, round: for the buttons under the thumbs
+	var t := FX.tex("dot")
+	var q := r*1.75
+	ci.draw_texture_rect(t,Rect2(o-Vector2(q,q),Vector2(q,q)*2.0),false,Color(.008,.012,.030,.90*a))
+	q = r*1.30
+	ci.draw_texture_rect(t,Rect2(o-Vector2(q,q),Vector2(q,q)*2.0),false,Color(c.r*.30,c.g*.32,c.b*.42,.55*a))
+	if h > .01:
+		q = r*(1.7+.4*h)
+		ci.draw_texture_rect(t,Rect2(o-Vector2(q,q),Vector2(q,q)*2.0),false,Color(c.r,c.g,c.b,.60*h*a))
 class Btn extends Control:
 	signal tapped
 	var text := ""
@@ -199,14 +218,5 @@ class Btn extends Control:
 		draw_string(ff,Vector2(x,size.y*.5+sz*.32-(sz*.22 if sub != "" else 0.0)),text,0,-1,sz,c)
 		if sub != "":
 			draw_string(UI.fn,Vector2(x,size.y*.5+sz*.86),sub,0,size.x-x-12,int(sz*.66),UI.DIM)
-		if h > .02:
-			var y := size.y-7
-			draw_line(Vector2(size.x/2-(size.x*.36)*h,y),Vector2(size.x/2+(size.x*.36)*h,y),Color(UI.RED.r,UI.RED.g,UI.RED.b,h),2.0,true)
 	func draw_style(hh: float) -> void:
-		var s := StyleBoxFlat.new()
-		s.bg_color = (Color(.022,.020,.042,.90) if dark else Color(.05,.050,.095,.62)).lerp(Color(.28,.04,.06,.62),hh*.8)
-		s.set_corner_radius_all(int(minf(20,size.y*.3)))
-		s.set_border_width_all(1)
-		s.border_color = Color(.8,.82,.95,.22+.35*hh)
-		s.anti_aliasing = true
-		draw_style_box(s,Rect2(Vector2.ZERO,size))
+		UI.aura(self,Rect2(Vector2.ZERO,size),hh,enabled)

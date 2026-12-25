@@ -4,6 +4,19 @@ var m: Node
 var st: Stage
 var skip := false
 var on := false
+var pics: Pics
+func _ready() -> void:
+	pics = Pics.new()
+	m.cl(15).add_child(pics)
+func pic(n: String, o := {}) -> Pics.Pic:
+	var p := pics.open(n,o)
+	m.black(0.0,.6)
+	return p
+## one line, held for as long as it takes to read
+func line(t: String, d := 0.0) -> bool:
+	var s := d if d > 0 else 1.5+t.length()*.058
+	cap(t,s-.35)
+	return await wait(s)
 func cap(t: String, d: float) -> void:
 	m.dlg.caption(t,d)
 func wait(s: float) -> bool:
@@ -43,14 +56,17 @@ func play(n: String) -> void:
 	on = true
 	skip = false
 	m.skip_btn.visible = true
-	var wv: bool = m.world != null and m.world.visible
 	m.black(1.0,.35)
 	await get_tree().create_timer(.4).timeout
 	m.hide_world(true)
-	m.mem(1.0 if n.begins_with("memory") else .15)
+	m.mem(.15)
 	match n:
 		"intro":
 			await intro()
+		"ice":
+			await ice()
+		"end":
+			await end()
 		"memory1":
 			await memory1()
 		"memory2":
@@ -65,8 +81,12 @@ func play(n: String) -> void:
 	if st:
 		st.queue_free()
 		st = null
+	pics.close(.01)
 	m.mem(0.0)
-	if n != "intro":
+	if n == "end":
+		on = false
+		return
+	if not n in ["intro","ice"]:
 		m.hide_world(false)
 		Snd.cur = "x"
 		Snd.music(World.ZN[m.world.zone].mus,2.0)
@@ -74,120 +94,168 @@ func play(n: String) -> void:
 	m.black(0.0,.7)
 	on = false
 	await get_tree().create_timer(.3).timeout
+func star(ci: Control, p: Vector2, r: float, a: float, c := Color(.86,.93,1.0)) -> void:
+	## a soul: a small hard light in a wide soft one
+	var tx := FX.tex("light")
+	for q in [[9.0,.16],[4.2,.34],[1.7,.9]]:
+		var w: float = r*q[0]
+		ci.draw_texture_rect(tx,Rect2(p-Vector2(w,w),Vector2(w,w)*2.0),false,Color(c.r,c.g,c.b,a*q[1]))
+	ci.draw_circle(p,r*.34,Color(1,1,1,a),true,-1,true)
+	for i in 4:
+		var d := Vector2.from_angle(i*PI*.5+.2*sin(FX.t))*r*(2.6+.5*sin(FX.t*9.0+i))
+		ci.draw_line(p,p+d,Color(1,1,1,a*.5),1.6,true)
+func path(u: float) -> Vector2:
+	# the way it falls: slow at first, then all at once, into the one lit window
+	var a := Vector2(1330,-160)
+	var b := Vector2(1010,260)
+	var c := Vector2(662,698)
+	return a.lerp(b,u).lerp(b.lerp(c,u),u)
 func intro() -> void:
-	Snd.music("title",2.0)
-	Snd.ambience("amb_lake",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.5,.42),620,"lake"); s.forest(-2,3,1.0); s.hill(); s.grass(-2200,2200,36,30,90,4,0,5,.3,.5); s.fx("dust"); s.fx("leaf",Vector2(300,-560)); s.start_cam(Vector2(-140,-420),1.18); s.zv = .035; s.pan_v = Vector2(34,8))
-	cap("Saint-Lune, winter of 1893.",2.6)
-	if await wait(3.0):
+	Snd.music("",1.0)
+	Snd.ambience("amb_wood",1.0)
+	var p := pic("s_fall",{"dur":15.0,"z0":1.34,"z1":1.06,"p0":Vector2(0,250),"p1":Vector2(0,0),"draw":func(ci: Control, q): fall_draw(ci,q)})
+	if await line("Nine nights ago, the moon stopped moving.",3.6):
 		return
-	cap("The moon has not set for nine nights.",2.8)
-	if await wait(3.2):
+	Snd.play("fall",2)
+	if await line("That night, something fell out of the sky.",4.6):
 		return
-	await shot(func(s: Stage): s.base(Vector2(.60,.40),760,"lake"); s.forest(-2,12,.8,1100); s.ice(); s.A["lan"] = s.actor("e","elodie",-70,1,"idle",10); s.A.lan = s.actor("m","margaux",60,-1,"idle",11,true); s.fx("snow",Vector2(500,-760),12); s.shaft(s,250,-1150,560,1300,.30,.7,-5); s.fogq(s,-3000,3000,60,300,.6,Color(.070,.093,.135),Color(.105,.135,.205),2.0,7); s.start_cam(Vector2(-20,-210),1.30); s.zv = .05)
-	cap("My sister Élodie was afraid of the dark.",2.8)
-	if await wait(3.1):
+	if await line("It was small. It was cold.",3.0):
 		return
-	cap("So I told her the moon was our sister too.",2.8)
-	if await wait(3.0):
+	if await line("It was looking for someone.",2.6):
 		return
-	Snd.play("ice_crack",3)
-	FX.shake(.8)
-	FX.buzz(90,1.0)
-	st.A.ice.material.set_shader_parameter("crack",1.0)
-	st.A.e.play("hit",10,false) if st.A.e.A.anims.has("hit") else null
-	if await wait(.8):
+	Snd.play("glass" if Snd.cache.has("glass") else "ice_crack",-4,1.6)
+	FX.buzz(160,.8)
+	m.flash(1.6)
+	if await wait(.5):
 		return
-	Snd.play("ice_break",4)
-	FX.shake(1.0)
-	FX.buzz(200,1.0)
-	FX.burst("ice",st.fxroot,Vector2(0,-4),20,90)
-	m.lens.frost_on = true
-	m.lens.blood(.7)
-	st.zv = 1.6
-	if await wait(.42):
+	p.o["hit"] = true
+	Snd.play("heartbeat",2)
+	if await wait(1.6):
 		return
-	m.black(1.0,.02)
-	Snd.play("splash",4)
-	Snd.music("",.3)
-	Snd.duck = 1.0
-	if await wait(1.5):
+func fall_draw(ci: Control, q) -> void:
+	var u := clampf((q.t-3.6)/8.9,0,1)
+	if u <= 0.0:
 		return
-	cap("She is gone. The whole village knows where.",2.6)
-	if await wait(2.9):
+	var w: Vector2 = q.at(Vector2(662,698))
+	if u >= 1.0:
+		star(ci,w,30.0+4.0*sin(FX.t*5.0),.75,Color(.80,.90,1.0))
 		return
-	cap("Not one of them will say it to my face.",2.6)
-	Snd.play("sob",-4)
-	if await wait(2.9):
-		return
+	var e := pow(u,1.5)
+	for i in 34:
+		var v := maxf(0.0,e-i*.0062*(1.0+e*2.0))
+		var z: Vector2 = q.at(path(v))
+		var k := 1.0-i/34.0
+		ci.draw_circle(z+Vector2(sin(i*2.1+FX.t*3.0),cos(i*1.7))*i*.22,1.0+7.0*k*k,Color(.74,.86,1.0,.40*k),true,-1,true)
+	star(ci,q.at(path(e)),13.0+7.0*e,1.0)
 func memory1() -> void:
 	Snd.music("memory",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.30,.34),420,"village"); s.forest(-2,7,.7,500); s.hill("village"); var h := s.prop("house_b",190,-22,1.05,-14); s.emis("house_b",h,1.1); s.lamp_light(60,-170,420,1.0,Color(1,.62,.32),false); s.actor("e","elodie",60,-1,"idle",10); s.actor("m","margaux",-60,1,"interact",9,false,6); s.fx("dust"); s.start_cam(Vector2(-10,-190),1.45); s.zv = .03)
-	cap("Six notes, every night, until she slept.",3.0)
-	if await wait(1.2):
+	pic("s_bed",{"dur":12.0,"z0":1.16,"z1":1.05,"p0":Vector2(-60,20),"p1":Vector2(30,0),"draw":func(ci: Control, q): notes_draw(ci,q)})
+	if await line("We slept in one bed until I was twelve.",3.2):
 		return
-	var gl: Array = []
-	var P := [1,2,3,4,6]
+	cap("Six notes, every night. Then she could sleep.",5.6)
 	for i in 6:
 		var k: int = World.MEL[i]
-		var g := World.Glyph.new()
-		g.phase = P[k]
-		g.r = 20
-		g.lit = 1.0
-		g.position = Vector2(-160+i*64,-330)
-		g.z_index = 30
-		st.add_child(g)
-		g.pulse()
+		notes.append([k,FX.t])
 		Snd.play("mbox_%d" % (k+1),2,1.0,0.0)
-		if await wait(.62):
+		if await wait(.72):
 			return
-	if await wait(1.8):
+	if await wait(1.6):
 		return
-	cap("\"Hold my hand until it's over,\" she'd say. So I did.",3.2)
-	if await wait(3.4):
+	if await line("\"Hold my hand until the dark is over.\" So I did.",4.0):
 		return
+var notes: Array = []
+func notes_draw(ci: Control, q) -> void:
+	var P := [1,2,3,4,6]
+	for i in notes.size():
+		var u: float = FX.t-notes[i][1]
+		var o: Vector2 = q.at(Vector2(1500-i*4+sin(u*1.3+i)*26.0,770-u*86.0-i*10.0))
+		World.draw_moon(ci,o,19,P[notes[i][0]],Color(1,.90,.68,clampf(u*4.0,0,1)*clampf(3.4-u,0,1)))
 func memory2() -> void:
 	Snd.music("memory",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.72,.30),440,"village"); s.forest(-2,17,.7,600); s.hill("village"); var h := s.prop("house_a",-260,-22,1.0,-14); s.emis("house_a",h,1.0); var l := s.prop("lamppost",250,-8,1.0,-5); s.emis("lamppost",l,1.2); s.lamp_light(236,-355,560,1.2); s.actor("m","margaux",-70,1,"interact",10,false,6); s.actor("e","elodie",90,-1,"talk",12); s.fx("snow",Vector2(400,-760),12); s.start_cam(Vector2(10,-200),1.40); s.zv = .035)
-	cap("\"You were going to leave without telling me.\"",2.8)
-	if await wait(3.0):
+	pic("s_quarrel",{"dur":15.0,"z0":1.03,"z1":1.16,"p0":Vector2(40,0),"p1":Vector2(-20,-10)})
+	if await line("\"You were going to leave me. You wrote it down.\"",3.6):
 		return
-	cap("\"I was going to tell you tonight, at the lake.\"",2.8)
-	if await wait(3.0):
+	if await line("\"I wanted to tell you tonight. At the lake.\"",3.4):
 		return
-	cap("\"Then go. Let the moon have you.\"",2.8)
+	Snd.play("paper",0)
+	if await line("\"Then go! I hope the moon keeps you!\"",3.2):
+		return
 	FX.shake(.3)
 	Snd.play("sting",-6)
-	if await wait(3.0):
+	if await line("She ran. I counted to nine. Then I ran after her.",4.0):
 		return
-	st.A.e.play("walk",22)
-	st.A.e.face = 1
-	st.create_tween().tween_property(st.A.e,"position:x",760.0,4.0)
-	cap("She ran. I counted to nine before I went after her.",3.4)
-	if await wait(3.8):
-		return
-func mourners(s: Stage) -> void:
-	for q in [["watchman",-210,1],["bastien",-330,1],["corbeau",250,-1],["watchman",370,-1],["elodie",96,-1]]:
-		s.actor(q[0]+str(q[1]),q[0],q[1],q[2],"idle",9,false,2)
-	s.A["elodie96"].play("kneel",10,false)
 func memory3() -> void:
 	Snd.music("chapel",1.0)
-	await shot(func(s: Stage): s.base(Vector2(.34,.30),520,"chapel"); s.forest(-2,27,.7,700); s.hill(); var h := s.prop("chapel",420,-26,.92,-15); s.emis("chapel",h,1.2); s.lamp_light(420,-600,700,.7,Color(.55,.72,1),false); s.grass(-1600,1600,34,22,60,4,0,8,.4,.6); s.prop("cross",0,-6,1.0,-3); mourners(s); s.fx("leaf",Vector2(300,-560)); s.start_cam(Vector2(0,-230),1.12); s.zv = .05)
+	pic("s_grave",{"dur":15.0,"z0":1.02,"z1":1.20,"p0":Vector2(0,24),"p1":Vector2(0,-30)})
 	Snd.play("bell_1",2,.8,0)
-	cap("The chapel bell rang nine strokes.",2.8)
-	if await wait(2.6):
+	if await line("The bell rang nine times.",2.8):
 		return
 	Snd.play("bell_1",2,.8,0)
-	cap("I heard them. I was somewhere very cold, and I counted.",3.2)
-	if await wait(3.2):
+	if await line("Everyone in the village was there.",3.0):
 		return
 	Snd.play("bell_1",3,.8,0)
-	cap("Élodie is there. Élodie is kneeling.",2.8)
-	if await wait(2.8):
+	if await line("Élodie was there. I saw her cry.",3.0):
 		return
 	Snd.play("sting",-2)
 	FX.shake(.3)
-	cap("Then whose grave is it?",2.6)
-	st.zv = .5
-	if await wait(2.2):
+	if await line("Then whose grave is it?",3.2):
 		return
+func ice() -> void:
+	## the truth, seen from below
+	Snd.music("memory",1.0)
+	Snd.play("splash",2,.8)
+	pic("s_ice",{"dur":17.0,"z0":1.24,"z1":1.02,"p0":Vector2(0,110),"p1":Vector2(0,-40)})
+	if await line("She ran out on the ice. It broke.",3.2):
+		return
+	if await line("I jumped in after her.",2.8):
+		return
+	Snd.play("ice_crack",-4,.7)
+	if await line("I found her in the dark. I pushed her up.",3.4):
+		return
+	if await line("I did not come up.",3.6):
+		return
+func end() -> void:
+	## she does not pull her sister out. She goes in with her
+	Snd.music("",.6)
+	Snd.ambience("",1.0)
+	m.black(1.0,.01)
+	Snd.play("ice_break",4)
+	FX.buzz(240,1.0)
+	if await wait(1.0):
+		return
+	Snd.play("splash",4,.8)
+	Snd.music("outro",3.0)
+	if await line("Élodie broke the ice with her hands.",3.4):
+		return
+	pic("s_two",{"dur":22.0,"z0":1.10,"z1":1.0,"p0":Vector2(0,-60),"p1":Vector2(0,-110),"fade":2.4})
+	if await line("She was not strong enough to pull me out.",3.6):
+		return
+	if await line("So she held on.",3.0):
+		return
+	if await line("\"Are you afraid?\"",2.6):
+		return
+	if await line("\"No. It is not dark.\"",3.2):
+		return
+	if await line("\"Then hold my hand until it is over.\"",4.2):
+		return
+	Snd.play("rise",2)
+	pic("s_rise",{"dur":18.0,"z0":1.04,"z1":1.26,"p0":Vector2(0,-90),"p1":Vector2(0,210),"fade":3.0,"draw":func(ci: Control, q): rise_draw(ci,q)})
+	if await wait(4.0):
+		return
+	if await line("On the ninth night, the moon began to move again.",4.6):
+		return
+	if await line("Two lights went up, where one had come down.",5.2):
+		return
+	m.black(1.0,2.4)
+	if await wait(2.6):
+		return
+func rise_draw(ci: Control, q) -> void:
+	var u := clampf((q.t-1.2)/13.0,0,1)
+	var e := u*u*(3.0-2.0*u)
+	for s in [-1.0,1.0]:
+		var y := lerpf(1004.0,190.0,e)
+		var x = 960.0+s*(70.0*(1.0-e)+16.0)*cos(u*9.0+(0.0 if s < 0 else .4))
+		for i in 26:
+			var v := maxf(0.0,e-i*.007)
+			ci.draw_circle(q.at(Vector2(960.0+s*(70.0*(1.0-v)+16.0)*cos((u-i*.012)*9.0+(0.0 if s < 0 else .4)),lerpf(1004.0,190.0,v))),5.0*(1.0-i/26.0),Color(.80,.90,1.0,.30*(1.0-i/26.0)),true,-1,true)
+		star(ci,q.at(Vector2(x,y)),lerpf(16.0,7.0,e),minf(1.0,u*8.0),Color(1,.86,.62) if s > 0 else Color(.82,.91,1.0))

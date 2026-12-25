@@ -180,9 +180,12 @@ func boot() -> void:
 	black(1.0,.01)
 	await get_tree().process_frame
 	await lscreen.preload_all(false)
-	title = Stage.new()
-	vp.add_child(title)
-	title.build_title()
+	if G.cfg.ended and not G.bot and not "--pilot" in OS.get_cmdline_user_args():
+		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":4.0})
+	else:
+		title = Stage.new()
+		vp.add_child(title)
+		title.build_title()
 	if "--fast" in OS.get_cmdline_user_args():
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await get_tree().process_frame
@@ -210,6 +213,7 @@ func start(cont: bool) -> void:
 	if tscreen:
 		tscreen.out()
 	await wipe_in()
+	cine.pics.close(.01)
 	if title and not cont:
 		pass
 	lscreen = Loading.new()
@@ -248,6 +252,8 @@ func start(cont: bool) -> void:
 		world.snap_cam()
 		begin()
 		inkoff()
+		if G.flag("last"):
+			world.last_fight(true)
 func load_world() -> void:
 	await lscreen.preload_all(true)
 	world = World.new()
@@ -320,26 +326,37 @@ func opening() -> void:
 	lens.clear()
 	lens.frost_on = false
 	Snd.duck = 0
+	var pl := world.pl
+	pl.place(Vector2(Attic.BED.x,-2))
+	pl.act.lantern_on = false
 	world.zone = ""
-	world.set_zone("village",true)
-	world.zoom_t = 1.5
-	world.cam_z = 1.6
+	world.set_zone("attic",true)
+	world.zoom_t = 1.75
+	world.cam_z = 2.0
 	world.snap_cam()
 	playing = true
 	hud.shown = true
-	world.pl.act.play("wake",0,false)
-	black(0.0,2.0)
-	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
-	world.pl.act.speed = 11
-	Snd.play("sob",-8)
-	await get_tree().create_timer(.05 if G.bot else 2.9).timeout
-	world.pl.act.play("idle",12)
+	# she lies on the bed; her body is lifted off the floor until she puts her feet down
+	pl.act.position = Vector2(-20,Attic.BED.y)
+	pl.act.play("wake",0,false)
+	black(0.0,3.0)
+	Snd.play("heartbeat",-2)
+	await get_tree().create_timer(.05 if G.bot else 3.0).timeout
+	Snd.play("drip",0)
+	pl.act.speed = 9
+	await get_tree().create_timer(.05 if G.bot else 1.7).timeout
+	var tw := create_tween()
+	tw.tween_property(pl.act,"position",Vector2.ZERO,.05 if G.bot else 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await get_tree().create_timer(.05 if G.bot else 1.9).timeout
+	pl.act.position = Vector2.ZERO
+	pl.act.play("idle",12)
 	await dlg.play("wake")
 	world.zoom_t = 1.12
 	begin()
-	hud.area("Saint-Lune")
-	await get_tree().create_timer(2.0).timeout
-	hud.hint("Slide your left thumb to walk, further to run. The lantern swings.","strike")
+	hud.area("Your room")
+	await get_tree().create_timer(2.5).timeout
+	if not G.flag("lan"):
+		hud.hint("Left thumb: walk. Go to the lantern and tap the eye.","use")
 func begin() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	playing = true
@@ -379,6 +396,13 @@ func on_death() -> void:
 		if is_instance_valid(e):
 			e.reset()
 	world.rearm()
+	if G.flag("last"):
+		pl_up()
+		world.last_fight(true)
+		await get_tree().create_timer(.05 if G.bot else .7).timeout
+		busy = false
+		inkoff()
+		return
 	var p: Vector2 = World.CP.get(G.d.cp,World.CP.start)
 	if G.flag("chased") and not G.flag("boss"):
 		p = Vector2(13150,-481)
@@ -399,6 +423,15 @@ func on_death() -> void:
 	await get_tree().create_timer(.05 if G.bot else .7).timeout
 	busy = false
 	inkoff()
+func pl_up() -> void:
+	var pl := world.pl
+	pl.act.mat.set_shader_parameter("dissolve",0.0)
+	pl.act.cape.fade = 1.0
+	pl.act.lantern_on = true
+	pl.inv = 1.5
+	pl.light = 1.0
+	lens.clear()
+	G.changed.emit()
 func to_title() -> void:
 	await wipe_in()
 	paused = false
@@ -413,9 +446,12 @@ func to_title() -> void:
 	lens.clear()
 	lens.frost_on = false
 	mem(0)
-	title = Stage.new()
-	vp.add_child(title)
-	title.build_title()
+	if G.cfg.ended:
+		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":2.0})
+	else:
+		title = Stage.new()
+		vp.add_child(title)
+		title.build_title()
 	Snd.cur = "x"
 	Snd.music("title")
 	Snd.ambience("amb_wood")
@@ -480,21 +516,45 @@ func finale() -> void:
 	var fl := cl(3)
 	fl.add_child(z)
 	inkoff()
+	z.truth.connect(func(): lens.frost_on = false; lens.clear(); await cine.play("ice"); lens.frost_on = true; hide_world(true); black(0.0,.6); z.back.emit())
 	var k: int = await z.done
 	black(1.0,.05)
 	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
 	lens.clear()
 	lens.frost_on = false
 	fl.queue_free()
-	G.set_flag("finished")
 	G.d.cp = "lake"
-	G.save()
-	var cr := Credits.new()
-	cr.k = k
-	ui.add_child(cr)
-	await cr.done
-	cr.queue_free()
-	to_title()
+	G.d.hp = G.max_hp()
+	G.changed.emit()
+	hide_world(false)
+	black(0.0,1.6)
+	await world.last_fight()
+	busy = false
+func true_end() -> void:
+	## the last picture, the credits, the dark screen, the page, the moon. Then the game puts itself out
+	busy = true
+	playing = false
+	hud.shown = false
+	await wipe_in()
+	hide_world(true)
+	inkoff()
+	await cine.play("end")
+	var e := Epilogue.new()
+	cl(70).add_child(e)
+	await e.credits()
+	await e.crt()
+	await e.letter()
+	await e.last()
+	G.set_flag("finished")
+	G.cfg["ended"] = true
+	G.save_cfg()
+	G.wipe_save()
+	print("THE END")
+	black(1.0,.01)
+	await get_tree().create_timer(.05 if G.bot else .8).timeout
+	if "--stay" in OS.get_cmdline_user_args():
+		return
+	get_tree().quit()
 func scare(kind: String) -> void:
 	var t: String = {"weeper":"po_weeper","mask":"po_weeper"}[kind]
 	if kind == "mask":
@@ -525,6 +585,18 @@ func dark(v: float, s: float) -> void:
 func black(v: float, s: float) -> void:
 	blkt = v
 	blks = maxf(.001,s)
+func flash(s: float) -> void:
+	## the whole picture goes white, then lets go
+	var r := ColorRect.new()
+	r.color = Color(.90,.95,1.0)
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.modulate.a = 0.0
+	top.add_child(r)
+	var tw := create_tween()
+	tw.tween_property(r,"modulate:a",1.0,.10)
+	tw.tween_property(r,"modulate:a",0.0,s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(r.queue_free)
 func mem(v: float) -> void:
 	memt = v
 func hurt_fx() -> void:
@@ -696,7 +768,10 @@ class TitleUI extends Control:
 		var L := []
 		if G.has_save():
 			L.append(["Continue",func(): m.start(true)])
-		L.append(["New Game",func(): m.start(false)])
+		if G.cfg.ended:
+			L.append(["Read the letter",func(): read()])
+		L.append(["New Game" if not G.cfg.ended else "Wake up again",func(): m.start(false)])
+		L.append(["Help",func(): var q := Menu.new(); q.title = true; q.tab = "help"; add_child(q)])
 		L.append(["Settings",func(): var q := Menu.new(); q.title = true; add_child(q)])
 		for q in L:
 			var c := UI.Btn.new(q[0],"",44)
@@ -716,6 +791,21 @@ class TitleUI extends Control:
 			b[i].position = Vector2(sf.x+70,size.y-sf.w-60-(n-i)*104)
 	func out() -> void:
 		gone = true
+	func read() -> void:
+		## the page stays on the menu for whoever finished the story
+		if reading:
+			return
+		reading = true
+		var e := Epilogue.new()
+		var l: CanvasLayer = m.cl(70)
+		l.add_child(e)
+		await e.letter(true)
+		l.queue_free()
+		Snd.cur = "x"
+		Snd.music("title",2.0)
+		Snd.ambience("amb_lake",2.0)
+		reading = false
+	var reading := false
 	func _process(d: float) -> void:
 		t += d
 		a = move_toward(a,0.0 if gone else 1.0,d*(2.5 if gone else 1.0))
@@ -729,7 +819,7 @@ class TitleUI extends Control:
 		var sf: Vector4 = m.hud.sf
 		var k := maxf(.3,minf(1.25,size.x/1700.0))
 		Main_title.draw(self,Vector2(sf.x+70,sf.y+190*k),1.25*k,a,true)
-		draw_string(UI.fi,Vector2(sf.x+78,sf.y+250*k),"Chapter I  —  The Hollow Wood",0,-1,int(40*k),Color(.88,.88,.94,a))
+		draw_string(UI.fi,Vector2(sf.x+78,sf.y+250*k),"Chapter I  —  The Hollow Wood" if not G.cfg.ended else "They are both home now.",0,-1,int(40*k),Color(.88,.88,.94,a))
 		var s := "18+  ·  blood, horror, sudden scares  ·  headphones"
 		draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-20,size.y-sf.w-16),s,0,-1,25,Color(.8,.8,.88,.75*a))
 class Ability extends Control:
@@ -769,86 +859,3 @@ class Ability extends Control:
 		draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a))
 		if u > 1.2:
 			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size("tap to continue",0,-1,38).x/2,size.y*.92),"tap to continue",0,-1,38,Color(1,.6,.55,a*(.6+.4*sin(FX.t*3))))
-class Credits extends Control:
-	signal done
-	const LINK := "https://linktr.ee/VC351"
-	var k := 0
-	var t := 0.0
-	var st := 0
-	var a := 0.0
-	var y0 := 0.0
-	var btn: UI.Btn
-	var bk: UI.Btn
-	const L := [["t","End of Chapter One"],["i","The mask is on. The light above has not stopped calling."],["",""],["t","Ma Sœur, la Lune"],["h","A game by"],["n","VC351"],["n","Adnan Naous"],["",""],["h","Models and textures"],["n","Poly Haven, CC0"],["h","Characters and motion"],["n","Quaternius, CC0"],["h","Portrait base"],["n","MakeHuman, CC0"],["h","Moon map"],["n","NASA Scientific Visualization Studio"],["h","Sound library"],["n","GAME STUDIO DEV KIT, SFXMint, CC0"],["h","Score"],["n","Original, built on one lullaby in A minor"],["h","Typefaces"],["n","Cormorant Garamond, EB Garamond, OFL"],["h","Engine"],["n","Godot"],["",""],["i","Élodie will come back tomorrow night."]]
-	func _ready() -> void:
-		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		btn = UI.Btn.new("linktr.ee/VC351","",40)
-		btn.tapped.connect(func(): OS.shell_open(LINK))
-		add_child(btn)
-		bk = UI.Btn.new("Back to the title","",36)
-		bk.tapped.connect(func(): st = 2)
-		add_child(bk)
-		btn.modulate.a = 0
-		bk.modulate.a = 0
-		btn.visible = false
-		bk.visible = false
-	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and t > 3.0 and st == 0:
-			st = 1
-	func _process(d: float) -> void:
-		t += d*(60.0 if G.bot else 1.0)
-		queue_redraw()
-		if st == 0 and t > 6.0 and y0 < -40:
-			st = 1
-		if st >= 1:
-			a = minf(1.0,a+d*1.1)
-			btn.visible = true
-			bk.visible = true
-			btn.modulate.a = a
-			bk.modulate.a = a
-			var w := minf(size.x*.36,640.0)
-			btn.size = Vector2(w,96)
-			btn.position = Vector2(size.x*.5-w/2,size.y*.70)
-			bk.size = Vector2(w,84)
-			bk.position = Vector2(size.x*.5-w/2,size.y*.70+116)
-		if st == 2 or (G.bot and a >= 1.0):
-			set_process(false)
-			done.emit()
-	func line(f: Font, s: String, y: float, z: int, c: Color) -> void:
-		draw_string(f,Vector2(size.x/2-f.get_string_size(s,0,-1,z).x/2,y),s,0,-1,z,c)
-	func stat(x: float, y: float, v: String, n: String) -> void:
-		var f: Font = UI.ftw
-		var c := Color(.95,.94,.97,a)
-		draw_string(f,Vector2(x-f.get_string_size(v,0,-1,76).x/2,y),v,0,-1,76,c)
-		draw_string(UI.fi,Vector2(x-UI.fi.get_string_size(n,0,-1,30).x/2,y+46),n,0,-1,30,Color(.9,.36,.34,a))
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.005,.01))
-		if st == 0:
-			var y := size.y*.45-maxf(0,t-4.0)*62.0
-			for i in L.size():
-				var kd: String = L[i][0]
-				var s: String = L[i][1]
-				if i == 1 and k == 1:
-					s = "The ice is open. Two hands are holding on, and only one is hers."
-				var f: Font = {"t":UI.ftw,"h":UI.fi,"i":UI.fi}.get(kd,UI.fb)
-				var z: int = {"t":80,"h":32,"i":38}.get(kd,38)
-				var c := Color(.9,.36,.34) if kd == "h" else Color(.95,.94,.97)
-				c.a = smoothstep(-40,160,y)*smoothstep(size.y+40,size.y-160,y)*minf(1,t)
-				if s != "":
-					line(f,s,y,z,c)
-				y += {"t":104,"h":46,"i":70,"":46}.get(kd,64)
-			y0 = y
-			return
-		# the card that stays: her nights in numbers, and who made this
-		var o := Vector2(size.x/2,size.y*.15)
-		World.draw_moon(self,o,46,4,Color(1,.36,.28,a))
-		line(UI.ftw,"Ma Sœur, la Lune",size.y*.33,72,Color(.95,.94,.97,a))
-		line(UI.fi,"A game by VC351, Adnan Naous",size.y*.33+52,36,Color(.88,.84,.90,a))
-		var mn := int(G.d.time/60.0)
-		var g := minf(size.x*.19,330.0)
-		var y2 := size.y*.52
-		stat(size.x/2-g*1.5,y2,"%d:%02d" % [mn,int(G.d.time)%60],"time in the Hollow")
-		stat(size.x/2-g*.5,y2,str(int(G.d.get("deaths",0))),"times the lake took you")
-		stat(size.x/2+g*.5,y2,"%d / 16" % G.d.shards.size(),"memories returned")
-		stat(size.x/2+g*1.5,y2,"Mask" if k == 0 else "Ice","your choice")

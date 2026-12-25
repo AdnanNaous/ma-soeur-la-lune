@@ -93,6 +93,8 @@ func vis(k: String) -> bool:
 			return G.has("brooch")
 		"use":
 			return not m.world.near.is_empty()
+		"strike":
+			return m.world.zone != "attic" or G.flag("lan")
 	return true
 func press(k: String, on: bool) -> void:
 	var q = B[k]
@@ -266,10 +268,13 @@ func notes(n: int, mm: int) -> void:
 	note_n = n
 	note_m = mm
 	note_t = 6.0
-func boss(on: bool) -> void:
+var bmax := 3
+func boss(on: bool, n := 3) -> void:
 	bosson = on
-	bhp = 3
-	bh = 3
+	if on:
+		bmax = n
+		bhp = n
+		bh = n
 func boss_hp(h: int) -> void:
 	bhp = h
 func flash_light() -> void:
@@ -321,8 +326,7 @@ func _draw() -> void:
 			# a soft pool of darkness behind the words, not a box
 			for e in 2:
 				draw_texture_rect(FX.tex("dot"),Rect2(L-190,T+6,qh.x+420,qh.y+210),false,Color(.006,.008,.018,.92*qa))
-			draw_line(Vector2(L+4,T+94),Vector2(L+4,T+136+qh.y),Color(.92,.26,.22,qa),3.0,true)
-			UI.txt(self,UI.fi,Vector2(L+22,T+118),G.QUESTS.main.n,34,Color(.96,.40,.36,qa))
+			UI.txt(self,UI.fi,Vector2(L+22,T+118),G.QUESTS.main.n,34,Color(.66,.80,1.0,qa))
 			draw_multiline_string(UI.fb,Vector2(L+22,T+154),G.QUESTS.main.s[st],0,540,30,3,Color(.95,.95,.99,qa))
 		# stick
 		var g: float = G.cfg.scale
@@ -330,17 +334,16 @@ func _draw() -> void:
 		var R: float = 92*g
 		var ca := a*soft
 		var CR := Color(1,.95,.86)
-		draw_circle(bc,R,Color(.012,.014,.032,ca*.40),true,-1,true)
-		ring(bc,R,CR,ca*lerpf(.80,.98,stick_a))
+		UI.aura_c(self,bc,R*1.12,Color(.62,.74,1.0),ca*lerpf(.78,1.0,stick_a))
 		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0),"down":Vector2(0,1)}
 		for k in ds:
 			glyph(k,bc+ds[k]*R*.72,(15 if k != "down" else 12)*g,CR,ca*(.92 if k != "down" else .60),2.4)
 		var kn := bc+sv*R*.62
 		var ta := ca*lerpf(.72,.95,stick_a)
-		draw_circle(kn,38*g,Color(.80,.12,.13,ta),true,-1,true)
-		for q in [[26.0,.10],[18.0,.12],[10.0,.14]]:
-			draw_circle(kn-Vector2(7,9)*g,q[0]*g,Color(1,.62,.55,ta*q[1]),true,-1,true)
-		ring(kn,38*g,Color(1,.86,.82),ta*.8)
+		var dt_ := FX.tex("dot")
+		for q in [[74.0,Color(.60,.74,1.0,.38)],[50.0,Color(.80,.88,1.0,.75)],[30.0,Color(1,1,1,.95)]]:
+			var z: float = q[0]*g
+			draw_texture_rect(dt_,Rect2(kn-Vector2(z,z),Vector2(z,z)*2.0),false,Color(q[1].r,q[1].g,q[1].b,q[1].a*ta))
 	for k in B:
 		var q = B[k]
 		var v: float = q.v*a if k != "menu" else a
@@ -359,17 +362,19 @@ func _draw() -> void:
 		var g: float = G.cfg.scale
 		var va: float = v*soft
 		var ra := va*lerpf(.82,1.0,q.h)
-		draw_circle(p,r,Color(.012,.014,.032,va*.46).lerp(Color(.62,.07,.09,va*.62),q.h),true,-1,true)
+		UI.aura_c(self,p,r,cc,va,q.h)
 		var fill := 1.0
 		if k == "flare":
 			fill = clampf(m.world.pl.light,0,1)
 		elif k == "dash":
 			fill = clampf(1.0-m.world.pl.dash_cd/DASH_CD,0,1)
-		ring(p,r,cc,ra if fill >= .999 else ra*.45)
 		if fill < .999:
-			ring(p,r,cc,minf(1.0,ra*1.35),-PI/2,TAU*fill)
-		if q.h > .03:
-			ring(p,r*(1.0+.35*(1.0-q.h)),Color(1,.45,.40),va*q.h*.5)
+			# while a power fills again, light climbs round it like a rising moon
+			for i in 28:
+				var u := i/28.0
+				if u < fill:
+					var z := p+Vector2.from_angle(-PI/2+TAU*u)*r*.94
+					draw_circle(z,3.2*g,Color(cc.r,cc.g,cc.b,ra*.8),true,-1,true)
 		var rdy: bool = k != "dash" or (m.world.pl.can_dash and m.world.pl.dash_cd <= 0)
 		glyph(q.act,p,r*(.72 if k != "menu" else .62),cc,va*(.96 if rdy else .34)*(1.0+.35*q.h),3.2*g)
 		if k == "menu":
@@ -387,7 +392,7 @@ func _draw() -> void:
 			for z in [[13.0,.25],[7.0,1.0]]:
 				draw_colored_polygon(PackedVector2Array([o+Vector2(0,20+bob),o+Vector2(z[0],32+bob),o+Vector2(0,44+bob),o+Vector2(-z[0],32+bob)]),Color(1,.80,.52,v*z[1]))
 	if area_t > 0:
-		UI.orn(self,Vector2(size.x/2,size.y*.27+122),230*area_l.modulate.a,Color(.9,.3,.28,area_l.modulate.a))
+		pass
 	var ty := T+14.0
 	for i in toasts.size():
 		var q = toasts[i]
@@ -400,17 +405,9 @@ func _draw() -> void:
 		var w := maxf(UI.fi.get_string_size(q.t,0,-1,40).x,sw.x)+142.0
 		var h := 88.0+(sw.y-4.0 if sub != "" else 0.0)
 		var o := Vector2(size.x/2-w/2,ty-(1.0-u)*34)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(.022,.016,.034,.90*u)
-		sb.set_corner_radius_all(16)
-		sb.set_border_width_all(1)
-		sb.border_color = Color(.90,.55,.52,.45*u)
-		sb.shadow_color = Color(0,0,0,.35*u)
-		sb.shadow_size = 14
-		draw_style_box(sb,Rect2(o,Vector2(w,h)))
-		UI.corners(self,Rect2(o+Vector2(8,8),Vector2(w-16,h-16)),Color(1,.45,.4,.6*u),16)
-		draw_circle(o+Vector2(58,h/2),32,Color(.42,.04,.05,.65*u),true,-1,true)
-		draw_arc(o+Vector2(58,h/2),32,0,TAU,40,Color(1,.7,.65,.7*u),1.4,true)
+		for e in 2:
+			UI.aura(self,Rect2(o,Vector2(w,h)),0.0,true,u)
+		UI.aura_c(self,o+Vector2(58,h/2),30,Color(.70,.82,1.0),u,.35)
 		UI.icon(self,ic,o+Vector2(58,h/2),25,Color(1,.95,.94,u))
 		draw_string(UI.fi,o+Vector2(110,57 if sub == "" else 49),q.t,0,w-124,40,Color(1,.93,.90,u))
 		if sub != "":
@@ -421,10 +418,10 @@ func _draw() -> void:
 		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*clear_
 		var w := UI.fi.get_string_size(hint_s,0,-1,42).x
 		var o := Vector2(size.x/2-w/2,size.y*.73)
-		draw_line(o+Vector2(-20,22),o+Vector2(w+20,22),Color(.95,.3,.27,.5*u),1.4,true)
+		UI.aura(self,Rect2(o+Vector2(-80,-46),Vector2(w+120,66)),0.0,true,u)
 		UI.txt(self,UI.fi,o,hint_s,42,Color(1,.94,.91,u),12)
 		if hint_i != "":
-			UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(1,.55,.48,u),3)
+			UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(.76,.88,1.0,u),3)
 	if note_t > 0 and note_m > 0 and clear_ > .5:
 		for i in note_m:
 			var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.27+176.0 if area_t > 0 else size.y*.16,ty+34))
@@ -457,11 +454,11 @@ func _draw() -> void:
 	if bossv > 0:
 		var w := size.x*.36
 		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)
-		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"Le Veilleur, Keeper of the Lake",44,Color(1,.9,.88,bossv),12)
+		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"The Keeper of the Lake" if bmax == 3 else "Everyone the Water Took",44,Color(1,.9,.88,bossv),12)
 		draw_line(o,o+Vector2(w,0),Color(0,0,0,bossv*.6),10,true)
-		draw_line(o,o+Vector2(w*bh/3.0,0),Color(.85,.12,.12,bossv),6,true)
-		for i in 4:
-			draw_circle(o+Vector2(w*i/3.0,0),5,Color(.9,.9,.96,bossv),true,-1,true)
+		draw_line(o,o+Vector2(w*bh/bmax,0),Color(.85,.12,.12,bossv),6,true)
+		for i in bmax+1:
+			draw_circle(o+Vector2(w*i/float(bmax),0),5,Color(.9,.9,.96,bossv),true,-1,true)
 	if big_t > 0:
 		# quiet, small and pale: the danger is in the picture, not in the lettering
 		var u := smoothstep(0,.9,big_t)*smoothstep(0,.35,2.6-big_t)

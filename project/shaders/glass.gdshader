@@ -12,7 +12,6 @@ float sd(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return min(max(q.x,q.y),0.
 void fragment(){
 	vec2 p = (lp-0.5)*size; float d = sd(p, size*0.5-3.0, radius);
 	vec3 b = texture(src, SCREEN_UV).rgb; vec3 c = mix(b, tint.rgb, tint.a); c += vec3(0.05,0.07,0.13)*(1.0-lp.y)*0.6;
-	float a = smoothstep(1.0,-1.0,d); float ln = smoothstep(1.6,0.2,abs(d+1.6)); float ln2 = smoothstep(1.2,0.1,abs(d+11.0))*0.45;
-	c = mix(c, line.rgb, (ln+ln2)*line.a*(0.65+0.35*(1.0-lp.y))); c += line.rgb*glow*smoothstep(-60.0,0.0,d)*0.35;
+	float a = smoothstep(0.0,-58.0,d); c += line.rgb*glow*smoothstep(-60.0,0.0,d)*0.35; // no frame: the edge melts into the picture
 	COLOR = vec4(c, a*COLOR.a);
 }

@@ -32,13 +32,73 @@ func go(m) -> void:
 		audit(m.world)
 		get_tree().quit()
 		return
+	if ex.begins_with("ui:"):
+		# --do=ui:dlg_wake,menu_help,menu_bag,letter,roll,crt,last,title : one picture of each screen
+		G.bot = false
+		for k in ex.substr(3).split(","):
+			var z: Array = k.split("_",true,1)
+			if z[0] != "dlg":
+				m.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED   # the world behind stands still: pictures come faster
+			if z[0] == "dlg":
+				m.busy = true
+				m.dlg.play(z[1])
+				await w(12)
+				for i in 2:
+					m.dlg.typing = false
+					m.dlg.tx.visible_characters = -1
+					await w(N)
+					await snap("ui_%s_%d" % [k,i])
+					m.dlg.next_.emit()
+					await w(6)
+				m.dlg.live = false
+			elif z[0] == "menu":
+				m.menu = Menu.new()
+				m.ui.add_child(m.menu)
+				m.menu.show_tab(z[1])
+				await w(N)
+				await snap("ui_"+k)
+				m.menu.queue_free()
+				await w(2)
+			else:
+				var e := Epilogue.new()
+				m.cl(70).add_child(e)
+				match k:
+					"letter":
+						e.letter()
+						await w(4)
+						e.sheet.t = 62.0
+						e.sheet.a = 1.0
+					"last":
+						e.last()
+						await w(2)
+						e.t = 9.0
+						e.pics.cur.a = 1.0
+					"crt":
+						e.credits()
+						await w(2)
+						e.pics.cur.a = 1.0
+						e.y = 900.0
+						await w(4)
+						e.crt()
+					_:
+						e.credits()
+						await w(2)
+						e.pics.cur.a = 1.0
+						e.y = 700.0
+				await w(N if k != "crt" else 5)
+				await snap("ui_"+k)
+				e.get_parent().queue_free()
+				await w(2)
+		get_tree().quit()
+		return
 	if ex.begins_with("cine:"):
 		# --do=cine:memory1 : one picture every --frames frames while the scene plays
 		G.bot = false
 		m.busy = true
+		m.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		m.cine.play(ex.substr(5))
 		await get_tree().create_timer(1.0).timeout
-		for i in 6:
+		for i in 8:
 			await w(N)
 			await snap("at_cine_%s_%d" % [ex.substr(5),i])
 		get_tree().quit()

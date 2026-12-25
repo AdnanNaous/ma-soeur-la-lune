@@ -20,6 +20,9 @@ var qte_done := false
 var alpha := 0.0
 const GY := -480.0
 var guard := 7
+var last := false       # the second meeting: more light in him, and nothing held back
+var full := 3
+var rage := 1.0
 var chest := 0
 func _ready() -> void:
 	z_index = 3
@@ -66,7 +69,9 @@ func fight() -> void:
 	active = true
 	visible = true
 	t = 0
-	hp = clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
+	full = 4 if last else 3
+	rage = 1.22 if last else 1.0
+	hp = 4 if last else clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
 	G.main.hud.boss_hp(hp)
 	cd = 1.1
 func _process(dt: float) -> void:
@@ -139,8 +144,8 @@ func _physics_process(dt: float) -> void:
 		"walk":
 			exposed = false
 			face = signf(dx)
-			position.x = clampf(position.x+face*(120.0+(3-hp)*45.0)*dt,13180,14600)
-			act.play("walk",22.0+(3-hp)*5.0)
+			position.x = clampf(position.x+face*(120.0+(full-hp)*45.0)*rage*dt,13180,14600)
+			act.play("walk",22.0+(full-hp)*5.0)
 			if cd <= 0:
 				if ad < 330 and sw < 2:
 					sw += 1
@@ -168,8 +173,15 @@ func _physics_process(dt: float) -> void:
 				wave(1)
 				if ad < 210 and pl.position.y > GY-120:
 					pl.hurt(position)
-			if t > 1.5:
-				back(.7)
+			if last and hit and not twice and t > 1.05:
+				# on black ice every blow comes back once
+				twice = true
+				FX.shake(.6)
+				Snd.play("ice_break",-3,.8)
+				wave(-1)
+				wave(1)
+			if t > (1.9 if last else 1.5):
+				back(.7/rage)
 		"roar":
 			# chest opens: the one moment a flare can wound him
 			exposed = t > .45 and t < 3.0
@@ -179,8 +191,8 @@ func _physics_process(dt: float) -> void:
 				FX.shake(.7)
 				G.main.wave(position+Vector2(0,-300))
 				G.main.hud.hint("Flare the light in his chest!","flare")
-				if hp < 3:
-					for i in (3-hp):
+				if hp < full:
+					for i in (full-hp):
 						w.hand(pl.position.x+(i*240-120)+randf_range(-60,60))
 			if t > 3.4:
 				back(.5)
@@ -189,9 +201,11 @@ func _physics_process(dt: float) -> void:
 		"dead":
 			pass
 var sw := 0
+var twice := false
 func start(m: String) -> void:
 	mode = m
 	t = 0
+	twice = false
 	hit = false
 	match m:
 		"swipe":
@@ -274,7 +288,8 @@ func wound() -> void:
 	w.zoom_t = .96
 	if ok:
 		hp -= 1
-		G.d["khp"] = maxi(1,hp)
+		if not last:
+			G.d["khp"] = maxi(1,hp)
 		if G.d.hp < G.max_hp():
 			var em := Hunt.Ember.new()
 			em.w = w
@@ -310,5 +325,8 @@ func die() -> void:
 		await get_tree().create_timer(.22).timeout
 	active = false
 	await get_tree().create_timer(1.4).timeout
-	w.boss_done()
+	if last:
+		w.last_done()
+	else:
+		w.boss_done()
 	visible = false

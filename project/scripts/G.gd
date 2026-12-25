@@ -7,20 +7,20 @@ signal quest_changed
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
-var cfg := {"music":0.85, "sfx":0.9, "quality":3, "auto":false, "wiped":false, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true}
+var cfg := {"music":0.85, "sfx":0.9, "quality":3, "auto":false, "wiped":false,"ended":false,"cv":2, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true}
 var main: Node = null
 var bot := false
 
 const ITEMS := {
-	"lantern":["Élodie's Lantern","It was in my hand when I woke. The flame has not moved since. It gives light, but no warmth."],
-	"ribbon":["Blue Ribbon","Silk, cornflower blue. I tied it in her hair every morning until she told me she was too old for it."],
-	"key":["The House Key","My own front door. Monsieur Vautrin was keeping it. He would not let our fingers touch."],
-	"musicbox":["The Music Box","Six notes from an old lullaby. Four, five, three; one, two, three. She could never sleep without it."],
-	"letter":["The Burnt Letter","\"I am going to Paris in the spring, and I am going alone. Please don't be angry, Margaux.\""],
-	"brooch":["Moth Brooch","A pale moth in silver. When I hold my breath I can feel it holding mine."],
-	"crow":["Black Feathers","From Madame Corbeau's own back, she says. They are warm, and they beat, faintly, all together."],
-	"feather":["Silver Feather","It weighs nothing at all. Lately, neither do I."],
-	"mask":["Porcelain Mask","It has no face painted on it yet. It fits me perfectly."]}
+	"lantern":["Élodie's Lantern","It was burning in my room when I woke up. It gives light, but it is not warm."],
+	"ribbon":["Blue Ribbon","I tied it in her hair every morning, until she said she was too old for it."],
+	"key":["The House Key","The key to our own front door. Monsieur Vautrin did not let our fingers touch."],
+	"musicbox":["The Music Box","Six notes: four, five, three, one, two, three. She could not sleep without it."],
+	"letter":["The Burnt Letter","\"I am going to Paris in the spring, and I am going alone. Please do not be angry, Margaux.\""],
+	"brooch":["Moth Brooch","A silver moth. When I hold my breath, it holds its breath too."],
+	"crow":["Black Feathers","Madame Corbeau says they are hers. They are warm, and they have a heartbeat."],
+	"feather":["Silver Feather","It weighs nothing. I think I weigh nothing too."],
+	"mask":["White Mask","There is no face on it yet. It fits me perfectly."]}
 const SKILLS := {
 	"l1":{"n":"Wider Glow","b":0,"c":1,"r":"","t":"The lantern reaches a third further into the dark."},
 	"l2":{"n":"Thrifty Flame","b":0,"c":1,"r":"l1","t":"A flare burns less moonlight."},
@@ -36,24 +36,24 @@ const SKILLS := {
 	"m4":{"n":"Her Hand in Mine","b":2,"c":2,"r":"m3","t":"Once between shrines, she catches you when you fall."}}
 const QUESTS := {
 	"lamps":{"n":"The Lamplighter","main":false,"s":[
-		"Bastien's four lamps went cold: the street, the crypt, the wood, the chapel. A flare will wake them.",
+		"Four lamps went cold: the street, the crypt, the wood, the chapel. Wake them with a flare.",
 		"All four lamps burn. Tell Bastien.",
 		"Bastien can see the road again."]},
 	"crows":{"n":"Three Black Feathers","main":false,"s":[
-		"Madame Corbeau lost three feathers: over the rooftops, under the village, above the wood road.",
-		"All three feathers. Bring them to her tent.",
-		"She stitched them into your shadow."]},
+		"Madame Corbeau lost three feathers: over the roofs, under the village, above the wood road.",
+		"I have all three feathers. Take them to her tent.",
+		"She sewed them to my shadow."]},
 	"main":{"n":"Nine Nights","main":true,"s":[
-		"Follow the street. Someone in Saint-Lune must have seen Élodie.",
+		"Follow the street. Somebody must have seen Élodie.",
 		"Ask the watchman about Élodie.",
-		"Go home. The Aubert house stands back up the street.",
-		"Warm your hands at the hearth.",
+		"Go home. Our house is back up the street.",
+		"Go to the fire.",
 		"Search Élodie's room, upstairs.",
-		"The cellar door turns on three moons. Find Élodie's three paintings.",
-		"Find a way through the crypt beneath the village.",
-		"The crypt goes deeper. Climb out by the drowned stair.",
+		"The cellar door has three moons. Find Élodie's three paintings.",
+		"Find a way through the crypt under the village.",
+		"There is a second village down here. Climb out of it.",
 		"Cross the Hollow Wood.",
-		"Ring the lullaby on the chapel bells.",
+		"Play our song on the chapel bells.",
 		"Climb the cliff. Reach the lake.",
 		"Run.",
 		"Face the Keeper.",
@@ -71,6 +71,11 @@ func _ready() -> void:
 			for k in c:
 				if cfg.has(k):
 					cfg[k] = c[k]
+			# older versions lowered the picture by themselves and saved that: the best picture is the setting now, and it stays
+			if int(c.get("cv",1)) < 2:
+				cfg.quality = 3
+			cfg.auto = false
+			cfg.cv = 2
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot"):
 			bot = true
@@ -122,6 +127,9 @@ func load_save() -> bool:
 		b.q[k] = int(b.q[k])
 	d = b
 	return true
+func wipe_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(SAVE)
 func save_cfg() -> void:
 	var f := FileAccess.open(CFG, FileAccess.WRITE)
 	if f:
@@ -158,8 +166,7 @@ func shard(id: String) -> void:
 	if id in d.shards:
 		return
 	d.shards.append(id)
-	d.pts += 1
-	toast.emit("shard", "A memory returns", "+1 Souvenir")
+	toast.emit("shard", "I remember", Story.MEM[(d.shards.size()-1)%Story.MEM.size()])
 	changed.emit()
 func learn(s: String) -> bool:
 	var k = SKILLS[s]

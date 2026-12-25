@@ -35,6 +35,7 @@ var gate_d: Sprite2D
 var gate_b: StaticBody2D
 var veil: Sprite2D
 var keeper: Keeper
+var attic: Attic
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
@@ -60,6 +61,8 @@ const ZN := {
 	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.40,.56),"moon":Color(.330,.400,.580),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
 	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.460,.560,.860),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
 	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.36,.44,.60),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
+	"attic":{"n":"Your Room","x":[41500.0,44500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.20,.24,.38),"moon":Color(.460,.560,.860),"mus":"","am":"amb_wood","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[42000.0,43500.0]},
+	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
 const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62)}
 const MEL := [3,4,2,0,1,2]
@@ -533,6 +536,10 @@ func build(prog: Callable) -> void:
 	build_chapel()
 	await prog.call(.62, "Hanging the bells")
 	build_crypt()
+	attic = Attic.new()
+	attic.w = self
+	add_child(attic)
+	attic.build()
 	cist = Cistern.new()
 	cist.w = self
 	cist.build()
@@ -1611,7 +1618,7 @@ func far_sound() -> void:
 	match zone:
 		"village":
 			Snd.at(["creak","creak","child","crow","whisper"][randi()%5],p,-9,randf_range(.72,1.0))
-		"house","inn":
+		"house","inn","attic":
 			Snd.at(["creak","creak","giggle","step_wood_1","whisper"][randi()%5],p,-7,randf_range(.62,.95))
 		"wood":
 			Snd.at(["owl","creak","child","whisper"][randi()%4],p,-9,randf_range(.75,1.0))
@@ -2025,7 +2032,11 @@ func breathe(p: Vector2) -> void:
 		cist.wy = maxf(cist.wy,p.y+420.0)
 func recover(p: Vector2) -> Vector2:
 	return p
+const INDOOR := ["crypt","house","inn","cistern","attic"]
+var zlock := ""
 func zone_at(x: float) -> String:
+	if zlock != "":
+		return zlock
 	for k in ZN:
 		if x >= ZN[k].x[0] and x < ZN[k].x[1]:
 			return k
@@ -2037,8 +2048,8 @@ func set_zone(z: String, instant := false) -> void:
 	zone = z
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z in ["crypt","house","inn","cistern"])
-	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","house":"wood","inn":"wood"}.get(z,"grass")
+	Snd.set_space(z in INDOOR)
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
@@ -2059,10 +2070,10 @@ func set_zone(z: String, instant := false) -> void:
 	tw.tween_property(self,"moon_size",q.moon_s,t).set_trans(Tween.TRANS_SINE)
 	pfx.fire.emitting = z in ["wood","chapel"]
 	pfx.leaf.emitting = z in ["wood","village","chapel"]
-	pfx.snow.emitting = z == "lake"
+	pfx.snow.emitting = z in ["lake","black"]
 	pfx.dust.emitting = true
 	pfx.bokeh.emitting = true
-	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05}[z]
+	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05,"attic":.06,"black":.8}[z]
 	if z == "chapel" and G.qstep("main") == 8 and not touring and G.main.playing:
 		G.quest("main",9)
 	if not first and G.main.playing:
@@ -2111,7 +2122,7 @@ func _process(dt: float) -> void:
 	var air := absf(t.y-cam_pos.y)
 	cam_pos.x = lerpf(cam_pos.x, t.x, 1.0-exp(-dt*7.5))
 	cam_pos.y = lerpf(cam_pos.y, t.y, 1.0-exp(-dt*(4.0+air*.018)))
-	var base := maxf(maxf(1.32 if zone in ["house","inn"] else 1.17, view.y/1080.0), view.x/2500.0)
+	var base := maxf(maxf(1.32 if zone in ["house","inn","attic"] else 1.17, view.y/1080.0), view.x/2500.0)
 	cam_z = lerpf(cam_z, base*zoom_t/1.12, 1.0-exp(-dt*2.4))
 	update_view(dt)
 	update_inter()
@@ -2175,7 +2186,7 @@ func update_view(_dt: float) -> void:
 	for q in par:
 		if absf(q[1]-c.x) < 2000:
 			q[0].position.x = q[1]+(c.x-q[1])*q[2]
-	var ins := zone in ["crypt","house","inn","cistern"]
+	var ins := zone in INDOOR
 	sky.visible = not ins
 	for L in layers:
 		L.n.visible = not L.get("off",false) and (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
@@ -2297,7 +2308,7 @@ func kneel(id: String) -> void:
 		G.give("musicbox",false)
 		G.quest("main",4)
 		G.shard("m1")
-		await G.main.ability("Moon Flare","The lantern answers you. Press it to burn the Hollow, wake sleeping flowers and relight cold lamps.","flare")
+		await G.main.ability("Moon Flare","Your lantern wakes up. It burns the dead, lights cold lamps and opens sleeping flowers.","flare")
 		zoom_t = 1.12
 		lock(false)
 		G.save()
@@ -2307,10 +2318,25 @@ func kneel(id: String) -> void:
 		var e := enemy(27420,27210,28300,"crawler",true)
 		e.position.y = -900
 		return
+	await teach(id)
 	await G.main.hud.saved()
 	G.save()
 	zoom_t = 1.12
 	lock(false)
+## each shrine gives something once, the first time she kneels there
+const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it. You will find the moth soon, or you have it already.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
+func teach(id: String) -> void:
+	var q = GIFTS.get(id)
+	if q == null or G.skill(String(q[0]).split(",")[0]):
+		return
+	for s in String(q[0]).split(","):
+		if not G.skill(s):
+			G.d.skills.append(s)
+	pl.refresh()
+	G.d.hp = G.max_hp()
+	G.changed.emit()
+	await get_tree().create_timer(.05 if G.bot else .5).timeout
+	await G.main.ability(q[1],q[2],q[3])
 func open_gate() -> void:
 	lock()
 	pl.act.play("interact", 26, false)
@@ -2512,7 +2538,7 @@ func brooch() -> void:
 	await G.main.dlg.play("brooch")
 	G.give("brooch",false)
 	G.shard("m3b")
-	await G.main.ability("Moth Step","For one breath you are not entirely here. Use it on the ground or in the air to cross what others cannot.","dash")
+	await G.main.ability("Moth Step","For one breath you are not really here. Step through danger, on the ground or in the air.","dash")
 	lock(false)
 	G.save()
 func go_cistern() -> void:
@@ -2603,7 +2629,7 @@ func feather() -> void:
 	G.give("feather",false)
 	G.shard("m3")
 	G.quest("main",10)
-	await G.main.ability("Silver Feather","Press jump again in the air. The ground has less and less to say to you.","jump")
+	await G.main.ability("Silver Feather","Press jump again in the air.","jump")
 	lock(false)
 	G.save()
 # ------------------------------------------------------------------ finale
@@ -2672,8 +2698,61 @@ func boss_done() -> void:
 	await G.main.dlg.play("boss_after")
 	lock(false)
 	G.save()
-func reset_finale() -> void:
-	pass
+func last_fight(again := false) -> void:
+	## the real end: the same warden, on black ice, with every drowned hand behind him
+	G.set_flag("last")
+	G.save()
+	zlock = "black"
+	zone = ""
+	for q in lk.get("wa",[]):
+		q.queue_free()
+	if keeper and is_instance_valid(keeper):
+		for q in keeper.waves:
+			q.n.queue_free()
+		keeper.queue_free()
+	keeper = Keeper.new()
+	keeper.w = self
+	keeper.last = true
+	add_child(keeper)
+	pl.act.play("idle",12)
+	pl.place(Vector2(13460,-481))
+	pl.face = 1.0
+	set_zone("black",true)
+	zoom_t = .96
+	focus = null
+	snap_cam()
+	lock()
+	lk["wa"] = [wall(12980,-1500,-300),wall(14760,-1500,-300)]
+	G.main.hud.shown = true
+	G.main.playing = true
+	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
+	focus = Vector2(14000,-760)
+	keeper.appear(Vector2(14220,-480))
+	keeper.act.face = -1
+	keeper.face = -1
+	Snd.play("keeper_roar",3,.75)
+	FX.shake(1.0)
+	G.main.wave(Vector2(14220,-760))
+	await get_tree().create_timer(.05 if G.bot else 1.5).timeout
+	if not again:
+		await G.main.dlg.play("last")
+	focus = null
+	lock(false)
+	Snd.music("boss",.4)
+	G.main.hud.boss(true,4)
+	keeper.fight()
+func last_done() -> void:
+	G.main.hud.boss(false)
+	lock()
+	Snd.music("",2.0)
+	focus = pl.position+Vector2(0,-150)
+	zoom_t = 1.5
+	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
+	await G.main.dlg.play("last_after")
+	pl.act.play("kneel",18,false)
+	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
+	focus = null
+	G.main.true_end()
 func ending() -> void:
 	lock()
 	Snd.music("",2.0)
@@ -2926,7 +3005,7 @@ class FoeShadow extends Sprite2D:
 		material = m
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	func _process(_dt: float) -> void:
-		visible = w.zone in ["house","inn","crypt","cistern"] and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
+		visible = w.zone in World.INDOOR and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
 		if not visible:
 			return
 		var l: Vector2 = w.pl.act.lan.global_position

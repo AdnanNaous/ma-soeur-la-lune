@@ -1,6 +1,8 @@
 class_name Finale extends Control
 ## The ending: palm to palm through the ice. The player's own finger melts the frost and finds her hand.
 signal done(choice)
+signal truth
+signal back
 var a := 0.0
 var p := Vector2.ZERO
 var hold := 0.0
@@ -57,9 +59,12 @@ func story() -> void:
 	await say("\"Nine nights I've come. I brought the lantern.\"",3.2)
 	await say("Nothing happened to my sister.",2.8)
 	await say("It happened to me.",3.2)
+	G.main.dlg.caption("",0)
+	truth.emit()
+	await back
 	ph = 3
-	await say("The watchman stands behind you. He holds out a porcelain mask.",3.2)
-	await say("\"It is easier with a face that isn't yours, mademoiselle.\"",3.4)
+	await say("Behind me, in the dark, somebody holds out a white mask.",3.4)
+	await say("\"Put it on. Forget her. It will not hurt.\"",3.2)
 	var o := ["Take the mask","Break the ice"]
 	for i in 2:
 		var b := UI.Btn.new(o[i],"",42)
@@ -87,7 +92,11 @@ func pick(k: int) -> void:
 		G.give("mask",false)
 		ph = 4
 		await say("It fits me perfectly.",2.6)
-		await say("Above, the light goes on calling a name I used to know.",3.6)
+		await say("Then, above the ice, she says my name.",3.2)
+		Snd.play("mask_crack",3)
+		flash = 1.0
+		ph = 5
+		await say("The mask breaks. I remember everything.",3.0)
 	else:
 		ph = 5
 		for i in 3:
@@ -102,7 +111,7 @@ func pick(k: int) -> void:
 		grab = 1.0
 		await get_tree().create_timer(.05 if G.bot else .5).timeout
 		Snd.play("keeper_roar",0,.7)
-		await say("Something else takes my other hand.",2.4)
+		await say("The ice opens. And something pulls me back.",2.8)
 	Snd.play("sting",2)
 	ph = 6
 	await get_tree().create_timer(.05 if G.bot else .9).timeout
