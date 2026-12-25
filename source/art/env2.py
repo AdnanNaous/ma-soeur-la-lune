@@ -50,7 +50,7 @@ def rep(f,n,step):
 # ---------------- interior
 @asset
 def iwall():
-    dam=pbr('quatrefoil_jacquard_fabric',.625,(.66,.27,.31),.80,.72,.5,name='dam'); mulimg(dam,'env2_paper_d',P,4.9); pl=pbr('damaged_plaster',.3125,(.50,.47,.52),.62,.4,1.2,name='plA'); bk=flat('pback',(.16,.12,.11),.95)
+    dam=pbr('quatrefoil_jacquard_fabric',.625,(.50,.57,.62),.80,.16,.9,name='dam'); mulimg(dam,'env2_paper_d',P,4.9); pl=pbr('damaged_plaster',.3125,(.50,.47,.52),.62,.4,1.2,name='plA'); bk=flat('pback',(.16,.12,.11),.95)
     box((0,.5,2.45),(P*3,1,4.9),dam,bevel=0)
     def edge(a,cx,k): 
         c,s_=math.cos(a),math.sin(a); return 1+.38*noise.noise(V(c*1.3,s_*1.3,cx+k*.02))+.20*noise.noise(V(c*4,s_*4,cx+3))+.10*noise.noise(V(c*13,s_*13,cx+5))+k*.05*(1+noise.noise(V(c*9,s_*9,cx+7+k)))
@@ -69,7 +69,7 @@ def iwall():
     shot('iwall',(0,0,2.45),P,4.9,130,elev=0,samples=18)
 @asset
 def ibeam():
-    fls=[pbr('wood_floor_worn',.625,(.62*q,.54*q,.56*q),.75,.6,1.4,name='flb%d'%i) for i,q in enumerate((.62,.74,.86))]; w=dkw(); w2=wd(); rnd=random.Random(3); T=[(rnd.uniform(-.006,.006),rnd.uniform(-.03,.03)) for _ in range(64)]
+    fls=[pbr('dark_wood',.42,(.62*q,.48*q,.38*q),1.25,.75,1.2,name='flb%d'%i) for i,q in enumerate((.62,.74,.86))]; w=dkw(); w2=wd(); rnd=random.Random(3); T=[(rnd.uniform(-.006,.006),rnd.uniform(-.03,.03)) for _ in range(64)]
     for k in(-1,0,1):
         for i in range(64): z,y=T[i]; box((k*P-P/2+.2*(i+.5),.25,-.03+z),(.192,2.5,.06),fls[(i*7+i//3)%3],bevel=.006)
         box((k*P,-.72,-.18),(P,.22,.24),w,bevel=0); box((k*P,-.62,-.44),(P,.22,.20),w,bevel=0); box((k*P,.3,-.52),(P,2,.05),w2,bevel=0)
@@ -79,13 +79,13 @@ def ibeam():
 def flamesat(o_,n=1): pass
 @asset
 def iwindow():
-    w=dkw(); g=glow('redpane',(1.0,.075,.045),.62,(.20,.02,.02)); box((0,.05,1.2),(1.3,.04,2.2),g,bevel=0)
+    w=dkw(); g=glow('coldpane',(.42,.60,1.0),.55,(.05,.07,.12)); box((0,.05,1.2),(1.3,.04,2.2),g,bevel=0)
     for sx in(-1,1): box((sx*.70,-.04,1.2),(.12,.18,2.5),w)
     for z in(-.0,2.4): box((0,-.05,z),(1.62,.24,.13),w)
     box((0,-.10,-.06),(1.8,.36,.08),w); box((0,-.0,1.2),(.07,.09,2.3),w)
     for z in(.6,1.2,1.75): box((0,.0,z),(1.35,.07,.045),w)
     for sx in(-1,1): box((sx*.33,.01,1.2),(.03,.05,2.3),w)
-    vel=cloth_blood('curt','velour_velvet',.9,(.42,.10,.13),.9,.8,-.08)
+    vel=cloth_blood('curt','velour_velvet',.9,(.24,.11,.14),.9,.5,-.12)
     for sx in(-1,1):
         v=[];f=[];nx,nz=40,16
         for j in range(nz+1):
@@ -99,7 +99,7 @@ def iwindow():
     shot('iwindow',(0,0,1.28),2.4,3.0,150,elev=3,samples=20)
 @asset
 def bed():
-    b=lib('GothicBed_01')[0]; put(b,(0,0,0),1.25,90); sh=cloth_blood('sheet','rough_linen',.9,(.72,.72,.78),1.0,.2,.05,1.3); v=[];f=[];nx,ny=70,46; LX,LY=2.28,1.62; h=.80
+    b=lib('GothicBed_01')[0]; put(b,(0,0,0),1.25,90); sh=cloth_blood('sheet','rough_linen',.9,(.66,.67,.74),1.0,.2,-.01,1.3); v=[];f=[];nx,ny=70,46; LX,LY=2.28,1.62; h=.80
     for i in range(nx+1):
         for j in range(ny+1):
             x=-LX/2+LX*i/nx+.03; y=-LY/2-.25+(LY+.3)*j/ny; e=max(0,(-LY/2+.10)-y)/.35; z=h+.05*noise.noise(V(x*2.1,y*2.1,2))+.025*noise.noise(V(x*6,y*6,4))-.55*min(1,e)**1.2; z+=.10*math.exp(-((y-.05)/.28)**2)*(1 if -.75<x<.8 else .2); v.append((x,y if e==0 else -LY/2+.06-.03*math.sin(x*22),z))

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kor8q3whq4u8"
-path="res://.godot/imported/iwall.png-fa8a58bd7b44f40a75297a6f7e59eabc.ctex"
+path.bptc="res://.godot/imported/iwall.png-fa8a58bd7b44f40a75297a6f7e59eabc.bptc.ctex"
+path.astc="res://.godot/imported/iwall.png-fa8a58bd7b44f40a75297a6f7e59eabc.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/iwall.png"
-dest_files=["res://.godot/imported/iwall.png-fa8a58bd7b44f40a75297a6f7e59eabc.ctex"]
+dest_files=["res://.godot/imported/iwall.png-fa8a58bd7b44f40a75297a6f7e59eabc.bptc.ctex", "res://.godot/imported/iwall.png-fa8a58bd7b44f40a75297a6f7e59eabc.astc.ctex"]
 
 [params]
 

@@ -1,5 +1,6 @@
 class_name QTE extends Control
-## Timed action prompts: tap or swipe before the ring closes. Runs on real time while the world slows.
+## The held breath: the world slows, the colour drains out of everything but blood and moonlight, and one soft light asks for a finger.
+## tap it, hold it, or draw the way it points before it goes dark. Runs on real time while the world is slow.
 signal done(ok)
 var live := false
 var n := 1
@@ -11,13 +12,18 @@ var lab := ""
 var kind := "tap"
 var dir := "down"
 var pat := ""
-var r := 92.0
+var r := 134.0
 var pop := 0.0
 var good := 0.0
 var gp := Vector2.ZERO
 var fail := 0.0
 var acc := Vector2.ZERO
 var base := Vector2.ZERO
+var held := -1.0        # how long the finger has rested on the light
+var bar := 0.0          # letterbox and drained colour, 0..1
+var face := 0.0         # her sister's face in the dark for a moment
+var tail := 0.0         # the slow second after a good blow
+const HOLD := .55
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -26,100 +32,169 @@ func start(c: int, l: String, w: float, p: Vector2, pt := "") -> void:
 	n = c
 	i = 0
 	lab = l
-	win = w*(1.35 if G.skill("m3") else 1.0)
+	win = w*1.5
 	base = p
 	pat = pt
 	live = true
-	Engine.time_scale = .16
+	tail = 0.0
+	Engine.time_scale = .14
 	FX.stop_t = 0
+	Snd.duck = 1.0
+	Snd.hush(-16.0)
+	Snd.play("heartbeat",0,1.0,0.0)
 	next()
 func next() -> void:
 	t = 0
 	pop = 0
+	held = -1.0
 	acc = Vector2.ZERO
-	Snd.play("qte_open",-3)
+	Snd.play("qte_open",-9,.8)
 	FX.buzz(16,.4)
 	var s := size
-	var c := Vector2(s.x*(.70 if i%2==0 else .60),s.y*.52)+Vector2(randf_range(-70,70),randf_range(-120,110))
-	if i%3 == 1:
-		c.x = s.x*randf_range(.28,.40)
-	o = c.clamp(Vector2(170,190),s-Vector2(170,170))
+	# in reach of the right thumb, then the left: never where the finger already lies
+	var c := Vector2(s.x*(.72 if i%2 == 0 else .30),s.y*.52)+Vector2(randf_range(-50,50),randf_range(-90,90))
+	o = c.clamp(Vector2(190,230),s-Vector2(190,230))
 	kind = "tap"
-	if pat == "down":
+	if pat in ["down","up","left","right"]:
 		kind = "swipe"
-		dir = "down"
-	elif pat == "any" and i%2 == 1:
-		kind = "swipe"
+		dir = pat
+	elif pat == "hold":
+		kind = "hold"
+	elif pat == "any":
+		# a story told by the hand: reach, hold, tear
+		kind = ["tap","hold","swipe"][i%3]
 		dir = ["up","left","right","down"][randi()%4]
+		if i == n-1:
+			kind = "swipe"
 func hit() -> void:
 	good = 1.0
 	gp = o
-	Snd.play("qte_hit",-1,1.0+i*.10)
+	Snd.play("qte_hit",-3,.92+i*.12)
 	FX.buzz(30,.8)
-	FX.shake(.3)
+	FX.shake(.22)
 	i += 1
+	if i == n-1 and n > 2:
+		face = 1.0
+		Snd.play("whisper_%d" % (randi()%2),1,.86)
 	if i >= n:
 		finish(true)
 	else:
 		next()
 func finish(ok: bool) -> void:
 	live = false
-	Engine.time_scale = 1.0
-	if not ok:
+	Snd.duck = 0.0
+	Snd.hush(0.0)
+	if ok:
+		# the world lets go slowly, so the blow is seen
+		tail = .34
+		Engine.time_scale = .34
+		Snd.play("rise",-9,1.5)
+	else:
+		Engine.time_scale = 1.0
 		fail = 1.0
-		Snd.play("ui_error",-2)
+		Snd.play("heartbeat",2,.7,0.0)
 	done.emit(ok)
 func touch(p: Vector2, down: bool) -> void:
 	if not live:
 		return
 	if down:
 		acc = Vector2.ZERO
-		if kind == "tap" and p.distance_to(o) < r*1.9:
-			hit()
+		if p.distance_to(o) < r*2.1:
+			if kind == "tap":
+				hit()
+			elif kind == "hold":
+				held = 0.0
+	else:
+		held = -1.0
 func drag(_p: Vector2, rel: Vector2) -> void:
 	if not live or kind != "swipe":
 		return
 	acc += rel
 	var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[dir]
-	if acc.dot(d) > 85 and absf(acc.dot(d.orthogonal())) < 140:
+	if acc.dot(d) > 80 and absf(acc.dot(d.orthogonal())) < 150:
 		hit()
 func _unhandled_input(e: InputEvent) -> void:
-	if live and (e.is_action_pressed("jump") or e.is_action_pressed("use") or e.is_action_pressed("flare")):
+	if live and (e.is_action_pressed("jump") or e.is_action_pressed("use") or e.is_action_pressed("flare") or e.is_action_pressed("strike")):
 		hit()
 func _process(dt: float) -> void:
 	var rd := dt/maxf(.05,Engine.time_scale)
-	good = maxf(0,good-rd*2.6)
-	fail = maxf(0,fail-rd*2.0)
+	good = maxf(0,good-rd*1.8)
+	fail = maxf(0,fail-rd*1.6)
+	face = maxf(0,face-rd*1.5)
+	bar = lerpf(bar,1.0 if live or tail > 0 else 0.0,1.0-exp(-rd*(9.0 if live else 4.0)))
+	if tail > 0:
+		tail -= rd
+		if tail <= 0 and not live and absf(Engine.time_scale-.34) < .01:
+			Engine.time_scale = 1.0
 	if live:
 		t += rd
-		pop = lerpf(pop,1.0,1.0-exp(-rd*16))
+		pop = lerpf(pop,1.0,1.0-exp(-rd*10))
+		if held >= 0:
+			held += rd
+			if held > HOLD:
+				hit()
+				return
 		if G.bot and t > .12:
 			hit()
 			return
-		if t > win:
+		if t > win and not (held >= 0 and t < win+HOLD):
 			finish(false)
-	queue_redraw()
+	G.main.pm.set_shader_parameter("drain",bar)
+	visible = bar > .004 or live or good > 0 or fail > 0
+	if visible:
+		queue_redraw()
 func _draw() -> void:
+	var s := size
+	var bh := s.y*.085*smoothstep(0,1,bar)
+	draw_rect(Rect2(0,0,s.x,bh),Color(.002,.003,.007))
+	draw_rect(Rect2(0,s.y-bh,s.x,bh),Color(.002,.003,.007))
+	if face > 0:
+		var fa := sin(clampf(face,0,1)*PI)*.42
+		var tx := FX.tex("po_elodie_sad")
+		var fh := s.y*.92
+		var fw := fh*tx.get_width()/tx.get_height()
+		draw_texture_rect(tx,Rect2(s.x*.5-fw*.5,s.y*.06+face*14.0,fw,fh),false,Color(.70,.82,1.0,fa))
 	if good > 0:
-		draw_arc(gp,r*(1.0+(1.0-good)*1.8),0,TAU,64,Color(1,.85,.7,good),5,true)
-		draw_circle(gp,r*(1.0+(1.0-good)*.6),Color(1,.6,.45,good*.35),true,-1,true)
+		var u := 1.0-good
+		UI.dot(self,gp,r*(1.4+3.4*u),Color(.80,.88,1.0,good*good*.8))
+		UI.dot(self,gp,r*(.7+.9*u),Color(1,1,1,good*.9))
 	if fail > 0:
-		draw_rect(Rect2(Vector2.ZERO,size),Color(.6,.02,.02,fail*.25))
+		UI.dot(self,s*.5,s.x*.9,Color(.35,.01,.01,fail*.45),s.y*.95)
 	if not live:
 		return
 	var u := clampf(1.0-t/win,0,1)
-	var rr := r*(.6+.4*pop)
-	draw_circle(o,rr,Color(.10,.012,.018,.82),true,-1,true)
-	draw_arc(o,rr,0,TAU,64,Color(1,.92,.9),3,true)
-	draw_arc(o,rr*(1.0+1.25*u),0,TAU,72,Color(1,.24,.2,.35+.65*(1.0-u)),6,true)
-	draw_arc(o,rr*1.12,-PI/2,-PI/2+TAU*u,64,Color(1,.72,.45),4,true)
-	UI.icon(self,dir if kind == "swipe" else "hand",o,rr*.72,Color(1,.95,.93),4.5)
-	var w := UI.ftw.get_string_size(lab,0,-1,54).x
-	draw_string_outline(UI.ftw,Vector2(size.x/2-w/2,size.y*.20),lab,0,-1,54,12,Color(0,0,0,.7))
-	draw_string(UI.ftw,Vector2(size.x/2-w/2,size.y*.20),lab,0,-1,54,Color(1,.86,.83))
+	var on := smoothstep(0,1,pop)
+	var fl := 1.0+.06*sin(t*13.0)*(1.0-u)
+	# the light it stands in shrinks and warms as the moment runs out
+	UI.dot(self,o,r*2.6,Color(.004,.006,.016,.72*on))
+	var c := Color(.70,.82,1.0).lerp(Color(1.0,.50,.40),smoothstep(.45,.0,u))
+	UI.dot(self,o,r*(1.5+2.2*u)*fl,Color(c.r,c.g,c.b,(.42+.30*(1.0-u))*on))
+	UI.dot(self,o,r*1.5*fl,Color(c.r,c.g,c.b,.75*on))
+	if held >= 0:
+		UI.dot(self,o,r*(.8+1.2*held/HOLD),Color(1,1,1,.35+.6*held/HOLD))
+	var io := o
+	if kind == "swipe":
+		var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[dir]
+		for k in 3:
+			var ph := fposmod(t*1.6-k*.22,1.0)
+			UI.icon(self,dir,o+d*(ph*150.0-50.0),r*.62,Color(1,1,1,on*sin(ph*PI)))
+		io = o
+	else:
+		UI.icon(self,"hand",io,r*(.62-.10*sin(t*6.0)),Color(1,1,1,.95*on))
+	var w := 0.0
+	for ch in lab:
+		w += UI.fi.get_string_size(ch,0,-1,58).x+5.0
+	var x := s.x/2-w/2
+	UI.dot(self,Vector2(s.x/2,bh+92),w*.5+190,Color(.004,.006,.016,.75*bar),84)
+	for ch in lab:
+		draw_string(UI.fi,Vector2(x,bh+112),ch,0,-1,58,Color(.94,.95,1.0,bar))
+		x += UI.fi.get_string_size(ch,0,-1,58).x+5.0
 	if n > 1:
 		for k in n:
-			draw_circle(Vector2(size.x/2+(k-(n-1)/2.0)*34,size.y*.20+34),7,Color(1,.35,.3) if k < i else Color(1,1,1,.3),true,-1,true)
-	var sw := "swipe" if kind == "swipe" else "tap"
-	w = UI.fi.get_string_size(sw,0,-1,38).x
-	draw_string(UI.fi,o+Vector2(-w/2,rr+46),sw,0,-1,38,Color(1,.9,.88))
+			var q := Vector2(s.x/2+(k-(n-1)/2.0)*46,bh+150)
+			UI.dot(self,q,20,Color(.70,.80,1.0,.85*bar if k < i else .22*bar))
+			if k < i:
+				UI.dot(self,q,8,Color(1,1,1,bar))
+	var sw: String = {"tap":"tap","hold":"hold","swipe":"swipe"}[kind]
+	UI.dot(self,o+Vector2(0,r*1.42),130,Color(.004,.006,.016,.7*on),50)
+	UI.txtc(self,UI.fi,o+Vector2(0,r*1.42+14),sw,46,Color(.95,.96,1.0,on),0)

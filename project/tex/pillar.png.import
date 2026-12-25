@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dl06j5tey073u"
-path="res://.godot/imported/pillar.png-f9fc14216bbdc40e8016ad62dd54f93b.ctex"
+path.bptc="res://.godot/imported/pillar.png-f9fc14216bbdc40e8016ad62dd54f93b.bptc.ctex"
+path.astc="res://.godot/imported/pillar.png-f9fc14216bbdc40e8016ad62dd54f93b.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/pillar.png"
-dest_files=["res://.godot/imported/pillar.png-f9fc14216bbdc40e8016ad62dd54f93b.ctex"]
+dest_files=["res://.godot/imported/pillar.png-f9fc14216bbdc40e8016ad62dd54f93b.bptc.ctex", "res://.godot/imported/pillar.png-f9fc14216bbdc40e8016ad62dd54f93b.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

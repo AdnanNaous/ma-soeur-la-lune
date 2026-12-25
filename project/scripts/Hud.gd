@@ -34,6 +34,11 @@ var quest_t := 0.0
 var big_s := ""
 var big_t := 0.0
 var btn_seen := {}
+var pops: Array = []
+var wv := 0
+var wvm := 0
+var wvt := 0.0
+var gtip := 0
 var news := false
 var qlast := -9
 var idle_t := 0.0
@@ -41,8 +46,8 @@ var soft := 1.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in [["jump","jump",84],["flare","flare",66],["dash","dash",66],["use","use",62],["menu","menu",46]]:
-		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1]}
+	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",70],["menu","menu",44]]:
+		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1],"u":9.0}
 	G.toast.connect(on_toast)
 	G.changed.connect(func(): if G.d.hp < hp_show: hp_flash = 1.0)
 	area_l = UI.label("",UI.ftw,78,UI.SIL,HORIZONTAL_ALIGNMENT_CENTER)
@@ -66,17 +71,18 @@ func layout() -> void:
 	var c: float = G.cfg.scale
 	var r := s.x-sf.z
 	var b := s.y-sf.w
-	B.jump.p = Vector2(r-140*c,b-130*c)
-	B.flare.p = Vector2(r-318*c,b-104*c)
-	B.dash.p = Vector2(r-122*c,b-312*c)
-	B.use.p = Vector2(r-300*c,b-272*c)
-	B.menu.p = Vector2(r-58,sf.y+52)
-	for k in ["jump","flare","dash","use"]:
-		B[k].r = {"jump":84,"flare":66,"dash":66,"use":62}[k]*c
+	B.jump.p = Vector2(r-116*c,b-112*c)
+	B.strike.p = Vector2(r-322*c,b-104*c)
+	B.dash.p = Vector2(r-104*c,b-304*c)
+	B.flare.p = Vector2(r-280*c,b-288*c)
+	B.use.p = Vector2(r-462*c,b-222*c)
+	B.menu.p = Vector2(r-52,sf.y+52)
+	for k in ["jump","strike","flare","dash","use"]:
+		B[k].r = {"jump":92,"strike":88,"flare":74,"dash":74,"use":70}[k]*c
 	area_l.size = Vector2(s.x,104)
 	area_l.position = Vector2(0,s.y*.27)
 func active() -> bool:
-	return shown and not m.busy and m.playing and not m.paused
+	return shown and not m.busy and m.playing and not m.paused and not (m.qte_ui and m.qte_ui.live)
 func vis(k: String) -> bool:
 	if not active() or not m.world.pl.ctl:
 		return false
@@ -87,9 +93,13 @@ func vis(k: String) -> bool:
 			return G.has("brooch")
 		"use":
 			return not m.world.near.is_empty()
+		"strike":
+			return m.world.zone != "attic" or G.flag("lan")
 	return true
 func press(k: String, on: bool) -> void:
 	var q = B[k]
+	if on:
+		q.u = 0.0
 	if k == "menu":
 		if on:
 			news = false
@@ -108,13 +118,25 @@ func release_all() -> void:
 	for k in B:
 		if B[k].id >= 0:
 			B[k].id = -1
-			if k in ["jump","flare","dash"]:
+			if k in ["jump","strike","flare","dash"]:
 				Input.action_release(k)
 	stick_id = -1
 	sv = Vector2.ZERO
 	dn_ = false
-	for x in ["left","right","down"]:
+	up_ = false
+	for x in ["left","right","down","up"]:
 		Input.action_release(x)
+func nearest(p: Vector2) -> String:
+	## the thumb does not have to be exact: the closest button within reach takes the touch
+	var b := ""
+	var bd := 1.0
+	for k in B:
+		if vis(k) and B[k].id < 0:
+			var d: float = p.distance_to(B[k].p)/(B[k].r*(1.62 if k != "menu" else 1.9))
+			if d < bd:
+				bd = d
+				b = k
+	return b
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		idle_t = 0.0
@@ -128,7 +150,7 @@ func _input(e: InputEvent) -> void:
 			if not active():
 				return
 			for k in B:
-				if vis(k) and B[k].id < 0 and e.position.distance_to(B[k].p) < B[k].r*1.32:
+				if vis(k) and B[k].id < 0 and k == nearest(e.position):
 					B[k].id = e.index
 					B[k].h = 1.0
 					press(k,true)
@@ -177,6 +199,7 @@ func _notification(w: int) -> void:
 const DASH_CD := .42
 var sdir := 0
 var dn_ := false
+var up_ := false
 func _process(dt: float) -> void:
 	var rdt := dt/maxf(.05,Engine.time_scale)
 	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
@@ -186,6 +209,13 @@ func _process(dt: float) -> void:
 	elif dn_:
 		Input.action_release("down")
 	dn_ = want_dn
+	var want_up: bool = stick_id >= 0 and sv.y < -.62
+	if want_up != up_:
+		if want_up:
+			Input.action_press("up")
+		else:
+			Input.action_release("up")
+		up_ = want_up
 	if stick_id >= 0 or sdir != 0:
 		var x := sv.x if absf(sv.x) > .20 else 0.0
 		var nd := int(signf(x))
@@ -202,10 +232,11 @@ func _process(dt: float) -> void:
 	light_flash = maxf(0,light_flash-rdt*2.2)
 	fl_t = maxf(0,fl_t-rdt*2.0)
 	for k in B:
-		B[k].h = lerpf(B[k].h,1.0 if B[k].id >= 0 else 0.0,1.0-exp(-rdt*14))
+		B[k].h = lerpf(B[k].h,1.0 if B[k].id >= 0 else 0.0,1.0-exp(-rdt*(26.0 if B[k].id >= 0 else 5.0)))
+		B[k].u += rdt
 		B[k].v = move_toward(B[k].v,1.0 if vis(k) else 0.0,rdt*6.0)
-	idle_t = 0.0 if stick_id >= 0 or B.jump.id >= 0 or B.flare.id >= 0 or B.dash.id >= 0 else idle_t+rdt
-	soft = 1.0 if idle_t < 3.0 else move_toward(soft,.6,rdt*.8)
+	idle_t = 0.0 if stick_id >= 0 or B.jump.id >= 0 or B.flare.id >= 0 or B.dash.id >= 0 or B.strike.id >= 0 else idle_t+rdt
+	soft = 1.0 if idle_t < 3.0 else move_toward(soft,.82,rdt*.8)
 	if m.playing and G.qstep("main") != qlast:
 		qlast = G.qstep("main")
 		quest_t = 5.0
@@ -223,6 +254,15 @@ func _process(dt: float) -> void:
 	bh = lerpf(bh,bhp,1.0-exp(-rdt*5))
 	hint_t = maxf(0,hint_t-rdt)
 	note_t = maxf(0,note_t-rdt)
+	wvt = maxf(0,wvt-rdt)
+	for i in range(says.size()-1,-1,-1):
+		says[i].t += rdt
+		if says[i].t > says[i].l:
+			says.remove_at(i)
+	for i in range(pops.size()-1,-1,-1):
+		pops[i][2] += rdt
+		if pops[i][2] > 1.0:
+			pops.remove_at(i)
 	quest_t = maxf(0,quest_t-rdt*a)
 	big_t = maxf(0,big_t-rdt)
 	queue_redraw()
@@ -236,16 +276,36 @@ func hint(s: String, i: String) -> void:
 	hint_t = 5.5
 func big(s: String) -> void:
 	big_s = s
-	big_t = 1.6
+	big_t = 2.6
 	FX.buzz(80,1.0)
+var says: Array = []
+func say(s: String, at: Vector2, life := 4.2, c := Color(.86,.91,1.0)) -> void:
+	## a voice without a mouth: the words hang in the air where it came from
+	says.append({"s":s,"p":at,"t":0.0,"l":life,"c":c})
+func pop(s: String, at: Vector2) -> void:
+	pops.append([s,at,0.0])
+func wave(n: int, mm: int) -> void:
+	wv = n
+	wvm = mm
+	wvt = 2.6
+	Snd.play("riser",-8,1.2)
+func gaze_tip() -> void:
+	gtip += 1
+	if gtip <= 2 or G.d.get("unseen",0) == 0:
+		hint("The moon is opening its eye. Get under the cold light.","")
+	else:
+		hint("Hide.","")
 func notes(n: int, mm: int) -> void:
 	note_n = n
 	note_m = mm
 	note_t = 6.0
-func boss(on: bool) -> void:
+var bmax := 3
+func boss(on: bool, n := 3) -> void:
 	bosson = on
-	bhp = 3
-	bh = 3
+	if on:
+		bmax = n
+		bhp = n
+		bh = n
 func boss_hp(h: int) -> void:
 	bhp = h
 func flash_light() -> void:
@@ -255,14 +315,6 @@ func flare_used() -> void:
 func saved() -> void:
 	tq.append(["save","The shrine remembers you","Saved"])
 	await get_tree().create_timer(.4).timeout
-## Thin feathered ring: a 2 px core with two faint, wider passes around it.
-func ring(p: Vector2, r: float, c: Color, al: float, from := 0.0, sweep := TAU) -> void:
-	var g: float = G.cfg.scale
-	for q in [[9.0,.07],[5.0,.16],[2.0,1.0]]:
-		draw_arc(p,r,from,from+sweep,72,Color(c.r,c.g,c.b,al*q[1]),q[0]*g,true)
-func glyph(k: String, p: Vector2, r: float, c: Color, al: float, w: float) -> void:
-	UI.icon(self,k,p+Vector2(0,2),r,Color(.01,.01,.03,al*.35),w+1.6)
-	UI.icon(self,k,p,r,Color(c.r,c.g,c.b,al),w)
 func _draw() -> void:
 	var L := sf.x
 	var T := sf.y
@@ -274,45 +326,47 @@ func _draw() -> void:
 			var full: bool = i < G.d.hp
 			var c := Color(.90,.16,.15,a) if full else Color(.5,.52,.62,a*.35)
 			var pul := 1.0+(.10*sin(FX.t*7.0) if G.d.hp <= 1 and full else 0.0)+(hp_flash*.35 if i == G.d.hp else 0.0)
-			draw_circle(o,18.5,Color(0,0,0,a*.35),true,-1,true)
+			UI.dot(self,o,34,Color(.004,.006,.016,a*.55))
 			if full:
-				draw_circle(o,14*pul,c,true,-1,true)
-				draw_circle(o+Vector2(4.5,-3.5),10.5*pul,Color(1,.42,.34,a*.35),true,-1,true)
-			draw_arc(o,17*pul,0,TAU,30,Color(c.r,c.g,c.b,a*.7),1.4,true)
+				UI.dot(self,o,34*pul,Color(.95,.16,.12,a*.50))
+				UI.icon(self,"full",o,15.5*pul,Color(1.0,.36,.30,a))
+			else:
+				UI.icon(self,"full",o,15.5,Color(.55,.60,.80,a*.20))
 			if i == G.d.hp and hp_flash > 0:
-				draw_circle(o,14+(1-hp_flash)*26,Color(1,.2,.15,hp_flash*.6),false,2.5,true)
+				UI.dot(self,o,30+(1-hp_flash)*70,Color(1,.2,.15,hp_flash*.8))
 		if G.flag("flare"):
 			var w := n*46.0-18
 			var y := T+68.0
-			draw_line(Vector2(L+16,y),Vector2(L+16+w,y),Color(0,0,0,a*.5),7,true)
 			var li: float = m.world.pl.light if m.world and m.world.pl else 1.0
-			var ac := UI.AMB.lerp(Color(1,.2,.15),light_flash)
-			draw_line(Vector2(L+16,y),Vector2(L+16+w*li,y),Color(ac.r,ac.g,ac.b,a),3.4+light_flash*3,true)
-			draw_circle(Vector2(L+16+w*li,y),4.5+fl_t*6,Color(1,.85,.6,a),true,-1,true)
+			var ac := Color(1,.80,.58).lerp(Color(1,.2,.15),light_flash)
+			UI.ray(self,Vector2(L+10,y),Vector2(L+22+w,y),9,Color(.004,.006,.016,a*.8))
+			UI.ray(self,Vector2(L+16,y),Vector2(L+16+w*li,y),4.5+light_flash*4,Color(ac.r,ac.g,ac.b,a))
+			UI.dot(self,Vector2(L+16+w*li,y),9+fl_t*16,Color(1,.90,.74,a*.9))
 		# quest line
 		if quest_t > 0:
 			var qa := a*minf(1,quest_t)
 			var st: int = G.qstep("main")
-			UI.txt(self,UI.fi,Vector2(L+14,T+118),G.QUESTS.main.n,32,Color(.96,.40,.36,qa))
-			draw_multiline_string_outline(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,8,Color(.008,.004,.01,qa*.62))
-			draw_multiline_string(UI.fb,Vector2(L+14,T+154),G.QUESTS.main.s[st],0,540,29,3,Color(.90,.90,.96,qa))
+			var qh := UI.fb.get_multiline_string_size(G.goal(),0,540,30,3)
+			# a soft pool of darkness behind the words, not a box
+			for e in 2:
+				draw_texture_rect(FX.tex("dot"),Rect2(L-190,T+6,qh.x+420,qh.y+210),false,Color(.006,.008,.018,.92*qa))
+			UI.txt(self,UI.fi,Vector2(L+22,T+118),G.QUESTS.main.n,34,Color(.66,.80,1.0,qa))
+			draw_multiline_string(UI.fb,Vector2(L+22,T+154),G.goal(),0,540,30,3,Color(.95,.95,.99,qa))
 		# stick
 		var g: float = G.cfg.scale
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
 		var R: float = 92*g
 		var ca := a*soft
-		var CR := Color(1,.95,.86)
-		draw_circle(bc,R,Color(.012,.014,.032,ca*.12),true,-1,true)
-		ring(bc,R,CR,ca*lerpf(.42,.85,stick_a))
-		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0),"down":Vector2(0,1)}
+		UI.dot(self,bc,R*1.9,Color(.008,.012,.030,.46*ca))
+		UI.dot(self,bc,R*1.55,Color(.66,.75,1.0,ca*lerpf(.13,.30,stick_a)))
+		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0)}
 		for k in ds:
-			glyph(k,bc+ds[k]*R*.72,(15 if k != "down" else 12)*g,CR,ca*(.70 if k != "down" else .42),1.8)
+			UI.icon(self,k,bc+ds[k]*R*.82,17*g,Color(.90,.93,1.0,ca*(.26+.5*maxf(0.0,sv.dot(ds[k])))))
+		if sv.y > .3:
+			UI.icon(self,"down",bc+Vector2(0,R*.86),16*g,Color(.90,.93,1.0,ca*sv.y))
 		var kn := bc+sv*R*.62
-		var ta := ca*lerpf(.40,.75,stick_a)
-		draw_circle(kn,38*g,Color(.80,.12,.13,ta),true,-1,true)
-		for q in [[26.0,.10],[18.0,.12],[10.0,.14]]:
-			draw_circle(kn-Vector2(7,9)*g,q[0]*g,Color(1,.62,.55,ta*q[1]),true,-1,true)
-		ring(kn,38*g,Color(1,.86,.82),ta*.8)
+		UI.dot(self,kn,lerpf(56.0,92.0,stick_a)*g,Color(.70,.80,1.0,ca*lerpf(.26,.62,stick_a)))
+		UI.dot(self,kn,lerpf(30.0,40.0,stick_a)*g,Color(1,1,1,ca*lerpf(.42,.95,stick_a)))
 	for k in B:
 		var q = B[k]
 		var v: float = q.v*a if k != "menu" else a
@@ -320,40 +374,49 @@ func _draw() -> void:
 			continue
 		var r: float = q.r*(1.0-.10*q.h)*(.7+.3*q.v)
 		var p: Vector2 = q.p
-		var cc := UI.SIL
-		if k == "use":
-			cc = Color(1,.80,.58)
-			r *= 1.0+.045*sin(FX.t*5.0)
-		elif k == "flare":
-			cc = Color(1,.80,.42)
-		elif k == "dash":
-			cc = Color(.76,.88,1)
-		var g: float = G.cfg.scale
+		var cc := Color(.88,.92,1.0)
 		var va: float = v*soft
-		var ra := va*lerpf(.42,.85,q.h)
-		draw_circle(p,r,Color(.012,.014,.032,va*.12).lerp(Color(.62,.07,.09,va*.30),q.h),true,-1,true)
 		var fill := 1.0
 		if k == "flare":
 			fill = clampf(m.world.pl.light,0,1)
 		elif k == "dash":
 			fill = clampf(1.0-m.world.pl.dash_cd/DASH_CD,0,1)
-		ring(p,r,cc,ra if fill >= .999 else ra*.45)
-		if fill < .999:
-			ring(p,r,cc,minf(1.0,ra*1.35),-PI/2,TAU*fill)
-		if q.h > .03:
-			ring(p,r*(1.0+.35*(1.0-q.h)),Color(1,.45,.40),va*q.h*.5)
-		var rdy: bool = k != "dash" or (m.world.pl.can_dash and m.world.pl.dash_cd <= 0)
-		glyph(q.act,p,r*(.72 if k != "menu" else .90),cc,va*(.70 if rdy else .32)*(1.0+.35*q.h),2.6*g)
-		if k == "menu":
-			UI.txtc(self,UI.fi,p+Vector2(0,r+32),"Menu",30,Color(1,.95,.86,va*.70),6)
-			if news:
-				draw_circle(p+Vector2(r*.72,-r*.72),7,Color(.95,.20,.17,va*(.70+.25*sin(FX.t*3.0))),true,-1,true)
+			if not m.world.pl.can_dash:
+				fill = minf(fill,.35)
+		elif k == "use":
+			r *= 1.0+.03*sin(FX.t*2.6)
+		UI.aura_c(self,p,r,Color(.72,.82,1.0),va,q.h)
+		# one slow ring of mist leaves the finger and is gone
+		if q.u < .7:
+			var uu: float = q.u/.7
+			UI.dot(self,p,r*(1.1+1.7*uu),Color(.78,.87,1.0,.42*(1.0-uu)*(1.0-uu)*va))
+		var ir = r*(.60 if k != "menu" else .66)*(1.0+.10*q.h)
+		var ia: float = va*lerpf(.46 if k != "use" else .66,1.0,q.h)
+		UI.icon(self,q.act,p,ir,Color(cc.r,cc.g,cc.b,ia*lerpf(.42,1.0,fill)))
+		if q.h > .02:
+			UI.icon(self,q.act,p,ir*1.04,Color(1,1,1,q.h*va*.8))
+		if fill < .995 and fill > .02:
+			# a power that comes back fills with light from below
+			var zq = ir/.617
+			var tx_ := FX.tex("ic_"+str(q.act))
+			var ts := tx_.get_size()
+			var hh := .20+.60*(1.0-fill)
+			draw_texture_rect_region(tx_,Rect2(p+Vector2(-zq,-zq+2.0*zq*hh),Vector2(2.0*zq,2.0*zq*(1.0-hh))),Rect2(0,ts.y*hh,ts.x,ts.y*(1.0-hh)),Color(cc.r,cc.g,cc.b,va*.5))
+		if k == "menu" and news:
+			UI.dot(self,p+Vector2(r*.66,-r*.60),16,Color(1.0,.42,.36,va*(.75+.25*sin(FX.t*3.0))))
 		if k == "use" and not m.world.near.is_empty():
 			var tx: String = m.world.near.l
-			var hw: float = UI.fi.get_string_size(tx,0,-1,42).x/2
-			UI.txtc(self,UI.fi,Vector2(minf(p.x,p.x+r*.7-hw),p.y-r-18),tx,42,Color(1,.90,.78,v),11)
+			# the word hangs over the thing it belongs to, under a small lit diamond
+			var o: Vector2 = m.world.to_uv(m.world.near.p+Vector2(0,-208))*size
+			var hw: float = UI.fi.get_string_size(tx,0,-1,44).x/2
+			o = o.clamp(Vector2(hw+20,150),size-Vector2(hw+20,220))
+			var bob := sin(FX.t*2.4)*4.0
+			UI.dot(self,o+Vector2(0,-14),hw+110,Color(.006,.009,.022,v*.62),62)
+			UI.txtc(self,UI.fi,o,tx,44,Color(.94,.95,1.0,v),0)
+			UI.dot(self,o+Vector2(0,34+bob),26,Color(.78,.87,1.0,v*.45))
+			UI.dot(self,o+Vector2(0,34+bob),10,Color(1,1,1,v*.95))
 	if area_t > 0:
-		UI.orn(self,Vector2(size.x/2,size.y*.27+122),230*area_l.modulate.a,Color(.9,.3,.28,area_l.modulate.a))
+		pass
 	var ty := T+14.0
 	for i in toasts.size():
 		var q = toasts[i]
@@ -366,17 +429,9 @@ func _draw() -> void:
 		var w := maxf(UI.fi.get_string_size(q.t,0,-1,40).x,sw.x)+142.0
 		var h := 88.0+(sw.y-4.0 if sub != "" else 0.0)
 		var o := Vector2(size.x/2-w/2,ty-(1.0-u)*34)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(.022,.016,.034,.90*u)
-		sb.set_corner_radius_all(16)
-		sb.set_border_width_all(1)
-		sb.border_color = Color(.90,.55,.52,.45*u)
-		sb.shadow_color = Color(0,0,0,.35*u)
-		sb.shadow_size = 14
-		draw_style_box(sb,Rect2(o,Vector2(w,h)))
-		UI.corners(self,Rect2(o+Vector2(8,8),Vector2(w-16,h-16)),Color(1,.45,.4,.6*u),16)
-		draw_circle(o+Vector2(58,h/2),32,Color(.42,.04,.05,.65*u),true,-1,true)
-		draw_arc(o+Vector2(58,h/2),32,0,TAU,40,Color(1,.7,.65,.7*u),1.4,true)
+		for e in 2:
+			UI.aura(self,Rect2(o,Vector2(w,h)),0.0,true,u)
+		UI.aura_c(self,o+Vector2(58,h/2),30,Color(.70,.82,1.0),u,.35)
 		UI.icon(self,ic,o+Vector2(58,h/2),25,Color(1,.95,.94,u))
 		draw_string(UI.fi,o+Vector2(110,57 if sub == "" else 49),q.t,0,w-124,40,Color(1,.93,.90,u))
 		if sub != "":
@@ -387,29 +442,78 @@ func _draw() -> void:
 		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*clear_
 		var w := UI.fi.get_string_size(hint_s,0,-1,42).x
 		var o := Vector2(size.x/2-w/2,size.y*.73)
-		draw_line(o+Vector2(-20,22),o+Vector2(w+20,22),Color(.95,.3,.27,.5*u),1.4,true)
+		UI.aura(self,Rect2(o+Vector2(-80,-46),Vector2(w+120,66)),0.0,true,u)
 		UI.txt(self,UI.fi,o,hint_s,42,Color(1,.94,.91,u),12)
 		if hint_i != "":
-			UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(1,.55,.48,u),3)
+			UI.icon(self,hint_i,o+Vector2(-50,-13),30,Color(.76,.88,1.0,u),3)
 	if note_t > 0 and note_m > 0 and clear_ > .5:
 		for i in note_m:
 			var o := Vector2(size.x/2+(i-(note_m-1)/2.0)*62,maxf(size.y*.27+176.0 if area_t > 0 else size.y*.16,ty+34))
 			var u := minf(1,note_t)
-			draw_circle(o,20,Color(.01,.01,.03,u*.55),true,-1,true)
-			draw_arc(o,19,0,TAU,30,Color(.8,.86,1,u*.8),1.8,true)
+			UI.dot(self,o,36,Color(.01,.01,.03,u*.6))
+			UI.dot(self,o,26,Color(.65,.80,1,u*.22))
 			if i < note_n:
-				draw_circle(o,12,Color(.65,.80,1,u),true,-1,true)
-	if bossv > 0:
+				UI.dot(self,o,40,Color(.60,.76,1,u*.7))
+				UI.dot(self,o,16,Color(1,1,1,u))
+	for q in says:
+		if m.world == null or not m.world.visible or clear_ < .3 or m.qte_ui.live:
+			break
+		var u: float = smoothstep(0.0,.9,q.t)*smoothstep(q.l,q.l-1.3,q.t)
+		var tr: float = 1.0+q.t*.9
+		var w := 0.0
+		for ch in q.s:
+			w += UI.fi.get_string_size(ch,0,-1,46).x+tr
+		var o: Vector2 = (m.world.to_uv(q.p)*size).clamp(Vector2(w*.5+40,170),size-Vector2(w*.5+40,300))
+		UI.dot(self,o-Vector2(0,14),w*.5+150,Color(.004,.006,.016,.60*u),74)
+		var x := o.x-w*.5
+		var k := 0
+		for ch in q.s:
+			# the letters do not agree about where the line is
+			draw_string(UI.fi,Vector2(x,o.y-q.t*5.0+sin(q.t*1.7+k*.8)*2.6),ch,0,-1,46,Color(q.c.r,q.c.g,q.c.b,u*(.78+.22*sin(q.t*3.0+k*1.9))))
+			x += UI.fi.get_string_size(ch,0,-1,46).x+tr
+			k += 1
+	for q in pops:
+		var u: float = q[2]
+		var pt: Vector2 = m.world.to_uv(q[1])*size if m.world else Vector2.ZERO
+		UI.txtc(self,UI.fi,pt+Vector2(0,-46*u),q[0],50,Color(1,.90,.70,minf(1,(1.0-u)*2.4)),12)
+	if m.world and m.world.fight != null and wvm > 0:
+		for i in wvm:
+			var o := Vector2(size.x/2+(i-(wvm-1)/2.0)*46,T+40)
+			World.draw_moon(self,o,13,4 if i < wv else 0,Color(.95,.20,.16,a))
+	if m.world and m.world.gaze and m.world.gaze.ph > 0 and a > .1:
+		var gz: Hunt.Gaze = m.world.gaze
+		if not gz.covered():
+			var cv: Array = gz.near(m.world.pl.position.x)
+			if not cv.is_empty():
+				var dr := signf(cv[1]-m.world.pl.position.x)
+				var o := Vector2(size.x*(.5+.32*dr),size.y*.40)
+				var bl := .6+.4*sin(FX.t*9.0)
+				UI.dot(self,o,120,Color(.01,.02,.06,.7*a))
+				UI.icon(self,"right" if dr > 0 else "left",o,44,Color(.60,.78,1.0,a*bl),6)
+				UI.txtc(self,UI.fi,o+Vector2(0,104),"to "+str(cv[0]),40,Color(.78,.88,1.0,a),12)
+		else:
+			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",46,Color(.75,.86,1.0,a*.95),12)
+	if bossv > 0 and not m.qte_ui.live:
 		var w := size.x*.36
 		var o := Vector2(size.x/2-w/2,size.y-sf.w-40)
-		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"Le Veilleur, Keeper of the Lake",44,Color(1,.9,.88,bossv),12)
-		draw_line(o,o+Vector2(w,0),Color(0,0,0,bossv*.6),10,true)
-		draw_line(o,o+Vector2(w*bh/3.0,0),Color(.85,.12,.12,bossv),6,true)
-		for i in 4:
-			draw_circle(o+Vector2(w*i/3.0,0),5,Color(.9,.9,.96,bossv),true,-1,true)
+		UI.txtc(self,UI.fi,Vector2(size.x/2,o.y-20),"The Keeper of the Lake" if bmax == 3 else "Everyone the Water Took",44,Color(1,.9,.88,bossv),12)
+		# each wound still to give is a small light; it goes out when it is given
+		for i in bmax:
+			var bo := Vector2(size.x/2+(i-(bmax-1)/2.0)*64,o.y+6)
+			var bl := clampf(bh-i,0,1)
+			UI.dot(self,bo,30,Color(.004,.006,.016,bossv*.7))
+			UI.dot(self,bo,22,Color(.70,.80,1.0,bossv*.16))
+			UI.dot(self,bo,34*bl+.1,Color(1,.24,.16,bossv*bl*.8))
+			UI.dot(self,bo,11*bl+.1,Color(1,.86,.76,bossv*bl))
 	if big_t > 0:
-		var u := minf(1,big_t*2)
-		var fs := int(170+(1.6-big_t)*46)
-		var w := UI.ftw.get_string_size(big_s,0,-1,fs).x
-		draw_string_outline(UI.ftw,Vector2(size.x/2-w/2,size.y*.58),big_s,0,-1,fs,22,Color(.03,0,.005,u*.8))
-		draw_string(UI.ftw,Vector2(size.x/2-w/2,size.y*.58),big_s,0,-1,fs,Color(.95,.10,.10,u))
+		# quiet, small and pale: the danger is in the picture, not in the lettering
+		var u := smoothstep(0,.9,big_t)*smoothstep(0,.35,2.6-big_t)
+		var tr := 3.0+(2.6-big_t)*2.2
+		var w := 0.0
+		for ch in big_s:
+			w += UI.fi.get_string_size(ch,0,-1,64).x+tr
+		var x := size.x/2-w/2
+		for ch in big_s:
+			draw_string_outline(UI.fi,Vector2(x,size.y*.30),ch,0,-1,64,14,Color(.004,.005,.012,u*.55))
+			draw_string(UI.fi,Vector2(x,size.y*.30),ch,0,-1,64,Color(.93,.93,.98,u))
+			x += UI.fi.get_string_size(ch,0,-1,64).x+tr

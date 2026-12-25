@@ -1,108 +1,124 @@
 class_name Menu extends Control
-## Satchel, quests, skill tree, map and settings.
+## The dark behind the eyes: bag, journal, settings. Words on night, no boxes; what you touch takes light.
 var tab := "bag"
+var part := "sound"             # the open page of the settings
 var body: Control
-var tabs := {}
+var words := {}
+var parts := {}
 var pan: ColorRect
 var sel := ""
 var a := 0.0
 var closing := false
 var title := false
-var orn: Orn
+var paint: Paint
+var bt := 0.0
 signal closed
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	pan = UI.glass(30,Color(.012,.015,.032,.88))
+	pan = UI.glass(60,Color(.006,.009,.022,.90))
 	add_child(pan)
-	orn = Orn.new()
-	add_child(orn)
-	Snd.play("ui_open",-2)
-	for q in ([["bag","Satchel"],["quest","Quests"],["skill","Souvenirs"],["map","Map"],["set","Settings"]] if not title else [["set","Settings"]]):
-		var b := UI.Btn.new(q[1],"",38)
-		b.f = UI.fi
-		add_child(b)
-		tabs[q[0]] = b
-		var k: String = q[0]
-		b.tapped.connect(func(): show_tab(k))
-	var c := UI.Btn.new("Close" if title else "Resume","",38)
-	c.f = UI.fi
-	add_child(c)
-	tabs["_x"] = c
-	c.tapped.connect(close)
-	if title:
+	paint = Paint.new()
+	add_child(paint)
+	Snd.play("ui_open",-5)
+	if title and tab in ["bag","quest"]:
 		tab = "set"
+	if tab == "help":
+		tab = "set"
+		part = "help"
+	var L := [["bag","Bag"],["quest","Journal"],["set","Settings"]] if not title else [["set","Settings"]]
+	L.push_front(["_x","Continue" if not title else "Back"])
+	if not title:
+		L.append(["_t","Leave"])
+	for q in L:
+		var b := Word.new(q[1],62)
+		add_child(b)
+		words[q[0]] = b
+		var k: String = q[0]
+		match k:
+			"_x":
+				b.tapped.connect(close)
+			"_t":
+				b.tapped.connect(func(): G.save(); G.save_cfg(); closing = true; G.main.to_title())
+			_:
+				b.tapped.connect(func(): show_tab(k))
 	resized.connect(lay)
 	lay()
 func close() -> void:
 	if not closing:
 		closing = true
-		Snd.play("ui_back",-4)
+		Snd.play("ui_back",-8)
 		G.save_cfg()
 func lay() -> void:
 	var sf: Vector4 = G.main.hud.sf
-	var s := size
-	pan.position = Vector2(sf.x,sf.y)
-	pan.size = Vector2(s.x-sf.x-sf.z,s.y-sf.y-sf.w)
-	orn.position = pan.position
-	orn.size = pan.size
-	var y := sf.y+36
-	for k in tabs:
-		tabs[k].position = Vector2(sf.x+30,y if k != "_x" else s.y-sf.w-118)
-		tabs[k].size = Vector2(250,82)
-		y += 98
+	pan.position = Vector2(-90,-90)
+	pan.size = size+Vector2(180,180)
+	paint.size = size
+	var n := words.size()
+	var st := minf(112.0,(size.y-sf.y-sf.w-60.0)/n)
+	var y := size.y*.5-st*n*.5
+	for k in words:
+		if k == "_t":
+			y = maxf(y,size.y-sf.w-st-20.0)
+		words[k].position = Vector2(sf.x+34,y)
+		words[k].size = Vector2(maxf(300.0,size.x*.20),st)
+		y += st
 	show_tab(tab)
 func show_tab(k: String) -> void:
+	if k == "help":
+		k = "set"
+		part = "help"
 	tab = k
-	for q in tabs:
-		tabs[q].on = q == k
+	bt = 0.0
+	for q in words:
+		words[q].on = q == k
+	paint.want = {"bag":"s_bed","quest":"s_quarrel" if G.d.shards.size() > 0 else "s_fall","set":"s_fall"}.get(k,"s_fall")
 	if body:
 		body.queue_free()
+	parts = {}
 	body = Control.new()
-	body.position = Vector2(pan.position.x+320,pan.position.y+34)
-	body.size = Vector2(pan.size.x-360,pan.size.y-68)
+	var sf: Vector4 = G.main.hud.sf
+	var x := sf.x+maxf(300.0,size.x*.20)+90.0
+	body.position = Vector2(x,sf.y+34)
+	body.size = Vector2(minf(size.x-x-sf.z-50.0,1420.0),size.y-sf.y-sf.w-68)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
 	match k:
 		"bag": bag()
 		"quest": quests()
-		"skill": skills()
-		"map": body.add_child(MapV.new(body.size))
 		"set": settings()
+	var i := 0
+	for c in body.get_children():
+		c.set_meta("y",c.position.y)
+		c.set_meta("i",i)
+		c.modulate.a = 0.0
+		i += 1
 func put(c: Control, p: Vector2, s := Vector2.ZERO, par: Control = null) -> Control:
 	c.position = p
 	if s != Vector2.ZERO:
 		c.size = s
 	(par if par else body).add_child(c)
 	return c
-func head(t: String, sub := "") -> void:
-	put(UI.label(t,UI.ftw,62),Vector2(0,-12))
-	if sub != "":
-		var l := UI.label(sub,UI.fi,38,Color(1,.62,.56),HORIZONTAL_ALIGNMENT_RIGHT)
-		put(l,Vector2(0,14),Vector2(body.size.x,40))
 func bag() -> void:
-	head("Satchel")
 	var it: Array = G.d.items.duplicate()
 	if sel == "" or not sel in it:
 		sel = it[0]
-	var cw := 176.0
-	var cols := int(maxf(3,floorf(body.size.x*.52/cw)))
+	var w := body.size.x
+	put(Big.new(sel),Vector2(w*.5-150,body.size.y*.02),Vector2(300,300))
+	put(UI.label(G.ITEMS[sel][0],UI.fi,58,Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,body.size.y*.02+296),Vector2(w,70))
+	put(UI.para(G.item_text(sel),UI.fb,36,Color(.80,.83,.93)),Vector2(w*.12,body.size.y*.02+376),Vector2(w*.76,170))
+	(body.get_child(body.get_child_count()-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var cw := minf(170.0,w/it.size())
 	for i in it.size():
 		var c := Slot.new(it[i],it[i] == sel)
-		put(c,Vector2((i%cols)*cw,96+(i/cols)*cw),Vector2(160,160))
+		put(c,Vector2(w*.5-cw*it.size()*.5+i*cw,body.size.y-(290 if G.flag("flare") else 190)),Vector2(cw,170))
 		var id: String = it[i]
 		c.tapped.connect(func(): sel = id; show_tab("bag"))
-	var x := body.size.x*.56
-	var w := body.size.x-x
-	put(Big.new(sel),Vector2(x+w/2-90,90),Vector2(180,180))
-	put(UI.label(G.ITEMS[sel][0],UI.fi,50,Color(1,.80,.74),HORIZONTAL_ALIGNMENT_CENTER),Vector2(x,300),Vector2(w,60))
-	put(UI.para(G.ITEMS[sel][1],UI.fb,36),Vector2(x+10,372),Vector2(w-20,300))
 	if G.flag("flare"):
-		var b := UI.Btn.new("Hum the lullaby","musicbox",36)
-		b.f = UI.fi
-		put(b,Vector2(x+w/2-210,body.size.y-96),Vector2(420,88))
-		b.tapped.connect(hum.bind(x+w/2))
+		var b := Word.new("Hum the lullaby",42,1)
+		put(b,Vector2(w*.5-240,body.size.y-104),Vector2(480,96))
+		b.tapped.connect(hum.bind(w*.5))
 func hum(x: float) -> void:
 	var bd := body
 	for k in World.MEL:
@@ -112,96 +128,112 @@ func hum(x: float) -> void:
 		put(Note.new([1,2,3,4,6][k]),Vector2(x-22+randf_range(-120,120),bd.size.y-150),Vector2(44,44),bd)
 		await get_tree().create_timer(.5).timeout
 func quests() -> void:
-	var st: int = clampi(G.qstep("main"),0,G.QUESTS.main.s.size()-1)
-	var S: Array = G.QUESTS.main.s
-	var w := body.size.x-60
-	head("Quests")
-	put(Dot.new(true),Vector2(0,120),Vector2(24,30))
-	put(UI.label(G.QUESTS.main.n,UI.fi,44,Color(1,.62,.56)),Vector2(34,100))
-	put(UI.para(S[st],UI.fb,46),Vector2(34,160),Vector2(w,60))
-	var y: float = 176.0+UI.fb.get_multiline_string_size(S[st],0,w,46).y
-	put(UI.label("Lamps relit  %d of 2" % mini(2,G.d.lamps.size()),UI.fi,36,UI.AMB),Vector2(34,y))
-	y += 84
-	if st > 0:
-		put(UI.label("Behind you",UI.fi,36,Color(1,.62,.56,.8)),Vector2(34,y))
-		y += 56
-	var k := st-1
-	while k >= 0 and y < body.size.y-44:
-		put(UI.para(S[k],UI.fb,30,Color(.80,.81,.90,.62)),Vector2(34,y),Vector2(w,40))
-		y += 12+UI.fb.get_multiline_string_size(S[k],0,w,30).y
-		k -= 1
-func skills() -> void:
-	head("Souvenirs","%d to spend" % G.d.pts)
-	var tr := Tree_.new()
-	tr.m = self
-	if not sel in G.SKILLS:
-		sel = "l1"
-	put(tr,Vector2(0,84),Vector2(body.size.x*.62,body.size.y-84))
-	var x := body.size.x*.65
-	var w := body.size.x-x
-	var k = G.SKILLS[sel]
-	put(UI.label(k.n,UI.fi,48,Color(1,.80,.74)),Vector2(x,110),Vector2(w,60))
-	put(UI.label(["Lumière","Ombre","Mémoire"][k.b]+"   ·   %d souvenir%s" % [k.c,"s" if k.c > 1 else ""],UI.fn,31,UI.DIM),Vector2(x,172))
-	put(UI.para(k.t,UI.fb,36),Vector2(x,226),Vector2(w,220))
-	var own: bool = G.skill(sel)
-	var ok: bool = not own and G.d.pts >= k.c and (k.r == "" or G.skill(k.r))
-	var b := UI.Btn.new("Remembered" if own else ("Remember" if ok else ("Remember the one above first" if k.r != "" and not G.skill(k.r) else "Not enough souvenirs")),"",34)
-	b.f = UI.fi
-	b.enabled = ok
-	b.on = ok
-	put(b,Vector2(x,body.size.y-110),Vector2(minf(w,460),92))
-	b.tapped.connect(learn_sel.bind(tr))
-func learn_sel(tr) -> void:
-	if G.learn(sel):
-		Snd.play("ui_skill")
-		FX.buzz(40,.7)
-		if G.main.world and G.main.world.pl:
-			G.main.world.pl.refresh()
-	G.save()
-	show_tab("skill")
+	var w := body.size.x
+	put(UI.label(G.QUESTS.main.n,UI.fi,40,Color(.62,.70,.88)),Vector2(0,6))
+	put(UI.para(G.goal(),UI.fi,56,Color(.96,.97,1.0)),Vector2(0,58),Vector2(w,80))
+	var y: float = 90.0+UI.fi.get_multiline_string_size(G.goal(),0,w,56).y
+	for q in [["lantern","Lamps lit again",mini(4,G.d.lamps.size()),4],["feather","Black feathers",mini(3,int(G.d.crows)),3]]:
+		put(Tally.new(q),Vector2(0,y),Vector2(w,70))
+		y += 74
+	y += 34
+	if G.d.shards.size() > 0:
+		put(UI.label("What I remember",UI.fi,40,Color(.62,.70,.88)),Vector2(0,y))
+		y += 62
+		var i: int = G.d.shards.size()-1
+		while i >= 0 and y < body.size.y-40:
+			var tx: String = Story.mem(i)
+			put(UI.para(tx,UI.fn,35,Color(.84,.87,.96,maxf(.35,1.0-.16*(G.d.shards.size()-1-i)))),Vector2(0,y),Vector2(w,40))
+			y += 16+UI.fn.get_multiline_string_size(tx,0,w,35).y
+			i -= 1
 func settings() -> void:
-	head("Settings")
-	var y := 100.0
-	var w := minf(body.size.x,1240.0)
-	for q in [["music","Music"],["sfx","Sound"],["scale","Button size"]]:
-		var l := UI.label(q[1],UI.fb,38)
-		put(l,Vector2(0,y+16))
-		var s := Sld.new()
-		s.lo = .7 if q[0] == "scale" else 0.0
-		s.hi = 1.35 if q[0] == "scale" else 1.0
-		s.v = G.cfg[q[0]]
-		put(s,Vector2(w*.36,y),Vector2(w*.60,76))
-		var k: String = q[0]
-		s.moved.connect(func(v): G.cfg[k] = v; Snd.volumes(); G.main.hud.layout())
-		y += 88
-	put(UI.label("Picture",UI.fb,38),Vector2(0,y+18))
-	var n := ["Swift","Balanced","High","Ultra"]
-	for i in 4:
-		var b := UI.Btn.new(n[i],"",32)
-		b.on = int(G.cfg.quality) == i
-		put(b,Vector2(w*.36+i*w*.152,y),Vector2(w*.145,76))
-		var ii := i
-		b.tapped.connect(func(): G.cfg.quality = ii; G.main.resize(); show_tab("set"))
-	y += 100
+	var w := body.size.x
+	var P := [["sound","Sound"],["pic","Picture"],["touch","Touch"],["help","How to play"],["about","About"]]
+	var tw := 0.0
+	for q in P:
+		tw += UI.fi.get_string_size(q[1],0,-1,42).x
+	var gap := (w-tw)/P.size()
 	var x := 0.0
-	for q in [["haptics","Vibration"],["shake","Screen shake"],["tilt","Tilt depth"],["tips","Hints"]]:
-		var b := UI.Btn.new(q[1]+(": on" if G.cfg[q[0]] else ": off"),"",31)
-		b.on = G.cfg[q[0]]
-		put(b,Vector2(x,y),Vector2(w*.238,80))
+	for q in P:
+		var ww := UI.fi.get_string_size(q[1],0,-1,42).x+gap
+		var b := Word.new(q[1],42,1)
+		b.on = q[0] == part
+		put(b,Vector2(x,0),Vector2(ww,92))
 		var k: String = q[0]
-		b.tapped.connect(func(): G.cfg[k] = not G.cfg[k]; show_tab("set"))
-		x += w*.253
-	if not title:
-		var b := UI.Btn.new("Return to the title","",36)
-		b.f = UI.fi
-		put(b,Vector2(0,body.size.y-92),Vector2(420,84))
-		b.tapped.connect(func(): G.save(); G.save_cfg(); closing = true; G.main.to_title())
-	put(UI.para("Art: code-rendered scenes with CC0 models and textures (Poly Haven, Quaternius). Moon map: NASA. Score: original. A game by Adnan Naous (VC351).",UI.fn,27,UI.DIM),Vector2(460 if not title else 0,body.size.y-88),Vector2(body.size.x-(480 if not title else 0),80))
+		b.tapped.connect(func(): part = k; show_tab("set"))
+		x += ww
+	var y := 138.0
+	match part:
+		"sound":
+			slider("Music","music",0.0,1.0,y)
+			slider("Sounds and voices","sfx",0.0,1.0,y+118)
+			toggle("Vibration","It beats with your heart","haptics",y+236)
+		"pic":
+			choice("Quality","Stays where you put it",["Low","Medium","High","Best"],int(G.cfg.quality),y,func(i): G.cfg.quality = i; G.cfg.auto = false; G.save_cfg(); G.main.resize())
+			toggle("Old screen","The bent glass of an old television","crt",y+118)
+			toggle("Shaking picture","When something heavy lands","shake",y+236)
+			toggle("Tilt for depth","Move the phone to look around things","tilt",y+354)
+		"touch":
+			slider("Button size","scale",.7,1.35,y)
+			toggle("Vibration","It beats with your heart","haptics",y+118)
+			put(UI.para("The left thumb can rest anywhere on the left half of the screen. The stick comes to it.",UI.fn,33,Color(.66,.72,.86)),Vector2(0,y+262),Vector2(w,90))
+		"help":
+			help(y-14)
+		"about":
+			put(UI.para("Ma Sœur, la Lune\nA game by Adnan Naous (VC351).",UI.fi,46,Color(.92,.94,1.0)),Vector2(0,y),Vector2(w,130))
+			put(UI.para("Portraits, painted scenes, icon and music were made for this game. Scenery uses free (CC0) models and photographed materials from Poly Haven and Quaternius. The map of the moon is by NASA.",UI.fb,34,Color(.74,.79,.92)),Vector2(0,y+160),Vector2(w,260))
+func slider(l: String, k: String, lo: float, hi: float, y: float) -> void:
+	var s := Sld.new()
+	s.text = l
+	s.lo = lo
+	s.hi = hi
+	s.v = G.cfg[k]
+	put(s,Vector2(0,y),Vector2(body.size.x,112))
+	s.moved.connect(func(v): G.cfg[k] = v; Snd.volumes(); G.main.hud.layout())
+func toggle(l: String, sub: String, k: String, y: float) -> void:
+	var s := Tog.new()
+	s.text = l
+	s.sub = sub
+	s.on = G.cfg[k]
+	put(s,Vector2(0,y),Vector2(body.size.x,112))
+	s.tapped.connect(func(): G.cfg[k] = not G.cfg[k]; s.on = G.cfg[k]; G.save_cfg(); G.main.resize())
+func choice(l: String, sub: String, names: Array, cur: int, y: float, cb: Callable) -> void:
+	put(RowL.new(l,sub),Vector2(0,y),Vector2(body.size.x*.44,112))
+	var bs: Array = []
+	var w := body.size.x*.56/names.size()
+	for i in names.size():
+		var b := Word.new(names[i],38,1)
+		b.on = i == cur
+		put(b,Vector2(body.size.x*.44+i*w,y),Vector2(w,112))
+		bs.append(b)
+		var ii := i
+		b.tapped.connect(func():
+			cb.call(ii)
+			for j in bs.size():
+				bs[j].on = j == ii)
+func help(y: float) -> void:
+	## one line for each thing the hands can do, with the sign that is on the button
+	var L := [["left","Walk","Left thumb. Push further to run."],["jump","Jump","Hold it to go higher."],["strike","Lantern","Tap for three blows. Hold for a heavy one. Hit when their eyes flash and the blow goes back to them."],["use","Use","Doors, people, things on the ground."],["down","Down","Pull the left thumb down to drop through thin floors."]]
+	if title or G.flag("flare"):
+		L.append(["flare","Moon Flare","Burns the dead, lights cold lamps, opens sleeping flowers."])
+	if title or G.has("brooch"):
+		L.append(["dash","Moth Step","A quick step through danger."])
+	L.append(["lantern","Shrines","Kneel to heal and save. Each one teaches you something the first time."])
+	L.insert(3,["up","Lift and fall","Push up and tap: they fly. In the air, pull down and tap: you fall on them."])
+	L.append(["hand","The slow moment","When the world goes grey: tap the light, hold it, or swipe the way it points."])
+	var H := HelpL.new()
+	H.L = L
+	put(H,Vector2(0,y),Vector2(body.size.x,body.size.y-y))
 func _process(dt: float) -> void:
-	a = move_toward(a,0.0 if closing else 1.0,dt*6.0)
-	modulate.a = a
-	pivot_offset = size/2
-	scale = Vector2.ONE*(.97+.03*smoothstep(0,1,a))
+	a = move_toward(a,0.0 if closing else 1.0,dt*(4.0 if closing else 2.8))
+	modulate.a = smoothstep(0,1,a)
+	bt += dt
+	if body and is_instance_valid(body):
+		for c in body.get_children():
+			if c.has_meta("i"):
+				# the lines rise out of the dark one after the other
+				var u := smoothstep(0.0,1.0,clampf((bt-.045*int(c.get_meta("i")))/.42,0,1))
+				c.modulate.a = u
+				c.position.y = float(c.get_meta("y"))+(1.0-u)*26.0
 	if closing and a <= 0:
 		closed.emit()
 		queue_free()
@@ -209,15 +241,129 @@ func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("menu") and a > .5:
 		close()
 		get_viewport().set_input_as_handled()
+class Paint extends Control:
+	## a painting of the story, far away in the dark, turning slowly
+	var want := ""
+	var cur := ""
+	var u := 0.0
+	var t := 0.0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = FX.mat("menupic",{})
+	func _process(d: float) -> void:
+		t += d
+		if cur != want:
+			u = move_toward(u,0.0,d*3.0)
+			if u <= 0:
+				cur = want
+		else:
+			u = move_toward(u,1.0,d*.9)
+		queue_redraw()
+	func _draw() -> void:
+		if cur == "":
+			return
+		var k := maxf(size.x/1920.0,size.y/1080.0)*1.10
+		for i in Pics.N[cur]:
+			var z = k*(1.0+.02*i+.012*sin(t*.11))
+			var s = Vector2(1920,1080)*z
+			var o = (size-s)*.5+Vector2(size.x*.10+sin(t*.09)*(14.0+16.0*i),cos(t*.07)*(6.0+6.0*i))
+			draw_texture_rect(FX.tex("%s_%d" % [cur,i]),Rect2(o,s),false,Color(1,1,1,smoothstep(0,1,u)))
+class Word extends UI.Btn:
+	## a word on the dark. Chosen, it steps forward and a low light lies under it
+	var m := 0.0
+	var base := Color(.70,.75,.88,.78)
+	var pool := 0.0            # a little night behind the word when there is a picture under it
+	func _init(tx := "", s := 60, align := 0) -> void:
+		super(tx,"",s)
+		al = align
+		f = UI.fi
+	func _process(dt: float) -> void:
+		h = lerpf(h,1.0 if down else 0.0,1.0-exp(-dt*(24.0 if down else 6.0)))
+		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-dt*9.0))
+		queue_redraw()
+	func _draw() -> void:
+		var w := f.get_string_size(text,0,-1,sz).x
+		var x := (size.x-w)*.5 if al == 1 else 26.0*m
+		var y := size.y*.5+sz*.30
+		var g := maxf(m*.55,h)
+		if g > .01:
+			UI.dot(self,Vector2(x+w*.5,y-sz*.28),w*.62+90,Color(.56,.68,1.0,.34*g),sz*1.15)
+			UI.ray(self,Vector2(x-14,y+sz*.36),Vector2(x+w+14,y+sz*.36),5.0,Color(.86,.92,1.0,.85*g))
+		if pool > 0:
+			UI.dot(self,Vector2(x+w*.5,y-sz*.28),w*.62+110,Color(.004,.006,.014,pool),sz*1.5)
+		draw_string(f,Vector2(x,y),text,0,-1,sz,base.lerp(Color(1,1,1,1),clampf(m+h,0,1)))
+class RowL extends Control:
+	var text := ""
+	var sub := ""
+	func _init(t := "", s := "") -> void:
+		text = t
+		sub = s
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		Menu.row(self,text,sub,0.0)
+static func row(c: Control, text: String, sub: String, h: float) -> void:
+	if h > .01:
+		UI.dot(c,Vector2(c.size.x*.5,c.size.y*.5),c.size.x*.60,Color(.50,.62,1.0,.20*h),c.size.y*.85)
+	c.draw_string(UI.fi,Vector2(0,c.size.y*.5+(2.0 if sub != "" else 14.0)),text,0,-1,42,Color(.92,.94,1.0))
+	if sub != "":
+		c.draw_string(UI.fn,Vector2(0,c.size.y*.5+40.0),sub,0,-1,28,Color(.60,.66,.80))
+class Tog extends UI.Btn:
+	## a moon that is full or dark
+	var m := -1.0
+	func _process(dt: float) -> void:
+		h = lerpf(h,1.0 if down else 0.0,1.0-exp(-dt*(24.0 if down else 6.0)))
+		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-dt*9.0)) if m >= 0 else (1.0 if on else 0.0)
+		queue_redraw()
+	func _draw() -> void:
+		Menu.row(self,text,sub,h)
+		var o := Vector2(size.x-70,size.y*.5)
+		UI.dot(self,o,70,Color(.60,.74,1.0,.46*maxf(m,0)))
+		UI.icon(self,"full",o,17,Color(.55,.62,.80,.30).lerp(Color(1,1,1,1),maxf(m,0)))
+		var s := "On" if on else "Off"
+		draw_string(UI.fi,Vector2(size.x-140-UI.fi.get_string_size(s,0,-1,38).x,size.y*.5+13),s,0,-1,38,Color(.60,.66,.80).lerp(Color(1,1,1),maxf(m,0)))
 class Slot extends UI.Btn:
 	var id := ""
+	var m := -1.0
 	func _init(i: String, o: bool) -> void:
 		super("","",30)
 		id = i
 		on = o
+	func _process(dt: float) -> void:
+		super(dt)
 	func _draw() -> void:
-		draw_style(h)
-		UI.icon(self,id,size/2,size.y*.30,UI.SIL,2.6)
+		UI.dot(self,size*.5,size.x*.62,Color(.56,.68,1.0,.10+.40*h))
+		UI.icon(self,id,size/2,size.x*(.22+.05*h),Color(.86,.90,1.0,.55+.45*h))
+class Tally extends Control:
+	var q: Array
+	func _init(z: Array) -> void:
+		q = z
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		UI.icon(self,q[0],Vector2(28,34),22,Color(.86,.90,1.0,.9))
+		draw_string(UI.fb,Vector2(74,46),q[1],0,-1,36,Color(.80,.84,.94))
+		for i in q[3]:
+			var o := Vector2(74+UI.fb.get_string_size(q[1],0,-1,36).x+54+i*48,34)
+			if i < q[2]:
+				UI.dot(self,o,34,Color(.60,.74,1.0,.6))
+			UI.icon(self,"full",o,10,Color(1,1,1,1) if i < q[2] else Color(.55,.62,.80,.26))
+class HelpL extends Control:
+	var L: Array = []
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(_d: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		var two := size.x > 900.0
+		var n := int(ceil(L.size()/2.0)) if two else L.size()
+		var w := size.x/2.0-24.0 if two else size.x
+		var h := minf(size.y/n,170.0)
+		var z := 38 if h > 124.0 else 32
+		for i in L.size():
+			var o := Vector2((i/n)*(w+48.0),(i%n)*h)
+			UI.dot(self,o+Vector2(48,h*.42),74,Color(.62,.74,1.0,.16+.05*sin(FX.t*1.6+i)))
+			UI.icon(self,L[i][0],o+Vector2(48,h*.42),25,Color(.94,.96,1.0))
+			draw_string(UI.fi,o+Vector2(112,h*.32),L[i][1],0,-1,z+4,Color(.94,.96,1.0))
+			draw_multiline_string(UI.fb,o+Vector2(112,h*.32+z),L[i][2],0,w-118,z-8,3 if h > 124 else 2,Color(.70,.75,.88))
 class Big extends Control:
 	var id := ""
 	func _init(i: String) -> void:
@@ -227,9 +373,10 @@ class Big extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var o := size/2
-		draw_circle(o,size.x*.52,Color(.5,.05,.06,.20),true,-1,true)
-		draw_arc(o,size.x*.52,FX.t*.3,FX.t*.3+PI*1.5,70,Color(1,.5,.45,.6),1.6,true)
-		UI.icon(self,id,o+Vector2(0,sin(FX.t*1.6)*5),size.x*.36,Color(1,.95,.93),3.4)
+		var b := 1.0+.05*sin(FX.t*1.3)
+		UI.dot(self,o,size.x*.95*b,Color(.46,.58,1.0,.20))
+		UI.dot(self,o,size.x*.46*b,Color(.70,.82,1.0,.30))
+		UI.icon(self,id,o+Vector2(0,sin(FX.t*1.1)*5),size.x*.30,Color(1,1,1))
 class Note extends Control:
 	var ph := 1
 	var t := 0.0
@@ -243,164 +390,42 @@ class Note extends Control:
 		if t > 1.8:
 			queue_free()
 	func _draw() -> void:
-		World.draw_moon(self,size/2,18,ph,Color(.72,.85,1,1.0-t/1.8))
-		draw_arc(size/2,24,0,TAU,30,Color(.72,.85,1,.6*(1.0-t/1.8)),1.4,true)
-class Dot extends Control:
-	var r := false
-	func _init(q: bool) -> void:
-		r = q
-	func _draw() -> void:
-		World.draw_moon(self,Vector2(10,14),10,4 if r else 2,Color(.92,.2,.18) if r else UI.SIL)
+		var u := 1.0-t/1.8
+		UI.dot(self,size/2,60,Color(.62,.78,1,.5*u))
+		World.draw_moon(self,size/2,15,ph,Color(.86,.93,1,u))
 class Sld extends Control:
 	signal moved(v)
+	var text := ""
 	var v := .5
 	var lo := 0.0
 	var hi := 1.0
 	var dn := false
+	var h := 0.0
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton:
+			if e.pressed and e.position.x < size.x*.40:
+				return
 			dn = e.pressed
 			if dn:
 				go(e.position.x)
 			else:
-				Snd.play("ui_tap",-5)
+				Snd.play("ui_tap",-7)
 		elif e is InputEventMouseMotion and dn:
 			go(e.position.x)
-	func go(x: float) -> void:
-		v = lerpf(lo,hi,clampf((x-16)/(size.x-32),0,1))
-		moved.emit(v)
-		queue_redraw()
-	func _draw() -> void:
-		var y := size.y/2
-		var u := (v-lo)/(hi-lo)
-		draw_line(Vector2(16,y),Vector2(size.x-16,y),Color(1,1,1,.22),4,true)
-		draw_line(Vector2(16,y),Vector2(16+(size.x-32)*u,y),UI.RED,5,true)
-		draw_circle(Vector2(16+(size.x-32)*u,y),18,Color(.95,.90,.92),true,-1,true)
-		draw_circle(Vector2(16+(size.x-32)*u+4,y-3),13,Color(.75,.15,.15),true,-1,true)
-class Tree_ extends Control:
-	var m: Menu
-	var bt := 0.0
-	var bs := ""
-	func pos(k: String) -> Vector2:
-		var b: int = G.SKILLS[k].b
-		var i := int(k.substr(1))-1
-		return Vector2(size.x*(.075+.335*b)+sin(i*1.4+b)*14, size.y*(.19+.235*i))
-	func burst(k: String) -> void:
-		bs = k
-		bt = 1.0
-	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed:
-			for k in G.SKILLS:
-				if e.position.distance_to(pos(k)) < 66:
-					m.sel = k
-					Snd.play("ui_tap",-4)
-					FX.buzz(8,.2)
-					m.show_tab("skill")
-					return
 	func _process(d: float) -> void:
-		bt = maxf(0,bt-d)
+		h = lerpf(h,1.0 if dn else 0.0,1.0-exp(-d*10.0))
 		queue_redraw()
+	func go(x: float) -> void:
+		var x0 := size.x*.44
+		v = lerpf(lo,hi,clampf((x-x0)/(size.x-70.0-x0),0,1))
+		moved.emit(v)
 	func _draw() -> void:
-		for b in 3:
-			var t: String = ["Lumière","Ombre","Mémoire"][b]
-			draw_string(UI.fi,Vector2(size.x*.335*b+4,34),t,0,-1,42,[UI.AMB,Color(.72,.70,1),Color(1,.50,.48)][b])
-		for k in G.SKILLS:
-			var q = G.SKILLS[k]
-			if q.r != "":
-				var on: bool = G.skill(k)
-				draw_line(pos(q.r),pos(k),Color(1,.45,.4,.85) if on else Color(1,1,1,.16),3 if on else 1.6,true)
-		for k in G.SKILLS:
-			var q = G.SKILLS[k]
-			var p := pos(k)
-			var own: bool = G.skill(k)
-			var can: bool = not own and (q.r == "" or G.skill(q.r))
-			var c: Color = [UI.AMB,Color(.72,.70,1),Color(1,.50,.48)][q.b]
-			var r := 40.0+(3.0*sin(FX.t*4) if can and G.d.pts >= q.c else 0.0)
-			draw_circle(p,r,Color(.03,.035,.07,.95),true,-1,true)
-			if own:
-				draw_circle(p,r*.86,Color(c.r,c.g,c.b,.32),true,-1,true)
-			draw_arc(p,r,0,TAU,50,Color(c.r,c.g,c.b,1.0 if own else (.75 if can else .25)),2.6,true)
-			World.draw_moon(self,p,17,int(k.substr(1)),Color(c.r,c.g,c.b,1.0 if own else (.85 if can else .3)))
-			if m.sel == k:
-				draw_arc(p,r+9,FX.t*.8,FX.t*.8+PI*1.4,50,Color(1,1,1,.8),1.8,true)
-			draw_multiline_string(UI.fb,p+Vector2(56,2 if UI.fb.get_string_size(q.n,0,-1,28).x > size.x*.335-118 else 10),q.n,0,size.x*.335-112,28,2,Color(1,1,1,.95 if own or can else .45))
-class MapV extends Control:
-	const N := {"village":[Vector2(.24,.02),"Saint-Lune",4,1],"house":[Vector2(.11,-.27),"Maison Aubert",5,-1],"inn":[Vector2(.37,-.27),"L'Auberge du Croissant",1,-1],"crypt":[Vector2(.20,.31),"Beneath Saint-Lune",0,1],"wood":[Vector2(.53,.09),"The Hollow Wood",2,1],"chapel":[Vector2(.72,-.07),"The Drowned Chapel",6,1],"lake":[Vector2(.89,-.27),"Lac des Oubliés",3,-1]}
-	const L := [["village","house"],["village","inn"],["house","inn"],["house","crypt"],["crypt","wood"],["village","wood"],["wood","chapel"],["chapel","lake"]]
-	func _init(s: Vector2) -> void:
-		size = s
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _process(_d: float) -> void:
-		queue_redraw()
-	func here() -> String:
-		return G.main.world.zone if G.main.world else ""
-	func known(k: String) -> bool:
-		if k == here():
-			return true
-		match k:
-			"village":
-				return true
-			"house":
-				return G.flag("home_in")
-			"inn":
-				return G.flag("inn_seen") or G.flag("read_stone_6")
-			"crypt":
-				return G.flag("crypt_in")
-			"wood":
-				return G.flag("wood_in")
-			"chapel":
-				return G.has("feather") or G.d.cp == "chapel" or known("lake")
-			"lake":
-				return G.flag("chased") or G.d.cp == "lake"
-		return false
-	func at(k: String) -> Vector2:
-		return Vector2(N[k][0].x*size.x,size.y*(.47+N[k][0].y))
-	func _draw() -> void:
-		draw_string(UI.ftw,Vector2(0,50),"Map",0,-1,62,UI.SIL)
-		var z := here()
-		var R := 50.0
-		for q in L:
-			var ok: bool = known(q[0]) and known(q[1])
-			if q[0] == "village" and q[1] == "wood":
-				ok = G.flag("gate")
-			var a := at(q[0])
-			var b := at(q[1])
-			var d := (b-a).normalized()
-			a += d*(R+8)
-			b -= d*(R+8)
-			var n := maxi(3,int(a.distance_to(b)/26.0))
-			var c := Color(1,.5,.45,.8 if ok else .16)
-			for i in n:
-				draw_line(a.lerp(b,i/float(n)),a.lerp(b,(i+.5)/n),c,2.4,true)
-		for k in N:
-			var p := at(k)
-			var ok := known(k)
-			draw_circle(p,R,Color(.03,.035,.07,.95),true,-1,true)
-			draw_arc(p,R,0,TAU,60,Color(1,1,1,.8 if ok else .22),2,true)
-			if ok:
-				World.draw_moon(self,p,29,N[k][2],Color(.90,.18,.16))
-			else:
-				draw_string(UI.fi,p+Vector2(-9,15),"?",0,-1,44,Color(1,1,1,.4))
-			if k == z:
-				draw_arc(p,R+11+4*sin(FX.t*3),0,TAU,60,UI.AMB,3,true)
-			var up: bool = N[k][3] < 0
-			var note := ""
-			if ok and k in ["village","chapel"]:
-				note = "lamp lit" if k in G.d.lamps else "a cold lamp"
-			var t: String = N[k][1] if ok else "Unknown"
-			var f := 34
-			var hw: float = UI.fi.get_string_size(t,0,-1,f).x/2
-			var tx := clampf(p.x,hw+6,size.x-hw-6)
-			UI.txtc(self,UI.fi,Vector2(tx,p.y-R-28 if up else p.y+R+42),t,f,Color(1,1,1,.95 if ok else .4),14)
-			if note != "":
-				UI.txtc(self,UI.fn,Vector2(tx,p.y+R+76),note,28,UI.AMB if note == "lamp lit" else UI.DIM,8)
-		var st: int = clampi(G.qstep("main"),0,G.QUESTS.main.s.size()-1)
-		draw_string(UI.fi,Vector2(0,size.y-86),"Now",0,-1,40,Color(1,.62,.56))
-		draw_multiline_string(UI.fb,Vector2(0,size.y-44),G.QUESTS.main.s[st],0,size.x*.72,34,2,UI.SIL)
-class Orn extends Control:
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _draw() -> void:
-		UI.corners(self,Rect2(Vector2(9,9),size-Vector2(18,18)),Color(.95,.40,.36,.6),22)
-		draw_line(Vector2(300,60),Vector2(300,size.y-60),Color(1,.5,.45,.22),1.3,true)
-		World.draw_moon(self,Vector2(300,size.y/2),7,2,Color(.92,.2,.18,.9))
+		Menu.row(self,text,"",h)
+		var y := size.y/2
+		var x0 := size.x*.44
+		var x1 := size.x-70.0
+		var x := lerpf(x0,x1,(v-lo)/(hi-lo))
+		UI.ray(self,Vector2(x0,y),Vector2(x1,y),4.0,Color(.62,.70,.90,.34))
+		UI.ray(self,Vector2(x0,y),Vector2(x+8,y),5.0,Color(.86,.92,1.0,.95))
+		UI.dot(self,Vector2(x,y),lerpf(52.0,84.0,h),Color(.62,.76,1.0,lerpf(.40,.75,h)))
+		UI.icon(self,"full",Vector2(x,y),15.0+4.0*h,Color(1,1,1))

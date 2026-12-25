@@ -2,14 +2,15 @@ class_name Dlg extends Control
 ## Visual-novel dialogue: living portraits (expressions, blinking, breathing, hair physics), typewriter text, choices, tap anywhere to advance.
 signal next_
 signal chosen(i)
-const WHO := {"m":"margaux","e":"elodie","v":"watchman","b":"bastien","c":"corbeau"}
+const WHO := {"m":"margaux","e":"elodie","v":"watchman","b":"bastien","c":"corbeau","k":"keeper"}
 const VOX := {"m":1.25,"e":1.5,"v":.7,"b":1.0,"c":.9}
 var box: ColorRect
 var tx: RichTextLabel
 var nm: Label
 var por: TextureRect
 var deco: Deco
-var cap: Label
+var cap: Cap
+var bars := 0.0
 var live := false
 var typing := false
 var a := 0.0
@@ -21,6 +22,8 @@ var vt := 0.0
 var ca := 0.0
 var ct := 0.0
 var bh := 250.0
+var bx := Vector2.ZERO
+var bs := Vector2.ZERO
 # portrait state
 var pm: ShaderMaterial
 var expr := {}
@@ -45,14 +48,15 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://shaders/portrait.gdshader"):
 		pm = FX.mat("portrait")
 		por.material = pm
-	box = UI.glass(24,Color(.014,.015,.032,.86))
+	box = ColorRect.new()
+	box.material = FX.mat("dusk")
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	deco = Deco.new()
 	deco.d = self
 	add_child(deco)
 	add_child(por)
-	nm = UI.label("",UI.fi,48,Color(1,.62,.56))
+	nm = UI.label("",UI.fi,50,Color(.68,.82,1.0))
 	add_child(nm)
 	tx = RichTextLabel.new()
 	tx.bbcode_enabled = false
@@ -62,10 +66,7 @@ func _ready() -> void:
 	tx.add_theme_constant_override("line_separation",4)
 	font_for("m")
 	add_child(tx)
-	cap = UI.para("",UI.fi,54,Color(.98,.95,.96))
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	UI.outline(cap,12)
+	cap = Cap.new()
 	add_child(cap)
 	resized.connect(layout)
 	layout()
@@ -73,7 +74,7 @@ func _ready() -> void:
 		c.modulate.a = 0
 func font_for(s: String) -> void:
 	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
-	tx.add_theme_font_size_override("normal_font_size",56 if s == "k" else 40)
+	tx.add_theme_font_size_override("normal_font_size",56 if s == "k" else 44)
 func layout() -> void:
 	var s := size
 	if s.x < 10:
@@ -91,10 +92,14 @@ func layout() -> void:
 	var fs: int = tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
 	bh = maxf(236.0,th+(118.0 if nm.text != "" else 92.0))
-	box.size = Vector2(w,bh)
-	box.position = Vector2((s.x-w)/2,s.y-bh-sf.w-12)
-	deco.position = box.position
-	deco.size = box.size
+	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
+	# the dusk itself runs from edge to edge and has no border
+	box.size = Vector2(s.x,bh+sf.w+190.0)
+	box.position = Vector2(0,s.y-box.size.y)
+	bx = bp
+	bs = Vector2(w,bh)
+	deco.position = bp
+	deco.size = bs
 	tw = tw_
 	place()
 func place() -> void:
@@ -102,12 +107,12 @@ func place() -> void:
 	var hasp := por.texture != null and WHO.has(sp)
 	var d := -1.0 if left else 1.0
 	var pw := por.size.x*.58 if hasp else 0.0
-	por.position = Vector2((box.position.x-por.size.x*.06 if left else box.position.x+box.size.x-por.size.x*.94)+px*d,size.y-por.size.y+10.0)
-	var x := box.position.x+50.0+(pw if left else 0.0)
-	nm.position = Vector2(x,box.position.y+16)
-	tx.position = Vector2(x,box.position.y+(84.0 if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
+	por.position = Vector2((bx.x-por.size.x*.06 if left else bx.x+bs.x-por.size.x*.94)+px*d,size.y-por.size.y+10.0)
+	var x := bx.x+50.0+(pw if left else 0.0)
+	nm.position = Vector2(x,bx.y+16)
+	tx.position = Vector2(x,bx.y+(84.0 if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
 	tx.size = Vector2(tw,bh-70)
-	deco.tx = x-box.position.x
+	deco.tx = x-bx.x
 	deco.tw = tw
 func _input(e: InputEvent) -> void:
 	if not live or ch.size() > 0:
@@ -153,13 +158,13 @@ func find(L: Array, l: String) -> int:
 func ptex(s: String, e: String) -> Texture2D:
 	if not WHO.has(s):
 		return null
-	var b: String = "po_"+WHO[s]
+	var b: String = "po_"+WHO[s]+("w" if s == "m" and G.outfit() != 1 else "")
 	var n := b+"_"+e
 	if e != "neutral" and ResourceLoader.exists("res://tex/%s.png" % n):
 		return FX.tex(n)
 	return FX.tex(b)
 func face_has(s: String, e: String) -> bool:
-	return WHO.has(s) and ResourceLoader.exists("res://tex/po_%s_%s.png" % [WHO[s],e])
+	return WHO.has(s) and ResourceLoader.exists("res://tex/po_%s%s_%s.png" % [WHO[s],"w" if s == "m" and G.outfit() != 1 and e != "h" else "",e])
 func set_face(s: String) -> void:
 	cur = expr.get(s,"neutral")
 	want = cur
@@ -261,7 +266,7 @@ func say(s: String, t: String, e := "") -> void:
 	Snd.play("ui_tap",-10)
 func choose(o: Array) -> int:
 	ch = []
-	var y := box.position.y-26.0-o.size()*98
+	var y := bx.y-26.0-o.size()*98
 	for k in o.size():
 		var b := UI.Btn.new(o[k][0],"",40)
 		b.f = UI.fi
@@ -313,11 +318,63 @@ func _process(dt: float) -> void:
 		if n >= tx.text.length():
 			typing = false
 			tx.visible_characters = -1
+	bars = move_toward(bars,1.0 if G.main and G.main.cine and G.main.cine.on else 0.0,rd*.9)
+	if bars > 0 or _bars_on:
+		_bars_on = bars > 0
+		queue_redraw()
 	ct = maxf(0,ct-rd)
 	ca = move_toward(ca,1.0 if ct > 0 else 0.0,rd*1.8)
 	cap.modulate.a = ca
 	cap.visible = ca > .001
 	deco.queue_redraw()
+var _bars_on := false
+func _draw() -> void:
+	if bars > 0:
+		var h := size.y*.085*smoothstep(0,1,bars)
+		draw_rect(Rect2(0,0,size.x,h),Color(0,0,0))
+		draw_rect(Rect2(0,size.y-h,size.x,h),Color(0,0,0))
+class Cap extends Control:
+	## a caption that is spoken, not printed: each word surfaces a breath after the last
+	var text := "":
+		set(v):
+			if v != text:
+				text = v
+				t = 0.0
+	var t := 0.0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(dt: float) -> void:
+		if visible:
+			t += dt/maxf(.05,Engine.time_scale)
+			queue_redraw()
+	func _draw() -> void:
+		var f: Font = UI.fi
+		var z := 58
+		var sp := f.get_string_size(" ",0,-1,z).x
+		var L: Array = [[]]
+		var W: Array = [0.0]
+		for q in text.split(" "):
+			var w := f.get_string_size(q,0,-1,z).x
+			if W[-1]+w > size.x and not L[-1].is_empty():
+				L.append([])
+				W.append(0.0)
+			L[-1].append([q,w])
+			W[-1] += w+sp
+		var i := 0
+		var wm: float = W.max()
+		var hh := L.size()*72.0
+		draw_texture_rect(FX.tex("dot"),Rect2(size.x*.5-wm*.72,size.y-hh*1.35-30.0,wm*1.44,hh*1.7+30.0),false,Color(0,0,.01,.80*smoothstep(0,.5,t)))
+		for k in L.size():
+			var x: float = (size.x-W[k]+sp)*.5
+			var y := size.y-(L.size()-1-k)*72.0-24.0
+			for q in L[k]:
+				var u := clampf((t-i*.085)/.60,0,1)
+				u = 1.0-pow(1.0-u,3.0)
+				var p := Vector2(x,y+(1.0-u)*20.0)
+				draw_string_outline(f,p,q[0],0,-1,z,14,Color(.004,.005,.012,u*.62))
+				draw_string(f,p,q[0],0,-1,z,Color(.97,.96,1.0,u))
+				x += q[1]+sp
+				i += 1
 class Deco extends Control:
 	var d: Dlg
 	var tx := 50.0
@@ -325,15 +382,7 @@ class Deco extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		UI.corners(self,Rect2(Vector2(20,20),size-Vector2(40,40)),Color(.95,.40,.36,.55),26)
-		if d.nm.text != "":
-			var w := d.nm.get_theme_font("font").get_string_size(d.nm.text,0,-1,48).x
-			var y := 72.0
-			var x := tx+w+28.0
-			if tx+tw-x > 60:
-				draw_line(Vector2(x,48),Vector2(minf(tx+tw,x+260),48),Color(1,.5,.45,.35),1.4,true)
-				World.draw_moon(self,Vector2(x-6,48),6,2,Color(.95,.25,.22))
 		if not d.typing and d.ch.is_empty() and d.live and d.a > .9:
-			var o := Vector2(minf(size.x-54,tx+tw-24),size.y-44+sin(FX.t*4)*4)
-			World.draw_moon(self,o,12,4,Color(.92,.18,.16))
-			draw_arc(o,19,0,TAU,34,Color(1,.6,.55,.6),1.4,true)
+			var o := Vector2(minf(size.x-54,tx+tw-24),size.y-40+sin(FX.t*4)*4)
+			for q in [[30.0,.22],[15.0,.9]]:
+				draw_texture_rect(FX.tex("dot"),Rect2(o-Vector2(q[0],q[0]),Vector2(q[0],q[0])*2.0),false,Color(.80,.90,1.0,q[1]))

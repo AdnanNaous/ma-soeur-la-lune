@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0e16njarpxo5"
-path="res://.godot/imported/clock.png-d232c60afd0b4c2457ee654011785308.ctex"
+path.bptc="res://.godot/imported/clock.png-d232c60afd0b4c2457ee654011785308.bptc.ctex"
+path.astc="res://.godot/imported/clock.png-d232c60afd0b4c2457ee654011785308.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/clock.png"
-dest_files=["res://.godot/imported/clock.png-d232c60afd0b4c2457ee654011785308.ctex"]
+dest_files=["res://.godot/imported/clock.png-d232c60afd0b4c2457ee654011785308.bptc.ctex", "res://.godot/imported/clock.png-d232c60afd0b4c2457ee654011785308.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

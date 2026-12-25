@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv37n2cbub4iw"
-path="res://.godot/imported/fir_a_n.png-d1fa9f714628fd6c205374a7a9fe2510.ctex"
+path.bptc="res://.godot/imported/fir_a_n.png-d1fa9f714628fd6c205374a7a9fe2510.bptc.ctex"
+path.astc="res://.godot/imported/fir_a_n.png-d1fa9f714628fd6c205374a7a9fe2510.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/fir_a_n.png"
-dest_files=["res://.godot/imported/fir_a_n.png-d1fa9f714628fd6c205374a7a9fe2510.ctex"]
+dest_files=["res://.godot/imported/fir_a_n.png-d1fa9f714628fd6c205374a7a9fe2510.bptc.ctex", "res://.godot/imported/fir_a_n.png-d1fa9f714628fd6c205374a7a9fe2510.astc.ctex"]
 
 [params]
 

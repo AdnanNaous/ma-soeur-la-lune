@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctxs20mgtcbq7"
-path="res://.godot/imported/arch_street.png-226b988c28b2fbc969171450f577fca3.ctex"
+path.bptc="res://.godot/imported/arch_street.png-226b988c28b2fbc969171450f577fca3.bptc.ctex"
+path.astc="res://.godot/imported/arch_street.png-226b988c28b2fbc969171450f577fca3.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/arch_street.png"
-dest_files=["res://.godot/imported/arch_street.png-226b988c28b2fbc969171450f577fca3.ctex"]
+dest_files=["res://.godot/imported/arch_street.png-226b988c28b2fbc969171450f577fca3.bptc.ctex", "res://.godot/imported/arch_street.png-226b988c28b2fbc969171450f577fca3.astc.ctex"]
 
 [params]
 

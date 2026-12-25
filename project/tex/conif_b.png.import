@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvw0l3n8t1uvy"
-path="res://.godot/imported/conif_b.png-4f585d3be9cb36b75459fb49d3bd3fd8.ctex"
+path.bptc="res://.godot/imported/conif_b.png-4f585d3be9cb36b75459fb49d3bd3fd8.bptc.ctex"
+path.astc="res://.godot/imported/conif_b.png-4f585d3be9cb36b75459fb49d3bd3fd8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/conif_b.png"
-dest_files=["res://.godot/imported/conif_b.png-4f585d3be9cb36b75459fb49d3bd3fd8.ctex"]
+dest_files=["res://.godot/imported/conif_b.png-4f585d3be9cb36b75459fb49d3bd3fd8.bptc.ctex", "res://.godot/imported/conif_b.png-4f585d3be9cb36b75459fb49d3bd3fd8.astc.ctex"]
 
 [params]
 

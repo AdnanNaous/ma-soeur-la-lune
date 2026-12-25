@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgh18lqtmggyr"
-path="res://.godot/imported/corpse_sheet.png-55d2d7ca02c28d015b4fd8381a77f118.ctex"
+path.bptc="res://.godot/imported/corpse_sheet.png-55d2d7ca02c28d015b4fd8381a77f118.bptc.ctex"
+path.astc="res://.godot/imported/corpse_sheet.png-55d2d7ca02c28d015b4fd8381a77f118.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/corpse_sheet.png"
-dest_files=["res://.godot/imported/corpse_sheet.png-55d2d7ca02c28d015b4fd8381a77f118.ctex"]
+dest_files=["res://.godot/imported/corpse_sheet.png-55d2d7ca02c28d015b4fd8381a77f118.bptc.ctex", "res://.godot/imported/corpse_sheet.png-55d2d7ca02c28d015b4fd8381a77f118.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

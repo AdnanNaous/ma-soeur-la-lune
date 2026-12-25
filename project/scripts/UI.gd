@@ -75,68 +75,36 @@ static func orn(ci: CanvasItem, o: Vector2, w: float, c: Color) -> void:
 	ci.draw_arc(o,14,0,TAU,30,Color(c.r,c.g,c.b,c.a*.6),1.0,true)
 	for s in [-1,1]:
 		ci.draw_circle(o+Vector2(s*w,0),2.2,c,true,-1,true)
-static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, w := 2.4) -> void:
-	match k:
-		"jump":
-			for i in 2:
-				ci.draw_polyline(PackedVector2Array([o+Vector2(-r*.55,r*(.18+i*.36)),o+Vector2(0,-r*(.42-i*.36)),o+Vector2(r*.55,r*(.18+i*.36))]),Color(c.r,c.g,c.b,c.a*(1.0-i*.45)),w,true)
-		"flare":
-			ci.draw_arc(o,r*.26,0,TAU,24,c,w,true)
-			for i in 8:
-				var a := i*TAU/8+FX.t*.25
-				ci.draw_line(o+Vector2.from_angle(a)*r*.44,o+Vector2.from_angle(a)*r*(.76 if i%2==0 else .62),c,w,true)
-		"dash":
-			for s in [-1,1]:
-				ci.draw_polyline(PackedVector2Array([o+Vector2(0,-r*.08),o+Vector2(s*r*.36,-r*.56),o+Vector2(s*r*.76,-r*.42),o+Vector2(s*r*.62,-r*.02),o+Vector2(s*r*.10,r*.10),o+Vector2(s*r*.46,r*.24),o+Vector2(s*r*.36,r*.58),o+Vector2(0,r*.20)]),c,w,true)
-		"use":
-			ci.draw_arc(o+Vector2(0,r*.02),r*.62,PI*1.12,PI*1.88,24,c,w,true)
-			ci.draw_arc(o-Vector2(0,r*.02),r*.62,PI*.12,PI*.88,24,c,w,true)
-			ci.draw_circle(o,r*.17,c,true,-1,true)
-		"menu":
-			for i in 3:
-				ci.draw_line(o+Vector2(-r*.42,(i-1)*r*.34),o+Vector2(r*.42,(i-1)*r*.34),c,w*1.2,true)
-		"down","up","left","right":
-			var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[k]
-			var n := d.orthogonal()
-			ci.draw_line(o-d*r*.55,o+d*r*.5,c,w*1.3,true)
-			ci.draw_polyline(PackedVector2Array([o+d*r*.05+n*r*.45,o+d*r*.55,o+d*r*.05-n*r*.45]),c,w*1.3,true)
-		"hand":
-			ci.draw_circle(o+Vector2(0,r*.18),r*.32,c,false,w,true)
-			for i in 4:
-				ci.draw_line(o+Vector2((i-1.5)*r*.17,-r*.10),o+Vector2((i-1.5)*r*.24,-r*(.52+.14*sin((i+.6)*1.1))),c,w*1.6,true)
-		"lantern":
-			ci.draw_arc(o-Vector2(0,r*.42),r*.24,PI,TAU,16,c,w,true)
-			ci.draw_rect(Rect2(o+Vector2(-r*.34,-r*.36),Vector2(r*.68,r*.84)),c,false,w,true)
-			ci.draw_circle(o+Vector2(0,r*.10),r*.13,AMB,true,-1,true)
-		"ribbon":
-			for s in [-1,1]:
-				ci.draw_polyline(PackedVector2Array([o,o+Vector2(s*r*.55,-r*.42),o+Vector2(s*r*.62,r*.12),o]),Color(.45,.62,1),w,true)
-				ci.draw_line(o,o+Vector2(s*r*.30,r*.66),Color(.45,.62,1),w,true)
-		"key":
-			ci.draw_arc(o-Vector2(0,r*.36),r*.24,0,TAU,24,c,w,true)
-			ci.draw_line(o-Vector2(0,r*.12),o+Vector2(0,r*.66),c,w,true)
-			for i in 2:
-				ci.draw_line(o+Vector2(0,r*(.42+i*.22)),o+Vector2(r*.26,r*(.42+i*.22)),c,w,true)
-		"musicbox":
-			ci.draw_rect(Rect2(o+Vector2(-r*.55,-r*.12),Vector2(r*1.1,r*.6)),c,false,w,true)
-			ci.draw_polyline(PackedVector2Array([o+Vector2(-r*.55,-r*.12),o+Vector2(-r*.42,-r*.58),o+Vector2(r*.62,-r*.58),o+Vector2(r*.55,-r*.12)]),c,w,true)
-			ci.draw_circle(o+Vector2(0,r*.18),r*.10,AMB,true,-1,true)
-		"letter":
-			ci.draw_polyline(PackedVector2Array([o+Vector2(-r*.55,-r*.4),o+Vector2(r*.4,-r*.4),o+Vector2(r*.55,-r*.2),o+Vector2(r*.48,r*.44),o+Vector2(-r*.55,r*.4),o+Vector2(-r*.55,-r*.4)]),c,w,true)
-			for i in 3:
-				ci.draw_line(o+Vector2(-r*.36,-r*(.16-i*.2)),o+Vector2(r*(.30-i*.1),-r*(.16-i*.2)),c,1.2,true)
-		"brooch":
-			icon(ci,"dash",o,r*.9,Color(.72,.82,1,c.a),w)
-		"feather","crow":
-			var fc := c if k == "feather" else Color(.62,.48,.95,c.a)
-			ci.draw_arc(o+Vector2(r*.7,r*.2),r*1.1,PI*.92,PI*1.32,20,fc,w,true)
-			ci.draw_arc(o+Vector2(-r*.52,-r*.55),r*1.05,-PI*.02,PI*.36,20,fc,w,true)
-			ci.draw_line(o+Vector2(-r*.46,r*.62),o+Vector2(r*.34,-r*.48),fc,w,true)
-		"mask":
-			ci.draw_arc(o-Vector2(0,r*.06),r*.52,PI,TAU,24,c,w,true)
-			ci.draw_arc(o-Vector2(0,r*.06),r*.52,0,PI,24,Color(c.r,c.g,c.b,c.a),w,true)
-			for s in [-1,1]:
-				ci.draw_circle(o+Vector2(s*r*.20,-r*.10),r*.09,c,true,-1,true)
+const TINT := {"ribbon":Color(.55,.70,1.0),"brooch":Color(.78,.86,1.0),"crow":Color(.70,.62,1.0),"lantern":Color(1,.88,.72)}
+static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, _w := 2.4) -> void:
+	## every sign is a small picture of light with no edge of its own (source/art/draw.py glyphs)
+	var n: String = {"brooch":"dash","crow":"feather"}.get(k,k)
+	var q := r/.617
+	var z: Color = TINT.get(k,Color.WHITE)
+	ci.draw_texture_rect(FX.tex("ic_"+n),Rect2(o-Vector2(q,q),Vector2(q,q)*2.0),false,Color(c.r*z.r,c.g*z.g,c.b*z.b,c.a))
+static func dot(ci: CanvasItem, o: Vector2, r: float, c: Color, ry := 0.0) -> void:
+	var y := ry if ry > 0.0 else r
+	ci.draw_texture_rect(FX.tex("dot"),Rect2(o-Vector2(r,y),Vector2(r,y)*2.0),false,c)
+static func ray(ci: CanvasItem, a: Vector2, b: Vector2, h: float, c: Color) -> void:
+	## a line of light that is gone before it reaches its ends
+	var w := absf(b.x-a.x)
+	ci.draw_texture_rect(FX.tex("dot"),Rect2(Vector2(minf(a.x,b.x)-w*.08,a.y-h),Vector2(w*1.16,h*2.0)),false,c)
+## a soft pool of dusk under the words that turns to moonlight when it is touched. No outline anywhere
+static func aura(ci: CanvasItem, r: Rect2, h: float, on := true, k := 1.0) -> void:
+	var t := FX.tex("dot")
+	var g := r.grow_individual(r.size.x*.16,r.size.y*.55,r.size.x*.16,r.size.y*.55)
+	ci.draw_texture_rect(t,g,false,Color(.010,.014,.034,(.86 if on else .5)*k))
+	ci.draw_texture_rect(t,r.grow_individual(r.size.x*.06,r.size.y*.20,r.size.x*.06,r.size.y*.20),false,Color(.13,.18,.34,(.34 if on else .12)*k))
+	if h > .01:
+		var b := .85+.15*sin(FX.t*4.0)
+		ci.draw_texture_rect(t,g.grow(r.size.y*.12*h),false,Color(.46,.60,.98,.42*h*b*k))
+static func aura_c(ci: CanvasItem, o: Vector2, r: float, c: Color, a: float, h := 0.0) -> void:
+	## the same, round: a breath of dark and a breath of mist, and moonlight only while it is held
+	dot(ci,o,r*1.55,Color(.008,.012,.030,.50*a))
+	dot(ci,o,r*1.25,Color(.62,.70,.92,(.10+.02*sin(FX.t*1.7+o.x))*a))
+	if h > .01:
+		dot(ci,o,r*(1.5+.5*h),Color(c.r,c.g,c.b,.55*h*a))
+		dot(ci,o,r*.95,Color(1,1,1,.38*h*a))
 class Btn extends Control:
 	signal tapped
 	var text := ""
@@ -182,20 +150,11 @@ class Btn extends Control:
 		if not flat:
 			draw_style(h)
 		if ic != "":
-			UI.icon(self,ic,Vector2(size.y*.5+6,size.y*.5),size.y*.34,c)
+			UI.icon(self,ic,Vector2(size.y*.5+6,size.y*.5),size.y*.30,c)
 		var tw := ff.get_string_size(text,0,-1,sz).x
 		var x := (size.x-tw)/2 if al == 1 else (size.y+18 if ic != "" else 26.0)
 		draw_string(ff,Vector2(x,size.y*.5+sz*.32-(sz*.22 if sub != "" else 0.0)),text,0,-1,sz,c)
 		if sub != "":
 			draw_string(UI.fn,Vector2(x,size.y*.5+sz*.86),sub,0,size.x-x-12,int(sz*.66),UI.DIM)
-		if h > .02:
-			var y := size.y-7
-			draw_line(Vector2(size.x/2-(size.x*.36)*h,y),Vector2(size.x/2+(size.x*.36)*h,y),Color(UI.RED.r,UI.RED.g,UI.RED.b,h),2.0,true)
 	func draw_style(hh: float) -> void:
-		var s := StyleBoxFlat.new()
-		s.bg_color = (Color(.022,.020,.042,.90) if dark else Color(.05,.050,.095,.62)).lerp(Color(.28,.04,.06,.62),hh*.8)
-		s.set_corner_radius_all(int(minf(20,size.y*.3)))
-		s.set_border_width_all(1)
-		s.border_color = Color(.8,.82,.95,.22+.35*hh)
-		s.anti_aliasing = true
-		draw_style_box(s,Rect2(Vector2.ZERO,size))
+		UI.aura(self,Rect2(Vector2.ZERO,size),hh,enabled)

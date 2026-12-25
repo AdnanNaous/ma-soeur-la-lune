@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckr1vmcp4n3mx"
-path="res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb8345.ctex"
+path.bptc="res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb8345.bptc.ctex"
+path.astc="res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb8345.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/bigdoor_n.png"
-dest_files=["res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb8345.ctex"]
+dest_files=["res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb8345.bptc.ctex", "res://.godot/imported/bigdoor_n.png-776db1efc4e687e972a74c67b4bb8345.astc.ctex"]
 
 [params]
 

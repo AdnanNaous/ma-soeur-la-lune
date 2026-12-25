@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dofohwck2novw"
-path="res://.godot/imported/flower_bud.png-ada931f20b8bbdf94168551a20f29408.ctex"
+path.bptc="res://.godot/imported/flower_bud.png-ada931f20b8bbdf94168551a20f29408.bptc.ctex"
+path.astc="res://.godot/imported/flower_bud.png-ada931f20b8bbdf94168551a20f29408.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/flower_bud.png"
-dest_files=["res://.godot/imported/flower_bud.png-ada931f20b8bbdf94168551a20f29408.ctex"]
+dest_files=["res://.godot/imported/flower_bud.png-ada931f20b8bbdf94168551a20f29408.bptc.ctex", "res://.godot/imported/flower_bud.png-ada931f20b8bbdf94168551a20f29408.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

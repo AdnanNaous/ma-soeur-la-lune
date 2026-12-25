@@ -19,6 +19,23 @@ var v := 0.0
 var qte_done := false
 var alpha := 0.0
 const GY := -480.0
+var guard := 9
+var last := false       # the second meeting: more light in him, and nothing held back
+var full := 3
+var rage := 1.0
+var seq := 0
+var dir := 1.0
+var chest := 0
+var mercy := 0.0
+var fr := 2.0                # until he stops moving altogether
+var fz := 0.0
+var lur := 0.0               # and then moves too far at once
+var vt := 5.0                # until he uses her voice
+var vn := 0
+var lure: Lure = null
+var lt := 9.0
+var sz := 14.0               # until he reaches for her
+const VOICE := ["Margaux? Is it really you?","Your hands are so cold.","I looked for you under the ice.","You pulled. Do you remember?","Stay with me. It stops hurting.","Why did you let go of my hand?","Mother is down here too.","Look at me. Look at me. Look at me."]
 func _ready() -> void:
 	z_index = 3
 	act = Actor.new("keeper", 2.55)
@@ -42,6 +59,10 @@ func appear(p: Vector2) -> void:
 	mode = "none"
 	t = 0
 	position = p
+	mode = "none"          # drops a half-finished exit, or he would vanish in the middle of his own entrance
+	t = 0
+	guard = 9
+	chest = 0
 	reset_physics_interpolation()
 	visible = true
 	active = true
@@ -57,10 +78,37 @@ func fight() -> void:
 	active = true
 	visible = true
 	mode = "walk"
+	active = true
+	visible = true
 	t = 0
-	hp = 3
-	cd = .8
+	full = 4 if last else 3
+	# he tires of killing her: after each defeat he is a little slower and his hand a little lighter. Nobody is told
+	mercy = clampf(float(G.d.get("ld" if last else "kd",0))/4.0,0,1)
+	rage = lerpf(1.22 if last else 1.0,.96,mercy)
+	guard = 9 if mercy < .5 else 7
+	hp = clampi(int(G.d.get("lhp",4)),1,4) if last else clampi(int(G.d.get("khp",3)),1,3)   # the wounds you gave him last time have not closed
+	G.main.hud.boss_hp(hp)
+	cd = 1.1
+	gloom()
+func gloom() -> void:
+	## every wound he takes, the night comes closer
+	var q: Dictionary = World.ZN["black" if last else "lake"]
+	var u := clampf(float(full-hp)/float(full),0,1)
+	var tw := create_tween()
+	var a0: Color = w.get_meta("amb") if w.has_meta("amb") else q.amb
+	tw.tween_method(func(z: float): var a: Color = a0.lerp(q.amb*Color(1.0-.72*u,1.0-.74*u,1.0-.62*u),z); RenderingServer.global_shader_parameter_set("amb",a); w.set_meta("amb",a),0.0,1.0,1.4)
+func speak() -> void:
+	## her sister's voice, out of the wrong chest
+	vt = randf_range(8.0,12.0)
+	Snd.at("mimic_%d" % (vn%3),position,2,randf_range(.92,1.0))
+	G.main.hud.say(VOICE[(vn+(3 if last else 0))%VOICE.size()],position+Vector2(0,-560),4.4,Color(.80,.88,1.0))
+	vn += 1
 func _process(dt: float) -> void:
+	# no two pictures of him have the same bones: longer after every wound, and never quite still
+	var bent := float(full-hp)/float(full) if mode != "chase" and hp > 0 else 0.0
+	var br := sin(FX.t*.83)*.018+sin(FX.t*2.1)*.008
+	act.scale = Vector2(1.0-.10*bent-br*.6+(.04*sin(FX.t*61.0) if lur > 0 else 0.0),1.0+.17*bent+br)
+	act.rotation = bent*.05*sin(FX.t*.57)
 	act.face = lerpf(act.face,face,1.0-exp(-dt*9.0))
 	if absf(act.face) < .1:
 		act.face = .1*face
@@ -109,8 +157,8 @@ func _physics_process(dt: float) -> void:
 			position.y = GY
 			if ad < 150 and pl.st != "dead" and pl.inv <= 0:
 				Snd.play("keeper_swipe")
-				pl.hurt(position,2)
-				position.x -= 260
+				pl.hurt(position,1)
+				position.x -= 430
 				act.play("attack",30,false)
 			if not qte_done and pl.position.x > 11900 and pl.is_on_floor():
 				qte_done = true
@@ -130,26 +178,66 @@ func _physics_process(dt: float) -> void:
 		"walk":
 			exposed = false
 			face = signf(dx)
-			position.x = clampf(position.x+face*(120.0+(3-hp)*45.0)*dt,13180,14600)
-			act.play("walk",22.0+(3-hp)*5.0)
+			# he stops like a held breath, then the distance is simply gone
+			fr -= dt
+			fz = maxf(0.0,fz-dt)
+			lur = maxf(0.0,lur-dt)
+			if fr <= 0:
+				fz = randf_range(.35,.6)
+				fr = fz+randf_range(1.6,2.8)
+				Snd.at("creak",position,-6,.5)
+			elif fz > 0 and fz-dt <= 0:
+				lur = .20
+				Snd.at("mask_crack",position,-2,.5)
+			var mul := 0.0 if fz > 0 else (5.2 if lur > 0 and ad > 380 else 1.0)
+			position.x = clampf(position.x+face*(120.0+(full-hp)*45.0)*rage*mul*dt,13180,14600)
+			act.play("walk",22.0+(full-hp)*5.0)
+			act.speed = 0.0 if fz > 0 else (90.0 if lur > 0 else 22.0+(full-hp)*5.0)
+			vt -= dt
+			if vt <= 0:
+				speak()
+			lt -= dt
+			sz -= dt
+			if lt <= 0 and hp < full and (lure == null or not is_instance_valid(lure)):
+				lt = randf_range(14.0,20.0)
+				lure = Lure.new()
+				lure.w = w
+				lure.position = Vector2(clampf(pl.position.x-signf(dx)*0.0+(430.0 if pl.position.x < 13870 else -430.0),13140,14640),GY)
+				w.add_child(lure)
 			if cd <= 0:
-				if ad < 330 and sw < 2:
+				if sz <= 0 and ad < 520 and hp < full:
+					sz = 24.0
+					start("reach")
+				elif ad < 330 and sw < 2:
 					sw += 1
 					start("swipe")
 				else:
 					sw = 0
 					n += 1
-					start("slam" if n%3 != 0 else "roar")
-			elif ad < 200 and cd < .5:
-				start("swipe")
+					var L := ["slam","roar"] if hp == full and not last else (["slam","charge","roar"] if hp >= 2 else ["charge","rain","slam","roar"])
+					if last:
+						L = ["rain","charge","slam","roar"]
+					start(L[(n-1)%L.size()])
 		"swipe":
 			if not hit and t > .52 and t < .82:
 				position.x += face*300*dt
 				if ad < 330 and pl.position.y > GY-210 and signf(dx) == face:
 					hit = true
-					pl.hurt(position)
+					pl.hurt(position,heavy())
 			if t > 1.35:
-				back(.75)
+				back(1.25)
+		"reach":
+			# one arm, much longer than it was. Jump it, step through it, or be held and made to look
+			if not hit and t > .86 and t < 1.12:
+				position.x += face*260*dt
+				if ad < 430 and pl.position.y > GY-170 and signf(dx) == face and pl.inv <= 0 and pl.st != "dash":
+					hit = true
+					seize()
+					return
+			if t > 1.9:
+				back(1.0)
+		"held":
+			pass
 		"slam":
 			if not hit and t > .62:
 				hit = true
@@ -161,8 +249,44 @@ func _physics_process(dt: float) -> void:
 				wave(1)
 				if ad < 210 and pl.position.y > GY-120:
 					pl.hurt(position)
-			if t > 1.5:
-				back(.7)
+			if last and hit and not twice and t > 1.05:
+				# on black ice every blow comes back once
+				twice = true
+				FX.shake(.6)
+				Snd.play("ice_break",-3,.8)
+				wave(-1)
+				wave(1)
+			if t > (1.9 if last else 1.5):
+				back(.7/rage)
+		"charge":
+			# head down, one long line across the ice. Jump over the antlers or step through him
+			if t < .85:
+				position.x -= dir*46.0*dt
+				face = dir
+			elif t < 1.75:
+				if not hit:
+					hit = true
+					Snd.play("keeper_roar",0,1.2)
+					FX.shake(.6)
+				position.x = clampf(position.x+dir*1180.0*rage*dt,13160,14620)
+				if fposmod(t,.12) < dt:
+					FX.burst("ice",w.fxroot,position,6,10)
+				if not struck_ and absf(pl.position.x-position.x) < 130 and pl.position.y > GY-250:
+					struck_ = true
+					pl.hurt(position,heavy())
+			elif t > 2.3:
+				back(.8/rage)
+		"rain":
+			# he looks up, and the sky answers
+			if t > .5 and seq < (5 if not last else (8 if mercy < .5 else 6)) and t > .5+seq*.34:
+				var x := pl.position.x+(pl.velocity.x*.35 if seq%2 == 0 else randf_range(-330,330))
+				var s := Spear.new()
+				s.w = w
+				s.position = Vector2(clampf(x,13060,14690),GY)
+				w.add_child(s)
+				seq += 1
+			if t > (3.2 if not last else 4.2):
+				back(.6)
 		"roar":
 			# chest opens: the one moment a flare can wound him
 			exposed = t > .45 and t < 3.0
@@ -172,8 +296,8 @@ func _physics_process(dt: float) -> void:
 				FX.shake(.7)
 				G.main.wave(position+Vector2(0,-300))
 				G.main.hud.hint("Flare the light in his chest!","flare")
-				if hp < 3:
-					for i in (3-hp):
+				if hp < full:
+					for i in (full-hp):
 						w.hand(pl.position.x+(i*240-120)+randf_range(-60,60))
 			if t > 3.4:
 				back(.5)
@@ -182,23 +306,80 @@ func _physics_process(dt: float) -> void:
 		"dead":
 			pass
 var sw := 0
+var twice := false
+var struck_ := false
+func mark(x: float, r: float, s: float, c := Color(1,.30,.22)) -> void:
+	var q := Mark.new()
+	q.r = r
+	q.T = s
+	q.c = c
+	q.position = Vector2(x,GY+4)
+	w.add_child(q)
 func start(m: String) -> void:
 	mode = m
 	t = 0
+	twice = false
+	struck_ = false
+	seq = 0
+	dir = signf(w.pl.position.x-position.x) if absf(w.pl.position.x-position.x) > 10 else face
 	hit = false
 	match m:
+		"charge":
+			act.play("cast",16)
+			Snd.play("riser",-3,1.1)
+			for i in 5:
+				mark(position.x+dir*(170.0+i*210.0),120.0,.80+i*.05)
+		"rain":
+			act.play("cast",9)
+			Snd.play("gaze_warn",2)
+		"reach":
+			for i in 3:
+				mark(position.x+dir*(130.0+i*140.0),95.0,.86,Color(.62,.74,1.0))
+			act.play("attack",15,false)
+			Snd.play("breath",0,.8)
+			Snd.at("mimic_1",position,0,.9)
 		"swipe":
+			mark(position.x+face*190.0,185.0,.52)
 			act.play("attack",24,false)
 			Snd.play("keeper_swipe",0)
 		"slam":
+			mark(position.x,235.0,.62)
 			act.play("attack",22,false)
 			Snd.play("riser",-6,1.3)
 		"roar":
 			act.play("cast",12)
+func seize() -> void:
+	mode = "held"
+	var pl := w.pl
+	pl.velocity = Vector2.ZERO
+	act.speed = 0
+	Snd.play("hit_stone_0",0,.7)
+	w.focus = position+Vector2(face*150.0,-330)
+	w.zoom_t = 1.35
+	G.main.hud.say("Look at me.",position+Vector2(0,-560),3.0)
+	var ok: bool = await G.main.qte(3,"Do not look at his face",.95,pl.position+Vector2(0,-110),"any")
+	w.focus = null
+	w.zoom_t = .96
+	if not is_instance_valid(self) or not active or mode != "held":
+		return
+	if ok:
+		pl.inv = 1.2
+		pl.swing_now("riposte")
+		Snd.play("riposte",1)
+		Blade.impact(w,position+Vector2(face*60.0,-260),"stone",4.0,-face,"launch")
+		G.main.wave(position+Vector2(0,-300))
+		guard = 9
+		start("roar")
+		t = .3
+	else:
+		pl.hurt(position,heavy())
+		back(1.2)
+func heavy() -> int:
+	return 2 if mercy < .5 else 1
 func back(c: float) -> void:
 	mode = "walk"
 	t = 0
-	cd = c
+	cd = c+.5*mercy
 	exposed = false
 	act.play("walk",24)
 func wave(d: int) -> void:
@@ -211,7 +392,7 @@ func swipe_qte() -> void:
 	Snd.play("keeper_swipe")
 	act.play("attack",18,false)
 	position.x = maxf(position.x,w.pl.position.x-330)
-	var ok: bool = await G.main.qte(1,"DUCK",.95,w.pl.position+Vector2(0,-110),"down")
+	var ok: bool = await G.main.qte(1,"Down",.95,w.pl.position+Vector2(0,-110),"down")
 	act.play("walk",40)
 	if ok:
 		w.pl.act.play("dash",18,false)
@@ -230,6 +411,25 @@ func flared(p: Vector2, r: float) -> void:
 	elif absf(c.x-p.x) < r:
 		act.flash(Color(1,.9,.8))
 		position.x -= face*60
+func struck(d: int, _from: Vector2, _fin: bool) -> bool:
+	## blows at his legs break his guard; blows at the open chest tear at the light
+	if not active or mode in ["dead","stun","none","chase","leave"]:
+		return false
+	act.flash(Color(1,.8,.6),.10)
+	if exposed:
+		chest += d
+		if chest >= 4:
+			chest = 0
+			wound()
+		return true
+	guard -= d
+	if guard <= 0 and mode in ["walk","swipe","slam"]:
+		guard = 9
+		G.main.hud.pop("Guard broken",position+Vector2(0,-420))
+		Snd.at("parry",position,3,.7)
+		start("roar")
+		t = .3
+	return true
 func wound() -> void:
 	mode = "stun"
 	t = 0
@@ -242,12 +442,23 @@ func wound() -> void:
 	waves.clear()
 	w.focus = position+Vector2(0,-300)
 	w.zoom_t = 1.25
-	var ok: bool = await G.main.qte(3 if hp > 1 else 4,"TEAR OUT THE LIGHT",.92,position+Vector2(0,-300),"any")
+	var ok: bool = await G.main.qte(3 if hp > 1 else 4,"Tear out the light",.92,position+Vector2(0,-300),"any")
 	w.focus = null
 	w.zoom_t = .96
 	if ok:
 		hp -= 1
+		G.d["lhp" if last else "khp"] = maxi(1,hp)
+		if G.d.hp < G.max_hp():
+			var em := Hunt.Ember.new()
+			em.w = w
+			em.position = position+Vector2(0,-300)
+			w.fxroot.add_child(em)
 		G.main.hud.boss_hp(hp)
+		gloom()
+		vt = 1.6
+		G.main.flash(.6,.30)
+		Snd.play("execute",0,1.1)
+		Blade.bits(w,position+Vector2(0,-300),-face,16,"stone",2.6)
 		w.gore(position+Vector2(40*face,-330),face,60)
 		w.gore(position+Vector2(0,-260),0,40)
 		w.blood(position+Vector2(face*120,0),30)
@@ -277,5 +488,102 @@ func die() -> void:
 		await get_tree().create_timer(.22).timeout
 	active = false
 	await get_tree().create_timer(1.4).timeout
-	w.boss_done()
+	if last:
+		w.last_done()
+	else:
+		w.boss_done()
 	visible = false
+class Lure extends Node2D:
+	## Élodie, standing on the ice with her lantern. She has no footprints
+	var w: World
+	var a: Actor
+	var g: Sprite2D
+	var t := 0.0
+	var gone := false
+	func _ready() -> void:
+		z_index = 2
+		a = Actor.new("elodie",.94)
+		add_child(a)
+		a.play("lantern" if a.A.anims.has("lantern") else "idle",7)
+		a.mat.set_shader_parameter("gain",.9)
+		a.dissolve(1.0,0.0,1.1,Color(.62,.78,1.0))
+		g = FX.glow(Color(1,.72,.42,.6),150)
+		g.position = Vector2(0,-110)
+		add_child(g)
+		Snd.at("hum_wrong",position,-3)
+		G.main.hud.say("Here. I am here.",position+Vector2(0,-240),4.0)
+	func _process(d: float) -> void:
+		t += d
+		var dx := w.pl.position.x-position.x
+		a.face = signf(dx) if absf(dx) > 8 else a.face
+		if gone:
+			return
+		if absf(dx) < 120.0 and t > 1.0:
+			gone = true
+			w.hand(w.pl.position.x,position.y)
+			Snd.at("whisper_1",position,3,.7)
+			end()
+		elif t > 7.0:
+			gone = true
+			end()
+	func end() -> void:
+		a.dissolve(0.0,1.0,.7,Color(.62,.78,1.0))
+		FX.burst("wisp",w.fxroot,position+Vector2(0,-90),20,16)
+		var tw := create_tween()
+		tw.tween_property(g,"modulate:a",0.0,.7)
+		tw.tween_callback(queue_free)
+class Mark extends Node2D:
+	## where the blow is going to land: a pool of light that fills, then snaps shut
+	var r := 200.0
+	var T := .6
+	var t := 0.0
+	var c := Color(1,.30,.22)
+	func _ready() -> void:
+		z_index = 11
+		light_mask = 0
+		material = FX.add_mat()
+	func _process(d: float) -> void:
+		t += d
+		if t > T+.18:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		var u := clampf(t/T,0,1)
+		var a := (.25+.55*u)*(1.0 if t < T else 1.0-(t-T)/.18)
+		draw_set_transform(Vector2.ZERO,0.0,Vector2(1,.16))
+		draw_texture_rect(FX.tex("dot"),Rect2(Vector2(-r,-r)*1.25,Vector2(r,r)*2.5),false,Color(c.r,c.g,c.b,a*.7))
+		draw_texture_rect(FX.tex("dot"),Rect2(Vector2(-r,-r)*u,Vector2(r,r)*2.0*u),false,Color(1,.86,.70,a))
+		draw_set_transform(Vector2.ZERO)
+class Spear extends Node2D:
+	## an icicle as long as a man. Its place on the ice glows first
+	var w: World
+	var t := 0.0
+	var hit := false
+	func _ready() -> void:
+		z_index = 12
+		light_mask = 0
+		var m := Mark.new()
+		m.r = 74.0
+		m.T = .85
+		m.c = Color(.45,.70,1.0)
+		add_child(m)
+		Snd.at("ice_crack",position,-8,1.5)
+	func _process(d: float) -> void:
+		t += d
+		if not hit and t > .80:
+			hit = true
+			Snd.at("ice_break",position,-2,1.3)
+			FX.shake(.35)
+			FX.burst("ice",w.fxroot,position,12,26)
+			if absf(w.pl.position.x-position.x) < 62 and w.pl.position.y > position.y-190:
+				w.pl.hurt(position)
+		if t > 1.35:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		var y := -lerpf(980.0,0.0,clampf((t-.62)/.18,0,1))
+		if t < .62:
+			return
+		var a := 1.0-clampf((t-.95)/.4,0,1)
+		draw_colored_polygon(PackedVector2Array([Vector2(-17,y-240),Vector2(0,y-262),Vector2(17,y-240),Vector2(9,y-90),Vector2(0,y+6),Vector2(-9,y-90)]),Color(.40,.56,.86,.92*a))
+		draw_colored_polygon(PackedVector2Array([Vector2(-6,y-246),Vector2(4,y-256),Vector2(5,y-100),Vector2(0,y),Vector2(-4,y-90)]),Color(.86,.94,1.0,.95*a))

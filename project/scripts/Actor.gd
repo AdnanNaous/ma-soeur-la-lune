@@ -24,6 +24,7 @@ var lan_v := 0.0
 var lan_power := 1.0
 var lan_radius := 430.0
 var hide_lantern := false
+var lan_over = null          # local position while the lantern is swung as a weapon
 var squash := Vector2.ONE
 var prev_pos := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -46,6 +47,15 @@ static func data(w: String) -> Dictionary:
 		ct.diffuse_texture = load("res://tex/ch_%s.png" % w)
 		ct.normal_texture = load("res://tex/ch_%s_n.png" % w)
 		j["tex"] = ct
+		if w == "margaux":
+			# in the air she leaps like a runner instead of hanging with her arms out
+			var r = j.anims.run
+			var c = j.anims.climb
+			for q in [["jump",r,[18,19,20,21,22,23,24,25]],["air",r,[25,26,27,0,1,0,27,26]],["djump",c,[4,5,6,7,8,9,10]]]:
+				var n := {}
+				for key in q[1]:
+					n[key] = q[1][key] if not q[1][key] is Array else q[2].map(func(i): return q[1][key][i])
+				j.anims[q[0]] = n
 		atlases[w] = j
 	return atlases[w]
 func _init(w := "margaux", scale_k := 1.0) -> void:
@@ -62,7 +72,7 @@ func _ready() -> void:
 	spr.centered = false
 	spr.region_enabled = true
 	spr.texture = A.tex
-	mat = FX.mat("lit", {"gain":1.25,"ink":1.5,"wet":1.4 if who in ["margaux","weeper","crawler"] else .4})
+	mat = FX.mat("lit", {"gain":1.25,"ink":.45,"wet":1.4 if who in ["margaux","weeper","crawler"] else .4,"rimk":1.0 if who == "margaux" else .55,"rimc":Color(.62,.74,1.0) if who in ["margaux","elodie"] else Color(1.0,.42,.36)})
 	spr.material = mat
 	spr.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if who == "margaux":
@@ -75,6 +85,13 @@ func _ready() -> void:
 		add_child(cape.front)
 	prev_pos = global_position
 	play("idle")
+## 0 the nightgown she wakes in, 1 the coat and the scarf, 2 the white dress they buried in an empty box
+func wear(n: int) -> void:
+	if who != "margaux":
+		return
+	mat.set_shader_parameter("dress",[Color(.62,.68,.84,1),Color(0,0,0,0),Color(.86,.83,.84,1)][n])
+	if cape:
+		cape.visible = n != 0
 func add_lantern(lit := true) -> void:
 	lan = Node2D.new()
 	lan.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -82,8 +99,8 @@ func add_lantern(lit := true) -> void:
 	lan_spr = Sprite2D.new()
 	lan_spr.texture = FX.tex("lantern")
 	lan_spr.material = FX.mat("lit", {"use_nrm":0.0,"gain":1.6})
-	lan_spr.scale = Vector2.ONE*0.27
-	lan_spr.offset = Vector2(0, 112)
+	lan_spr.scale = Vector2.ONE*0.27*151.0/lan_spr.texture.get_width()   # sized in the world, whatever the resolution of the art
+	lan_spr.offset = Vector2(0, .445*lan_spr.texture.get_height())
 	lan.add_child(lan_spr)
 	var e := Sprite2D.new()
 	e.texture = FX.tex("lantern_e")
@@ -176,6 +193,11 @@ func _process(dt: float) -> void:
 		lan_v += acc*minf(dt,.03)
 		lan_ang = clampf(lan_ang + lan_v*minf(dt,.03), -1.3, 1.3)
 		lan.rotation = -lan_ang
+		if lan_over != null:
+			lan.position = lan_over
+			lan.rotation = atan2(lan_over.y+92.0,lan_over.x)-PI/2
+			lan_ang = 0.0
+			lan_v = signf(face)*3.0
 		lan.visible = lantern_on and not hide_lantern
 		var fl := 1.0 + 0.05*sin(FX.t*11.0) + 0.04*sin(FX.t*17.3+1.0)
 		lan_light.energy = 1.45*lan_power*fl

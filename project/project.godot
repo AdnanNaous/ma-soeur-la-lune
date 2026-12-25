@@ -1,9 +1,9 @@
 config_version=5
 [application]
 config/name="Ma Sœur, la Lune"
-run/max_fps=60
-config/version="1.0.0"
+config/version="1.3.0"
 run/main_scene="res://Main.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.6","GL Compatibility")
 boot_splash/bg_color=Color(0.012,0.016,0.035,1)
 boot_splash/show_image=false
@@ -81,4 +81,8 @@ gobo_tex={
 camx={
 "type": "float",
 "value": 0.0
+}
+lq={
+"type": "float",
+"value": 2.0
 }

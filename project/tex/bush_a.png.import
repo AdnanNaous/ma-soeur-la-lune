@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpnqkqbm1208n"
-path="res://.godot/imported/bush_a.png-821ce2bf6ab9dd473c9110e6d369f28b.ctex"
+path.bptc="res://.godot/imported/bush_a.png-821ce2bf6ab9dd473c9110e6d369f28b.bptc.ctex"
+path.astc="res://.godot/imported/bush_a.png-821ce2bf6ab9dd473c9110e6d369f28b.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/bush_a.png"
-dest_files=["res://.godot/imported/bush_a.png-821ce2bf6ab9dd473c9110e6d369f28b.ctex"]
+dest_files=["res://.godot/imported/bush_a.png-821ce2bf6ab9dd473c9110e6d369f28b.bptc.ctex", "res://.godot/imported/bush_a.png-821ce2bf6ab9dd473c9110e6d369f28b.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

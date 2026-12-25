@@ -9,7 +9,7 @@ var a := 1.0
 var out_ := false
 var t := 0.0
 var tip := 0
-const TIPS := ["The Weeping Woman moves only when you turn your back.","A flare relights cold lamps, opens sleeping flowers and burns the Hollow.","Wipe the glass with your finger. Blood and frost are on your side of the screen.","Paintings, mirrors, bells: what glows can be touched.","Hold the stick down to drop through thin floors and stairs.","Jump again just as you land. The game is listening early.","Reach for a ledge and she will climb it herself.","Shrines heal you, save your place, and wake what you have killed.","The lullaby has six notes. Hum it from your satchel."]
+const TIPS := ["Hit them when their eyes flash. The blow goes back to them.","Hold the lantern button for a heavy blow. It shakes the ground.","Up and tap throws them. Down and tap in the air falls on them.","When the world goes grey, look for the light: tap it, hold it, or swipe the way it points.","When the moon opens its eye, stand in the cold blue light.","The masked ones have no eyes. They hear you run. Walk.","A trap closes on anybody. Lead them over it.","Do not stand still in the wood.","The Weeping Woman only moves when you turn your back.","The Moon Flare lights cold lamps, opens flowers and burns the dead.","Wipe the glass with your finger.","If it glows, you can touch it.","Pull the stick down to drop through thin floors.","She climbs a ledge by herself if you jump at it.","Shrines heal you and save. Each one teaches you something.","The song has six notes. Play the music box from your bag."]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -85,15 +85,15 @@ func _draw() -> void:
 		return
 	var k := minf(1.2,s.x/1800.0)
 	G.main.Main_title.draw(self,Vector2(L,sf.y+128*k),.98*k,1.0,true)
-	draw_string(UI.fi,Vector2(L+4,sf.y+180*k),"Chapter I  —  The Hollow Wood",0,-1,36,Color(1,.62,.56))
+	draw_string(UI.fi,Vector2(L+4,sf.y+180*k),"Nine Nights",0,-1,36,Color(.68,.82,1.0))
 	var yy := s.y*.285
 	var cw := minf(s.x*.34,620.0)
 	draw_line(Vector2(L+4,yy-20),Vector2(L+cw*.8,yy-20),Color(1,1,1,.25),1.2,true)
-	draw_string(UI.fi,Vector2(L+4,yy+24),"Now",0,-1,34,Color(1,.62,.56))
-	draw_multiline_string(UI.fb,Vector2(L+4,yy+62),G.QUESTS.main.s[G.qstep("main")],0,cw,30,3,UI.SIL)
+	draw_string(UI.fi,Vector2(L+4,yy+24),"Now",0,-1,34,Color(.68,.82,1.0))
+	draw_multiline_string(UI.fb,Vector2(L+4,yy+62),G.goal(),0,cw,30,3,UI.SIL)
 	yy += 152
-	draw_string(UI.fi,Vector2(L+4,yy+24),"In your hands",0,-1,34,Color(1,.62,.56))
-	var ctl := [["left","Left thumb: walk, run"],["jump","Jump. Hold to rise higher"],["down","Stick down: drop through thin floors"]]
+	draw_string(UI.fi,Vector2(L+4,yy+24),"In your hands",0,-1,34,Color(.68,.82,1.0))
+	var ctl := [["left","Left thumb: walk, run"],["strike","Lantern: three blows"],["jump","Jump. Hold to go higher"],["down","Stick down: drop through floors"]]
 	if G.flag("flare"):
 		ctl.append(["flare","Moon Flare"])
 	if G.has("brooch"):
@@ -102,5 +102,5 @@ func _draw() -> void:
 		UI.icon(self,ctl[i][0],Vector2(L+26,yy+62+i*48),20,UI.SIL,2)
 		draw_string(UI.fb,Vector2(L+62,yy+72+i*48),ctl[i][1],0,-1,29,UI.SIL)
 	yy += 90+ctl.size()*48
-	draw_string(UI.fi,Vector2(L+4,yy+20),"Remember",0,-1,34,Color(1,.62,.56))
+	draw_string(UI.fi,Vector2(L+4,yy+20),"Remember",0,-1,34,Color(.68,.82,1.0))
 	draw_multiline_string(UI.fn,Vector2(L+4,yy+58),TIPS[(tip+int(t/6.0))%TIPS.size()],0,s.x*.5,29,2,Color(.85,.86,.93))

@@ -4,13 +4,13 @@
 
 # Ma Sœur, la Lune
 
-A short 2.5D horror adventure for Android. Your sister is gone, and the moon has not set for nine nights.
+A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
 
 <br>
 
-<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/latest/download/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game (APK)"></a>
+<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game (APK)"></a>
 
-**Android 11 or newer · Made for flagship phones · 10 to 20 minutes · Adults only: blood and horror**
+**Android 11 or newer · Made for flagship phones · About half an hour, with a real ending · Adults only: blood and horror**
 
 </div>
 
@@ -26,15 +26,18 @@ A short 2.5D horror adventure for Android. Your sister is gone, and the moon has
 |---|---|
 | Left stick | Walk and run |
 | Arrow button | Jump, and again in the air later on |
+| Lantern button | Tap for three blows, hold for a heavy one. Up + tap throws them, down + tap in the air falls on them. Hit as their eyes flash and the blow goes back |
 | Moon Flare | Burn enemies, light lamps, open flowers |
-| Moth | Dash |
-| Hold the stick down | Drop through stairs and floors |
-| Touch the world | Turn mirrors, ring bells, wipe the blood off the glass |
+| Moth | Dash, and strike out of it |
+| When the world goes grey | Tap the light, hold it, or swipe the way it points |
+| Hold the stick down | Drop through thin floors |
+| Touch the world | Open doors, take stairs, turn mirrors, ring bells, wipe the blood off the glass |
 
 <div align="center">
 
-<img src="shots/1.jpg" width="49%"> <img src="shots/2.jpg" width="49%">
-<img src="shots/3.jpg" width="49%"> <img src="shots/4.jpg" width="49%">
+<img src="shots/1.jpg" width="100%" alt="The village under a white moon">
+<img src="shots/2.jpg" width="49%" alt="The Keeper of the Lake"> <img src="shots/3.jpg" width="49%" alt="The Red House">
+<img src="shots/4.jpg" width="49%" alt="A slow moment"> <img src="shots/5.jpg" width="49%" alt="The moonbeam under the village">
 
 ## Made by VC351
 
@@ -46,6 +49,6 @@ A short 2.5D horror adventure for Android. Your sister is gone, and the moon has
 <img src="https://github-readme-stats.vercel.app/api?username=AdnanNaous&show_icons=true&theme=radical&hide_border=true" height="170" alt="GitHub stats">
 <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=AdnanNaous&layout=compact&theme=radical&hide_border=true" height="170" alt="Top languages">
 
-<sub>Engine: Godot. Models and textures: Poly Haven, Quaternius, MakeHuman (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
+<sub>Engine: Godot. Portraits, cutscene pictures and icon: drawn for this game. Models and textures: Poly Haven, Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
 
 </div>

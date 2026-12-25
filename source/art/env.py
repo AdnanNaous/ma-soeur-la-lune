@@ -426,7 +426,7 @@ def flower_open(): flower('flower_open',True)
 def flower_bud(): flower('flower_bud',False)
 @asset
 def mirror():
-    e=gltf('ornate_mirror_01',2.0,(0,0,0)); shot('mirror',(0,0,0.74),1.3,1.8,160,elev=0,yaw=0)
+    e=gltf('ornate_mirror_01',2.0,(0,0,0)); shot('mirror',(0,0,-.078),1.4,1.66,150,elev=0,yaw=0)
 @asset
 def mirror_base():
     st=M('stone2'); lathe2([(.0,.0),(.55,.0),(.55,.12),(.42,.2),(.22,.3),(.18,.9),(.24,1.0),(.34,1.06),(.34,1.14),(0,1.14)],st); shot('mirror_base',(0,0,.55),1.5,1.4,160,elev=8)

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6310meoocvkg"
-path="res://.godot/imported/laundry_pole.png-0d9348e4fe954377b84a9850e26a7501.ctex"
+path.bptc="res://.godot/imported/laundry_pole.png-0d9348e4fe954377b84a9850e26a7501.bptc.ctex"
+path.astc="res://.godot/imported/laundry_pole.png-0d9348e4fe954377b84a9850e26a7501.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/laundry_pole.png"
-dest_files=["res://.godot/imported/laundry_pole.png-0d9348e4fe954377b84a9850e26a7501.ctex"]
+dest_files=["res://.godot/imported/laundry_pole.png-0d9348e4fe954377b84a9850e26a7501.bptc.ctex", "res://.godot/imported/laundry_pole.png-0d9348e4fe954377b84a9850e26a7501.astc.ctex"]
 
 [params]
 

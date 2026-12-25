@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dykjyhqpyp850"
-path="res://.godot/imported/fab_knit.png-7e9cc788863a1b8e1b90c09e53aceb9b.ctex"
+path.bptc="res://.godot/imported/fab_knit.png-7e9cc788863a1b8e1b90c09e53aceb9b.bptc.ctex"
+path.astc="res://.godot/imported/fab_knit.png-7e9cc788863a1b8e1b90c09e53aceb9b.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/fab_knit.png"
-dest_files=["res://.godot/imported/fab_knit.png-7e9cc788863a1b8e1b90c09e53aceb9b.ctex"]
+dest_files=["res://.godot/imported/fab_knit.png-7e9cc788863a1b8e1b90c09e53aceb9b.bptc.ctex", "res://.godot/imported/fab_knit.png-7e9cc788863a1b8e1b90c09e53aceb9b.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

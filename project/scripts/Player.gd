@@ -39,6 +39,15 @@ var sprint := false
 var ground_node: Object = null
 var pushing: Node = null
 signal died
+signal lost(why)
+var swing: Node2D = null
+var att := 0.0               # time left in the current swing
+var att_n := 0
+var att_w := 0.0             # combo window
+var att_hit := false
+var att_buf := 0.0
+var root := 0.0              # held fast by a trap
+var air_hit := false
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
@@ -69,7 +78,7 @@ func _unused() -> void:
 func ipos() -> Vector2:
 	return pp.lerp(pc, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
 func refresh() -> void:
-	act.lan_radius = 560.0 if G.skill("l1") else 430.0
+	act.lan_radius = (560.0 if G.skill("l1") else 430.0)*(.62 if w and w.zone == "spirit" else 1.0)
 func _on_frame(a: String, i: int) -> void:
 	if not is_on_floor():
 		return
@@ -84,6 +93,17 @@ func foot(v: float) -> void:
 	FX.burst("step", w.fxroot, position+Vector2(-face*8,-4), 6, 9 if act.anim != "walk" else 4)
 	if surf == "stone" and randf() < .45:
 		FX.burst("splash",w.fxroot,position+Vector2(face*6,-3),6)
+	if act.anim != "walk":
+		w.noise(position,250.0 if G.skill("o1") else 400.0)
+var ran := false
+func late() -> void:
+	## she stops. One more step does not
+	var b := position-Vector2(face*340.0,0)
+	await get_tree().create_timer(randf_range(.42,.62)).timeout
+	Snd.at("step_%s_%d" % [surf,randi()%4],b,-7.0,.88)
+	if randf() < .4:
+		await get_tree().create_timer(.5).timeout
+		Snd.at("step_%s_%d" % [surf,randi()%4],b,-11.0,.84)
 func jheld() -> bool:
 	return ctl and Input.is_action_pressed("jump")
 func set_state(s: String) -> void:
@@ -102,6 +122,8 @@ func phys(dt: float) -> void:
 	buf = maxf(0, buf-dt)
 	dash_buf = maxf(0, dash_buf-dt)
 	coyote = maxf(0, coyote-dt)
+	att_buf = maxf(0, att_buf-dt)
+	root = maxf(0, root-dt)
 	light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08))
 	RenderingServer.global_shader_parameter_set("push", Vector4(position.x, position.y-10, clampf(velocity.x/900.0,-1,1), 70.0))
 	inp = 0.0
@@ -115,6 +137,8 @@ func phys(dt: float) -> void:
 			dash_buf = 0.14
 		if Input.is_action_just_pressed("flare") and st == "move":
 			flare()
+		if Input.is_action_just_pressed("strike"):
+			att_buf = 0.20
 	elif auto_x != 0.0:
 		inp = auto_x
 	match st:
@@ -150,6 +174,7 @@ func move(dt: float) -> void:
 		coyote = 0.12
 		can_dash = true
 		can_dj = true
+		air_hit = false
 		if not was_floor:
 			landed()
 	var walk := absf(inp) < 0.62
@@ -157,11 +182,18 @@ func move(dt: float) -> void:
 	var target := signf(inp)*top if inp != 0 else 0.0
 	if pushing:
 		target *= 0.42
+	if att > 0 and fl:
+		target *= .30
+	if root > 0:
+		target = 0.0
+		buf = 0
+		dash_buf = 0
+	strikes(dt)
 	if fl:
 		velocity.x = move_toward(velocity.x, target, (ACC if inp != 0 and signf(inp)==signf(velocity.x+inp*.01) else DEC)*dt)
 	else:
 		velocity.x = move_toward(velocity.x, target, AIR*dt*(1.0 if inp != 0 else 0.45))
-	if inp != 0:
+	if inp != 0 and att <= .06:
 		face = signf(inp)
 	var gr := G_UP if velocity.y < 0 else G_DN
 	if absf(velocity.y) < 110 and jheld() and not fl:
@@ -180,7 +212,7 @@ func move(dt: float) -> void:
 			Snd.play("djump", -3)
 			FX.burst("petal", w.fxroot, position, 6)
 			FX.buzz(12, .3)
-	if dash_buf > 0 and G.has("brooch") and can_dash and dash_cd <= 0:
+	if dash_buf > 0 and G.has("brooch") and can_dash and dash_cd <= 0 and root <= 0:
 		start_dash()
 		return
 	var vy := velocity.y
@@ -203,7 +235,8 @@ func move(dt: float) -> void:
 		var c := get_slide_collision(i)
 		var o := c.get_collider()
 		if o and o.has_method("shove") and absf(c.get_normal().x) > .7 and inp != 0 and signf(inp) == -signf(c.get_normal().x):
-			pushing = o
+			if not (o is World.Crate and o.locked):
+				pushing = o
 			o.shove(signf(inp), dt)
 		if o and o.has_method("stood") and c.get_normal().y < -.6:
 			o.stood(self)
@@ -220,6 +253,129 @@ func thin_drop() -> void:
 			coyote = 0
 			drop_t = -.3
 			return
+var mv := ""                 # the blow in the air right now (Blade.MV)
+var ch := -1.0               # how long the hand has been held back; -1 when it is not
+var gat: Blade.Gather = null
+const CH_FULL := .62
+func swing_now(id: String) -> void:
+	var m: Dictionary = Blade.MV[id]
+	mv = id
+	n_used[id] = int(n_used.get(id,0))+1
+	att_buf = 0
+	att = m.T
+	att_w = att+.36
+	att_hit = false
+	if inp != 0:
+		face = signf(inp)
+	act.anim = ""
+	act.play(m.an,m.sp,false)
+	if is_on_floor() and m.push > 0:
+		velocity.x = face*m.push
+	act.squash = Vector2(1.0+.05*m.wt,1.0-.035*m.wt)
+	var q := Blade.Swing.new()
+	q.pl = self
+	q.f = face
+	q.id = id
+	q.m = m
+	w.add_child(q)
+	swing = q
+	Snd.play(m.snd,-6.0+1.6*m.wt,m.pit)
+	if m.wt < 2:
+		Snd.play("swing_%d" % (att_n%2),-15)
+	FX.buzz(int(6+4*m.wt),.25)
+	w.noise(position,360)
+func strikes(dt: float) -> void:
+	att_w = maxf(0,att_w-dt)
+	var fl := is_on_floor()
+	if att > 0:
+		att -= dt
+		var m: Dictionary = Blade.MV[mv] if mv != "" else Blade.MV.one
+		var el: float = m.T-att
+		if mv == "plunge":
+			# the whole weight of her comes down behind the light
+			velocity.y = maxf(velocity.y,1150.0)
+			velocity.x *= .90
+			if not att_hit and w.strike(self,position+Vector2(face*m.x,-20),Vector2(m.hw,m.hh),m.d,true,mv):
+				att_hit = true
+				velocity.y = -720
+				can_dash = true
+				can_dj = true
+				att = 0
+				mv = ""
+			elif fl:
+				slam(150.0,2)
+				att = .16
+				mv = ""
+		elif not att_hit and el > m.on and el < m.off:
+			if w.strike(self,position+Vector2(face*m.x,-74),Vector2(m.hw,m.hh),m.d,m.get("fin",false),mv):
+				att_hit = true
+				if not fl and not air_hit:
+					air_hit = true
+					velocity.y = minf(velocity.y,-330)
+					can_dash = true
+			if m.get("slam",false) and el > .24 and not slammed:
+				slammed = true
+				if fl:
+					slam(210.0,1)
+		if att <= 0:
+			mv = ""
+	# hold the button: the flame gathers. Let go: everything at once
+	var held: bool = ctl and Input.is_action_pressed("strike") and fl and root <= 0
+	if held and att <= .02 and att_buf <= 0:
+		if ch < 0:
+			ch = 0.0
+		ch += dt
+		if ch > .16 and gat == null:
+			gat = Blade.Gather.new()
+			gat.pl = self
+			w.add_child(gat)
+			Snd.play("charge",-9)
+		if gat:
+			gat.u = clampf((ch-.16)/(CH_FULL-.16),0,1)
+			act.lan_over = Vector2(-26.0*face,-150.0)
+			velocity.x *= .86
+			if ch-dt < CH_FULL and ch >= CH_FULL:
+				Snd.play("charge_full",-6)
+				FX.buzz(30,.7)
+				act.flash(Color(1,.86,.6),.2)
+	elif ch >= 0:
+		var c0 := ch
+		drop_charge()
+		if c0 > .16 and ctl and st == "move":
+			slammed = false
+			att_n = 2
+			swing_now("heavy" if c0 >= CH_FULL else "three")
+			return
+	if att_buf > 0 and att <= .07 and root <= 0:
+		if not fl:
+			swing_now("plunge" if Input.get_action_strength("down") > .4 else "air")
+		elif Input.is_action_pressed("up"):
+			swing_now("launch")
+			att_w = 0
+		else:
+			att_n = (att_n+1)%3 if att_w > 0 else 0
+			swing_now(["one","two","three"][att_n])
+var slammed := false
+var n_used := {}
+func drop_charge() -> void:
+	ch = -1.0
+	if gat:
+		gat.queue_free()
+		gat = null
+		act.lan_over = null
+func slam(r: float, d: int) -> void:
+	## the ground passes the blow on to everybody standing on it
+	Snd.play("slam",-3)
+	FX.shake(.55)
+	FX.buzz(70,1.0)
+	FX.burst("step",w.fxroot,position,6,18)
+	var q := Blade.Ring.new()
+	q.R = r
+	q.position = position+Vector2(face*40.0,-4)
+	w.fxroot.add_child(q)
+	Blade.bits(w,position+Vector2(face*50.0,-8),face,4,"stone",1.2)
+	w.quake(position+Vector2(face*40.0,0),r,d,self)
+	w.noise(position,900)
 func jump(v: float) -> void:
 	velocity.y = v
 	buf = 0
@@ -234,6 +390,7 @@ func landed() -> void:
 	if v > 260:
 		act.squash = Vector2(1.0+minf(.22,v/5200.0), 1.0-minf(.24,v/4600.0))
 		FX.burst("step", w.fxroot, position, 6, 12)
+		w.noise(position,420)
 		Snd.play("land_heavy" if v > 1050 else "land", -8 if v < 1050 else -4)
 		if v > 1050:
 			FX.shake(.22)
@@ -242,6 +399,10 @@ func landed() -> void:
 			act.play("land", 30, false)
 func start_dash() -> void:
 	set_state("dash")
+	drop_charge()
+	mv = ""
+	att = 0
+	act.lan_over = null
 	dash_buf = 0
 	can_dash = false
 	dash_cd = 0.42
@@ -265,6 +426,13 @@ func dash(dt: float) -> void:
 		ghost()
 	if G.skill("o4"):
 		w.hit_enemies(position+Vector2(0,-70), 74, 1, self)
+	if att_buf > 0 and stt > .07:
+		# out of the step, straight through them
+		act.spr.modulate.a = 1.0
+		set_state("move")
+		swing_now("thrust")
+		inv = maxf(inv,.18)
+		return
 	move_and_slide()
 	if buf > 0 and is_on_floor():
 		act.spr.modulate.a = 1
@@ -348,6 +516,7 @@ func flare(free := false) -> void:
 	set_state("move")
 	stt = 0
 	var p := position+Vector2(face*44,-104)
+	w.noise(position,760)
 	Snd.play("flare", -1)
 	FX.shake(.26)
 	FX.buzz(40,.7)
@@ -361,6 +530,7 @@ func hurt(from: Vector2, dmg := 1) -> void:
 	if inv > 0 or st == "dead" or not ctl or G.main.busy:
 		return
 	G.d.hp = maxi(0, int(G.d.hp)-dmg)
+	lost.emit("hit from %d" % int(from.x))
 	G.changed.emit()
 	inv = 1.25
 	Snd.play("hurt", -1)
@@ -382,8 +552,15 @@ func hurt(from: Vector2, dmg := 1) -> void:
 	set_state("hurt")
 	act.play("hit", 24, false)
 	velocity = Vector2(signf(position.x-from.x+.01)*430, -430)
+	drop_charge()
+	mv = ""
+	att = 0
+	act.lan_over = null
 func die() -> void:
 	set_state("dead")
+	drop_charge()
+	mv = ""
+	act.lan_over = null
 	ctl = false
 	act.play("death", 20, false)
 	Snd.play("jingle_death", -2)
@@ -393,12 +570,41 @@ func die() -> void:
 	act.dissolve(0.0, 1.0, 1.2, Color(.6,.7,1))
 	FX.burst("moth", w.fxroot, position+Vector2(0,-40), 20, 40)
 	act.lantern_on = false
-	await get_tree().create_timer(1.1).timeout
+	var s := Soul.new()
+	s.position = position+Vector2(0,-80)
+	w.add_child(s)
+	Snd.play("rise",-6,1.25)
+	w.zoom_t = 1.0
+	var tw := create_tween()
+	tw.tween_method(func(u: float): s.position.y = position.y-80.0-1500.0*u*u; w.focus = Vector2(s.position.x+30.0*sin(u*7.0),minf(position.y-180.0,s.position.y+120.0)),0.0,1.0,.05 if G.bot else 3.0)
+	await tw.finished
+	w.focus = null
+	s.queue_free()
 	died.emit()
+class Soul extends Node2D:
+	var tr: Array = []
+	var t := 0.0
+	func _ready() -> void:
+		z_index = 50
+		light_mask = 0
+		material = FX.add_mat()
+	func _process(d: float) -> void:
+		t += d
+		tr.push_front(position+Vector2(26.0*sin(t*3.4),0))
+		if tr.size() > 46:
+			tr.pop_back()
+		queue_redraw()
+	func _draw() -> void:
+		for i in tr.size():
+			var k := 1.0-i/46.0
+			draw_circle(tr[i]-position+Vector2(sin(i*1.7)*i*.2,0),5.0*k,Color(.72,.86,1.0,.32*k),true,-1,true)
+		if tr.size() > 0:
+			G.main.cine.star(self,tr[0]-position,15.0,1.0)
 func fall_out() -> void:
 	if G.main.busy:
 		return
 	G.d.hp = maxi(0, int(G.d.hp)-1)
+	lost.emit("fell")
 	G.changed.emit()
 	G.main.hurt_fx()
 	Snd.play("splash" if w.zone == "lake" else "hurt", -2)
@@ -406,7 +612,7 @@ func fall_out() -> void:
 	if G.d.hp <= 0:
 		die()
 		return
-	G.main.blink(func(): place(w.recover(safe)); inv = 1.2)
+	G.main.blink(func(): place(w.recover(safe)); inv = 1.8; w.breathe(safe))
 func place(p: Vector2) -> void:
 	position = p
 	velocity = Vector2.ZERO
@@ -424,6 +630,8 @@ func anims(dt: float) -> void:
 		return
 	var fl := is_on_floor()
 	var a := act.anim
+	if att > 0:
+		return
 	if a in ["cast"] and not act.finished:
 		return
 	if not fl:
@@ -437,6 +645,7 @@ func anims(dt: float) -> void:
 		act.play("push", 22)
 		return
 	if sp > 300:
+		ran = true
 		act.play("sprint" if sprint else "run", 28.0*(sp/RUN)*(1.05 if not sprint else 1.0))
 		idle_t = 0
 	elif sp > 30:
@@ -449,6 +658,10 @@ func anims(dt: float) -> void:
 			return
 		if not ctl and a in ["kneel","wake","interact","death"]:
 			return
+		if ran and ctl:
+			ran = false
+			if w.zone in ["crypt","house","cistern","inn","castle","spirit","chapel"] and w.fight == null and randf() < .42:
+				late()
 		act.play("idle", 12)
 		idle_t += dt
 		drip -= dt

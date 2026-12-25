@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwjryccjoqw7r"
-path="res://.godot/imported/chains.png-6b4f58018d7772d82b7102c1914064f4.ctex"
+path.bptc="res://.godot/imported/chains.png-6b4f58018d7772d82b7102c1914064f4.bptc.ctex"
+path.astc="res://.godot/imported/chains.png-6b4f58018d7772d82b7102c1914064f4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/chains.png"
-dest_files=["res://.godot/imported/chains.png-6b4f58018d7772d82b7102c1914064f4.ctex"]
+dest_files=["res://.godot/imported/chains.png-6b4f58018d7772d82b7102c1914064f4.bptc.ctex", "res://.godot/imported/chains.png-6b4f58018d7772d82b7102c1914064f4.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

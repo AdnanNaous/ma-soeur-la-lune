@@ -1,39 +1,487 @@
-class_name Shots extends Node
-## dev only: drives the game and saves frames
-var list := []
-var out := "/home/claude/work/shots/"
+extends Node
+static var pg := ""
+## dev only: --at=x[:y],... saves frames to user://shots
+var out := "user://shots/"
 func snap(n: String) -> void:
+	if DisplayServer.get_name() == "headless": return
 	await RenderingServer.frame_post_draw
-	var i := get_viewport().get_texture().get_image()
-	i.save_png(out+n+".png")
+	get_viewport().get_texture().get_image().save_png(out+n+".png")
+	print("SHOT ",n," draws=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
 func w(f: int) -> void:
 	for i in f:
 		await get_tree().process_frame
 func go(m) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DirAccess.make_dir_recursive_absolute(out)
-	var a := OS.get_cmdline_user_args()
 	var pts := []
-	for x in a:
+	var N := 8
+	var ex := ""
+	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--at="):
-			for q in x.substr(5).split(","):
-				pts.append(q)
+			pts.append_array(x.substr(5).split(","))
+		elif x.begins_with("--frames="):
+			N = int(x.substr(9))
+		elif x.begins_with("--do="):
+			ex = x.substr(5)
 	while not m.playing:
 		await get_tree().process_frame
-	await w(20)
+	await w(3)
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
 	G.changed.emit()
-	m.world.pl.inv = 9999
+	if ex == "stairs":
+		for q in [[28600.0,28850.0,28400.0],[30400.0,30150.0,30600.0]]:
+			m.busy = false
+			m.world.pl.place(Vector2(q[0],-4))
+			await w(20)
+			await m.world.take_stairs(q[1],q[2],true)
+			print("STAIRS up -> ",m.world.pl.position)
+			await m.world.take_stairs(q[1],q[2],false)
+			print("STAIRS down -> ",m.world.pl.position)
+		get_tree().quit()
+		return
+	if ex.begins_with("blows"):
+		# one picture of every blow at the moment it lands. The world runs at a fixed step while the camera is slow
+		var W: World = m.world
+		var ids: Array = Blade.MV.keys() if ex == "blows" else Array(ex.substr(6).split(","))
+		var x := float(pts[0]) if pts.size() > 0 else 4400.0
+		for id in ids:
+			m.busy = false
+			for e in W.enemies.duplicate():
+				if is_instance_valid(e) and e.temp:
+					e.queue_free()
+			W.pl.ctl = true
+			W.pl.inv = 9999
+			W.pl.place(Vector2(x,W.gy(x)-(4.0 if not id in ["air","plunge"] else 170.0)))
+			W.zone = ""
+			W.set_zone(W.zone_at(x),true)
+			W.snap_cam()
+			W.pl.face = 1.0
+			var kd: String = {"two":"crawler","launch":"shade","heavy":"listener","air":"crawler","thrust":"weeper","execute":"listener"}.get(id,"shade")
+			var e := W.enemy(x+(96.0 if id != "plunge" else 24.0),x-300,x+400,kd)
+			e.temp = true
+			e.st = "chase"
+			e.cd = 9.0
+			e.hp = 9
+			await w(3)
+			W.pl.slammed = false
+			W.pl.swing_now(id)
+			Engine.time_scale = .10
+			if id in ["riposte","execute"]:
+				Blade.impact(W,e.position+Vector2(0,-110),Blade.MAT[kd],4.0,1.0,"heavy")
+				e.v = 400.0
+				e.toss(640.0)
+			await w(N)
+			await snap("at_blow_"+id)
+			Engine.time_scale = 1.0
+			FX.stop_t = 0.0
+		get_tree().quit()
+		return
+	if ex == "touch":
+		await touch_test(m)
+		get_tree().quit()
+		return
+	if ex in ["walkers","seek"]:
+		var W: World = m.world
+		G.bot = false
+		if ex == "walkers":
+			W.pl.place(Vector2(6300,W.gy(6300)-4))
+			W.zone = ""
+			W.set_zone("wood",true)
+			W.snap_cam()
+			await w(2)
+			W.dread.funeral()
+			for c in W.get_children():
+				if c is Dread.Walkers:
+					c.t = 13.0
+					c.a = 1.0
+		else:
+			G.set_flag("letter_done")
+			G.set_flag("hide_on")
+			G.d["hide_i"] = 2
+			W.pl.place(Vector2(27960,-474))
+			W.zone = ""
+			W.set_zone("house",true)
+			W.snap_cam()
+			W.seek.dim = 1.0
+		await w(N)
+		await snap("at_"+ex)
+		get_tree().quit()
+		return
+	if ex == "dread":
+		var W: World = m.world
+		G.bot = false
+		W.pl.place(Vector2(Deep.S0+300.0,-4))
+		W.zone = ""
+		W.set_zone("spirit",true)
+		W.snap_cam()
+		for i in 2:
+			W.dread.again()
+			await get_tree().create_timer(3.4).timeout
+			W.pl.place(Vector2(Deep.S0+300.0,-4))
+			await w(3)
+			await snap("at_dread_%d" % i)
+		m.scare("weeper")
+		await get_tree().create_timer(2.0).timeout
+		await snap("at_dread_2")
+		get_tree().quit()
+		return
+	if ex == "keeper":
+		var W: World = m.world
+		G.bot = false
+		for f in ["chased","boss_seen"]:
+			G.set_flag(f)
+		W.pl.place(Vector2(13700,-484))
+		W.zone = ""
+		W.set_zone("lake",true)
+		W.snap_cam()
+		W.pl.inv = 9999
+		var K: Keeper = W.keeper
+		K.appear(Vector2(14150,-480))
+		G.d["khp"] = 1
+		m.hud.boss(true)
+		K.fight()
+		K.act.mat.set_shader_parameter("dissolve",0.0)
+		K.cd = 99.0
+		K.vt = .2
+		K.lt = .1
+		if "--nohud" in OS.get_cmdline_user_args():
+			m.hud.modulate.a = 0.0
+		await w(N)
+		await snap("at_keeper_0")
+		K.start("reach")
+		await w(int(N*.5))
+		await snap("at_keeper_1")
+		W.pl.inv = 0
+		W.pl.place(Vector2(K.position.x-260.0,-484))
+		K.face = -1
+		K.seize()
+		await w(N)
+		await snap("at_keeper_2")
+		get_tree().quit()
+		return
+	if ex == "last":
+		m.world.last_fight()
+		for i in 3:
+			await w(N)
+			await snap("at_last_%d" % i)
+		get_tree().quit()
+		return
+	if ex == "wake":
+		G.bot = false
+		m.opening()
+		for i in 5:
+			await w(N)
+			await snap("at_wake_%d" % i)
+		get_tree().quit()
+		return
+	if ex == "audit":
+		audit(m.world)
+		get_tree().quit()
+		return
+	if ex.begins_with("ui:"):
+		# --do=ui:dlg_wake,menu_help,menu_bag,letter,roll,crt,last,title : one picture of each screen
+		G.bot = false
+		for k in ex.substr(3).split(","):
+			var z: Array = k.split("_",true,1)
+			if z[0] != "dlg":
+				m.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED   # the world behind stands still: pictures come faster
+			if z[0] == "dlg":
+				m.busy = true
+				m.dlg.play(z[1])
+				await w(12)
+				for i in 2:
+					m.dlg.typing = false
+					m.dlg.tx.visible_characters = -1
+					await w(N)
+					await snap("ui_%s_%d" % [k,i])
+					m.dlg.next_.emit()
+					await w(6)
+				m.dlg.live = false
+			elif z[0] == "qte":
+				m.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				m.qte_ui.start(3,"Tear free",30.0,m.world.pl.position,z[1])
+				m.qte_ui.t = 12.0
+				m.qte_ui.kind = {"any":"tap"}.get(z[1],m.qte_ui.kind)
+				await w(N)
+				await snap("ui_"+k)
+				m.qte_ui.live = false
+				Engine.time_scale = 1.0
+				await w(3)
+			elif z[0] == "menu":
+				if z.size() > 1 and ":" in z[1]:
+					pg = z[1].get_slice(":",1)
+					z[1] = z[1].get_slice(":",0)
+				m.menu = Menu.new()
+				m.ui.add_child(m.menu)
+				if pg != "":
+					m.menu.part = pg
+				m.menu.show_tab(z[1])
+				await w(N)
+				await snap("ui_"+k)
+				m.menu.queue_free()
+				await w(2)
+			else:
+				var e := Epilogue.new()
+				m.cl(70).add_child(e)
+				match k:
+					"letter":
+						e.letter()
+						await w(4)
+						e.sheet.t = 62.0
+						e.sheet.a = 1.0
+					"last":
+						e.last()
+						await w(2)
+						e.t = 9.0
+						e.pics.cur.a = 1.0
+					"crt":
+						e.credits()
+						await w(2)
+						e.pics.cur.a = 1.0
+						e.y = 900.0
+						await w(4)
+						e.crt()
+					_:
+						e.credits()
+						await w(2)
+						e.pics.cur.a = 1.0
+						e.y = 700.0
+				await w(N if k != "crt" else 5)
+				await snap("ui_"+k)
+				e.get_parent().queue_free()
+				await w(2)
+		get_tree().quit()
+		return
+	if ex.begins_with("cine:"):
+		# --do=cine:memory1 : one picture every --frames frames while the scene plays
+		G.bot = false
+		m.busy = true
+		m.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		m.cine.play(ex.substr(5))
+		await get_tree().create_timer(1.0).timeout
+		for i in 8:
+			await w(N)
+			await snap("at_cine_%s_%d" % [ex.substr(5),i])
+		get_tree().quit()
+		return
 	for q in pts:
 		var xy: PackedStringArray = q.split(":")
 		var x := float(xy[0])
 		var y = float(xy[1]) if xy.size() > 1 else m.world.gy(x)-4.0
 		m.busy = false
 		m.world.pl.ctl = true
+		m.world.pl.inv = 9999
 		m.world.pl.place(Vector2(x,y))
 		m.world.zone = ""
 		m.world.set_zone(m.world.zone_at(x),true)
-		await w(26)
-		await snap("at_%s" % q.replace(":","_"))
+		m.world.snap_cam()
+		if ex == "clean":
+			m.hud.visible = false   # pictures for the front page
+		if ex == "gaze":
+			m.world.gaze.ph = 2
+			m.world.gaze.v = 1.0
+		elif ex == "siege":
+			m.world.siege("t",x-420,x+420,[["shade","crawler"]])
+		elif ex == "strike":
+			m.world.enemy(x+150,x-300,x+400,"shade")
+		await w(N)
+		if ex == "bench":
+			await bench(m,q)
+			continue
+		if ex == "strike":
+			m.world.pl.att_buf = .2
+			await w(3)
+		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
+
+## --do=touch: real fingers on the glass (headless is fine). Prints OK or FAIL for every control
+func finger(i: int, p: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*p
+	e.pressed = on
+	Input.parse_input_event(e)
+func slide(i: int, p: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*p
+	e.relative = rel
+	Input.parse_input_event(e)
+func say(n: String, ok: bool, x = "") -> void:
+	print("TOUCH ","OK   " if ok else "FAIL ",n,"  ",x)
+func touch_test(m) -> void:
+	var W: World = m.world
+	var H: Hud = m.hud
+	var P: Player = W.pl
+	G.bot = false
+	for t in W.trigs:
+		t.done = true
+	for e in W.enemies.duplicate():
+		e.queue_free()
+	W.enemies.clear()
+	P.place(Vector2(700,W.gy(700)-4))
+	W.zone = ""
+	W.set_zone("village",true)
+	W.snap_cam()
+	W.near = {}
+	await w(30)
+	var s := H.size
+	# the stick comes to the thumb, wherever it lands
+	var o := Vector2(s.x*.30,s.y*.55)
+	var x0 := P.position.x
+	finger(0,o,true)
+	await w(2)
+	slide(0,o+Vector2(90,0),Vector2(90,0))
+	await w(40)
+	say("stick right, away from its place",P.position.x > x0+120,int(P.position.x-x0))
+	slide(0,o+Vector2(-90,0),Vector2(-180,0))
+	x0 = P.position.x
+	await w(40)
+	say("stick left",P.position.x < x0-120,int(P.position.x-x0))
+	finger(0,o,false)
+	await w(20)
+	say("stick let go",absf(P.velocity.x) < 20,int(P.velocity.x))
+	# every button, hit beside the picture and not in the middle (between two buttons the nearer one wins)
+	var rim := Vector2(.3,1.35)
+	finger(1,H.B.jump.p+rim*H.B.jump.r*.8,true)
+	await w(6)
+	say("jump",P.velocity.y < -100,int(P.velocity.y))
+	finger(1,H.B.jump.p,false)
+	await w(70)
+	for k in ["strike"]:
+		P.n_used = {}
+		finger(1,H.B[k].p+Vector2(-1.1,.7)*H.B[k].r,true)
+		await w(3)
+		finger(1,H.B[k].p,false)
+		await w(40)
+		say("lantern tap",P.n_used.has("one"),P.n_used)
+		P.n_used = {}
+		finger(1,H.B[k].p,true)
+		await w(80)
+		finger(1,H.B[k].p,false)
+		await w(40)
+		say("lantern hold",P.n_used.has("heavy"),P.n_used)
+		P.n_used = {}
+		finger(0,o,true)
+		await w(2)
+		slide(0,o+Vector2(4,-95),Vector2(4,-95))
+		await w(4)
+		finger(1,H.B[k].p,true)
+		await w(3)
+		finger(1,H.B[k].p,false)
+		await w(30)
+		finger(0,o,false)
+		say("lantern with stick up",P.n_used.has("launch"),P.n_used)
+		await w(20)
+		P.n_used = {}
+		finger(0,o,true)
+		await w(1)
+		finger(2,H.B.jump.p,true)
+		await w(12)
+		slide(0,o+Vector2(3,95),Vector2(3,95))
+		await w(3)
+		finger(1,H.B[k].p,true)
+		await w(3)
+		finger(1,H.B[k].p,false)
+		finger(2,H.B.jump.p,false)
+		await w(60)
+		finger(0,o,false)
+		say("lantern falling",P.n_used.has("plunge"),P.n_used)
+	var l0 := P.light
+	finger(1,H.B.flare.p,true)
+	await w(4)
+	say("flare",P.light < l0-.1,P.light)
+	finger(1,H.B.flare.p,false)
+	await w(50)
+	finger(1,H.B.dash.p,true)
+	await w(4)
+	say("moth step",P.st == "dash" or absf(P.velocity.x) > 600,P.st)
+	finger(1,H.B.dash.p,false)
+	await w(50)
+	# the slow moment: tap, hold, swipe
+	for z in ["tap","hold","left"]:
+		m.qte_ui.start(1,"Test",3.0,P.position,z)
+		await w(12)
+		var q: QTE = m.qte_ui
+		var r := [false]
+		q.done.connect(func(ok): r[0] = ok,CONNECT_ONE_SHOT)
+		finger(1,q.o+Vector2(60,40),true)
+		await w(4)
+		if z == "left":
+			for i in 6:
+				slide(1,q.o-Vector2(30*i,0),Vector2(-30,0))
+				await w(1)
+		elif z == "hold":
+			await get_tree().create_timer(.8,true,false,true).timeout
+		finger(1,q.o,false)
+		await w(4)
+		say("slow moment: "+z,r[0])
+		if q.live:
+			q.finish(false)
+		await get_tree().create_timer(.7,true,false,true).timeout
+	# the menu, and out again
+	finger(1,H.B.menu.p,true)
+	await w(2)
+	finger(1,H.B.menu.p,false)
+	await w(50)
+	var open: bool = m.menu != null and is_instance_valid(m.menu)
+	say("menu opens",open)
+	if open:
+		m.menu.show_tab("set")
+		await w(50)
+		var b: Control = m.menu.words["_x"]
+		var c := InputEventMouseButton.new()
+		c.button_index = MOUSE_BUTTON_LEFT
+		c.position = get_viewport().get_screen_transform()*(b.global_position+Vector2(80,b.size.y*.5))
+		c.global_position = c.position
+		c.pressed = true
+		Input.parse_input_event(c)
+		await w(4)
+		var c2 := c.duplicate()
+		c2.pressed = false
+		Input.parse_input_event(c2)
+		await w(60)
+		say("Continue closes it",m.menu == null or not is_instance_valid(m.menu))
+	say("world runs at full speed",absf(Engine.time_scale-1.0) < .01 and not get_tree().paused,Engine.time_scale)
+## --do=audit: every standing prop whose lowest pixel does not reach the ground under it
+func audit(W: World) -> void:
+	for c in W.get_children():
+		if not (c is Sprite2D and c.texture is CanvasTexture):
+			continue
+		var n: String = c.texture.diffuse_texture.resource_path.get_file().get_basename()
+		var q: Dictionary = W.meta(n)
+		if not q.has("fb"):
+			continue
+		var held := false
+		for h in W.hangs:
+			held = held or h[0] == c
+		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
+		var g := W.gy(c.position.x,y)
+		if not held and y < g-12.0:
+			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
+
+## --do=bench: average frame time here, then again with one group hidden at a time, to see what a picture costs
+func ms(n := 4) -> float:
+	await get_tree().process_frame
+	var t := Time.get_ticks_usec()
+	for i in n:
+		await get_tree().process_frame
+	return (Time.get_ticks_usec()-t)/1000.0/n
+func bench(m, q: String) -> void:
+	var W: World = m.world
+	W.process_mode = Node.PROCESS_MODE_DISABLED
+	var all := await ms()
+	print("BENCH ",q," all ",int(all))
+	var g := {"fog":W.fogs,"foreground":W.layers.filter(func(l): return l.n.z_index >= 30).map(func(l): return l.n),"backdrop":W.layers.filter(func(l): return l.n.z_index < 0).map(func(l): return l.n),
+		"near blur plane":W.layers.filter(func(l): return l.f > 1.6).map(func(l): return l.n),"weeds plane":W.layers.filter(func(l): return absf(l.f-1.1) < .01).map(func(l): return l.n),
+		"shafts":W.get_children().filter(func(c): return c is ColorRect and c.material is ShaderMaterial and c.material.shader.resource_path.ends_with("shaft.gdshader")),
+		"lights":W.find_children("*","PointLight2D",true,false),"ground+grass":W.get_children().filter(func(c): return c is MeshInstance2D),"hud":[m.hud],"world":[W]}
+	for k in g:
+		var on: Array = g[k].filter(func(n): return n.visible)
+		for n in on:
+			n.visible = false
+		print("BENCH   without ",k," saves ",int(all-(await ms())))
+		for n in on:
+			n.visible = true
+	W.process_mode = Node.PROCESS_MODE_INHERIT

@@ -35,6 +35,10 @@ var gate_d: Sprite2D
 var gate_b: StaticBody2D
 var veil: Sprite2D
 var keeper: Keeper
+var attic: Attic
+var deep: Deep
+var dread: Dread
+var seek: Seek
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
@@ -43,17 +47,30 @@ var plate_on := false
 var lk := {}
 var npcs := {}
 var amb_l: Array = []
+var fight: Node2D = null     # the ambush in progress
+var gaze: Hunt.Gaze
+var cist: Cistern
+var traps: Array = []
+var falls: Array = []
+var still_t := 0.0
+var touring := false         # true while the loading screen renders every zone
 var follow: Node2D           # particles following the camera
 var pfx := {}
 const ZN := {
-	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.007,.010,.022),Color(.040,.030,.055),Color(.17,.075,.085)],"amb":Color(0.300,0.375,0.540),"moon":Color(1.188,0.312,0.263),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.43,.17),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
-	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.005,.009,.018),Color(.028,.026,.046),Color(.15,.058,.066)],"amb":Color(0.232,0.315,0.450),"moon":Color(1.312,0.288,0.225),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
-	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.008,.02),Color(.040,.024,.048),Color(.20,.075,.085)],"amb":Color(0.285,0.345,0.510),"moon":Color(1.250,0.312,0.250),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
-	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.008,.020),Color(.060,.022,.042),Color(.30,.075,.075)],"amb":Color(0.300,0.330,0.495),"moon":Color(1.562,0.350,0.275),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
-	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.25,.31,.46),"moon":Color(.34,.15,.19),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
-	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.62,.20,.17),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
-	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.62,.19,.15),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(4550,-62),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554)}
+	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.006,.010,.024),Color(.018,.030,.062),Color(.052,.074,.118)],"amb":Color(0.300,0.375,0.540),"moon":Color(.600,.690,.980),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.43,.17),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
+	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.004,.009,.020),Color(.013,.027,.050),Color(.040,.066,.096)],"amb":Color(0.232,0.315,0.450),"moon":Color(.520,.680,.950),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
+	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.009,.024),Color(.020,.030,.064),Color(.060,.076,.122)],"amb":Color(0.285,0.345,0.510),"moon":Color(.660,.720,1.020),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
+	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.010,.024),Color(.036,.024,.050),Color(.150,.066,.088)],"amb":Color(0.300,0.330,0.495),"moon":Color(1.100,.500,.480),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
+	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.40,.56),"moon":Color(.330,.400,.580),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
+	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.460,.560,.860),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
+	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.36,.44,.60),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
+	"attic":{"n":"Your Room","x":[41500.0,44500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.20,.24,.38),"moon":Color(.460,.560,.860),"mus":"","am":"amb_wood","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[42000.0,43500.0]},
+	"spirit":{"n":"The Dark","x":[45500.0,50500.0],"sky":[Color(.002,.003,.006),Color(.002,.003,.006),Color(.002,.003,.006)],"amb":Color(.012,.016,.030),"moon":Color(.03,.04,.07),"mus":"","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.4,.7),"gobo":.0,"cam":[46000.0,49760.0]},
+	"castle":{"n":"The Red House","x":[51500.0,55440.0],"sky":[Color(.010,.004,.010),Color(.014,.006,.012),Color(.030,.010,.018)],"amb":Color(.34,.27,.38),"moon":Color(.70,.40,.46),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[52000.0,55420.0]},
+	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
+	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
+	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
+const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -104,16 +121,18 @@ func emis(n: String, base: Sprite2D, power := 1.0, flick := 0.15) -> Sprite2D:
 	e.light_mask = 0
 	base.add_child(e)
 	return e
-func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)) -> PointLight2D:
+func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28), orb := true) -> PointLight2D:
+	## orb: the visible flame. Leave it out when the light comes from a window, or it reads as a ball hanging in the air
 	var l := FX.light(col, en, r)
 	l.position = Vector2(x,y)
 	add_child(l)
-	var g := FX.glow(Color(col.r,col.g,col.b,.42), r*.42)
+	var g := FX.glow(Color(col.r,col.g,col.b,.50 if orb else 0.0), r*.15)
 	g.position = l.position
 	g.z_index = 7
 	add_child(g)
 	l.set_meta("g", g)
 	l.set_meta("e", en)
+	l.set_meta("r", r)
 	amb_l.append(l)
 	return l
 var lay_z := ""
@@ -126,12 +145,22 @@ func layer(f: float, z: int, fy := -1.0) -> Node2D:
 	return n
 func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, flip := false) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = FX.tex(n)
+	# out-of-focus things in front of the lens use a baked soft copy at a quarter the size
+	var soft: bool = u.get("blur",0.0) > 2.0 and ResourceLoader.exists("res://tex/%s_b.png" % n)
+	s.texture = FX.tex(n+"_b" if soft else n)
 	s.centered = false
 	var m := meta(n)
+	if soft:
+		u["blur"] = 0.0
+		u["lod"] = maxf(0.0,u.get("lod",0.0)-2.2)
+		u["rim"] = 0.0
+	elif u.has("blur"):
+		u["blur"] = 0.0
+		u["lod"] = u.get("lod",0.0)+.6
 	if META.has(n):
-		s.offset = -Vector2(m.ox, m.oy)
-		s.scale = Vector2.ONE*(100.0/m.ppm*sc)
+		var kx: float = float(m.w)/s.texture.get_width() if soft else 1.0
+		s.offset = -Vector2(m.ox, m.oy)/kx
+		s.scale = Vector2.ONE*(100.0/m.ppm*sc)*kx
 	else:
 		s.offset = Vector2(0,-s.texture.get_height())
 		s.scale = Vector2.ONE*sc
@@ -144,7 +173,7 @@ func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, fli
 	s.light_mask = 0
 	L.add_child(s)
 	return s
-func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Color, col2 := Color(.42,.085,.085), sp := 1.0, z := 0) -> ColorRect:
+func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Color, col2 := Color(.12,.15,.22), sp := 1.0, z := 0) -> ColorRect:
 	var r := ColorRect.new()
 	r.position = Vector2(x0, y-h)
 	r.size = Vector2(x1-x0, h)
@@ -159,7 +188,17 @@ var fogs: Array = []
 func lite(on: bool) -> void:
 	for i in fogs.size():
 		fogs[i].visible = not on or i%3 == 0
-func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.95,.26,.20)) -> void:
+	for L in layers:
+		if L.f > 1.6:
+			L["off"] = on
+		elif L.f < 1.0 and L.n.get_child_count() > 14:
+			var i := 0
+			for c in L.n.get_children():
+				i += 1
+				if c is Sprite2D and i%3 == 0:
+					c.visible = not on
+		# the leaves closest to the lens are the first thing a slow phone can lose
+func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.58,.70,1.0)) -> void:
 	var r := ColorRect.new()
 	r.size = Vector2(wd, ln)
 	r.position = Vector2(x,y)
@@ -205,7 +244,7 @@ func smooth(pts: Array) -> PackedVector2Array:
 			out.append(Vector2(lerpf(a.x,b.x,t), lerpf(a.y,b.y,u)))
 	out.append(pts[n-1])
 	return out
-func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, deep := 1500.0) -> void:
+func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, deep := 1500.0, bare := false) -> void:
 	var p := smooth(pts)
 	grounds.append({"pts":p,"x0":p[0].x,"x1":p[p.size()-1].x,"kind":kind})
 	var V := PackedVector2Array()
@@ -244,18 +283,20 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance2D.new()
 	mi.mesh = me
-	mi.material = FX.mat("ground", {"tex":FX.tex("g_"+kind),"nrm":FX.tex("g_"+kind+"_n"),"wet":wet})
+	mi.material = FX.mat("ground", {"tex":FX.tex("g_"+kind),"nrm":FX.tex("g_"+kind+"_n"),"wet":wet,"expo":{"village":.72,"lake":.66,"forest":1.15,"crypt":1.15}.get(kind,1.0)})
 	mi.z_index = -2
+	mi.visible = not bare
 	add_child(mi)
 	var poly := Polygon2D.new()
 	var pp := PackedVector2Array()
 	for v in p:
-		pp.append(Vector2(v.x, v.y+320))
+		pp.append(Vector2(v.x, v.y+(24 if bare else 235)))   # tucked well under the textured strip, whose depth varies
 	pp.append(Vector2(p[n-1].x, 2600))
 	pp.append(Vector2(p[0].x, 2600))
 	poly.polygon = pp
 	poly.color = Color(.006,.007,.013)
 	poly.z_index = -3
+	poly.visible = not bare
 	var um := CanvasItemMaterial.new()
 	um.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	poly.material = um
@@ -280,14 +321,33 @@ func wall(x: float, y0: float, y1: float, wd := 60.0) -> StaticBody2D:
 	b.add_child(c)
 	add_child(b)
 	return b
+func chain(x: float, y0: float, y1: float, z := -2, w := 11.0) -> void:
+	var l := Line2D.new()
+	l.width = w
+	l.texture = FX.tex("chainlink")
+	l.texture_mode = Line2D.LINE_TEXTURE_TILE
+	l.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	l.points = PackedVector2Array([Vector2(x,y0),Vector2(x,y1)])
+	l.z_index = z
+	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
+	add_child(l)
+func post(x: float, y0: float, y1: float, z := -3, sc := .5) -> void:
+	## a timber leg from a platform down to the ground
+	var n := int(ceil((y1-y0)/(340.0*sc)))
+	for i in n:
+		prop("post",x,y0+(i+1)*340.0*sc,sc,z,i%2==1,0.0,1.3)
+func column(x: float, y0: float, sc: float, z := -3, gain := 1.35) -> void:
+	## a broken pillar carrying a slab: its head sits right under the stone, its foot is buried
+	prop("pillar",x,y0+530.0*sc,sc,z,false,0.0,gain)
 func plat(n: String, x: float, y: float, hw: float, flip := false) -> Plat:
 	var p := Plat.new()
 	p.position = Vector2(x,y)
 	p.hw = hw
 	add_child(p)
-	p.spr = prop(n, 0, 0, 1.0, -1, flip, 0.0, 1.15, false, p)
+	p.spr = prop(n, 0, 0, 1.0, -1, flip, 0.0, 1.55, true, p)
+	p.spr.material.set_shader_parameter("rimk",.55)
 	return p
-func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row: float, seed_: int, dry := 0.25, dark := 1.0) -> void:
+func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row: float, seed_: int, dry := 0.25, dark := 1.0, knot := 0) -> void:
 	## every blade is real geometry, bent on the GPU by wind fronts and by the player's body
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
@@ -300,10 +360,24 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 		var C := PackedColorArray()
 		var I := PackedInt32Array()
 		var ph := rng.randf()*50.0
+		var cx := x
+		var ky := 0.0
+		var ks := 1.0
 		for i in n:
 			var bx := rng.randf_range(x, xe)
+			var off := 0.0
+			if knot > 0:
+				# grass between paving stones grows as whole tufts fanning out of one crack, in a pad of moss
+				if i%knot == 0:
+					cx = rng.randf_range(x+40.0,xe-40.0)
+					ky = rng.randf_range(-7,5)
+					ks = rng.randf_range(.65,1.25)
+					if touch(cx) < 60.0:
+						moss(Vector2(cx,gy(cx)+row+ky+1.0),rng.randf_range(60,96)*ks,z)
+				off = clampf(rng.randfn(0,.5),-1.2,1.2)
+				bx = cx+off*15.0*ks
 			var clump := 0.55+0.45*sin(bx*0.011+ph)*sin(bx*0.027+1.7)
-			if rng.randf() > 0.45+clump*0.7:
+			if knot == 0 and rng.randf() > 0.45+clump*0.7:
 				continue
 			var sp := sin(bx*.0047+ph*2.0)+sin(bx*.0131+ph)
 			var kind := 0 if sp < -.35 else (1 if sp < .9 else 2)
@@ -311,15 +385,21 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 				kind = rng.randi()%3
 			var h: float = rng.randf_range(h0,h1)*(0.45+0.75*clump)*[.55,1.0,1.45][kind]
 			var by := gy(bx)+row+rng.randf_range(-9,9)
-			var wd: float = rng.randf_range(2.2,4.6)*[1.5,1.0,.55][kind]
+			if knot > 0:
+				h = rng.randf_range(h0,h1)*ks*(1.0-.38*absf(off))
+				by = gy(bx)+row+ky+rng.randf_range(-2,3)
+			var wd: float = rng.randf_range(1.7,3.4)*[1.4,1.0,.6][kind]
 			var ln: float = rng.randf_range(-.25,.25)*h*[2.4,1.0,1.5][kind]
+			if knot > 0:
+				ln = (off*.85+rng.randf_range(-.18,.18))*h
 			var r := rng.randf()
-			var c: Color = (Color(.20,.16,.095) if rng.randf() < dry else Color(.075,.125,.085))*rng.randf_range(.7,1.35)*dark
+			var c: Color = (Color(.20,.175,.13) if rng.randf() < dry else Color(.085,.125,.115))*rng.randf_range(.7,1.35)*dark
 			c.a = clampf(h/160.0, 0.02, 1.0)
 			var b := V.size()
-			for s in 4:
-				var t := s/4.0
-				var w := wd*(1.0-t*t*.75)
+			# eight joints: a smooth taper and a real curve, no hard shard
+			for s in 8:
+				var t := s/8.0
+				var w := wd*(1.0-pow(t,1.7))+.25
 				var ox := ln*t*t
 				V.append(Vector3(bx+ox-w,by-h*t,0))
 				V.append(Vector3(bx+ox+w,by-h*t,0))
@@ -327,13 +407,13 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 				U.append(Vector2(r,t))
 				C.append(c)
 				C.append(c)
-				if s < 3:
+				if s < 7:
 					var q := b+s*2
 					I.append_array([q,q+1,q+2,q+1,q+3,q+2])
 			V.append(Vector3(bx+ln,by-h,0))
 			U.append(Vector2(r,1))
 			C.append(c)
-			I.append_array([b+6,b+7,b+8])
+			I.append_array([b+14,b+15,b+16])
 			if kind == 2 and rng.randf() < .55:
 				var c2 := Color(.15,.115,.085,c.a)*dark
 				c2.a = c.a
@@ -364,6 +444,52 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 			mi.z_index = z
 			add_child(mi)
 		x = xe
+func touch(x: float) -> float:
+	return absf(gy(x+30.0)-gy(x-30.0))
+func sod(x0: float, x1: float, row: float, z: int, k := .92) -> void:
+	## the turf itself: a dark mat of roots and moss along the foot of a row, so no blade ever ends against bare ground
+	var V := PackedVector3Array()
+	var C := PackedColorArray()
+	var I := PackedInt32Array()
+	var x := x0
+	var n := 0
+	while x <= x1:
+		var y := gy(x)+row
+		var e := smoothstep(0.0,120.0,minf(x-x0,x1-x))
+		var b := 24.0+sin(x*.031)*6.0+sin(x*.083+1.0)*5.0+sin(x*.19)*3.0
+		for q in [[-30.0,0.0],[-11.0,.85],[5.0,1.0],[5.0+b*.45,.72],[5.0+b,0.0]]:
+			V.append(Vector3(x,y+q[0],0))
+			C.append(Color(.016,.022,.024,q[1]*k*e))
+		n += 1
+		x += 14.0
+	for i in n-1:
+		for j in 4:
+			var a := i*5+j
+			I.append_array([a,a+5,a+1,a+5,a+6,a+1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_COLOR] = C
+	arr[Mesh.ARRAY_INDEX] = I
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	var mi := MeshInstance2D.new()
+	mi.mesh = me
+	mi.z_index = z
+	var m := CanvasItemMaterial.new()
+	m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	mi.material = m
+	add_child(mi)
+func moss(p: Vector2, w: float, z: int) -> void:
+	for q in [[1.0,Color(.006,.008,.012,.62),2.0],[.72,Color(.060,.082,.066,.80),0.0]]:
+		var s := Sprite2D.new()
+		s.texture = FX.tex("smoke")
+		s.modulate = q[1]
+		s.position = p+Vector2(0,q[2])
+		s.scale = Vector2(w*q[0]/float(s.texture.get_width()),w*q[0]*.20/float(s.texture.get_height()))*1.9
+		s.rotation = atan2(gy(p.x+30.0)-gy(p.x-30.0),60.0)
+		s.z_index = z
+		add_child(s)
 func grass_m(row: float) -> ShaderMaterial:
 	var k := "g%d" % int(row)
 	if not _mats.has(k):
@@ -393,7 +519,7 @@ func build(prog: Callable) -> void:
 	sky.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sky.light_mask = 0
 	add_child(sky)
-	moon_g = FX.glow(Color(.95,.20,.13,.55), 900)
+	moon_g = FX.glow(Color(.95,.24,.16,.26), 900)
 	moon_g.z_index = -99
 	moon_g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(moon_g)
@@ -418,9 +544,32 @@ func build(prog: Callable) -> void:
 	build_chapel()
 	await prog.call(.62, "Hanging the bells")
 	build_crypt()
+	attic = Attic.new()
+	attic.w = self
+	add_child(attic)
+	attic.build()
+	deep = Deep.new()
+	deep.w = self
+	add_child(deep)
+	deep.build()
+	cist = Cistern.new()
+	cist.w = self
+	cist.build()
+	dread = Dread.new()
+	dread.w = self
+	add_child(dread)
+	dread.build()
+	seek = Seek.new()
+	seek.w = self
+	add_child(seek)
+	seek.build()
+	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
 	build_horror()
+	doorsteps()
+	cast_shadows()
+	safe_ground()
 	await prog.call(.78, "Freezing the lake")
 	build_grass()
 	await prog.call(.84, "Sowing the grass")
@@ -434,7 +583,7 @@ func build(prog: Callable) -> void:
 	follow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(follow)
 	for k in [["fire",Vector2(0,-60),8],["leaf",Vector2(300,-760),9],["dust",Vector2(0,-240),9],["snow",Vector2(500,-820),12],["bokeh",Vector2(0,-120),45]]:
-		var p := FX.parts(k[0])
+		var p := FX.gparts(k[0])
 		p.position = k[1]
 		p.z_index = k[2]
 		p.local_coords = false
@@ -446,11 +595,172 @@ func build(prog: Callable) -> void:
 	pl.position = CP.get(G.d.cp, CP.start)
 	add_child(pl)
 	add_child(Pickups.new(self))
+	build_hunt()
 	apply_state()
 	await prog.call(.88, "Lighting your lantern")
 	snap_cam()
 	zone = ""
 	set_zone(zone_at(pl.position.x), true)
+# ------------------------------------------------------------------ hunting ground
+func build_hunt() -> void:
+	gaze = Hunt.Gaze.new()
+	gaze.w = self
+	add_child(gaze)
+	for q in [3830,4120,4700,6030,6250,7090,7520,7900,20930,22520,23330]:
+		var tp = Hunt.Trap.new()
+		tp.w = self
+		tp.position = Vector2(q,gy(q))
+		add_child(tp)
+		traps.append(tp)
+	for q in [21240,22700,23050,23640]:
+		falling(q,0.0,"rocks_a",.42,640)
+	# someone is always at the window
+	for q in [[1010,"house_a",Vector2(132,-219),"watchman"],[1760,"house_b",Vector2(-240,-220),"corbeau"],[2690,"house_c",Vector2(-80,-217),"weeper"]]:
+		var sh := Hunt.Shape.new()
+		sh.w = self
+		sh.sheet = q[3]
+		sh.position = Vector2(q[0],gy(q[0])-14)+q[2]
+		add_child(sh)
+	if not G.flag("siege_clearing"):
+		ghost(4980,"elodie",620)
+	enemy(31250,30760,31840,"listener").place_on(-470.0)
+	enemy(7650,6960,8150,"listener")
+	trig("hum0",230,420,func(): Snd.play("hum",-9),func(): return not G.has("key"))
+	trig("hum1",4800,4960,func(): Snd.play("hum",-6))
+	trig("hum2",7000,7200,func(): Snd.play("hum",-7,.94))
+	trig("knock",27420,27700,func(): knock(),func(): return pl.position.y < -200)
+	trig("whisp",20560,20700,func(): Snd.play("whisper_0",-2))
+	trig("hint_strike",560,760,func(): G.main.hud.hint("Swing the lantern. Strike as their eyes flare to throw them back.","strike"),func(): return G.flag("flare"))
+	trig("siege_street",1360,1760,func(): siege("street",1090,1980,[["crawler"],["shade","crawler"],["shade","shade","crawler"]]),func(): return G.flag("inn_up") and not G.flag("siege_street") and fight == null)
+	trig("siege_ossuary",21300,21700,func(): siege("ossuary",20520,21860,[["crawler","crawler"],["shade","crawler"]]),func(): return plate_on and not G.flag("siege_ossuary") and fight == null)
+	trig("siege_clearing",4180,4480,func(): siege("clearing",4090,4890,[["crawler","crawler"],["shade","shade"],["crawler","shade","crawler"]]),func(): return not G.flag("siege_clearing") and fight == null)
+	trig("siege_graves",7200,8060,func(): siege("graves",7120,8180,[["crawler","crawler","crawler"],["shade","listener"],["shade","shade","crawler"]]),func(): return G.flag("bells") and not G.flag("siege_graves") and not G.has("feather") and fight == null)
+	trig("chand",27680,27860,func(): drop_chandelier(),func(): return G.flag("letter_done") and pl.position.y > -200)
+func falling(x: float, y: float, t: String, sc: float, top: float) -> Hunt.Fall:
+	var r = Hunt.Fall.new()
+	r.w = self
+	r.tex_ = t
+	r.sc = sc
+	r.top = top
+	r.position = Vector2(x,y)
+	add_child(r)
+	falls.append(r)
+	return r
+func drop_chandelier() -> void:
+	for c in get_children():
+		if c is Sprite2D and c.position == Vector2(27760,-440):
+			c.queue_free()
+	var r = falling(27760,0,"chandelier",1.0,300)
+	r.again = false
+	r.st = 1
+	Snd.play("creak",3,1.4)
+	FX.buzz(60,.8)
+func ghost(x: float, sheet: String, reach: float) -> void:
+	var g = Hunt.Ghost.new()
+	g.w = self
+	g.sheet = sheet
+	g.reach = reach
+	g.position = Vector2(x,gy(x)-6)
+	add_child(g)
+func knock() -> void:
+	Snd.play("knock",2)
+	FX.buzz(50,.6)
+	await get_tree().create_timer(2.2).timeout
+	if zone == "house":
+		Snd.play("whisper_1",1)
+		FX.fear = maxf(FX.fear,.6)
+func siege(id: String, x0: float, x1: float, waves: Array, fin := Callable()) -> void:
+	if fight != null:
+		return
+	var q = Hunt.Siege.new()
+	q.w = self
+	q.id = id
+	q.x0 = x0
+	q.x1 = x1
+	q.waves = waves
+	q.fin = fin
+	add_child(q)
+func noise(p: Vector2, r: float) -> void:
+	## anything loud enough for the blind to hear
+	for e in enemies:
+		if is_instance_valid(e) and e.kind == "listener" and e.position.distance_to(p) < r:
+			e.hear(p)
+func alive_near(x: float, r: float) -> int:
+	var n := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.alive and absf(e.position.x-x) < r and not (e.hang and not e.wake):
+			n += 1
+	return n
+func my_turn(me: Shade) -> bool:
+	var n := 0
+	for e in enemies:
+		if is_instance_valid(e) and e != me and e.alive and e.st == "attack":
+			n += 1
+	return n < 2
+var rip_cd := 6.0            # the next chance to throw a blow back in slow time
+func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "one") -> bool:
+	var got := false
+	var m: Dictionary = Blade.MV.get(mv,Blade.MV.one)
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not e.alive or e.hang or e.st in ["drop","grab"]:
+			continue
+		var b: Vector2 = e.position+Vector2(0,(-34 if e.kind == "crawler" else -84)-e.up)
+		if absf(b.x-c.x) < half.x+(46 if e.kind == "crawler" else 30) and absf(b.y-c.y) < half.y+(24 if e.kind == "crawler" else 60):
+			var dir := signf(e.position.x-who.position.x+.01)
+			Blade.impact(self,b+Vector2(-dir*16.0,-10),Blade.MAT[e.kind],m.wt,dir,mv)
+			e.struck(dmg,who.position,fin,mv)
+			got = true
+	if keeper and is_instance_valid(keeper) and absf(keeper.position.x-c.x) < half.x+120 and keeper.struck(dmg,who.position,fin):
+		Blade.impact(self,Vector2(clampf(c.x,keeper.position.x-90,keeper.position.x+90),c.y-40),"stone",m.wt,who.face,mv)
+		got = true
+	for q in traps:
+		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
+			q.snap(false)
+	if deep.strike(c,half):
+		Blade.impact(self,c,"flesh",m.wt,who.face,mv)
+		got = true
+	if got:
+		who.light = minf(1.0,who.light+.07)
+	return got
+func quake(p: Vector2, r: float, dmg: int, who: Player) -> void:
+	## everything with its feet on this ground is thrown off them
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.alive and not e.hang and not e.st in ["drop","grab"] and e.up <= 0 and absf(e.position.x-p.x) < r and absf(e.position.y-p.y) < 70:
+			e.struck(dmg,who.position,false,"quake")
+func rearm() -> void:
+	## after a death or a prayer the ground is dangerous again
+	for q in traps:
+		if q.shut:
+			q.set_open(true)
+	for q in falls:
+		q.rearm()
+	if crate and not plate_on:
+		crate.position = Vector2(20800,-1)
+		crate.velocity = Vector2.ZERO
+	if fight != null:
+		fight.close_()
+	gaze.stop()
+	cist.calm()
+	still_t = 0
+	enemies = enemies.filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
+func stillness(dt: float) -> void:
+	rip_cd = maxf(0.0,rip_cd-dt)
+	## the ground learns the weight of anyone who stands on it too long
+	var ok: bool = zone in ["wood","crypt","chapel","cistern"] and pl.ctl and not G.main.busy and fight == null and gaze.ph == 0 and near.is_empty() and pl.is_on_floor() and absf(pl.velocity.x) < 24 and pl.surf != "wood" and absf(gy(pl.position.x,pl.position.y)-pl.position.y) < 14
+	if not ok:
+		still_t = 0
+		return
+	var o := still_t
+	still_t += dt
+	if o < 8.0 and still_t >= 8.0:
+		Snd.play("rockfall",-10,.6)
+		FX.shake(.22)
+		FX.buzz(90,.5)
+	if still_t > 8.0 and randf() < dt*14:
+		FX.burst("step",fxroot,pl.position+Vector2(randf_range(-46,46),0),6,3)
+	if still_t > 9.7:
+		still_t = 0
+		hand(pl.position.x,pl.position.y)
 func build_ground() -> void:
 	# the street rolls: high at the barricade, sinks to the square, climbs to the wood gate
 	ground("village", [Vector2(-420,-215),Vector2(-180,-196),Vector2(110,-126),Vector2(400,-34),Vector2(690,12),Vector2(1010,28),Vector2(1380,18),Vector2(1700,-8),Vector2(1990,-12),Vector2(2280,14),Vector2(2520,-18),Vector2(2800,-74),Vector2(3010,-84),Vector2(3190,-166),Vector2(3480,-178)], false, false, 1.0)
@@ -463,30 +773,31 @@ func build_ground() -> void:
 	wall(8750,-520,60,110)
 	wall(19900,-1400,200)
 	wall(24640,-1400,100)
-	for q in [[8705,-60,1.1,false],[8790,-250,1.15,true],[8740,-395,.95,false]]:
-		prop("rocks_b", q[0]+60, q[1]+30, q[2], -2, q[3])
-	prop("rootsv", 8700, -545, .8, -1)
+	# the cliff under the lake road: boulders stacked from the foot to the lip
+	for q in [[8960,90,1.5,true],[8800,120,1.35,false],[8900,-70,1.35,false],[8770,-40,1.15,true],[8880,-210,1.25,true],[8765,-180,1.05,false],[8860,-340,1.1,false],[8775,-310,1.0,true],[8760,-430,.9,false],[9060,-190,1.3,false],[9080,10,1.5,true]]:
+		prop("rocks_b", q[0]+20, q[1]+30, q[2], -1, q[3],0.0,1.15 if q[0] < 8850 else .7)
+	prop("rootsv", 8700, -545, .8, -1,false,0.0,1.15,true).material.set_shader_parameter("topf",.34)
 	for e in [[5000,1],[5900,-1],[22000,1],[22270,-1]]:
-		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0)
+		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0,0.0,1.15,true).material.set_shader_parameter("topf",.34)
 		prop("rocks_a", e[0]-e[1]*120, 118, .75, -1, e[1]>0)
 func build_back() -> void:
 	var fc := Color(.10,.055,.075)
 	lay_z = "out"
 	var L := layer(.03,-90,.02)
 	for i in range(-1,3):
-		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.30,.135,.165)})
+		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.158,.209,.303)})
 	L = layer(.07,-84,.04)
 	for i in range(-1,3):
-		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.235,.115,.150),"sway":.002})
-	fogq(L,-3000,5200,240,620,.80,Color(.27,.13,.165),Color(.30,.07,.07),.6)
+		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.131,.173,.251),"sway":.002})
+	fogq(L,-3000,5200,240,620,.80,Color(.132,.175,.254),Color(.105,.135,.205),.6)
 	L = layer(.13,-78,.08)
 	for i in range(-1,4):
-		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.70,"bright":.12,"fog_col":Color(.180,.095,.132),"sway":.004})
-	fogq(L,-3000,6000,300,680,.78,Color(.215,.11,.15),Color(.30,.065,.065),.8)
+		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.70,"bright":.12,"fog_col":Color(.106,.140,.203),"sway":.004})
+	fogq(L,-3000,6000,300,680,.78,Color(.111,.147,.212),Color(.105,.135,.205),.8)
 	# village roofs + houses in depth
 	L = layer(.24,-72,.16)
 	for i in range(0,2):
-		bgs(L,"roofs",-900+i*2040.0,150,.95,{"fog":.60,"bright":.14,"fog_col":Color(.145,.082,.120)})
+		bgs(L,"roofs",-900+i*2040.0,360,.95,{"fog":.60,"bright":.14,"fog_col":Color(.090,.119,.173)})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var firs := ["fir_a","fir_b","fir_c","fir_a","tree_d","fir_b"]
@@ -494,8 +805,8 @@ func build_back() -> void:
 		var x := -1600.0+i*150.0+rng.randf_range(-60,60)
 		if x > -350 and x < 1300:
 			continue
-		bgs(L,firs[rng.randi()%6],x,150+rng.randf_range(0,30),rng.randf_range(.50,.78),{"fog":.58,"bright":.24,"fog_col":Color(.130,.076,.110),"sway":.008,"lod":.6}, rng.randf()<.5)
-	fogq(L,-4000,5400,300,600,.80,Color(.165,.092,.13),Color(.32,.065,.065),1.0)
+		bgs(L,firs[rng.randi()%6],x,265+rng.randf_range(0,30),rng.randf_range(.50,.78),{"fog":.58,"bright":.24,"fog_col":Color(.082,.109,.157),"sway":.008,"lod":.6}, rng.randf()<.5)
+	fogq(L,-4000,5400,300,600,.80,Color(.090,.119,.173),Color(.105,.135,.205),1.0)
 	L = layer(.42,-64,.30)
 	var tr := ["tree_a","tree_b","fir_c","tree_c","tree_d","fir_a","tree_e","fir_b"]
 	for i in 32:
@@ -504,15 +815,15 @@ func build_back() -> void:
 			continue
 		if x > 4000:
 			continue
-		bgs(L,tr[rng.randi()%8],x,120+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.42,"fog_low":.20,"bright":.30,"fog_col":Color(.092,.060,.092),"sway":.010,"rim":.5}, rng.randf()<.5)
-	for h in [["house_b",-60,.82],["house_c",420,.86],["house_a",860,.80],["house_b",1330,.84]]:
-		var s := bgs(L,h[0],h[1],118,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.092,.060,.092),"rim":.4})
+		bgs(L,tr[rng.randi()%8],x,215+rng.randf_range(0,40),rng.randf_range(.72,1.02),{"fog":.42,"fog_low":.20,"bright":.30,"fog_col":Color(.063,.083,.121),"sway":.010,"rim":.5}, rng.randf()<.5)
+	for h in [["house_b",-400,.82],["house_c",700,.86],["house_a",1060,.80],["house_b",1440,.84]]:
+		var s := bgs(L,h[0],h[1],196,h[2],{"fog":.42,"fog_low":.22,"bright":.34,"fog_col":Color(.063,.083,.121),"rim":.4})
 		var e := emis(h[0],s,.55,.10)
 	shaft(L,300,-900,520,1250,.42,.55)
 	shaft(L,1900,-900,640,1300,.40,.75)
 	shaft(L,2700,-950,520,1300,.44,.65)
 	shaft(L,-300,-900,620,1250,.40,.6)
-	fogq(L,-5200,5200,260,480,.80,Color(.125,.080,.115),Color(.34,.062,.062),1.2)
+	fogq(L,-5200,5200,260,480,.80,Color(.074,.098,.143),Color(.105,.135,.205),1.2)
 	L = layer(.68,-54,.55)
 	for i in 30:
 		var x := -1300.0+i*255.0+rng.randf_range(-90,90)
@@ -520,24 +831,24 @@ func build_back() -> void:
 			continue
 		if x > 6150:
 			continue
-		bgs(L,tr[rng.randi()%8],x,82+rng.randf_range(0,30),rng.randf_range(.92,1.2),{"fog":.22,"fog_low":.22,"bright":.36,"fog_col":Color(.062,.046,.072),"sway":.011,"rim":.95}, rng.randf()<.5)
+		bgs(L,tr[rng.randi()%8],x,150+rng.randf_range(0,30),rng.randf_range(.92,1.2),{"fog":.22,"fog_low":.22,"bright":.36,"fog_col":Color(.046,.061,.089),"sway":.011,"rim":.95}, rng.randf()<.5)
 		if i%2 == 0:
-			bgs(L,["shrub","rocks_a","bush_a","log"][rng.randi()%4],x+150,72,rng.randf_range(.8,1.1),{"fog":.24,"bright":.30,"fog_col":Color(.062,.046,.072),"sway":.010})
+			bgs(L,["shrub","rocks_a","bush_a","log"][rng.randi()%4],x+150,72,rng.randf_range(.8,1.1),{"fog":.24,"bright":.30,"fog_col":Color(.046,.061,.089),"sway":.010})
 	for x in [2550,3300,4100,5000]:
 		shaft(L,x,-1000,560,1400,.42,.85)
 	shaft(L,5300,-1000,620,1400,-.36,.8)
-	fogq(L,-5600,6400,215,360,.80,Color(.098,.074,.105),Color(.34,.062,.062),1.5)
+	fogq(L,-5600,6400,215,360,.80,Color(.065,.086,.124),Color(.105,.135,.205),1.5)
 	# plane .80: the yards just behind the houses
 	L = layer(.80,-40,.72)
 	for q in [["fence",-260,.9],["lamppost",130,.86],["cart",330,.9],["grave_a",470,.9],["fence",620,1.0],["tree_c",1395,.86],["barrels",1470,.95],["fence",1560,1.0],["lamppost",2080,.88],["well",2150,.8],["tree_a",2380,.80],["fence",2440,1.0],["grave_b",3010,.9],["tree_e",3080,.86],["fence",3170,1.0]]:
-		var s := bgs(L,q[0],q[1]*.80,gy(q[1])*.72+34,q[2],{"fog":.24,"fog_low":.30,"bright":.40,"fog_col":Color(.078,.054,.082),"rim":.8,"sway":.008 if q[0].begins_with("tree") else 0.0},int(q[1])%3==0)
+		var s := bgs(L,q[0],q[1]*.80,gy(q[1])*.72+34,q[2],{"fog":.24,"fog_low":.30,"bright":.40,"fog_col":Color(.055,.073,.106),"rim":.8,"sway":.008 if q[0].begins_with("tree") else 0.0},int(q[1])%3==0)
 		if q[0] == "lamppost":
 			emis("lamppost",s,.6,.2)
 	for i in 14:
 		var x := 3650.0+i*225.0+rng.randf_range(-60,60)
 		if x < 4900 or x > 6000:
-			bgs(L,["fir_a","tree_b","shrub","fern","fir_c","log"][i%6],x*.80,gy(x)*.72+30,rng.randf_range(.8,1.05),{"fog":.18,"fog_low":.30,"bright":.38,"fog_col":Color(.060,.046,.072),"rim":.9,"sway":.010},i%2==0)
-	fogq(L,-700*.8,9400*.8,190,330,.85,Color(.105,.078,.112),Color(.32,.066,.068),1.7)
+			bgs(L,["fir_a","tree_b","shrub","fern","fir_c","log"][i%6],x*.80,gy(x)*.72+30,rng.randf_range(.8,1.05),{"fog":.18,"fog_low":.30,"bright":.38,"fog_col":Color(.046,.061,.088),"rim":.9,"sway":.010},i%2==0)
+	fogq(L,-700*.8,9400*.8,190,330,.85,Color(.069,.091,.132),Color(.105,.135,.205),1.7)
 	# crypt backdrop
 	lay_z = "crypt"
 	L = layer(.55,-60,.5)
@@ -545,12 +856,40 @@ func build_back() -> void:
 		bgs(L,"wallcrypt",11000.0*.0+19400*.55+i*1278.0,150,1.0,{"fog":.30,"bright":.62,"fog_col":Color(.016,.020,.032)}).position.y = -200
 	for i in 7:
 		bgs(L,"pillar",19500*.55+i*520.0,190,1.35,{"fog":.16,"bright":.62,"fog_col":Color(.014,.018,.030),"rim":.0})
-	fogq(L,19000*.55-400,26000*.55,220,420,.5,Color(.05,.065,.095),Color(.10,.05,.06),.7)
+	fogq(L,19000*.55-400,26000*.55,220,420,.5,Color(.05,.065,.095),Color(.050,.066,.095),.7)
 	lay_z = ""
+func mist(x0: float, x1: float, h: float, den: float, z: int, col := Color(.17,.21,.31), dy := 34.0) -> void:
+	## low mist in overlapping sheets that follow the slope of the ground
+	var x := x0
+	while x < x1:
+		var r := ColorRect.new()
+		var y := maxf(gy(x),gy(minf(x1,x+900.0)))
+		r.size = Vector2(1080,h)
+		r.position = Vector2(x-90.0,y+dy-h)
+		r.material = FX.mat("mist",{"density":den,"col":col})
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.light_mask = 0
+		r.z_index = z
+		add_child(r)
+		x += 640.0
+func ao(p: Vector2, sz: Vector2, dir: Vector2, a: float, z: int) -> void:
+	var r := ColorRect.new()
+	r.position = p
+	r.size = sz
+	r.material = FX.mat("grad",{"dir":dir,"col":Color(.0,.0,.012,a)})
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.light_mask = 0
+	r.z_index = z
+	add_child(r)
 func mist_mid() -> void:
+	for q in [[-420.0,3520.0,190.0,.62],[3520.0,4960.0,240.0,.80],[5930.0,8640.0,230.0,.76]]:
+		mist(q[0],q[1],q[2],q[3],6)
+		mist(q[0]-200.0,q[1]+200.0,q[2]*1.5,q[3]*.8,-3,Color(.13,.165,.25),-30.0)
+	mist(20000,24600,170,.55,6,Color(.10,.13,.20))
+	mist(34040,39600,190,.62,6,Color(.10,.14,.21))
 	## the thin sheet of mist that lies between the houses and the street
 	for q in [[-400,3500],[3500,5000],[5900,8700]]:
-		fogq(self,q[0],q[1],gy((q[0]+q[1])/2.0)+40,300,.46,Color(.115,.085,.12),Color(.30,.07,.075),1.3,-12)
+		fogq(self,q[0],q[1],gy((q[0]+q[1])/2.0)+40,300,.46,Color(.075,.099,.143),Color(.105,.135,.205),1.3,-12)
 func gprop(n: String, x: float, dy := -6.0, sc := 1.0, z := -8, flip := false, sway := 0.0, gain := 1.15) -> Sprite2D:
 	return prop(n,x,gy(x)+dy,sc,z,flip,sway,gain)
 func build_village() -> void:
@@ -563,13 +902,13 @@ func build_village() -> void:
 	gprop("tree_c",250,-14,.86,-15,true,.010)
 	gprop("house_a",1010,-14,1.0,-14)
 	emis("house_a",get_child(-1),1.0)
-	lamp_light(1130,-140,330,.55)
+	lamp_light(1130,-140,330,.55,Color(1,.66,.36),false)
 	gprop("house_b",1760,-16,1.0,-14)
 	emis("house_b",get_child(-1),1.0)
-	lamp_light(1600,-180,330,.5)
+	lamp_light(1600,-180,330,.5,Color(1,.66,.36),false)
 	gprop("house_c",2690,6,1.0,-14)
 	emis("house_c",get_child(-1),1.0)
-	lamp_light(2610,-240,330,.5)
+	lamp_light(2610,-240,330,.5,Color(1,.66,.36),false)
 	gprop("tree_a",2210,-20,.82,-16,false,.010)
 	gprop("tree_e",3130,-18,.86,-16,true,.010)
 	gprop("tree_d",520,-20,.72,-17,false,.010)
@@ -589,13 +928,18 @@ func build_village() -> void:
 	lamp("village",2470,gy(2470)-8)
 	shrine("village",770)
 	# balconies and planks: the high road between the two houses
-	balcony("bal1",1262,-332)
-	plat("p_wood",1560,-392,150)
-	plat("p_wood",1880,-462,150,true)
-	plat("p_branch",2180,-420,170)
-	balcony("bal2",2452,-436)
-	laundry(1410,1720,-640,3)
-	laundry(2000,2330,-690,3)
+	balcony("bal1",1128,-332)
+	plat("p_wood",1480,-392,150)
+	plat("p_wood",1850,-462,150,true)
+	plat("p_branch",2190,-420,170)
+	balcony("bal2",2590,-436)
+	# scaffold legs and brackets: every plank of the high road is carried by something
+	for q in [[1365,-380],[1595,-380],[1735,-450],[1965,-450]]:
+		post(q[0],q[1],gy(q[0])-30,-6)
+	for q in [[1365,1595,-200],[1735,1965,-250]]:
+		beam_(q[0],q[2]-120,q[1],q[2]+90,-6)
+	laundry(1225,1500,-560,3)
+	laundry(2030,2470,-600,4)
 	if not G.has("ribbon"):
 		var r := Ribbon.new()
 		r.position = Vector2(70,gy(70)-112)
@@ -610,8 +954,8 @@ func build_village() -> void:
 	inter("well", Vector2(2300,gy(2300)), 90, "Look", func(): await read_note("well"))
 	inter("home", Vector2(905,gy(905)), 80, "Enter", func(): await enter_home())
 	inter("innd", Vector2(2765,gy(2765)), 80, "Enter", func(): G.set_flag("inn_seen"); await door_to(Vector2(31000,-2),1,"door_inn"))
-	inter("b1", Vector2(1190,-332), 80, "Go in", func(): await door_to(Vector2(27150,-472),1),func(): return G.flag("home_in"))
-	inter("b2", Vector2(2520,-436), 80, "Go in", func(): await door_to(Vector2(31850,-472),-1))
+	inter("b1", Vector2(1100,-332), 80, "Go in", func(): await door_to(Vector2(27150,-472),1),func(): return G.flag("home_in"))
+	inter("b2", Vector2(2600,-436), 80, "Go in", func(): await door_to(Vector2(31850,-472),-1))
 	gprop("gate",3500,8,1.0,-7)
 	emis("gate",get_child(-1),1.0,.05)
 	gate_d = prop("gate_door",3500,gy(3490)-6,.98,-8,false,0.0,1.2,true)
@@ -621,6 +965,14 @@ func build_village() -> void:
 func balcony(_id: String, x: float, y: float) -> void:
 	var p := plat("balcony",x,y,158)
 	p.still = true
+func beam_(x0: float, y0: float, x1: float, y1: float, z: int) -> void:
+	var l := Line2D.new()
+	l.width = 11
+	l.points = PackedVector2Array([Vector2(x0,y0),Vector2(x1,y1)])
+	l.default_color = Color(.085,.080,.095)
+	l.z_index = z
+	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.0})
+	add_child(l)
 func laundry(x0: float, x1: float, y: float, n: int) -> void:
 	## sheets on a line between the roofs, each a small cloth simulation
 	var l := Line2D.new()
@@ -647,18 +999,24 @@ func drape(x: float, y: float, w: float, h: float, c: Color, z: int, par_: Node 
 	(par_ if par_ else self).add_child(d)
 	drapes.append(d)
 	return d
+func foundation(x: float) -> void:
+	## under every house there is stone, not nothing
+	prop("wallcrypt",x,660,1.0,-21,false,0.0,.85)
+	ao(Vector2(x-640,40),Vector2(1280,420),Vector2(0,1),.6,-20)
+	ao(Vector2(x-640,20),Vector2(1280,90),Vector2(0,-1),.7,-20)
 func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	## two storeys in cross-section. Walls, beams, floors; everything outside is darkness
 	var n := int(ceil((x1-x0)/1280.0))
 	for f in 2:
 		for i in n:
-			prop("iwall",x0+640+i*1280.0,-470.0*f,1.0,-20,false,0.0,2.3)
+			prop("iwall",x0+640+i*1280.0,-470.0*f-26.0,1.0,-20,false,0.0,2.3)
 	for i in n+1:
 		prop("ibeam",x0+640+i*1280.0,-938,1.0,-6,false,0.0,1.7)
+		foundation(x0+640+i*1278.0)
 	var u := up0
-	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8)
+	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8,1500.0,true)
 	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0,0,1.0,-1,false,0.0,1.7)
+		prop("ifloor",x0+640+i*1280.0,2,1.0,-19,false,0.0,.85)
 	var fl := Plat.new()
 	fl.position = Vector2((up0+up1)/2,-470)
 	fl.hw = (up1-up0)/2
@@ -674,6 +1032,15 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	add_child(clip)
 	for i in n+1:
 		prop("ibeam",x0+640+i*1280.0-up0,90,1.0,0,false,0.0,1.7,false,clip)
+		prop("ifloor",x0+640+i*1280.0-up0,92,1.0,-19,false,0.0,.85,false,clip)
+	# occlusion: under each ceiling, along each skirting board, into each corner
+	for f in 2:
+		var b := -470.0*f
+		ao(Vector2(x0,b-470),Vector2(x1-x0,150),Vector2(0,-1),.78,-19)
+		ao(Vector2(x0,b-120),Vector2(x1-x0,96),Vector2(0,1),.72,-19)
+		ao(Vector2(x0,b-470),Vector2(210,470),Vector2(-1,0),.86,-19)
+		ao(Vector2(x1-210,b-470),Vector2(210,470),Vector2(1,0),.86,-19)
+	room_shadows(x0,x1)
 	for q in [[x0-900.0,x0],[x1,x1+900.0]]:
 		var r := ColorRect.new()
 		r.color = Color(.004,.005,.009)
@@ -696,6 +1063,22 @@ func room(x0: float, x1: float, up0: float, up1: float) -> void:
 	wall(x0-24,-1500,60,60)
 	wall(x1+24,-1500,60,60)
 	u += 0
+var shadows: Array = []
+func room_shadows(x0: float, x1: float) -> void:
+	shadows.append(Vector2(x0,x1))
+func cast_shadows() -> void:
+	## every piece of furniture throws its own shadow on the wall, and it slides as the lantern passes
+	for c in get_children():
+		if not (c is Sprite2D and c.texture is CanvasTexture) or c.z_index < -12 or c.z_index > -4 or c.region_enabled:
+			continue
+		var inside := false
+		for q in shadows:
+			inside = inside or (c.position.x > q.x and c.position.x < q.y)
+		if inside or (c.position.x > 19900 and c.position.x < 24700) or c.position.x > 34000:
+			var w := WallShadow.new()
+			w.src = c
+			w.w = self
+			add_child(w)
 func stairs(foot: float, top: float) -> void:
 	## one-way flight: walk under it freely, climb it from its foot, hold down to drop
 	var b := StaticBody2D.new()
@@ -716,13 +1099,101 @@ func stairs(foot: float, top: float) -> void:
 	b.set_meta("thin",true)
 	add_child(b)
 	prop("istairs",foot,0,1.0,-3,top<foot,0.0,2.4)
+	inter("up%d" % int(foot),Vector2((foot*2.0+top)/3.0,0),absf(foot-top)*.42,"Go up",func(): await take_stairs(foot,top,true),func(): return pl.position.y > -60)
+	inter("dn%d" % int(foot),Vector2(top,-470),96,"Go down",func(): await take_stairs(foot,top,false),func(): return pl.position.y < -400)
+func take_stairs(foot: float, top: float, up: bool) -> void:
+	## she walks to the first step and takes the whole flight, up or down
+	lock()
+	var d := signf(top-foot)
+	var t := 0.0
+	if up:
+		while absf(pl.position.x-(foot-d*26.0)) > 14.0 and t < 4.0:
+			pl.auto_x = signf(foot-d*26.0-pl.position.x)*.55
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+		t = 0.0
+		while (pl.position.y > -462.0 or (pl.position.x-top)*d < 30.0) and t < 9.0:
+			pl.auto_x = d*.75
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+	else:
+		while (pl.position.y < -10.0 or (pl.position.x-foot)*d > -20.0) and t < 9.0:
+			pl.auto_x = -d*.75
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+	pl.auto_x = 0.0
+	lock(false)
+func nook(x: float, y: float, wd: float, hh: float, who := "", col := Color(.30,.05,.07)) -> void:
+	## a second room behind the first, seen through curtains. It slides behind the wall as she walks, so the wall is a wall
+	var c := Nook.new()
+	c.w = self
+	c.position = Vector2(x-wd*.5,y-hh)
+	c.size = Vector2(wd,hh)
+	c.who = who
+	c.z_index = -19
+	add_child(c)
+	c.fill()
+	ao(Vector2(x-wd*.5,y-hh),Vector2(wd,90),Vector2(0,-1),.95,-18)
+	ao(Vector2(x-wd*.5,y-hh),Vector2(110,hh),Vector2(-1,0),.95,-18)
+	ao(Vector2(x+wd*.5-110,y-hh),Vector2(110,hh),Vector2(1,0),.95,-18)
+	drape(x-wd*.5-46,y-hh-18,92,hh+16,col,-17)
+	drape(x+wd*.5-46,y-hh-18,92,hh+16,col,-17)
+class Nook extends Control:
+	var w: World
+	var who := ""
+	var I: Node2D
+	var a: Actor
+	var seen := 0.0
+	func _init() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func fill() -> void:
+		var bk := ColorRect.new()
+		bk.color = Color(.006,.008,.016)
+		bk.size = size
+		bk.light_mask = 0
+		bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bk)
+		I = Node2D.new()
+		I.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(I)
+		var m := size*Vector2(.5,1.0)
+		w.prop("iwall",m.x,m.y-34.0,.62,0,false,0.0,1.05,false,I)
+		w.prop("ifloor",m.x,m.y-36.0,.62,0,false,0.0,.42,false,I)
+		w.prop("iwindow",m.x+size.x*.16,m.y-120.0,.60,1,false,0.0,1.0,false,I)
+		w.emis("iwindow",I.get_child(-1),.62,.05)
+		w.prop("cabinet",m.x-size.x*.30,m.y-36.0,.60,1,false,0.0,.8,false,I)
+		w.prop("table_set",m.x+size.x*.20,m.y-30.0,.62,2,false,0.0,.7,false,I)
+		if who != "":
+			a = Actor.new(who,.62)
+			a.position = Vector2(m.x+size.x*.04,m.y-34.0)
+			a.z_index = 2
+			I.add_child(a)
+			a.play("idle",0.001)
+			a.mat.set_shader_parameter("gain",.16)
+			a.mat.set_shader_parameter("rimk",.9)
+			a.visible = false
+	func _process(d: float) -> void:
+		var o := position.x+size.x*.5
+		var dx := w.cam_pos.x-o
+		if absf(dx) > 1500.0:
+			# whoever stands in there comes and goes while nobody looks
+			if a:
+				a.visible = G.flag("letter_done") and seen < 1.0 and int(o+G.d.time*.05)%2 == 0
+			return
+		I.position.x = dx*.20
+		if a and a.visible:
+			a.face = signf(w.pl.position.x-o)
+			seen += d*(1.0 if absf(dx) < 420.0 else 0.0)
+			if seen > 2.6 and absf(dx) > 700.0:
+				a.visible = false
 func build_houses() -> void:
 	# ---------------- Maison Aubert
 	room(27000,29000,27000,28400)
 	stairs(28850,28400)
 	prop("iwindow",27400,-120,1.0,-18,false,0.0,1.75)
 	emis("iwindow",get_child(-1),.34,.05)
-	shaft(self,27320,-330,210,460,.35,.8,-4,Color(1.0,.42,.30))
+	shaft(self,27320,-330,210,460,.35,.8,-4,Color(.55,.68,1.0))
 	drape(27300,-372,66,300,Color(.42,.06,.08),-9)
 	drape(27440,-372,66,300,Color(.42,.06,.08),-9)
 	prop("bookshelf",27230,-4,1.0,-10,false,0.0,1.75)
@@ -752,13 +1223,14 @@ func build_houses() -> void:
 	shaft(self,27670,U-300,150,400,.35,.55,-4)
 	drape(27640,U-372,70,320,Color(.55,.58,.70),-9)
 	drape(27790,U-372,70,320,Color(.55,.58,.70),-9)
-	prop("bed",28040,U-4,1.0,-9,false,0.0,1.75)
+	prop("bed",28040,U-4,1.0,-9,false,0.0,.95)
 	prop("desk",28310,U-4,.95,-8,false,0.0,1.75)
 	emis("desk",get_child(-1),1.1,.3)
 	lamp_light(28310,U-130,330,.9)
 	prop("bigdoor",27110,U-4,.62,-12,false,0.0,1.75)
+	nook(28690,-470,330,350,"elodie")
 	inter("home_out", Vector2(27110,0), 80, "Leave", func(): await door_to(Vector2(905,gy(905)-2),1))
-	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1230,-334),1))
+	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1120,-334),1))
 	prop("bigdoor",27110,-4,.68,-12,false,0.0,1.75)
 	inter("hearth", Vector2(28040,0), 90, "Kneel", func(): await kneel("house"))
 	shr["house"] = 28040.0
@@ -772,6 +1244,7 @@ func build_houses() -> void:
 	room(30000,32000,30600,32000)
 	stairs(30150,30600)
 	prop("bigdoor",31000,-4,.68,-12,false,0.0,1.75)
+	nook(30320,-470,330,350,"watchman",Color(.10,.13,.20))
 	inter("inn_out", Vector2(31000,0), 80, "Leave", func(): await door_to(Vector2(2765,gy(2765)-2),1))
 	prop("fireplace",31330,-4,1.0,-11,false,0.0,1.75)
 	emis("fireplace",get_child(-1),.8,.35)
@@ -794,7 +1267,7 @@ func build_houses() -> void:
 		a.play("idle",0.001)
 		watchers.append(a)
 	inter("patrons", Vector2(31640,0), 80, "Speak", func(): await read_note("patrons"))
-	prop("bed",31080,U-4,1.0,-9,false,0.0,1.75)
+	prop("bed",31080,U-4,1.0,-9,false,0.0,.95)
 	prop("corpse_sheet",31080,U-46,.9,-8,false,0.0,1.75)
 	prop("cabinet",31300,U-4,1.0,-10,false,0.0,1.75)
 	prop("portrait_moon_3",31560,U-190,1.0,-12,false,0.0,1.75)
@@ -806,19 +1279,19 @@ func build_houses() -> void:
 	prop("bigdoor",31880,U-4,.62,-12,false,0.0,1.75)
 	lamp_light(31300,U-160,300,.5)
 	inter("p3", Vector2(31560,U), 80, "Look", func(): await painting(3))
-	inter("inn_bal", Vector2(31880,U), 80, "Balcony", func(): await door_to(Vector2(2452,-438),-1))
+	inter("inn_bal", Vector2(31880,U), 80, "Balcony", func(): await door_to(Vector2(2590,-438),-1))
 	inter("sheet", Vector2(31080,U), 80, "Look", func(): await sheet())
 	for q in [[27100,-1.0],[28700,1.0],[30300,1.0],[31900,-1.0]]:
 		prop("chains",q[0],-900,1.0,8,q[1]<0,.01,.3)
-	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.14,.05,.055),.6,6)
-	fogq(self,29900,32100,70,190,.45,Color(.07,.06,.08),Color(.16,.05,.055),.6,6)
+	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.058,.076,.111),.6,6)
+	fogq(self,29900,32100,70,190,.45,Color(.050,.066,.095),Color(.062,.082,.119),.6,6)
 var watchers: Array = []
 var shr := {}
 func build_chapel() -> void:
 	gprop("chapel",8290,-12,.94,-15)
 	emis("chapel",get_child(-1),.62,.06)
-	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0))
-	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0))
+	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0),false)
+	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0),false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for i in 12:
@@ -829,7 +1302,6 @@ func build_chapel() -> void:
 	gprop("tree_b",7180,-16,.86,-16,false,.009)
 	gprop("tree_e",7640,-18,.8,-17,true,.009)
 	gprop("fir_a",6900,-16,.85,-18,false,.009)
-	trig("q8",6680,6980,func(): G.quest("main",8),func(): return not G.has("feather"))
 	shrine("chapel",6790)
 	lamp("chapel",6660,gy(6660)-8)
 	var by := [0.0,-165.0,-325.0,-165.0,0.0]
@@ -839,6 +1311,15 @@ func build_chapel() -> void:
 		var y0 = gy(x)+by[i]
 		if by[i] < 0:
 			plat("p_stone_s" if i != 2 else "p_stone",x,y0,92.0 if i != 2 else 150.0)
+			for dx in ([0.0] if i != 2 else [-82.0,82.0]):
+				column(x+dx,y0+18,.72,-7,2.3)
+				# rubble banked against each foot, so the eye reads the weight going into the ground
+				prop("rocks_a",x+dx-34,gy(x)-2,.40,-5,int(dx) > 0,0.0,1.7)
+				prop("rocks_b",x+dx+30,gy(x)+8,.24,-5,i == 1,0.0,1.7)
+			if i != 2:
+				# the low slabs lie on a cairn of boulders
+				prop("rocks_b",x-14,gy(x)+26,.60,-4,i == 1,0.0,1.9)
+				prop("rocks_a",x+26,gy(x)+10,.56,-4,i == 3,0.0,1.9)
 		var f := prop("bellframe",x,y0-6,.80,-6)
 		var piv := Node2D.new()
 		piv.position = Vector2(x,y0-262)
@@ -880,24 +1361,31 @@ func build_wood() -> void:
 		if px > 4930 and px < 5980:
 			continue
 		gprop(["fern","shrub","rocks_a","fern","stump","log","fern","bush_a"][rng.randi()%8],px,-6,rng.randf_range(.6,.95),-9,rng.randf()<.5,.014 if i%2==0 else .006,1.0)
-	gprop("rootsv",3930,-300,1.0,-6)
 	gprop("stump",3930,0,1.6,-5)
-	shrine("wood",4560)
+	shrine("wood",3660)
+	lamp("wood",4780,gy(4780)-8)
 	for q in [[5235,46],[5625,-22]]:
 		var f := Flower.new()
 		f.position = Vector2(q[0],q[1])
 		f.w = self
 		add_child(f)
 		flowers.append(f)
-	for i in 3:
-		prop("rootsv",5120+i*300,190+i*40,1.2,-3,i%2==0)
-	fogq(self,4900,6000,560,620,1.0,Color(.085,.06,.085),Color(.36,.06,.06),1.4,-1)
-	enemy(4250,3960,4480,"crawler")
+		var st := Line2D.new()
+		for k in 14:
+			st.add_point(Vector2(q[0]+sin(k*.55)*k*2.6,q[1]+92+k*52.0))
+		st.width = 13
+		st.width_curve = FX.curve([Vector2(0,.7),Vector2(1,2.2)])
+		st.default_color = Color(.055,.13,.12)
+		st.z_index = -2
+		st.joint_mode = Line2D.LINE_JOINT_ROUND
+		st.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
+		add_child(st)
+	fogq(self,4900,6000,560,620,1.0,Color(.054,.071,.103),Color(.105,.135,.205),1.4,-1)
 	enemy(6350,6110,6620)
 	enemy(6180,6110,6620,"crawler",true)
 	gprop("tent",6560,-8,.9,-9)
 	emis("tent",get_child(-1),1.3,.25)
-	lamp_light(6560,gy(6560)-110,380,.8,Color(1,.5,.25))
+	lamp_light(6560,gy(6560)-110,380,.8,Color(1,.5,.25),false)
 	npc("corbeau","corbeau",6450,1,"idle")
 	inter("corbeau", Vector2(6450,gy(6450)), 110, "Speak", func(): await talk("corbeau"))
 	shaft(self,4250,-1050,460,1300,.42,.55,-4)
@@ -907,15 +1395,21 @@ func build_wood() -> void:
 func build_crypt() -> void:
 	for i in 4:
 		prop("wallcrypt",20450.0+i*1278.0,-200,1.0,-20,false,0.0,.75)
+		prop("wallcrypt",20450.0+i*1278.0,-838,1.0,-21,true,0.0,.55)
 	for x in [20080,20700,21450,22420,22960,23560,24180]:
 		prop("pillar",x,-14,1.12,-12,false,0.0,.95)
 	for x in [20390,21950,24420]:
 		prop("archway",x,-10,.86,-10,false,0.0,1.0)
 	for i in 14:
-		prop("rootsv",19950+i*350,-640,rng_(i,.8,1.25),(-11 if i%3 else 8),i%2==0,.012,.9 if i%3 else .25)
+		var rt := prop("rootsv",19950+i*350,-640,rng_(i,.8,1.25),(-11 if i%3 else 8),i%2==0,.012,.9 if i%3 else .25,true)
+		if i%3:
+			rt.material.set_shader_parameter("topf",.42)
+		else:
+			hang(rt,null,-640)
 	for x in [20560,21300,22700,23900]:
 		prop("rocks_a",x,2,.62,-9,x>21500,0.0,.9)
 	shrine("crypt",20350)
+	lamp("crypt",22860,-4)
 	enemy(21100,20480,21690,"crawler",true)
 	enemy(23350,22420,23960,"weeper")
 	crate = Crate.new()
@@ -931,17 +1425,24 @@ func build_crypt() -> void:
 	prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,crypt_gate)
 	crypt_gate_b = wall(21900,-1400,30,36)
 	inter("plate", Vector2(21660,0), 90, "Look", func(): await read_note("plate"), func(): return not plate_on)
-	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.10,.04,.05),1.0,-1)
+	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.044,.059,.085),1.0,-1)
 	# moonbeam and mirrors
 	plat("p_brick",23130,-345,150)
+	column(23060,-323,0.72,-8)
+	column(23200,-323,0.72,-8)
 	plat("p_brick",23510,-300,150)
+	column(23440,-278,0.72,-8)
+	column(23580,-278,0.72,-8)
 	plat("p_brick",23900,-345,150)
+	column(23830,-323,0.72,-8)
+	column(23970,-323,0.72,-8)
 	plat("p_stone_s",22820,-190,88)
+	column(22820,-168,0.62,-8)
 	var init := [1,2,0,1]
 	var pos := [Vector2(22600,-112),Vector2(23260,-112),Vector2(23260,-470),Vector2(23800,-470)]
 	for i in 4:
-		prop("mirror_base",pos[i].x,pos[i].y+(110 if pos[i].y > -200 else 122),1.0,-6)
-		var m := prop("mirror",pos[i].x,pos[i].y,.92,-4,false,0.0,1.3,true)
+		prop("mirror_base",pos[i].x,pos[i].y+(118 if pos[i].y > -200 else 122),1.0,-1,false,0.0,1.9)
+		var m := prop("mirror",pos[i].x,pos[i].y,.80,0,false,0.0,1.7,true)
 		m.offset = -Vector2(meta("mirror").w,meta("mirror").h)*.5
 		mirrors.append({"s":m,"k":init[i],"p":pos[i],"a":init[i]*45.0})
 		m.rotation_degrees = init[i]*45.0+90.0
@@ -958,7 +1459,7 @@ func build_crypt() -> void:
 	ey.z_index = 5
 	add_child(ey)
 	eye = {"g":eg,"y":ey}
-	prop("mirror_base",23800,4,1.0,-6)
+	prop("mirror_base",23800,6,1.0,-1,false,0.0,1.9)
 	beam_nodes = []
 	for i in 7:
 		var b := Beam.new()
@@ -974,10 +1475,10 @@ func build_crypt() -> void:
 	lk["cgate2b"] = wall(24060,-1400,30,36)
 	prop("altar",24290,2,.86,-6)
 	emis("altar",get_child(-1),1.0)
-	lamp_light(24290,-200,420,.9)
+	lamp_light(24290,-200,420,.9,Color(1,.62,.32),false)
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
-	inter("lift", Vector2(24470,0), 110, "Climb the roots", func(): await go_wood(), func(): return G.has("brooch"))
-	shaft(self,24400,-900,260,900,.04,.6,6,Color(.95,.3,.24))
+	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
+	shaft(self,24400,-900,260,900,.04,.45,6,Color(.62,.74,1.0))
 	shaft(self,22480,-900,240,900,.0,.5,-4,Color(.55,.7,1.0))
 	redraw_beam()
 func rng_(i: int, a: float, b: float) -> float:
@@ -992,40 +1493,43 @@ func build_lake() -> void:
 	# the ice, broken by black water
 	var seg := [[9900.0,10900.0],[11120.0,11620.0],[11860.0,12280.0],[12520.0,16400.0]]
 	for s in seg:
-		var b := StaticBody2D.new()
-		b.collision_layer = 1
-		var c := CollisionShape2D.new()
-		var r := RectangleShape2D.new()
-		r.size = Vector2(s[1]-s[0],200)
-		c.shape = r
-		b.position = Vector2((s[0]+s[1])/2,-380)
-		b.add_child(c)
-		add_child(b)
-		grounds.append({"pts":PackedVector2Array([Vector2(s[0],-480),Vector2(s[1],-480)]),"x0":s[0],"x1":s[1],"kind":"ice"})
-		var q := ColorRect.new()
-		q.position = Vector2(s[0],-540)
-		q.size = Vector2(s[1]-s[0],470)
-		q.material = FX.mat("ice",{"wd":s[1]-s[0],"cut":Vector2(0.0 if s[0] < 9950 else 1.0,0.0 if s[1] > 16300 else 1.0)})
-		q.z_index = -2
-		q.light_mask = 0
-		add_child(q)
-		for e in [[s[0],1],[s[1],-1]]:
+		var L: Array = []
+		var x: float = s[0]
+		while x < s[1]-1.0:
+			L.append(Vector2(x,-480))
+			x += 160.0
+		L.append(Vector2(s[1],-480))
+		ground("lake",L,s[0] > 9950,s[1] < 16300,1.0)
+		for e in [[s[0],1.0],[s[1],-1.0]]:
 			if e[0] > 9950 and e[0] < 16300:
-				prop("rocks_a",e[0]+e[1]*52,-446,.42,-1,e[1]>0,0.0,1.5)
+				cliff(e[0],e[1])
+	for i in seg.size()-1:
+		chasm(seg[i][1],seg[i+1][0])
 	var wt := ColorRect.new()
 	wt.position = Vector2(9800,-455)
 	wt.size = Vector2(7000,1800)
-	wt.color = Color(.006,.009,.018)
+	wt.color = Color(.016,.024,.042)
 	wt.z_index = -4
 	wt.light_mask = 0
 	wt.material = CanvasItemMaterial.new()
 	wt.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	add_child(wt)
+	var wg := ColorRect.new()   # the far edge of the rift melts into the haze, no ruled horizon
+	wg.position = Vector2(9800,-625)
+	wg.size = Vector2(7000,171)
+	wg.material = FX.mat("grad",{"dir":Vector2(0,1),"col":Color(.016,.024,.042,1.0)})
+	wg.z_index = -4
+	wg.light_mask = 0
+	add_child(wg)
 	for i in 13:
 		var x := 10250.0+i*430.0
+		# only where there is ice to stand on, never over open water
+		for s in seg.size()-1:
+			if x > seg[s][1]-190.0 and x < seg[s+1][0]+190.0:
+				x = seg[s][1]-190.0 if x < (seg[s][1]+seg[s+1][0])*.5 else seg[s+1][0]+190.0
 		prop(["rocks_a","log","tree_c","rocks_b","stump"][i%5],x,-522,rng_(i,.4,.62),-8,i%2==0,0.0,.8)
-	fogq(self,8700,16800,-330,420,.75,Color(.15,.075,.095),Color(.46,.075,.075),2.2,-7)
-	fogq(self,8700,16800,-250,300,.5,Color(.13,.07,.09),Color(.42,.07,.07),2.6,11)
+	fogq(self,9150,16800,-330,420,.75,Color(.13,.080,.105),Color(.30,.080,.090),2.2,-7)
+	fogq(self,9150,16800,-250,300,.5,Color(.12,.075,.10),Color(.27,.075,.085),2.6,11)
 	for x in [9400,10600,11700,12900,14000,15100]:
 		shaft(self,x,-1650,640,1500,.24,.55,-9)
 	wall(16200,-1600,0)
@@ -1039,63 +1543,126 @@ func build_lake() -> void:
 	trig("chase",10330,10700,func(): await start_chase(),func(): return not G.flag("chased"))
 	trig("arena",13250,13600,func(): await start_boss(),func(): return G.flag("chased") and not G.flag("boss"))
 	trig("end",15380,15700,func(): await ending(),func(): return G.flag("boss"))
+func cliff(x: float, d: float) -> void:
+	## the broken edge of solid ground: boulders wedged into it, all the way down
+	for i in 9:
+		var sc: float = [.26,.34,.30,.38,.34,.42,.38,.44,.46][i]
+		prop("rocks_b",x+d*(sc*250.0-16.0+18.0*(i%2)),-408.0+i*66.0,sc,-1,(i%2 == 0) == (d > 0),0.0,1.15-.09*i)
+	prop("rocks_a",x+d*66.0,-452,.24,-1,d > 0,0.0,1.4)
+func chasm(x0: float, x1: float) -> void:
+	## what you see when you look down: the far wall of the rift, wet rock going down into mist
+	var c := (x0+x1)*.5
+	for i in 4:
+		for k in [-1.0,1.0]:
+			prop("rocks_b",c+k*(70.0+30.0*(i%2)),-20.0+i*150.0,1.1,-4,k > 0,0.0,.50-.09*i)
+	fogq(self,x0-160.0,x1+160.0,90,420,1.0,Color(.060,.085,.135),Color(.13,.17,.25),1.6,-3)
+	fogq(self,x0-220.0,x1+220.0,40,250,.9,Color(.050,.072,.115),Color(.12,.15,.23),2.2,3)
 func build_grass() -> void:
 	for r in [[3500,4980,21.0,.2],[5930,8690,21.0,.24]]:
 		grass(r[0],r[1],r[2]*2.2,26,78,-1,-30,int(r[0]),r[3],.8)
-		grass(r[0],r[1],r[2]*1.8,30,96,4,-6,int(r[0])+1,r[3],1.0)
-		grass(r[0],r[1],r[2]*2.0,36,112,10,36,int(r[0])+2,r[3],.50)
-	grass(-320,3440,12.0,14,44,-1,-52,77,.45,.7)
-	grass(-320,3440,9.0,16,50,10,42,78,.4,.45)
-	grass(-320,420,16.0,24,76,4,-4,79,.35,.9)
-	grass(8740,9900,16.0,18,52,4,-6,90,.9,1.1)
-	grass(8740,9900,12.0,20,60,10,34,91,.9,.6)
-func fg(L: Node2D, f: float, n: String, wx: float, y: float, sc: float, flip := false, sway := .014, lod := 1.6, br := .05, solid := true) -> void:
+		grass(r[0],r[1],r[2]*1.8,30,96,4,-10,int(r[0])+1,r[3],1.0)
+		sod(r[0]-40.0,minf(r[1]+30.0,8686.0),13,9)
+		grass(r[0],r[1],r[2]*2.0,34,100,10,13,int(r[0])+2,r[3],.80)
+	grass(-320,3440,20.0,20,52,-1,-50,77,.40,1.25,26)
+	grass(-320,3440,7.0,16,34,4,-6,78,.35,1.35,22)
+	grass(-320,420,34.0,26,80,4,-8,79,.35,1.0,18)
+	grass(8740,9900,26.0,20,54,-1,-26,90,.8,1.1,22)
+	grass(8740,9900,18.0,18,42,4,-6,91,.8,1.2,20)
+func fg(L: Node2D, f: float, n: String, wx: float, y: float, sc: float, flip := false, sway := .014, lod := 1.6, br := .05, solid := true) -> Sprite2D:
 	## a real object between the camera and the street; it dims when it would hide Margaux
-	var s := bgs(L,n,wx*f,y,sc,{"fog":.34,"fog_col":Color(.030,.020,.034),"bright":br*1.5,"lod":lod,"sway":sway,"rim":.16,"blur":3.0+lod*2.2},flip)
+	var s := bgs(L,n,wx*f,y,sc,{"fog":.34,"fog_col":Color(.021,.028,.041),"bright":br*1.5,"lod":lod,"sway":sway,"rim":.16,"blur":3.0+lod*2.2},flip)
 	fgs.append({"s":s,"x":wx*f,"f":f,"L":L,"w":float(meta(n).w)/float(meta(n).ppm)*50.0*sc,"o":float(meta(n).ox)/maxf(1.0,float(meta(n).w)),"solid":solid,"a":1.0})
+	return s
+## Banks: strips of real earth nearer to the lens than the street. Whatever grows in front of Margaux grows out of them.
+var banks := {}
+var hangs: Array = []
+func bank(L: Node2D, f: float, x0: float, x1: float, off: float, fy: float, tex_: String, dark: float, soft: float) -> void:
+	var V := PackedVector3Array()
+	var U := PackedVector2Array()
+	var C := PackedColorArray()
+	var I := PackedInt32Array()
+	var x := x0
+	var n := 0
+	while x <= x1:
+		var y := bank_y(x,off,fy)
+		var e := clampf(minf(x-x0,x1-x)/160.0,0,1)
+		for r in [[-46.0,.03,1.0],[0.0,.16,1.0],[70.0,.30,.80],[260.0,.62,.34],[620.0,.98,0.0],[1500.0,.99,0.0]]:
+			V.append(Vector3(x*f,y+r[0]+(1.0-e)*150.0,0))
+			U.append(Vector2(x*f/1100.0,r[1]))
+			C.append(Color(r[2],0,0,smoothstep(0,.5,e)))
+		n += 1
+		x += 44.0
+	for i in n-1:
+		for j in 5:
+			var a := i*6+j
+			I.append_array([a,a+6,a+1,a+6,a+7,a+1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_COLOR] = C
+	arr[Mesh.ARRAY_INDEX] = I
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	var mi := MeshInstance2D.new()
+	mi.mesh = me
+	mi.light_mask = 0
+	mi.material = FX.mat("bank",{"tex":FX.tex(tex_),"nrm":FX.tex(tex_+"_n"),"dark":dark,"soft":soft})
+	L.add_child(mi)
+func bank_y(x: float, off: float, fy: float) -> float:
+	return gy(x)*fy+off+sin(x*.0061)*16.0+sin(x*.0173+1.3)*7.0
+func hang(s: Node2D, L, y: float) -> void:
+	## things that hang from above are carried by the top of the picture, so their cut end can never come into view
+	hangs.append([s,L,y])
 func build_front() -> void:
 	mist_mid()
 	var L := layer(1.22,34,1.10)
 	var M := layer(1.42,40,1.22)
-	# plane 1.10: weeds, stones and fence posts at her feet
 	var N := layer(1.10,31,1.06)
 	var rg := RandomNumberGenerator.new()
 	rg.seed = 40
-	for i in 46:
-		var x := -360.0+i*200.0+rg.randf_range(-70,70)
-		if x < 4900 or x > 6000:
-			bgs(N,["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)],x*1.10,gy(x)*1.06+168+rg.randf_range(0,26),rg.randf_range(.55,.85),{"fog":.20,"fog_col":Color(.045,.034,.052),"bright":.17,"lod":.5,"blur":1.6,"rim":.5,"sway":.014},rg.randf()<.5)
-	# plane 1.75: leaves and twigs too close to focus
+	# plane 1.10: the near verge, with weeds, stones and old graves standing in it
+	for i in 62:
+		var x := -380.0+i*150.0+rg.randf_range(-60,60)
+		if x < 4850 or x > 6060:
+			var n: String = ["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
+			var sc := rg.randf_range(.55,.85)
+			root(N,1.10,n,x,bank_y(x,176,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.34,"lod":.3,"rim":.7,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
+	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4930.0,"g_forest"],[5990.0,8600.0,"g_forest"]]:
+		bank(N,1.10,q[0],q[1],176,1.06,q[2],.34,1.0)
+	# plane 1.22: fence, barrels, a cart left where it broke
+	for q in [["fg_fence",-60,1.15],["fg_fence",1080,1.15],["barrels",1960,1.3],["grave_a",560,1.3],["fg_fence",2360,1.15],["cart",3080,1.25],["rubble",2700,1.3]]:
+		var s := fg(L,1.22,q[0],q[1],bank_y(q[1],292,1.10)+seat(q[0],q[2]),q[2],int(q[1])%2==0,0.0)
+	for q in [3700,4100,4420,4760,6180,6520,6900,7300,7960,8420]:
+		var n: String = ["shrub","fern","bush_a","log","fern"][(q/20)%5]
+		fg(L,1.22,n,q,bank_y(q,292,1.10)+seat(n,1.35),1.35,q%40==0,.016)
+	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4900.0,"g_forest"],[6020.0,8600.0,"g_forest"]]:
+		bank(L,1.22,q[0],q[1],292,1.10,q[2],.17,2.4)
+	# (no bare trunk ever crosses the picture here: cut off top and bottom it reads as a dark slab)
+	# everything overhead hangs from the top of the frame
+	for q in [["fg_branch_a",180,-640],["fg_branch_b",860,-600],["fg_branch_a",1650,-690],["fg_branch_b",2560,-700],["fg_branch_a",3280,-760],["fg_branch_b",3760,-700],["fg_branch_a",4360,-620],["fg_branch_b",5100,-600],["fg_branch_a",6000,-640],["fg_branch_b",6700,-600],["fg_branch_a",7460,-660],["fg_branch_b",8160,-660],["fg_branch_a",9300,-1130],["fg_branch_b",10900,-1140],["fg_branch_a",12900,-1130],["fg_branch_b",14700,-1140]]:
+		hang(fg(L,1.22,q[0],q[1],q[2],1.15,int(q[1])%3==0,.030),L,q[2])
+	for q in [[-330,"a",.9],[3150,"a",.9],[3900,"b",1.1],[4640,"a",1.05],[6260,"b",1.0],[7080,"a",.95],[7820,"b",1.05]]:
+		hang(fg(M,1.42,"fg_canopy_"+q[1],q[0],-880,q[2]*1.1,int(q[0])%4==0,.016,2.2,.16),M,-880)
 	var Z := layer(1.75,44,1.4)
 	for i in 13:
-		bgs(Z,["fg_branch_a","fg_branch_b"][i%2],(-200.0+i*730.0)*1.75,-1010,1.5,{"fog":.45,"fog_col":Color(.040,.024,.036),"bright":.06,"lod":3.2,"blur":9.0,"sway":.045},i%3==0)
-	fogq(Z,-900,16000,520,420,.34,Color(.09,.065,.09),Color(.26,.06,.06),3.2)
-	# village: fence, lamppost, cart wheel, hanging branches and washing pass close to the lens
-	for q in [["fg_fence",-60,gy(-60)+190,1.15],["fg_fence",1080,240,1.15],["barrels",1960,270,1.3],["grave_a",560,250,1.3],["fg_fence",2360,235,1.15],["cart",3080,170,1.25],["rubble",2700,210,1.3]]:
-		fg(L,1.22,q[0],q[1],q[2],q[3],int(q[1])%2==0,0.0)
-	for q in [["fg_branch_a",180,-640],["fg_branch_b",860,-600],["fg_branch_a",1650,-690],["fg_branch_b",2560,-700],["fg_branch_a",3280,-760],["fg_branch_b",3760,-700],["fg_branch_a",4360,-620],["fg_branch_b",5100,-600],["fg_branch_a",6000,-640],["fg_branch_b",6700,-600],["fg_branch_a",7460,-660],["fg_branch_b",8160,-660]]:
-		fg(L,1.22,q[0],q[1],q[2],1.15,int(q[1])%3==0,.030)
-	for q in [420,3860,6240,7780]:
-		fg(M,1.42,"fg_trunk",q,700,1.45,q%2==0,.004,1.6,.13)
-	for q in [3700,4100,4420,4880,6080,6520,6900,7300,7960,8420]:
-		fg(L,1.22,["shrub","fern","bush_a","log","fern"][(q/20)%5],q,gy(q)+225,1.35,q%40==0,.016)
-	for i in 22:
-		var x := -900.0+i*470.0
-		if x > 3300:
-			bgs(L,"fg_grass",x*1.22,gy(x)+262,.95,{"fog":0.0,"bright":.05,"lod":1.0,"sway":.05,"tint":Vector3(.8,1,.95)})
-	pass
-	for q in [9000,9700,10900,12100,13500,14900]:
-		fg(L,1.22,["fir_b","fg_branch_a","rocks_a","fg_branch_b","rocks_a","log"][int(q/900)%6],q,-300 if q > 9600 else -380,1.2,q%200==0,.02)
-	# crypt and rooms
-	for i in 4:
-		fg(L,1.22,"pillar",20120+i*1240.0,330,1.35,false,0.0,1.6,.12)
+		hang(bgs(Z,["fg_branch_a","fg_branch_b"][i%2],(-200.0+i*730.0)*1.75,-1010,1.5,{"fog":.45,"fog_col":Color(.030,.036,.055),"bright":.06,"lod":3.2,"blur":9.0,"sway":.045},i%3==0),Z,-1010)
+	fogq(Z,-900,16000,520,420,.34,Color(.075,.09,.13),Color(.11,.12,.17),3.2)
+	# the lake: nothing stands in front of the ice; a dark shape there reads as something hovering
+	# crypt: chains only, hung from above the frame
 	for i in 6:
-		fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.4,.05,false)
-	for q in [["table_set",27560,215,1.35],["chains",28560,-620,1.2],["bookshelf",30420,235,1.35],["barrels",31480,210,1.4],["chains",31200,-620,1.2]]:
-		fg(L,1.22,q[0],q[1],q[2],q[3],false,0.0,2.0,.04)
+		hang(fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.0,.10,false),L,-560)
+	for q in [28560,31200]:
+		hang(fg(L,1.22,"chains",q,-620,1.2,false,0.0,1.0,.08),L,-620)
 	var F := layer(1.10,30,1.0)
-	fogq(F,-900,9800,250,330,.40,Color(.075,.055,.075),Color(.32,.055,.055),2.0)
-	fogq(F,19000*1.10,27400,240,300,.45,Color(.045,.055,.08),Color(.09,.04,.05),1.2)
+	fogq(F,-900,9800,250,330,.40,Color(.075,.085,.12),Color(.12,.13,.18),2.0)
+	fogq(F,19000*1.10,27400,240,300,.45,Color(.045,.055,.08),Color(.07,.075,.10),1.2)
+func seat(n: String, sc: float) -> float:
+	## how far to drop a prop so its lowest pixel sits a hand's breadth inside the earth
+	var m := meta(n)
+	return 14.0-float(m.get("fb",0.0))*100.0/float(m.ppm)*sc
+func root(L: Node2D, f: float, n: String, x: float, y: float, sc: float, u: Dictionary, flip := false) -> Sprite2D:
+	return bgs(L,n,x*f,y+seat(n,sc),sc,u,flip)
 # ------------------------------------------------------------------ blood and scares
 var decals: Array = []
 func gore(p: Vector2, dir: float, n := 18) -> void:
@@ -1153,11 +1720,18 @@ func writing(x: float, y: float, txt: String, sz := 44, rot := 0.0) -> void:
 	l.z_index = -4
 	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":2.4})
 	add_child(l)
-func hand(x: float) -> void:
+func behind() -> void:
+	if fight != null or G.main.busy or gaze.ph > 0:
+		return
+	var b := Hunt.Behind.new()
+	b.w = self
+	add_child(b)
+func hand(x: float, y := -480.0) -> void:
 	## arms burst through the ice and close on whatever stands there
 	var h := Hand.new()
 	h.w = self
-	h.position = Vector2(x,-480)
+	h.position = Vector2(x,y)
+	h.ice = y == -480.0
 	h.z_index = 6
 	add_child(h)
 func run_shadow(x0: float, x1: float, y: float, t: float) -> void:
@@ -1191,25 +1765,26 @@ func far_sound() -> void:
 	match zone:
 		"village":
 			Snd.at(["creak","creak","child","crow","whisper"][randi()%5],p,-9,randf_range(.72,1.0))
-		"house","inn":
+		"house","inn","attic":
 			Snd.at(["creak","creak","giggle","step_wood_1","whisper"][randi()%5],p,-7,randf_range(.62,.95))
 		"wood":
 			Snd.at(["owl","creak","child","whisper"][randi()%4],p,-9,randf_range(.75,1.0))
 		"chapel":
 			Snd.at(["child","creak","bell_3","whisper"][randi()%4],p,-13,randf_range(.5,.9))
-		"crypt":
+		"crypt","cistern":
 			Snd.at(["drip","drip","stone","whisper"][randi()%4],p,-8,randf_range(.7,1.0))
 func build_physics() -> void:
-	for q in [[1175,-318,46,1],[1345,-318,40,0],[2380,-422,44,1],[2530,-422,40,0],[905,-262,30,1],[2765,-262,30,1],[1849,-262,28,0],[3330,-420,90,1],[4180,-520,120,1],[6560,-420,60,0]]:
+	for q in [[1030,-318,46,1],[1226,-318,40,0],[2490,-422,44,1],[2690,-422,40,0],[905,-262,30,1],[2765,-262,30,1],[1849,-262,28,0],[3330,-420,90,1],[4180,-1500,1130,1],[6560,-1500,1090,0]]:
 		var y: float = q[1] if q[0] != 4180 and q[0] < 3300 and q[1] < -300 else gy(q[0])+q[1]
 		var s := Swing.new()
 		s.w = self
 		s.position = Vector2(q[0],y)
 		s.len = q[2]
 		s.lit = q[3] == 1
+		s.arm = q[0] in [905,1849,2765]
 		s.z_index = -3
 		add_child(s)
-	for q in [["crate",470,.34],["barrels",1290,.0],["crate",1405,.40],["crate",1440,.28],["crate",2210,.36],["grave_b",3110,.0],["crate",2860,.32],["crate",20900,.36],["crate",22900,.34],["crate",30980,.30],["crate",27680,.24],["crate",4620,.30]]:
+	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",20900,.48],["crate",22900,.46],["crate",30980,.42],["crate",27680,.38],["crate",4620,.42]]:
 		if q[2] > 0:
 			var b := Loose.new()
 			b.w = self
@@ -1225,6 +1800,9 @@ func build_physics() -> void:
 func build_threats() -> void:
 	build_physics()
 	for q in [[1142,-474,62,102,1],[2609,-218,87,108,-1],[1789,-457,52,102,1],[1142,-220,84,108,-1]]:
+		if q[1] > -300:
+			threat_n += 1
+			continue
 		var f := WinFig.new()
 		f.w = self
 		f.r = Rect2(q[0]-q[2]/2.0+q[2]/2.0,q[1],q[2],q[3])
@@ -1257,10 +1835,10 @@ func build_threats() -> void:
 var threat_n := 0
 func build_horror() -> void:
 	build_threats()
-	for q in [[21000,-120,.7],[22900,-200,.8],[24000,-90,.6],[27960,-560,.45],[31060,-520,.5],[31480,-120,.6]]:
+	for q in [[22900,-200,.6],[31060,-520,.4]]:
 		smear(q[0],q[1],q[2],randf()*6.0,-13 if q[0] < 9000 else (-11 if q[0] < 26000 else -17))
-	for x in [2600,2720,2900,3160,3300,3420,5960,6060,6200,20600,20800,21400,22600,23200]:
-		blood(Vector2(x,0),4)
+	for x in [3160,6060,21400,23200]:
+		blood(Vector2(x,0),3)
 	writing(1235,-190,"she looked up",38,-.04)
 	writing(20640,-300,"DON'T LOOK AWAY",50,-.03)
 	writing(23000,-560,"she only moves when you turn",36,.02)
@@ -1272,7 +1850,11 @@ func build_horror() -> void:
 	trig("dark",22480,22700,func(): await weeper_intro(),func(): return not G.flag("weeper"))
 	trig("inn1",31200,31500,func(): inn_wakes(),func(): return pl.position.y > -200)
 	trig("inn2",30300,30700,func(): inn_wakes(),func(): return pl.position.y > -200)
-	trig("face",7900,8150,func(): G.main.scare("mask"),func(): return not G.has("feather"))
+	trig("behind1",2920,3080,func(): behind(),func(): return G.has("key") and G.flag("home_in"))
+	trig("behind2",6000,6160,func(): behind())
+	trig("behind3",20900,21060,func(): behind())
+	trig("behind4",37560,37700,func(): behind())
+	trig("behind5",48960,49060,func(): behind())
 	for x in [10560,11350,12020,12380,12700]:
 		var xx: float = x
 		trig("h%d" % x,x-190,x+60,func(): hand(xx+60),func(): return keeper != null and keeper.mode == "chase")
@@ -1316,11 +1898,12 @@ func sheet() -> void:
 	G.set_flag("sheet")
 	G.shard("s_sheet")
 	await G.main.dlg.play("sheet")
-	Snd.play("sting",1)
-	FX.shake(.5)
-	FX.buzz(120,1.0)
-	G.main.scare("mask")
-	await get_tree().create_timer(.7).timeout
+	dread.silence(30.0)
+	for c in get_children():
+		if c is Sprite2D and c.position == Vector2(31080,-516):
+			c.scale.y *= .34   # there is only a sheet now, and the place somebody left in it
+	await G.main.dlg.play("sheet3")
+	Snd.play("breath",-2,.9)
 	lock(false)
 func lights_out() -> void:
 	Snd.play("riser",-6)
@@ -1359,8 +1942,6 @@ func weeper_intro() -> void:
 	Snd.duck = 0.0
 	focus = Vector2(23250,-200)
 	zoom_t = 1.5
-	Snd.play("sting",3)
-	FX.shake(.7)
 	FX.buzz(140,1.0)
 	await get_tree().create_timer(1.2).timeout
 	focus = null
@@ -1372,19 +1953,23 @@ func touch_world(uv: Vector2) -> bool:
 	if pl == null or cam == null or not pl.ctl or G.main.busy:
 		return false
 	var p := cam.position+(uv-Vector2(.5,.5))*view/cam_z
+	# a tap on the thing itself, or on its word, is the same as the button
+	if not near.is_empty() and Rect2(near.p+Vector2(-150,-300),Vector2(300,330)).has_point(p):
+		use_near()
+		return true
 	if zone == "crypt" and not G.flag("beam"):
 		for i in 4:
-			if mirrors[i].p.distance_to(p) < 95 and pl.position.distance_to(mirrors[i].p) < 900:
+			if mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 1300:
 				turn_mirror(i)
 				FX.burst("petal",fxroot,mirrors[i].p,20,8)
 				return true
 	if zone == "chapel":
 		for i in bells.size():
-			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 105 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 900:
+			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 900:
 				ring(i)
 				return true
 	for f in flowers.size():
-		if flowers[f].position.distance_to(p) < 110 and not flowers[f].o:
+		if flowers[f].position.distance_to(p) < 150 and not flowers[f].o:
 			FX.burst("petal",fxroot,flowers[f].position,20,6)
 			Snd.play("flower",-10,1.5)
 			return true
@@ -1405,7 +1990,7 @@ func shrine(id: String, x: float) -> void:
 	e.z_index = 6
 	add_child(e)
 	shr[id] = x
-	inter("shrine_"+id, Vector2(x,y), 105, "Kneel", func(): await kneel(id))
+	inter("shrine_"+id, Vector2(x,y), 105, "Kneel", func(): await kneel(id), func(): return fight == null)
 func lamp(id: String, x: float, y: float) -> void:
 	var s := prop("lamppost",x,y,1.0,-5)
 	var e := emis("lamppost",s,1.2,.2)
@@ -1425,7 +2010,9 @@ func light_lamp(id: String) -> void:
 	Snd.play("lamp",0)
 	create_tween().tween_property(L.l,"energy",1.2,.7).set_trans(Tween.TRANS_ELASTIC)
 	FX.burst("flare",fxroot,L.p,12,24)
-	G.toast.emit("item","A lamp wakes","%d of 2, the Hollow grows slower" % G.d.lamps.size())
+	G.toast.emit("item","A lamp wakes","%d of 4, the Hollow grows slower" % G.d.lamps.size())
+	if G.d.lamps.size() >= 4:
+		G.quest("lamps",1)
 	G.shard("lamp_"+id)
 	G.save()
 func read_note(id: String) -> void:
@@ -1514,6 +2101,27 @@ func npc(sheet: String, id: String, x: float, f: int, an: String) -> void:
 	add_child(a)
 	a.play(an, 12)
 	npcs[id] = a
+func doorsteps() -> void:
+	## a warm patch of light on every doorstep: what opens can be seen from across the street
+	for i in inters:
+		if i.l in ["Enter","Leave","Go in","Balcony","Go down"] and not i.id.begins_with("dn"):
+			lamp_light(i.p.x,i.p.y-120,300,.62,Color(1,.70,.40),false)
+func safe_ground() -> void:
+	## nothing walks, waits or wakes within 420 steps of a shrine
+	for e in enemies:
+		for k in shr:
+			var s: float = shr[k]
+			if absf(e.hy-gy(s)) > 300.0 or e.x1 < s-420.0 or e.x0 > s+420.0:
+				continue
+			if e.home < s:
+				e.x1 = minf(e.x1,s-420.0)
+				if e.home > e.x1-40.0:
+					e.home = maxf(e.x0,e.x1-60.0)
+			else:
+				e.x0 = maxf(e.x0,s+420.0)
+				if e.home < e.x0+40.0:
+					e.home = minf(e.x1,e.x0+60.0)
+			e.position.x = e.home
 func enemy(x: float, x0: float, x1: float, kind := "shade", hang := false) -> Shade:
 	var e := Shade.new()
 	e.w = self
@@ -1549,6 +2157,12 @@ func contact(n: Node2D, w := 74.0, y := 3.0) -> void:
 		c.dot = s
 		n.add_child(c)
 		n.move_child(c,0)
+		if n is Shade:
+			var fs := FoeShadow.new()
+			fs.a = a
+			fs.w = self
+			add_child(fs)
+			n.tree_exited.connect(func(): if is_instance_valid(fs): fs.queue_free())
 func apply_state() -> void:
 	if G.flag("gate"):
 		gate_d.modulate.a = 0
@@ -1578,6 +2192,7 @@ func apply_state() -> void:
 		keeper.queue_free()
 		keeper = null
 	contact(pl.act,84.0)
+	pl.act.wear(G.outfit())
 func kill_y(p: Vector2) -> float:
 	return (-160.0 if p.x > 8800 and p.x < 17000 else 520.0)
 func is_safe(p: Vector2) -> bool:
@@ -1585,9 +2200,22 @@ func is_safe(p: Vector2) -> bool:
 		if p.x > g.x0+80 and p.x < g.x1-80 and absf(gy(p.x,p.y)-p.y) < 14:
 			return true
 	return false
+func breathe(p: Vector2) -> void:
+	## whoever was chasing loses a few steps while you climb out
+	if keeper and is_instance_valid(keeper) and keeper.mode == "chase":
+		keeper.position.x = minf(keeper.position.x,p.x-620.0)
+	if cist.rising:
+		cist.wy = maxf(cist.wy,p.y+420.0)
 func recover(p: Vector2) -> Vector2:
 	return p
+const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle"]
+var zlock := ""
+const BLOOD := {"village":.06,"wood":.08,"chapel":.16,"lake":.55,"black":1.0,"spirit":.0,"castle":.85,"roof":.9}
+var moon_red := .06
+var kick := 0.0      # the lens jumps toward a blow that lands
 func zone_at(x: float) -> String:
+	if zlock != "":
+		return zlock
 	for k in ZN:
 		if x >= ZN[k].x[0] and x < ZN[k].x[1]:
 			return k
@@ -1599,8 +2227,8 @@ func set_zone(z: String, instant := false) -> void:
 	zone = z
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z in ["crypt","house","inn"])
-	pl.surf = {"village":"stone","crypt":"stone","lake":"snow","house":"wood","inn":"wood"}.get(z,"grass")
+	Snd.set_space(z in INDOOR)
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
@@ -1612,28 +2240,22 @@ func set_zone(z: String, instant := false) -> void:
 	var m0: Color = get_meta("moon") if has_meta("moon") else q.moon
 	var d0: Vector2 = get_meta("md") if has_meta("md") else q.md
 	tw.tween_method(func(u): var a = a0.lerp(q.amb,u); RenderingServer.global_shader_parameter_set("amb",a); set_meta("amb",a); var m = m0.lerp(q.moon,u); RenderingServer.global_shader_parameter_set("moon",m); set_meta("moon",m); var d = d0.lerp(q.md,u); RenderingServer.global_shader_parameter_set("moon_dir",d); set_meta("md",d), 0.0, 1.0, t)
-	for i in 3:
-		var nm: String = ["top","mid","low"][i]
-		var c0 = skym.get_shader_parameter(nm)
-		if c0 == null:
-			c0 = q.sky[i]
-	for i in 3:
-		var nm: String = ["top","mid","low"][i]
-		var c0 = skym.get_shader_parameter(nm)
-		if c0 == null:
-			c0 = q.sky[i]
 	skym.set_shader_parameter("top",q.sky[0])
 	skym.set_shader_parameter("mid",q.sky[1])
 	skym.set_shader_parameter("low",q.sky[2])
 	skym.set_shader_parameter("stars", 0.0 if q.moon_s < 5 else 1.0)
+	skym.set_shader_parameter("glow", 0.0 if q.moon_s < 5 else 1.0)
 	tw.tween_property(self,"moon_uv",q.muv,t).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(self,"moon_size",q.moon_s,t).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self,"moon_red",BLOOD.get(z,.06),t)
 	pfx.fire.emitting = z in ["wood","chapel"]
 	pfx.leaf.emitting = z in ["wood","village","chapel"]
-	pfx.snow.emitting = z == "lake"
+	pfx.snow.emitting = z in ["lake","black"]
 	pfx.dust.emitting = true
 	pfx.bokeh.emitting = true
-	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08}[z]
+	FX.wind_base = {"lake":.62,"crypt":.05,"wood":.38,"village":.34,"chapel":.40,"house":.10,"inn":.08,"cistern":.05,"attic":.06,"black":.8,"spirit":.0,"castle":.05,"roof":.7}[z]
+	if z == "chapel" and G.qstep("main") == 8 and not touring and G.main.playing:
+		G.quest("main",9)
 	if not first and G.main.playing:
 		G.main.hud.area(q.n)
 var moon_size := 400.0
@@ -1648,15 +2270,17 @@ func snap_cam() -> void:
 	update_view(0)
 func cam_target() -> Vector2:
 	var p := pl.ipos()
-	var t := p + Vector2(look, -200) + cam_off
+	var t := p + Vector2(look, -228) + cam_off
 	var q = ZN[zone_at(p.x)]
 	var hw := view.x/cam_z/2
 	var lo: float = q.cam[0]
 	var hi: float = q.cam[1]
+	if zone == "cistern" and cist.rising:
+		t.y = p.y-150+cam_off.y
 	if p.x < 17000:
-		t.y = p.y*.55+gy(clampf(t.x,-300,16000),p.y)*.45-200.0+cam_off.y if absf(gy(clampf(t.x,-300,16000),p.y)-p.y) < 240 else t.y
+		t.y = p.y*.55+gy(clampf(t.x,-300,16000),p.y)*.45-228.0+cam_off.y if absf(gy(clampf(t.x,-300,16000),p.y)-p.y) < 240 else t.y
 	if p.x < 8700:
-		t.y = minf(t.y,-150.0)
+		t.y = minf(t.y,-172.0)
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
 	return t
 func _process(dt: float) -> void:
@@ -1678,21 +2302,22 @@ func _process(dt: float) -> void:
 	var air := absf(t.y-cam_pos.y)
 	cam_pos.x = lerpf(cam_pos.x, t.x, 1.0-exp(-dt*7.5))
 	cam_pos.y = lerpf(cam_pos.y, t.y, 1.0-exp(-dt*(4.0+air*.018)))
-	var base := maxf(maxf(1.32 if zone in ["house","inn"] else 1.17, view.y/1080.0), view.x/2500.0)
+	var base := maxf(maxf(1.76 if zone == "attic" else (1.46 if zone in ["house","inn"] else 1.32), view.y/1080.0), view.x/2500.0)
 	cam_z = lerpf(cam_z, base*zoom_t/1.12, 1.0-exp(-dt*2.4))
 	update_view(dt)
 	update_inter()
 	update_trigs()
+	mirror_help(dt)
+	stillness(dt)
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
 	for i in amb_l.size():
 		var l = amb_l[i]
-		var c := absf(l.position.x-cam_pos.x) < 1700
+		var c := absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
 		l.visible = c
 		if c and l.energy > 0:
 			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
-			l.texture_scale = l.texture_scale*.9+.1*(l.texture_scale)
 			l.offset = Vector2(sin(FX.t*7+i)*3, cos(FX.t*9+i)*3)
-			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.42/128.0*fl, .5)
+			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.15/128.0*fl, .5)
 	gobo_v = lerpf(gobo_v,gobo_t,1.0-exp(-dt*1.5))
 	RenderingServer.global_shader_parameter_set("gobo",gobo_v)
 	for a in watchers:
@@ -1736,16 +2361,17 @@ func update_view(_dt: float) -> void:
 	cam.position = c
 	cam.rotation = rot
 	cam.ignore_rotation = false
-	cam.zoom = Vector2.ONE*cam_z
+	kick = maxf(0.0,kick-_dt*.55)
+	cam.zoom = Vector2.ONE*cam_z*(1.0+kick)
 	FX.cam = c
 	RenderingServer.global_shader_parameter_set("camx", c.x)
 	for q in par:
 		if absf(q[1]-c.x) < 2000:
 			q[0].position.x = q[1]+(c.x-q[1])*q[2]
-	var ins := zone in ["crypt","house","inn"]
+	var ins := zone in INDOOR
 	sky.visible = not ins
 	for L in layers:
-		L.n.visible = (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
+		L.n.visible = not L.get("off",false) and (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
 		L.n.position = Vector2(c.x*(1.0-L.f) - G.main.tilt.x*46.0*(1.0-L.f), (c.y+200.0)*(1.0-L.fy))
 	var vs := view/cam_z
 	sky.position = c-vs*.55
@@ -1760,8 +2386,15 @@ func update_view(_dt: float) -> void:
 	moon_g.position = mp
 	moon_g.scale = Vector2.ONE*moon_size*3.3/256.0/cam_z
 	moon_g.visible = moon_s.visible
+	moon_g.modulate = Color(.34,.46,.80,.24).lerp(Color(.95,.24,.16,.26),moon_red)
+	skym.set_shader_parameter("red",moon_red)
+	moon_s.material.set_shader_parameter("red",moon_red)
 	if follow:
 		follow.position = c
+	var top = c.y-vs.y*.5-14.0
+	for h in hangs:
+		var ly: float = h[1].position.y if h[1] else 0.0
+		h[0].position.y = minf(h[2],top-ly)
 	if pl:
 		var ps: Vector2 = pl.ipos()
 		for g in fgs:
@@ -1851,6 +2484,7 @@ func kneel(id: String) -> void:
 	for e in enemies:
 		if is_instance_valid(e):
 			e.reset()
+	rearm()
 	if id == "house" and not G.flag("flare"):
 		await get_tree().create_timer(.4).timeout
 		await G.main.dlg.play("hearth")
@@ -1859,7 +2493,7 @@ func kneel(id: String) -> void:
 		G.give("musicbox",false)
 		G.quest("main",4)
 		G.shard("m1")
-		await G.main.ability("Moon Flare","The lantern answers you. Press it to burn the Hollow, wake sleeping flowers and relight cold lamps.","flare")
+		await G.main.ability("Moon Flare","Your lantern wakes up. It burns the dead, lights cold lamps and opens sleeping flowers.","flare")
 		zoom_t = 1.12
 		lock(false)
 		G.save()
@@ -1869,10 +2503,25 @@ func kneel(id: String) -> void:
 		var e := enemy(27420,27210,28300,"crawler",true)
 		e.position.y = -900
 		return
+	await teach(id)
 	await G.main.hud.saved()
 	G.save()
 	zoom_t = 1.12
 	lock(false)
+## each shrine gives something once, the first time she kneels there
+const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it. You will find the moth soon, or you have it already.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"castle":["m3","Steady Hands","You keep one more breath of light in the lantern.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
+func teach(id: String) -> void:
+	var q = GIFTS.get(id)
+	if q == null or G.skill(String(q[0]).split(",")[0]):
+		return
+	for s in String(q[0]).split(","):
+		if not G.skill(s):
+			G.d.skills.append(s)
+	pl.refresh()
+	G.d.hp = G.max_hp()
+	G.changed.emit()
+	await get_tree().create_timer(.05 if G.bot else .5).timeout
+	await G.main.ability(q[1],q[2],q[3])
 func open_gate() -> void:
 	lock()
 	pl.act.play("interact", 26, false)
@@ -1923,7 +2572,8 @@ func flare_at(p: Vector2, r: float, dmg: int) -> void:
 	for id in lamps:
 		if Vector2(lamps[id].p.x-p.x,(lamps[id].p.y-p.y)*.5).length() < r:
 			light_lamp(id)
-	hit_enemies(p,r,dmg,pl)
+	hit_enemies(p,r,dmg*2,pl)
+	deep.flared(p,r)
 	if keeper and is_instance_valid(keeper):
 		keeper.flared(p,r)
 func hit_enemies(p: Vector2, r: float, dmg: int, _src) -> void:
@@ -2002,7 +2652,27 @@ func turn_mirror(i: int) -> void:
 	Snd.play("mirror",-3,1.0+i*.05)
 	pl.act.play("interact",34,false)
 	FX.buzz(14,.4)
+	mt = 0.0
 	redraw_beam()
+const MSOL := [1,3,3,1]
+var mt := 0.0
+func mirror_help(dt: float) -> void:
+	## the light rests on every mirror that is right; after a while the next wrong one begins to breathe
+	if zone != "crypt" or G.flag("beam") or mirrors.is_empty() or not plate_on:
+		return
+	if absf(pl.position.x-23200.0) < 900.0:
+		mt += dt
+	var first := true
+	for i in 4:
+		var ok: bool = mirrors[i].k == MSOL[i]
+		var g := 1.0
+		if ok and first:
+			g = 1.35
+		elif first:
+			first = false
+			if mt > 9.0:
+				g = 1.15+.55*sin(FX.t*4.0)
+		mirrors[i].s.modulate = mirrors[i].s.modulate.lerp(Color(g,g,g*1.08),1.0-exp(-dt*6.0))
 func redraw_beam() -> void:
 	var p := Vector2(22600,-760)
 	var d := Vector2(0,1)
@@ -2074,23 +2744,41 @@ func brooch() -> void:
 	await G.main.dlg.play("brooch")
 	G.give("brooch",false)
 	G.shard("m3b")
-	G.quest("main",7)
-	await G.main.ability("Moth Step","For one breath you are not entirely here. Use it on the ground or in the air to cross what others cannot.","dash")
+	await G.main.ability("Moth Step","For one breath you are not really here. Step through danger, on the ground or in the air.","dash")
 	lock(false)
 	G.save()
+func go_cistern() -> void:
+	lock()
+	Snd.play("stone",-4)
+	await G.main.wipe(func(): pl.place(Vector2(34120,-2)); pl.face = 1; G.d.cp = "cistern")
+	lock(true)
+	if not G.flag("cist_in"):
+		G.set_flag("cist_in")
+		G.quest("main",7)
+		await G.main.dlg.play("cist_in")
+	lock(false)
+	G.save()
+func trap_at(x: float, y: float) -> void:
+	var tp := Hunt.Trap.new()
+	tp.w = self
+	tp.position = Vector2(x,y)
+	add_child(tp)
+	traps.append(tp)
 func go_wood() -> void:
 	lock()
 	pl.act.play("climb",16,false)
-	await G.main.wipe(func(): pl.place(Vector2(3950,gy(3950)-2)); pl.face = 1; if G.d.cp in ["crypt","house","village","start"]: G.d.cp = "wood")
+	await G.main.wipe(func(): pl.place(Vector2(3950,gy(3950)-2)); pl.face = 1; if G.d.cp in ["crypt","house","village","start","cistern"]: G.d.cp = "woodin")
 	lock(true)
 	if not G.flag("wood_in"):
 		G.set_flag("wood_in")
+		G.quest("main",8)
 		await G.main.dlg.play("wood_in")
 	lock(false)
 	G.save()
 func ring(i: int) -> void:
 	var b = bells[i]
 	Snd.play("bell_%d" % (i+1),1.0,1.0,0.0)
+	noise(Vector2(b.x,b.y),1500)
 	b.v += 5.2*pl.face
 	b.g.pulse()
 	FX.shake(.10)
@@ -2146,15 +2834,14 @@ func feather() -> void:
 	await G.main.cine.play("memory3")
 	G.give("feather",false)
 	G.shard("m3")
-	G.quest("main",9)
-	await G.main.ability("Silver Feather","Press jump again in the air. The ground has less and less to say to you.","jump")
-	lock(false)
-	G.save()
+	G.quest("main",10)
+	await G.main.ability("Silver Feather","Press jump again in the air.","jump")
+	await deep.enter_dark()
 # ------------------------------------------------------------------ finale
 func start_chase() -> void:
 	lock()
 	G.d.cp = "lake"
-	G.quest("main",10)
+	G.quest("main",11)
 	FX.shake(.4)
 	Snd.play("ice_crack")
 	await get_tree().create_timer(.7).timeout
@@ -2173,7 +2860,7 @@ func start_chase() -> void:
 	pl.sprint = true
 	cam_off = Vector2(-140,0)
 	keeper.chase()
-	G.main.hud.big("RUN")
+	G.main.hud.big("Run.")
 func chase_done() -> void:
 	pl.sprint = false
 	cam_off = Vector2.ZERO
@@ -2182,7 +2869,7 @@ func chase_done() -> void:
 	zoom_t = 1.0
 func start_boss() -> void:
 	lock()
-	G.quest("main",11)
+	G.quest("main",12)
 	pl.sprint = false
 	cam_off = Vector2.ZERO
 	zoom_t = .96
@@ -2195,8 +2882,11 @@ func start_boss() -> void:
 	focus = Vector2(14000,-740)
 	Snd.play("keeper_roar")
 	FX.shake(.8)
-	await get_tree().create_timer(1.2).timeout
-	await G.main.dlg.play("boss")
+	await get_tree().create_timer(1.2 if not G.flag("boss_seen") else .5).timeout
+	if not G.flag("boss_seen"):
+		# the talk is only for the first time; after that he is simply waiting
+		await G.main.dlg.play("boss")
+		G.set_flag("boss_seen")
 	focus = null
 	lock(false)
 	Snd.music("boss",.5)
@@ -2206,7 +2896,7 @@ func start_boss() -> void:
 func boss_done() -> void:
 	G.set_flag("boss")
 	G.main.hud.boss(false)
-	G.quest("main",12)
+	G.quest("main",13)
 	for q in lk.get("wa",[]):
 		q.collision_layer = 0
 	zoom_t = 1.12
@@ -2216,8 +2906,61 @@ func boss_done() -> void:
 	await G.main.dlg.play("boss_after")
 	lock(false)
 	G.save()
-func reset_finale() -> void:
-	pass
+func last_fight(again := false) -> void:
+	## the real end: the same warden, on black ice, with every drowned hand behind him
+	G.set_flag("last")
+	G.save()
+	zlock = "black"
+	zone = ""
+	for q in lk.get("wa",[]):
+		q.queue_free()
+	if keeper and is_instance_valid(keeper):
+		for q in keeper.waves:
+			q.n.queue_free()
+		keeper.queue_free()
+	keeper = Keeper.new()
+	keeper.w = self
+	keeper.last = true
+	add_child(keeper)
+	pl.act.play("idle",12)
+	pl.place(Vector2(13460,-481))
+	pl.face = 1.0
+	set_zone("black",true)
+	zoom_t = .96
+	focus = null
+	snap_cam()
+	lock()
+	lk["wa"] = [wall(12980,-1500,-300),wall(14760,-1500,-300)]
+	G.main.hud.shown = true
+	G.main.playing = true
+	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
+	focus = Vector2(14000,-760)
+	keeper.appear(Vector2(14220,-480))
+	keeper.act.face = -1
+	keeper.face = -1
+	Snd.play("keeper_roar",3,.75)
+	FX.shake(1.0)
+	G.main.wave(Vector2(14220,-760))
+	await get_tree().create_timer(.05 if G.bot else 1.5).timeout
+	if not again:
+		await G.main.dlg.play("last")
+	focus = null
+	lock(false)
+	Snd.music("boss",.4)
+	G.main.hud.boss(true,4)
+	keeper.fight()
+func last_done() -> void:
+	G.main.hud.boss(false)
+	lock()
+	Snd.music("",2.0)
+	focus = pl.position+Vector2(0,-150)
+	zoom_t = 1.5
+	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
+	await G.main.dlg.play("last_after")
+	pl.act.play("kneel",18,false)
+	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
+	focus = null
+	G.main.true_end()
 func ending() -> void:
 	lock()
 	Snd.music("",2.0)
@@ -2236,8 +2979,9 @@ class Hand extends Node2D:
 	var t := 0.0
 	var s: Array = []
 	var did := false
+	var ice := true
 	func _ready() -> void:
-		Snd.at("ice_crack",position,0,1.2)
+		Snd.at("ice_crack" if ice else "stone",position,0,1.2)
 		for i in 3:
 			var a := Sprite2D.new()
 			a.texture = FX.tex("arm")
@@ -2253,11 +2997,11 @@ class Hand extends Node2D:
 		t += dt
 		if t < .42:
 			if randf() < .3:
-				FX.burst("ice",w.fxroot,position,7,3)
+				FX.burst("ice" if ice else "step",w.fxroot,position,7,3)
 		elif not did:
 			did = true
-			Snd.at("ice_break",position,0,1.3)
-			FX.burst("ice",w.fxroot,position,20,34)
+			Snd.at("ice_break" if ice else "rockfall",position,0,1.3)
+			FX.burst("ice" if ice else "shard",w.fxroot,position,20,34)
 			w.gore(position+Vector2(0,-20),0,14)
 			FX.shake(.35)
 		var u := clampf((t-.42)/.12,0,1)*clampf((1.5-t)/.25,0,1)
@@ -2405,10 +3149,10 @@ class Glyph extends Node2D:
 		var a := clampf(lit*(.65+.12*sin(FX.t*2.0+phase))+p*1.2,0,2.0)
 		c = c*a
 		c.a = 1
-		draw_arc(Vector2.ZERO,r*1.32,0,TAU,40,Color(c.r,c.g,c.b,.7),1.6,true)
+		UI.dot(self,Vector2.ZERO,r*2.6,Color(c.r*.6,c.g*.7,c.b,.40))
 		World.draw_moon(self,Vector2.ZERO,r,phase,c)
 		if p > 0:
-			draw_arc(Vector2.ZERO,r*(1.4+(1.0-p)*2.4),0,TAU,48,Color(c.r,c.g,c.b,p*.7),2.0,true)
+			UI.dot(self,Vector2.ZERO,r*(1.8+(1.0-p)*4.0),Color(c.r,c.g,c.b,p*.7))
 static func draw_moon(ci: CanvasItem, o: Vector2, r: float, ph: int, c: Color) -> void:
 	ph = posmod(ph,8)
 	if ph == 0:
@@ -2427,6 +3171,63 @@ static func draw_moon(ci: CanvasItem, o: Vector2, r: float, ph: int, c: Color) -
 		var a := PI/2-PI*i/24.0
 		P.append(o+Vector2(s*k*cos(a)*r, sin(a)*r))
 	ci.draw_colored_polygon(P,c)
+class WallShadow extends Sprite2D:
+	var src: Sprite2D
+	var w: World
+	var m: ShaderMaterial
+	func _ready() -> void:
+		texture = (src.texture as CanvasTexture).diffuse_texture
+		centered = false
+		offset = src.offset
+		scale = src.scale*1.03
+		z_index = -18
+		light_mask = 0
+		m = FX.mat("shade",{"k":.5,"soft":2.4})
+		material = m
+	func _process(_dt: float) -> void:
+		if not is_instance_valid(src):
+			queue_free()
+			return
+		visible = absf(src.position.x-w.cam_pos.x) < 1300 and w.pl != null
+		if not visible:
+			return
+		var l: Vector2 = w.pl.act.lan.global_position if w.pl.act.lan else w.pl.position
+		var d := src.position+Vector2(0,-90)-l
+		var on := 1.0 if w.pl.act.lantern_on else .25
+		var k := clampf(1.0-d.length()/760.0,0,1)*on
+		position = src.position+Vector2(lerpf(16.0,clampf(d.x*.16,-58,58),k),lerpf(4.0,clampf(d.y*.05,-14,14),k))
+		m.set_shader_parameter("k",lerpf(.46,.74,k))
+		m.set_shader_parameter("soft",lerpf(3.0,2.0,k))
+class FoeShadow extends Sprite2D:
+	## whatever hunts her is thrown huge on the wall by her own lantern before it reaches her
+	var a: Actor
+	var w: World
+	var m: ShaderMaterial
+	func _ready() -> void:
+		texture = a.A.tex.diffuse_texture
+		centered = false
+		region_enabled = true
+		z_index = -17
+		light_mask = 0
+		m = FX.mat("shade",{"k":0.0,"soft":2.0})
+		material = m
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	func _process(_dt: float) -> void:
+		visible = w.zone in World.INDOOR and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
+		if not visible:
+			return
+		var l: Vector2 = w.pl.act.lan.global_position
+		var d := a.global_position-l
+		var k := clampf(1.0-absf(d.x)/620.0,0,1)
+		if k <= .02:
+			visible = false
+			return
+		region_rect = a.spr.region_rect
+		offset = a.spr.offset
+		var g := 1.12+.42*k
+		scale = a.spr.scale*g
+		global_position = a.global_position+Vector2(clampf(d.x*.42,-190,190),10.0)
+		m.set_shader_parameter("k",.70*smoothstep(0.0,.35,k))
 class Beam extends Node2D:
 	var a := Vector2.ZERO
 	var b := Vector2.ZERO
@@ -2444,16 +3245,23 @@ class Beam extends Node2D:
 		if visible:
 			queue_redraw()
 	func _draw() -> void:
+		# a soft round shaft, not a ruled line
 		var n := (b-a).normalized().orthogonal()
-		var w := 1.0+.08*sin(FX.t*3.0)
-		for q in [[30.0,.05],[17.0,.10],[8.0,.22],[2.6,.85]]:
-			var c := Color(.60,.80,1.0,q[1])
-			var e := Color(.60,.80,1.0,0.0 if fade else q[1])
-			draw_polygon(PackedVector2Array([a+n*q[0]*w,b+n*q[0]*w,b-n*q[0]*w,a-n*q[0]*w]),PackedColorArray([c,e,e,c]))
+		var w := 1.0+.05*sin(FX.t*1.7)
+		var tx := FX.tex("light")
+		for q in [[210.0,.07],[96.0,.17],[38.0,.34],[11.0,.62]]:
+			var c := Color(.56,.74,1.0,1.0)*float(q[1])
+			var e := Color(0,0,0,0) if fade else c
+			draw_polygon(PackedVector2Array([a+n*q[0]*w,b+n*q[0]*w,b-n*q[0]*w,a-n*q[0]*w]),PackedColorArray([c,e,e,c]),PackedVector2Array([Vector2(.5,.02),Vector2(.5,.02),Vector2(.5,.98),Vector2(.5,.98)]),tx)
 		for i in 9:
 			var t := fposmod(i*.111+FX.t*.05*(1+i%3),1.0)
 			var p := a.lerp(b,t)+n*sin(FX.t+i*2.0)*12.0
-			draw_circle(p,1.6,Color(.8,.9,1,.55*(1.0-t if fade else 1.0)))
+			UI.dot(self,p,5.0+3.0*sin(i*2.7),Color(.8,.9,1,.65*(1.0-t if fade else 1.0)))
+		# the light gathers where it touches glass
+		UI.dot(self,a,120.0*w,Color(.56,.74,1.0,.34))
+		if not fade:
+			UI.dot(self,b,150.0*w,Color(.56,.74,1.0,.42))
+			UI.dot(self,b,46.0,Color(.92,.97,1.0,.70))
 class Cast extends Sprite2D:
 	## the figure's own animated silhouette, thrown on the ground by the moon; it slides and fades as she leaves the floor
 	var a: Actor
@@ -2496,17 +3304,17 @@ class Cast extends Sprite2D:
 			rf.centered = false
 			rf.region_enabled = true
 			rf.texture = texture
-			rf.material = FX.mat("refl",{"hgt":m.get_shader_parameter("hgt")})
+			rf.material = FX.mat("refl",{"hgt":float(m.get_shader_parameter("hgt"))*.20})
 			rf.z_index = -1
 			rf.light_mask = 0
 			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			get_parent().add_child(rf)
-		rf.visible = w.zone in ["village","crypt"]
+		rf.visible = w.zone in ["village","crypt","cistern"]
 		if rf.visible:
 			rf.region_rect = region_rect
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
-			rf.material.set_shader_parameter("k",f*{"village":.17,"crypt":.22}[w.zone])
+			rf.material.set_shader_parameter("k",f*{"village":.17,"crypt":.22,"cistern":.26}[w.zone])
 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
 		m.set_shader_parameter("k",f*.62)
 class Prints extends Node2D:
@@ -2646,7 +3454,7 @@ class SlowDoor extends Node2D:
 		for i in 4:
 			var x := lerpf(-W/2,e,(i+1)/5.0)
 			draw_line(Vector2(x,-H+4),Vector2(x,-3),Color(.012,.010,.016),2.0)
-		draw_line(Vector2(e,-H-g*.05),Vector2(e,g*.05),Color(.24,.10,.10),2.5)
+		draw_line(Vector2(e,-H-g*.05),Vector2(e,g*.05),Color(.085,.072,.080),3.0)
 class Crows extends Node2D:
 	## they leave before you do
 	var w: World
@@ -2743,6 +3551,7 @@ class Swing extends Node2D:
 	var w: World
 	var len := 40.0
 	var lit := true
+	var arm := false
 	var a := 0.0
 	var v := 0.0
 	var s: Sprite2D
@@ -2753,11 +3562,11 @@ class Swing extends Node2D:
 		s = Sprite2D.new()
 		s.texture = FX.tex("lantern")
 		s.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.3})
-		s.scale = Vector2.ONE*.30
-		s.offset = Vector2(0,112)
+		s.scale = Vector2.ONE*.30*151.0/s.texture.get_width()
+		s.offset = Vector2(0,.445*s.texture.get_height())
 		add_child(s)
 		if lit:
-			g = FX.glow(Color(1,.52,.2,.40),120)
+			g = FX.glow(Color(1,.56,.24,.42),52)
 			add_child(g)
 			l = FX.light(Color(1,.58,.28),.75,330)
 			add_child(l)
@@ -2774,7 +3583,7 @@ class Swing extends Node2D:
 			return
 		var d := w.pl.position-position
 		var push := 0.0
-		if absf(d.x) < 90 and d.y > 0 and d.y < 420:
+		if absf(d.x) < 90 and d.y > len and d.y < len+380:
 			push = w.pl.velocity.x*.006
 		v += (-sin(a)*980.0/(len+30.0)-v*.55+FX.local_wind(position.x)*2.6+push)*dt
 		a = clampf(a+v*dt,-1.1,1.1)
@@ -2791,10 +3600,20 @@ class Swing extends Node2D:
 			Snd.at("creak",position,-15,1.9)
 		queue_redraw()
 	func _draw() -> void:
+		var iron := Color(.046,.049,.066)
+		if arm:
+			# a forged bracket bolted to the wall: plate, arm, brace, curl
+			draw_rect(Rect2(-47,-14,8,62),iron,true,-1,true)
+			draw_line(Vector2(-42,0),Vector2(7,0),iron,5.0,true)
+			draw_line(Vector2(-42,40),Vector2(-8,2),iron,3.6,true)
+			draw_arc(Vector2(7,-6),6.0,-1.2,PI*.5,12,iron,3.0,true)
+			for y in [-8.0,42.0]:
+				draw_circle(Vector2(-43,y),2.4,Color(.09,.095,.12),true,-1,true)
+		var e := Vector2(sin(a),cos(a))
+		draw_line(Vector2.ZERO,e*(len+6.0),Color(.03,.03,.04),2.4,true)
 		var n := int(len/7.0)
 		for i in n:
-			var p := Vector2(sin(a),cos(a))*(len*(i+.5)/n)
-			draw_circle(p,2.0 if i%2 == 0 else 1.3,Color(.02,.018,.022))
+			draw_circle(e*(len*(i+.5)/n),2.5 if i%2 == 0 else 1.5,iron,true,-1,true)
 class Loose extends RigidBody2D:
 	## small crates that tumble when she runs into them. They never block the way
 	var w: World
@@ -2820,10 +3639,10 @@ class Loose extends RigidBody2D:
 		var s := w.prop("crate",0,0,sc,0,false,0.0,2.3,true,self)
 		s.position = Vector2(0,sz.y*.5+3)
 		s.position.x = (float(m.ox)-m.w*.5)*k
-		z_index = 2
+		z_index = 4
 		contact_monitor = true
 		max_contacts_reported = 1
-		body_entered.connect(func(_b): if linear_velocity.length() > 90 and cd < 0: cd = .2; Snd.at("wood",position,-12,randf_range(1.2,1.6)); FX.burst("step",w.fxroot,position+Vector2(0,10),6))
+		body_entered.connect(func(_b): if linear_velocity.length() > 90 and cd < 0: cd = .2; Snd.at("step_wood_1",position,-12,randf_range(1.2,1.6)); FX.burst("step",w.fxroot,position+Vector2(0,10),6))
 	func _physics_process(dt: float) -> void:
 		cd -= dt
 		if w.pl == null:
@@ -2833,7 +3652,7 @@ class Loose extends RigidBody2D:
 			cd = .28
 			sleeping = false
 			apply_impulse(Vector2(w.pl.velocity.x*.75,-absf(w.pl.velocity.x)*.42-60),Vector2(0,randf_range(-14,6)))
-			Snd.at("wood",position,-8,1.35)
+			Snd.at("step_wood_1",position,-8,1.35)
 			FX.buzz(10,.2)
 		if position.y > 900:
 			position = Vector2(position.x,w.gy(position.x)-60)
@@ -2847,7 +3666,7 @@ class Pile extends Node2D:
 		material = FX.mat("lit",{"use_nrm":0.0,"gain":1.5})
 		for i in N:
 			var x := randfn(0,62)
-			L.append({"p":Vector2(x,0),"v":Vector2.ZERO,"r":randf()*TAU,"w":0.0,"g":true,"s":randf_range(4.5,8.5),"c":[Color(.34,.10,.05),Color(.26,.13,.06),Color(.20,.07,.05)][i%3]})
+			L.append({"p":Vector2(x,0),"v":Vector2.ZERO,"r":randf()*TAU,"w":0.0,"g":true,"s":randf_range(4.5,8.5),"c":[Color(.24,.17,.10),Color(.19,.14,.09),Color(.15,.11,.09)][i%3]})
 	func _process(dt: float) -> void:
 		if w.pl == null or absf(position.x-w.cam_pos.x) > 1300:
 			return
@@ -3026,7 +3845,7 @@ class Dawn extends Node2D:
 			queue_free()
 class Pickups extends Node2D:
 	const S := {"s1":Vector2(1880,-600),"s2":Vector2(-250,-330),"s3":Vector2(5430,-250),"s6":Vector2(21560,-190),"s7":Vector2(23510,-440),"s8":Vector2(7430,-520),"s10":Vector2(9200,-740),"s11":Vector2(27160,-700),"s12":Vector2(31940,-180)}
-	const C := {}
+	const C := {"c1":Vector2(2180,-590),"c2":Vector2(23900,-500),"c3":Vector2(6120,-300)}
 	var w: World
 	var n := {}
 	func _init(ww: World) -> void:

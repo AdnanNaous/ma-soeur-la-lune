@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0aghgppjo71n"
-path="res://.godot/imported/istairs.png-ba1c8282b35d54572417e326dd00de52.ctex"
+path.bptc="res://.godot/imported/istairs.png-ba1c8282b35d54572417e326dd00de52.bptc.ctex"
+path.astc="res://.godot/imported/istairs.png-ba1c8282b35d54572417e326dd00de52.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/istairs.png"
-dest_files=["res://.godot/imported/istairs.png-ba1c8282b35d54572417e326dd00de52.ctex"]
+dest_files=["res://.godot/imported/istairs.png-ba1c8282b35d54572417e326dd00de52.bptc.ctex", "res://.godot/imported/istairs.png-ba1c8282b35d54572417e326dd00de52.astc.ctex"]
 
 [params]
 

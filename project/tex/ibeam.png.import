@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dl7ish62xe7eb"
-path="res://.godot/imported/ibeam.png-37b70a5b3fc1ccdd9ad3a38c183fc55d.ctex"
+path.bptc="res://.godot/imported/ibeam.png-37b70a5b3fc1ccdd9ad3a38c183fc55d.bptc.ctex"
+path.astc="res://.godot/imported/ibeam.png-37b70a5b3fc1ccdd9ad3a38c183fc55d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ibeam.png"
-dest_files=["res://.godot/imported/ibeam.png-37b70a5b3fc1ccdd9ad3a38c183fc55d.ctex"]
+dest_files=["res://.godot/imported/ibeam.png-37b70a5b3fc1ccdd9ad3a38c183fc55d.bptc.ctex", "res://.godot/imported/ibeam.png-37b70a5b3fc1ccdd9ad3a38c183fc55d.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

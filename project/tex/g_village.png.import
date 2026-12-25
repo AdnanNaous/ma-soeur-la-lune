@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0ev8ddg18hqk"
-path="res://.godot/imported/g_village.png-9f16e801f6826522293c842294cb6449.ctex"
+path.bptc="res://.godot/imported/g_village.png-9f16e801f6826522293c842294cb6449.bptc.ctex"
+path.astc="res://.godot/imported/g_village.png-9f16e801f6826522293c842294cb6449.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/g_village.png"
-dest_files=["res://.godot/imported/g_village.png-9f16e801f6826522293c842294cb6449.ctex"]
+dest_files=["res://.godot/imported/g_village.png-9f16e801f6826522293c842294cb6449.bptc.ctex", "res://.godot/imported/g_village.png-9f16e801f6826522293c842294cb6449.astc.ctex"]
 
 [params]
 

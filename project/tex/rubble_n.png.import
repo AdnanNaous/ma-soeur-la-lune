@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0wnh6f7hnpqc"
-path="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.ctex"
+path.bptc="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.bptc.ctex"
+path.astc="res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/rubble_n.png"
-dest_files=["res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.ctex"]
+dest_files=["res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.bptc.ctex", "res://.godot/imported/rubble_n.png-353f4ca9137b27b603196dbbebc9b8da.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

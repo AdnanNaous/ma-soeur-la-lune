@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7wlaf10au8b6"
-path="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.ctex"
+path.bptc="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.bptc.ctex"
+path.astc="res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/fern_n.png"
-dest_files=["res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.ctex"]
+dest_files=["res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.bptc.ctex", "res://.godot/imported/fern_n.png-4df709c4d6183a62e68cab24d4a6aa07.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

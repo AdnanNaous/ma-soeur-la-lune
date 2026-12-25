@@ -24,7 +24,13 @@ func _process(dt: float) -> void:
 		if not is_instance_valid(p):
 			windy.remove_at(i)
 			continue
-		p.gravity.x = p.get_meta("w")*wind
+		if p is GPUParticles2D:
+			var pm: ParticleProcessMaterial = p.process_material
+			var gx: float = p.get_meta("w")*wind
+			if absf(pm.gravity.x-gx) > 2.0:
+				pm.gravity = Vector3(gx,pm.gravity.y,0)
+		else:
+			p.gravity.x = p.get_meta("w")*wind
 	if stop_t > 0:
 		stop_t -= dt/maxf(0.05, Engine.time_scale)
 		if stop_t <= 0:
@@ -40,9 +46,20 @@ func buzz(ms := 18, amp := 0.4) -> void:
 	if G.cfg.haptics and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms, amp)
 func tex(n: String) -> Texture2D:
-	if not tex_cache.has(n):
-		tex_cache[n] = load("res://tex/%s.png" % n)
+	if tex_cache.get(n) == null:
+		var p := "res://tex/%s.png" % n
+		if ResourceLoader.exists(p):
+			tex_cache[n] = load(p)
+		else:
+			push_warning("missing art: "+n)
+			tex_cache[n] = blank()
 	return tex_cache[n]
+var _blank: Texture2D
+func blank() -> Texture2D:
+	## stands in for art that is not rendered yet, so nothing downstream ever meets a null texture
+	if _blank == null:
+		_blank = ImageTexture.create_from_image(Image.create(4,4,false,Image.FORMAT_RGBA8))
+	return _blank
 func shader(n: String) -> Shader:
 	if not tex_cache.has("s_"+n):
 		tex_cache["s_"+n] = load("res://shaders/%s.gdshader" % n)
@@ -257,6 +274,25 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.scale_amount_max = .42
 			p.color = Color(.85,.82,.88)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,1),Color(1,1,1,0)],[0,.7,1])
+		"wisp":
+			p.texture = tex("dot")
+			p.amount = 16
+			p.lifetime = 1.1
+			p.one_shot = true
+			p.explosiveness = .9
+			p.gravity = Vector2(0,-260)
+			p.spread = 180
+			p.initial_velocity_min = 60
+			p.initial_velocity_max = 420
+			p.damping_min = 240
+			p.damping_max = 520
+			p.tangential_accel_min = -240
+			p.tangential_accel_max = 240
+			p.scale_amount_min = .04
+			p.scale_amount_max = .20
+			p.color = Color(.62,.80,1.0)
+			p.color_ramp = ramp([Color(1,1,1,0),Color(1,1,1,.9),Color(.6,.7,1,0)],[0,.12,1])
+			p.material = add_mat()
 		"moth":
 			p.texture = tex("moth_a")
 			p.amount = 16
@@ -326,6 +362,21 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.scale_amount_max = .55
 			p.color = Color(.72,.70,.82,.95)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,0)],[.5,1])
+		"beam":
+			p.texture = tex("dot")
+			p.amount = 16
+			p.lifetime = 6
+			p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+			p.emission_rect_extents = Vector2(120,320)
+			p.gravity = Vector2(0,4)
+			p.initial_velocity_min = 3
+			p.initial_velocity_max = 14
+			p.spread = 180
+			p.scale_amount_min = .010
+			p.scale_amount_max = .028
+			p.color = Color(1,.72,.62,.7)
+			p.color_ramp = ramp([Color(1,1,1,0),Color(1,1,1,1),Color(1,1,1,0)],[0,.5,1])
+			p.material = add_mat()
 		"petal":
 			p.texture = tex("leaf")
 			p.amount = 14
@@ -348,6 +399,50 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.material = add_mat()
 	if amount > 0:
 		p.amount = amount
+	return p
+func gparts(kind: String, amount := 0) -> GPUParticles2D:
+	## ambient emitters simulated on the GPU: same look as parts(), no per-frame CPU cost
+	var c := parts(kind,amount)
+	windy.erase(c)
+	var p := GPUParticles2D.new()
+	var m := ParticleProcessMaterial.new()
+	p.texture = c.texture
+	p.material = c.material
+	p.amount = c.amount
+	p.lifetime = c.lifetime
+	p.preprocess = 0.0
+	p.randomness = .4
+	p.visibility_rect = Rect2(-2600,-1800,5200,3600)
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	m.particle_flag_disable_z = true
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(c.emission_rect_extents.x,c.emission_rect_extents.y,1)
+	m.direction = Vector3(c.direction.x,c.direction.y,0)
+	m.spread = c.spread
+	m.gravity = Vector3(c.gravity.x,c.gravity.y,0)
+	m.initial_velocity_min = c.initial_velocity_min
+	m.initial_velocity_max = c.initial_velocity_max
+	m.angular_velocity_min = c.angular_velocity_min
+	m.angular_velocity_max = c.angular_velocity_max
+	m.angle_min = 0
+	m.angle_max = c.angle_max
+	m.damping_min = c.damping_min
+	m.damping_max = c.damping_max
+	m.scale_min = c.scale_amount_min
+	m.scale_max = c.scale_amount_max
+	m.tangential_accel_min = c.tangential_accel_min
+	m.tangential_accel_max = c.tangential_accel_max
+	m.color = c.color
+	if c.color_ramp:
+		var gt := GradientTexture1D.new()
+		gt.gradient = c.color_ramp
+		gt.width = 64
+		m.color_ramp = gt
+	p.process_material = m
+	if c.has_meta("w"):
+		p.set_meta("w",c.get_meta("w"))
+		windy.append(p)
+	c.free()
 	return p
 func burst(kind: String, parent: Node, pos: Vector2, z := 20, amount := 0) -> void:
 	var p := parts(kind, amount)
