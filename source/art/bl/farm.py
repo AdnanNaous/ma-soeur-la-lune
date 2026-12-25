@@ -16,3 +16,4 @@ def figs():
     json.dump(R,open(f'{OUT}/meta_{k:02d}.json','w'))
 if 'figs' in J: figs()
 if 'shots' in J: import shots; shots.farm(J,k,n,OUT)
+if 'ports' in J: import port; port.farm(J,k,n,OUT)

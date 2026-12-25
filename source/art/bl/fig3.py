@@ -71,15 +71,17 @@ cast.tophat=th2
 # ------------------------------------------------------------------ painted surfaces: colour with stains and marks, relief, light
 def lin(c): c=np.asarray(c,float)/255; return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
 _R=np.random.RandomState(5)
+TK=1      # detail of the painted surfaces: 1 for the game, 3 for faces seen close
 def noise(w,h,sx,sy,seed=0):
     """smooth noise that closes around the seam"""
+    sx,sy=sx*TK,sy*TK
     R=np.random.RandomState(seed); kx,ky=max(1,int(sx/3)),max(1,int(sy/3)); W,H=max(8,w//kx),max(8,h//ky); a=R.randn(H,W).astype(np.float32); m=min(W,int(4*sx/kx)+2); a=np.concatenate([a[:,-m:],a,a[:,:m]],1); a=cv2.GaussianBlur(a,(0,0),sigmaX=max(sx/kx,.1),sigmaY=max(sy/ky,.1),borderType=cv2.BORDER_REFLECT)
     if kx>1 or ky>1: a=cv2.resize(a,((W+2*m)*kx,h),interpolation=cv2.INTER_CUBIC)[:,m*kx:]; a=cv2.resize(a[:,:W*kx],(w,h),interpolation=cv2.INTER_LINEAR)
     else: a=a[:,m:m+W]
     return (a-a.mean())/(a.std()+1e-6)
 def glyphs(w,h,rows,k=1.0,seed=0,th=2):
     """small signs: moons in their phases, a door, a lantern, tally marks of nine"""
-    im=np.zeros((h,w),np.uint8); R=np.random.RandomState(seed)
+    im=np.zeros((h,w),np.uint8); R=np.random.RandomState(seed); k=k*TK; th=th*TK
     for v,n,s in rows:
         for j in range(n):
             x=int((j+.5)*w/n+R.uniform(-.1,.1)*w/n); y=int(v*h); r=int(s*k); t=j%9; c=255
@@ -89,14 +91,14 @@ def glyphs(w,h,rows,k=1.0,seed=0,th=2):
             elif t in(5,6,7): cv2.ellipse(im,(x,y),(r,r),0,90,270,c,th,cv2.LINE_AA); cv2.ellipse(im,(x,y),(int(r*(.3*(t-5)+.1)),r),0,90,270,c,th,cv2.LINE_AA)
     return cv2.GaussianBlur(im,(0,0),.8).astype(np.float32)/255
 def scratches(w,h,n,seed=0,L=(.05,.22),th=1,slant=1.2):
-    im=np.zeros((h,w),np.uint8); R=np.random.RandomState(seed)
+    im=np.zeros((h,w),np.uint8); R=np.random.RandomState(seed); th=th*TK
     for _ in range(n):
         x,y=R.uniform(0,w),R.uniform(0,h); a=R.normal(slant,.5); l=R.uniform(*L)*h
         for q in range(R.randint(1,4)): cv2.line(im,(int(x+q*7),int(y+q*3)),(int(x+q*7+math.cos(a)*l),int(y+q*3+math.sin(a)*l)),int(R.uniform(110,255)),th,cv2.LINE_AA)
     return cv2.GaussianBlur(im,(0,0),.7).astype(np.float32)/255
 def paint(p,k,who,W=1024,H=512):
     """RGBA colour, height, glow of one part over its (u,v)"""
-    kind=p['kind']; v=np.linspace(0,1,H)[:,None]*np.ones((1,W)); u=np.ones((H,1))*np.linspace(0,1,W)[None]; c=lin(p['c'])[None,None]*np.ones((H,W,3)); a=np.ones((H,W)); hgt=np.zeros((H,W),np.float32); gl=np.zeros((H,W),np.float32); sd=k*7+sum(map(ord,who))
+    W,H=W*TK,H*TK; kind=p['kind']; v=np.linspace(0,1,H)[:,None]*np.ones((1,W)); u=np.ones((H,1))*np.linspace(0,1,W)[None]; c=lin(p['c'])[None,None]*np.ones((H,W,3)); a=np.ones((H,W)); hgt=np.zeros((H,W),np.float32); gl=np.zeros((H,W),np.float32); sd=k*7+sum(map(ord,who))
     if 'c2' in p: g=np.clip((v-p.get('g0',0))/max(1e-6,p.get('g1',1)-p.get('g0',0)),0,1)[...,None]; g=g*g*(3-2*g); c=c*(1-g)+lin(p['c2'])*g
     big=noise(W,H,90,60,sd); mid=noise(W,H,18,14,sd+1); fine=noise(W,H,2.2,2.2,sd+2)
     foe=who in('shade','weeper','crawler','keeper')
@@ -190,7 +192,7 @@ def hairmat(name,c,c2,wet=0.):
     t=newmat(name); hi=t.n('ShaderNodeHairInfo'); a,b=lin(c),lin(c2); r=t.n('ShaderNodeValToRGB',{0:hi.outputs['Intercept']}); e=r.color_ramp.elements; e[0].position=.0; e[0].color=(*(a*.35),1); e[1].position=1.; e[1].color=(*b,1); q=e.new(.22); q.color=(*a,1); q=e.new(.62); q.color=(*(a*.55+b*.45),1)
     rn=t.n('ShaderNodeMapRange',{'Value':hi.outputs['Random'],'To Min':.55,'To Max':1.30}); cc=t.n('ShaderNodeVectorMath',{0:r.outputs[0]},operation='SCALE'); t.t.links.new(rn.outputs[0],cc.inputs['Scale'])
     h=t.n('ShaderNodeBsdfHairPrincipled',{'Color':cc.outputs[0],'Roughness':.34-.12*wet,'Radial Roughness':.55,'Random Roughness':.3,'Coat':.15+.5*wet}); d=t.n('ShaderNodeBsdfTranslucent',{'Color':cc.outputs[0]}); mx=t.n('ShaderNodeMixShader',{0:.35,1:h.outputs[0],2:d.outputs[0]})
-    fade=t.n('ShaderNodeMapRange',{'Value':hi.outputs['Intercept'],'From Min':.55,'From Max':1.0,'To Min':1.,'To Max':.25}); tp=t.n('ShaderNodeBsdfTransparent'); m2=t.n('ShaderNodeMixShader',{0:fade.outputs[0],1:tp.outputs[0],2:mx.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':m2.outputs[0]}); return t.m
+    fade=t.n('ShaderNodeMapRange',{'Value':hi.outputs['Intercept'],'From Min':.55,'From Max':1.0,'To Min':1.,'To Max':.25}); tp=t.n('ShaderNodeBsdfTransparent'); m2=t.n('ShaderNodeMixShader',{0:fade.outputs[0],1:tp.outputs[0],2:mx.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':m2.outputs[0]}); aov(t,'hair',fade.outputs[0]); return t.m
 # ------------------------------------------------------------------ hair: strands around the guides
 def strands(p,per=90,npt=14,rad=.0015,seed=3,fly=.10,frizz=1.0):
     P=p['P']; G,n=P.shape[:2]; R=np.random.RandomState(seed); hc=p['hc']; tt=np.linspace(0,1,npt); idx=tt*(n-1); i0=np.minimum(idx.astype(int),n-2); f=(idx-i0)[None,:,None]; Q=P[:,i0]*(1-f)+P[:,i0+1]*f      # G,npt,3
@@ -213,7 +215,7 @@ class Stage:
     def __init__(s,who,samples=32,per=90,rad=.0015,threads=0):
         s.who=who; bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; sc.render.engine='CYCLES'; c=sc.cycles; c.samples=samples; c.use_adaptive_sampling=True; c.adaptive_threshold=.03; c.use_denoising=True; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.max_bounces=5; c.transparent_max_bounces=24; c.diffuse_bounces=2; c.glossy_bounces=2; c.transmission_bounces=2; c.caustics_reflective=False; c.caustics_refractive=False; c.pixel_filter_type='BLACKMAN_HARRIS'; c.filter_width=1.6
         if threads: sc.render.threads_mode='FIXED'; sc.render.threads=threads
-        sc.render.film_transparent=True; sc.render.use_persistent_data=False; vl=sc.view_layers[0]; vl.use_pass_normal=True; a=vl.aovs.add(); a.name='glow'; a.type='VALUE'
+        sc.render.film_transparent=True; sc.render.use_persistent_data=False; vl=sc.view_layers[0]; vl.use_pass_normal=True; a=vl.aovs.add(); a.name='glow'; a.type='VALUE'; a=vl.aovs.add(); a.name='hair'; a.type='VALUE'
         im=sc.render.image_settings
         if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
         im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; sc.view_settings.view_transform='Raw' if 'Raw' in [e.identifier for e in sc.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
@@ -254,7 +256,8 @@ class Stage:
                 if p['kind'] in('cloth','skin','leather') and 'grid' not in p:   # nothing in nature is a perfect tube
                     N=vnormals(v,f); q=u*2*np.pi; d=np.sin(q[:,0]*3+k)*np.sin(q[:,1]*2.3+k*1.7)+.6*np.sin(q[:,0]*5+q[:,1]*4+k*2.1)+.5*np.sin(q[:,1]*7+k); v=v+N*(d*(.0032 if p['kind']=='cloth' else .0018))[:,None]
                 me=bpy.data.meshes.new('m'); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.astype(np.float32).ravel()); nf=len(f); me.loops.add(nf*3); me.loops.foreach_set('vertex_index',f.astype(np.int32).ravel()); me.polygons.add(nf); me.polygons.foreach_set('loop_start',np.arange(0,nf*3,3,dtype=np.int32)); me.polygons.foreach_set('use_smooth',np.ones(nf,bool)); uv=me.uv_layers.new(name='UVMap'); w=u.copy(); w[:,1]=1-w[:,1]; uv.data.foreach_set('uv',w[f.ravel()].astype(np.float32).ravel()); me.update(); 
-                nn=vnormals(v,f); me.normals_split_custom_set_from_vertices(nn.astype(np.float32)); me.materials.append(s.mat(k,p,par,i)); o=bpy.data.objects.new('m',me); s.box.append(v)
+                nn=vnormals(v,f); getattr(s,'sub',0) or me.normals_split_custom_set_from_vertices(nn.astype(np.float32)); me.materials.append(s.mat(k,p,par,i)); o=bpy.data.objects.new('m',me); s.box.append(v)
+                if getattr(s,'sub',0): q=o.modifiers.new('s','SUBSURF'); q.render_levels=q.levels=s.sub; q=o.modifiers.new('w','WEIGHTED_NORMAL') if False else None
             s.sc.collection.objects.link(o); s.obs.append(o)
         s.box=np.concatenate(s.box)
     def render(s,path): s.sc.render.filepath=path; bpy.ops.render.render(write_still=True)
@@ -262,6 +265,9 @@ def readexr(path):
     import OpenEXR
     with OpenEXR.File(path,separate_channels=True) as f: ch={(q.name() or '')+'|'+k:np.asarray(v.pixels,np.float32) for q in f.parts for k,v in q.channels.items()}
     g=lambda *e: next(ch[k] for k in ch if any(k.endswith(x) for x in e))
+    global LASTHAIR
+    try: LASTHAIR=g('hair.X','hair.V')
+    except StopIteration: LASTHAIR=None
     rgba=np.stack([g('Combined.R'),g('Combined.G'),g('Combined.B'),g('Combined.A')],-1); n=np.stack([g('Normal.X'),g('Normal.Y'),g('Normal.Z')],-1); gl=g('glow.V','glow.X','glow.Value','glow'); return rgba,n,gl
 srgb=lambda x: np.where(x<=.0031308,x*12.92,1.055*np.maximum(x,1e-8)**(1/2.4)-.055)
 
