@@ -14,7 +14,7 @@ func run() -> void:
 			if t.skip(k):
 				continue
 			t.look()
-			var at := [0.0,.05,.35,rnd.randf_range(.5,3.0),rnd.randf_range(3.0,9.0),99.0][i]
+			var at = [0.0,.05,.35,rnd.randf_range(.5,3.0),rnd.randf_range(3.0,9.0),99.0][i]
 			t.put(700.0)
 			t.w().lock()
 			var over := [false]
@@ -45,7 +45,7 @@ func run() -> void:
 			continue
 		await t.title()
 		t.look()
-		var at := [0.0,rnd.randf_range(.2,2.0),rnd.randf_range(2.0,14.0),99.0][i]
+		var at = [0.0,rnd.randf_range(.2,2.0),rnd.randf_range(2.0,14.0),99.0][i]
 		m.start(false)
 		await t.loaded(func(): return m.cine.on)
 		var e := 0.0

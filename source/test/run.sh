@@ -17,9 +17,9 @@ one() {
 		medic) a=(--bot --frames=4 --at=900 --do=medic);;
 		slow) fps=5; a=(--test=moments --seed=$SEED "--only=e x p");;       # five pictures a second
 		quickframes) fps=240; a=(--test=moments --seed=$SEED "--only=e x p");;
-		pilot-*) lim=3000; IFS=- read -r _ k s <<< "$n"; FAST=; a=(--pilot --watch --skill=$k --seed=$s);;
+		pilot-*) lim=3000; IFS=- read -r _ k s <<< "$n"; FAST=; [ "$s" = 2 ] && fps=30; a=(--pilot --watch --skill=$k --seed=$s);;
 		mash|pogo|corner) a=(--wrong=$n --watch --secs=400 --seed=$SEED);;
-		hands-*) lim=2400; IFS=- read -r _ z s <<< "$n"; a=(--wrong=monkey --watch --secs=400 --seed=$s --from=$z);;
+		hands-*) lim=2400; IFS=- read -r _ z s <<< "$n"; [ $((s%2)) = 1 ] && fps=30; a=(--wrong=monkey --watch --secs=400 --seed=$s --from=$z);;
 		leak) lim=6000; a=(--test=leak --seed=$SEED);;
 		*) a=(--test=$n --seed=$SEED);;
 	esac

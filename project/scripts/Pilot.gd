@@ -34,7 +34,7 @@ const PRE := {
 	"crypt":["crypt",6,["lantern","key","letter"],[]],
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
-	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]],
+	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","siege_keep","kgate","keep_done","candles","siege_red","birds","see_light","castle_done"]],
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
 	"spirit":["spirit",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in"]],
 	"keep":["keep",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white"]],

@@ -267,6 +267,8 @@ func start(cont: bool) -> void:
 		inkoff()
 		if G.flag("last"):
 			world.last_fight(true)
+		else:
+			world.resume()
 func load_world() -> void:
 	await lscreen.preload_all(true)
 	world = World.new()
@@ -324,8 +326,11 @@ func load_world() -> void:
 	wp.get_parent().queue_free()
 	world.set_zone(keep[1],true)
 	world.touring = false
-	if not G.bot and not " ".join(OS.get_cmdline_user_args()).contains("--"):
+	if OS.get_cmdline_user_args().is_empty():
 		randomize()      # the world is always built the same; what happens in it is not
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--seed="):
+			seed(int(x.substr(7)))
 	world.snap_cam()
 	world.visible = false
 	if title:
@@ -479,7 +484,11 @@ func pl_up() -> void:
 	pl.light = 1.0
 	lens.clear()
 	G.changed.emit()
+var leaving := false
 func to_title() -> void:
+	if leaving:      # two quick taps on Leave are one
+		return
+	leaving = true
 	await wipe_in()
 	paused = false
 	get_tree().paused = false
@@ -490,9 +499,18 @@ func to_title() -> void:
 	if world:
 		world.queue_free()
 		world = null
+	# nothing of the night stays on the glass
 	lens.clear()
 	lens.frost_on = false
 	mem(0)
+	dark(0.0,.01)
+	for k in ["gaze","burn","xf"]:
+		pm.set_shader_parameter(k,0.0)
+	FX.fear = 0.0
+	FX.trauma = 0.0
+	hurtv = 0.0
+	Snd.hush(0.0)
+	Engine.time_scale = 1.0
 	if G.cfg.ended:
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":2.0})
 	else:
@@ -506,6 +524,7 @@ func to_title() -> void:
 	black(0,.01)
 	await get_tree().process_frame
 	inkoff()
+	leaving = false
 	show_title()
 func open_menu() -> void:
 	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead" or not world.pl.ctl:
@@ -596,16 +615,17 @@ func true_end() -> void:
 	hide_world(true)
 	inkoff()
 	await cine.play("end")
+	# the story is over here: whoever closes the game during the credits has finished it
+	G.set_flag("finished")
+	G.cfg["ended"] = true
+	G.save_cfg()
+	G.wipe_save()
 	var e := Epilogue.new()
 	cl(70).add_child(e)
 	await e.credits()
 	await e.crt()
 	await e.letter()
 	await e.last()
-	G.set_flag("finished")
-	G.cfg["ended"] = true
-	G.save_cfg()
-	G.wipe_save()
 	print("THE END")
 	black(1.0,.01)
 	await get_tree().create_timer(.05 if G.bot else .8).timeout
@@ -828,6 +848,8 @@ func _notification(w: int) -> void:
 		if playing:
 			G.save()
 			G.save_cfg()
+			open_menu()      # nobody dies while the phone is in a pocket
+
 class TitleCard extends Control:
 	var t := 0.0
 	var logo: Logo

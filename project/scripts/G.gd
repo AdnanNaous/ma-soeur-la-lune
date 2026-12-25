@@ -179,6 +179,8 @@ func mend(x: Dictionary) -> Dictionary:
 	for k in b.flags:
 		f[k] = true if b.flags[k] else false
 	b.flags = f
+	# the phone may have closed the game between a door and the words behind it: the goal belongs to the place she wakes in
+	b.q.main = maxi(b.q.main,{"crypt":6,"under":6,"cistern":7,"woodin":8,"wood":8,"chapel":9,"spirit":10,"keep":10,"castle":10,"roof":10,"lake":10}.get(b.cp,0))
 	b["items"] = known(b["items"],ITEMS)
 	b.skills = known(b.skills,SKILLS)
 	b.lamps = known(b.lamps)
@@ -249,6 +251,8 @@ func goal() -> String:
 		return "Make their shadows hold hands." if not flag("kshadow") else "Leave by the door at the end."
 	if flag("white") and not flag("castle_done"):
 		return "Get out of the Red House." if flag("candles") else "Light all four candles at the same time."
+	if flag("bells") and not has("feather"):
+		return "The way behind the altar is open. Kneel there."
 	if flag("hide_on") and not flag("hide_done"):
 		return "Somebody is hiding. Follow the humming."
 	return QUESTS.main.s[clampi(qstep("main"),0,QUESTS.main.s.size()-1)]

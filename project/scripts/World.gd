@@ -2210,6 +2210,10 @@ func apply_state() -> void:
 	contact(pl.act,84.0)
 	pl.act.wear(G.outfit())
 	pl.act.lantern_on = G.flag("lan") or G.flag("attic") or not G.flag("woke")   # before that it still stands on the desk
+func resume() -> void:
+	## the phone closed the game in the middle of a scene that leads somewhere else: the story takes her there now
+	if G.has("feather") and not G.flag("spirit_in") and G.d.cp == "chapel":
+		await deep.enter_dark()
 func kill_y(p: Vector2) -> float:
 	return (-160.0 if p.x > 8800 and p.x < 17000 else 520.0)
 func is_safe(p: Vector2) -> bool:
@@ -2398,6 +2402,14 @@ func _process(dt: float) -> void:
 	if pz != zone and pl.st != "dead":
 		set_zone(pz,pl.position.distance_to(was_at) > 700.0)   # through a door: the light of the new room is there with the first picture
 	was_at = pl.position
+	if use_t > 0.0:
+		use_t -= dt
+		if near.is_empty() or not pl.ctl:
+			use_t = 0.0
+		elif pl.is_on_floor() or use_t <= 0.0:
+			use_t = maxf(use_t,.001)
+			use_near()
+			use_t = 0.0
 	watch(dt)
 	var t := cam_target()
 	if focus != null:
@@ -2543,8 +2555,12 @@ func update_trigs() -> void:
 			t.cb.call()
 			return
 # ------------------------------------------------------------------ actions
+var use_t := 0.0
 func use_near() -> void:
 	if near.is_empty() or G.main.busy:
+		return
+	if not pl.is_on_floor() and pl.st == "move" and use_t <= 0.0:
+		use_t = .5       # she lands first
 		return
 	var n := near
 	near = {}

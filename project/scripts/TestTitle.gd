@@ -61,6 +61,29 @@ func run() -> void:
 		t.ok("in again, %d" % i,s == "",s)
 	s = t.seen()
 	t.ok("pictures",s == "",s)
+	# leaving under the open eye of the moon, hurt, in the middle of an ambush: the title is clean
+	t.put(700.0)
+	m.world.gaze.ph = 2
+	m.world.gaze.v = 1.0
+	t.p().inv = 0
+	m.world.siege("test",300.0,1300.0,[["shade"]])
+	await t.secs(.3)
+	t.p().hurt(t.p().position+Vector2(40,0))
+	await t.frames(2)
+	m.open_menu()
+	await t.secs(.5)
+	G.save()
+	m.to_title()
+	await t.until(func(): return is_instance_valid(m.tscreen) and m.tscreen != null and m.world == null and not m.ink.visible,12.0)
+	await t.secs(.5)
+	var left := []
+	for k in ["gaze","burn"]:
+		var v = m.pm.get_shader_parameter(k)
+		if v != null and float(v) > .01:
+			left.append("%s %.2f" % [k,v])
+	if m.darkv > .01 or m.memt > 0 or m.hurtv > .01 or absf(Engine.time_scale-1.0) > .01 or absf(Snd.hushed) > .1 or get_tree().paused:
+		left.append("dark %.2f mem %.2f hurt %.2f time %.2f hush %.1f" % [m.darkv,m.memt,m.hurtv,Engine.time_scale,Snd.hushed])
+	t.ok("nothing of the night on the title",left.is_empty(),", ".join(left))
 	# phone away while it loads
 	await t.title()
 	m.start(true)
