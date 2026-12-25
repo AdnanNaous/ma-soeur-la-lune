@@ -32,10 +32,12 @@ func build() -> void:
 		w.trig(z[0],z[1],z[1]+140.0,func(): rim(z[2]),func(): return calm())
 	# upstairs, somebody walks. Downstairs, somebody moves the table
 	w.trig("over",27330,27640,func(): await overhead(),func(): return calm() and w.pl.position.y > -200 and not G.flag("letter_done"))
-	w.trig("under",27640,27900,func(): await below(),func(): return calm() and w.pl.position.y < -300)
-	w.trig("sheetbed",27950,28130,func(): bed(),func(): return calm() and w.pl.position.y < -300 and G.flag("letter_done"))
+	w.trig("under",27640,27900,func(): await below(),func(): return calm() and w.pl.position.y < -300 and not w.seek.on())
+	w.trig("sheetbed",27950,28130,func(): bed(),func(): return calm() and w.pl.position.y < -300 and G.flag("hide_done"))
 	# one stretch of the dark that is longer than it is
 	w.trig("loop",Deep.S0+620.0,Deep.S0+700.0,func(): await again(),func(): return G.flag("spirit_in") and w.pl.is_on_floor() and loops < 2,false)
+	# a funeral, on the road behind the trees
+	w.trig("walkers",6180.0,6420.0,func(): await funeral(),func(): return calm())
 	# she hums, and stops exactly when you are close enough to be sure
 	for q in [[Vector2(4700,-140),"hum"],[Vector2(8060,-120),"hum_wrong"],[Vector2(22380,-160),"hum"],[Vector2(37200,-140),"hum_wrong"],[Vector2(29980,-520),"hum"]]:
 		hums.append([q[0],460.0,null,false,q[1]])
@@ -97,6 +99,23 @@ func bed() -> void:
 		await get_tree().create_timer(.3).timeout
 	if is_instance_valid(s):
 		s.queue_free()
+func funeral() -> void:
+	silence(60.0)
+	Snd.music("",2.0)
+	var f := Walkers.new()
+	f.w = w
+	f.x0 = w.pl.position.x+w.view.x/w.cam_z*.5+60.0
+	w.add_child(f)
+	await get_tree().create_timer(.05 if G.bot else 7.0).timeout
+	if w.zone in ["wood","chapel"]:
+		G.main.dlg.caption("Four men carry a box. They walk slowly, so that it does not knock.",4.6)
+	await get_tree().create_timer(.05 if G.bot else 9.0).timeout
+	if w.zone in ["wood","chapel"] and is_instance_valid(f):
+		G.main.dlg.caption("It is so light. There is nobody in it.",4.2)
+	await get_tree().create_timer(.05 if G.bot else 12.0).timeout
+	if w.zone in ["wood","chapel"] and w.fight == null:
+		Snd.cur = "x"
+		Snd.music(World.ZN[w.zone].mus,4.0)
 func again() -> void:
 	## the flame blinks, and the floor behind you is the floor in front of you
 	loops += 1
@@ -170,6 +189,56 @@ func _process(dt: float) -> void:
 				q[2] = null
 				if q[3]:
 					silence(20.0)
+class Walkers extends Node2D:
+	## they pass on the far side of the grass. They do not turn their heads. The last one carries a lantern
+	var w: World
+	var x0 := 0.0
+	var L: Array = []
+	var t := 0.0
+	var bell := 0
+	var a := 0.0
+	func _ready() -> void:
+		z_index = -3
+		for q in [["corbeau",0.0],["watchman",190.0],["watchman",420.0],["watchman",250.0],["watchman",480.0],["elodie",760.0]]:
+			var c := Actor.new(q[0],.98)
+			add_child(c)
+			c.play("walk" if c.A.anims.has("walk") else "idle",11,true,randf()*10.0)
+			c.face = -1.0
+			c.mat.set_shader_parameter("gain",.95)
+			c.mat.set_shader_parameter("rimk",1.3)
+			c.mat.set_shader_parameter("rimc",Color(.62,.76,1.0))
+			c.set_meta("o",q[1])
+			L.append(c)
+		var g := FX.glow(Color(1,.70,.40,.55),120)
+		g.position = Vector2(-22,-96)
+		L[5].add_child(g)
+		modulate.a = 0.0
+	func _process(d: float) -> void:
+		t += d
+		var x := x0-t*96.0
+		var gone := x+900.0 < w.cam_pos.x-w.view.x/w.cam_z*.5 or not w.zone in ["wood","chapel"]
+		a = move_toward(a,0.0 if gone else 1.0,d*.8)
+		modulate.a = a
+		if gone and a <= 0.0:
+			queue_free()
+			return
+		for c in L:
+			var cx: float = x+float(c.get_meta("o"))
+			c.position = Vector2(cx,w.gy(cx)-26.0)
+		if t > bell*4.4 and bell < 9:
+			# nine strokes, one for every night
+			bell += 1
+			Snd.at("bell_1",Vector2(x+300.0,-200),-7,.52)
+		queue_redraw()
+	func _draw() -> void:
+		var x := x0-t*96.0
+		var p := Vector2(x+335.0,w.gy(x+335.0)-26.0-148.0+sin(t*3.6)*2.4)
+		var s := sin(t*1.8)*.012
+		draw_set_transform(p,s,Vector2.ONE)
+		draw_colored_polygon(PackedVector2Array([Vector2(-158,-16),Vector2(-92,-30),Vector2(158,-20),Vector2(158,20),Vector2(-92,30),Vector2(-158,16)]),Color(.022,.024,.038))
+		draw_colored_polygon(PackedVector2Array([Vector2(-158,-16),Vector2(-92,-30),Vector2(158,-20),Vector2(158,-13),Vector2(-92,-22),Vector2(-158,-10)]),Color(.15,.19,.30))
+		draw_colored_polygon(PackedVector2Array([Vector2(-20,-24),Vector2(-4,-24),Vector2(6,30),Vector2(14,86),Vector2(2,84),Vector2(-8,30)]),Color(.44,.03,.04))
+		draw_set_transform(Vector2.ZERO)
 class Rim extends Node2D:
 	## at the very edge of the frame. Bring it into the picture and there is nothing there
 	var w: World

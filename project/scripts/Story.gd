@@ -84,6 +84,16 @@ static func get_(id: String) -> Array:
 			return [["s","A page, half burnt. Élodie wrote it. Somebody tore it to pieces."],["m","I know who tore it.","sad"]]
 		"letter":
 			return [["m","She was going away. She was afraid to tell me.","sad"],["m","I found the letter first. I remember what I said to her.","fear"]]
+		"hide0":
+			return [["s","The lamps go down, all of them, the way they did when somebody said: ready?"],["?","Count to nine, Margaux. No looking."],["m","We played this every winter.","sad"],["m","She is at the lake. She is not in this house.","fear"],["s","Somewhere in the house, somebody starts to hum."]]
+		"hide1":
+			return [["s","Her winter coat, on a hook. It is warm. It has been standing in here, breathing."],["m","Élodie?",""],["?","Colder."],["s","Small feet run down the stairs. There is nobody on the stairs."]]
+		"hide2":
+			return [["s","Behind the pendulum there is a gap as wide as a child. Wet fingers have held on to the wood."],["m","She was six. She does not fit in there any more.","fear"],["?","You are bad at this. Think. Where would you hide?"]]
+		"hide3":
+			return [["s","Dust. A blue button. And somebody lying on her back, very still, the way you do when you do not want to be found."],["s","She is wearing your scarf."],["?","Found you."],["m","No. I was looking for her.","fear"],["?","You were always the one who was hiding."]]
+		"hide4":
+			return [["s","The lamps come back. There is only dust under the bed, and a blue button."],["m","I counted to nine. Why did I count to nine?","fear"]]
 		"paint1":
 			return [["s","Élodie painted this. A thin moon, bright on the right side. One scratch in the paint."]]
 		"paint2":

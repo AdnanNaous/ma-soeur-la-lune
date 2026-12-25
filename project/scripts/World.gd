@@ -38,6 +38,7 @@ var keeper: Keeper
 var attic: Attic
 var deep: Deep
 var dread: Dread
+var seek: Seek
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
@@ -558,6 +559,10 @@ func build(prog: Callable) -> void:
 	dread.w = self
 	add_child(dread)
 	dread.build()
+	seek = Seek.new()
+	seek.w = self
+	add_child(seek)
+	seek.build()
 	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()

@@ -77,6 +77,33 @@ func go(m) -> void:
 			FX.stop_t = 0.0
 		get_tree().quit()
 		return
+	if ex in ["walkers","seek"]:
+		var W: World = m.world
+		G.bot = false
+		if ex == "walkers":
+			W.pl.place(Vector2(6300,W.gy(6300)-4))
+			W.zone = ""
+			W.set_zone("wood",true)
+			W.snap_cam()
+			await w(2)
+			W.dread.funeral()
+			for c in W.get_children():
+				if c is Dread.Walkers:
+					c.t = 13.0
+					c.a = 1.0
+		else:
+			G.set_flag("letter_done")
+			G.set_flag("hide_on")
+			G.d["hide_i"] = 2
+			W.pl.place(Vector2(27960,-474))
+			W.zone = ""
+			W.set_zone("house",true)
+			W.snap_cam()
+			W.seek.dim = 1.0
+		await w(N)
+		await snap("at_"+ex)
+		get_tree().quit()
+		return
 	if ex == "dread":
 		var W: World = m.world
 		G.bot = false

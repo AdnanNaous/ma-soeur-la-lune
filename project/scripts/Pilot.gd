@@ -137,6 +137,11 @@ func goal() -> Dictionary:
 				return {"k":"innd"}
 			return {"k":"home"}
 		"house":
+			if w.seek.on():
+				var hs := w.seek.step()
+				if hs == 1:
+					return {"k":"seek1"} if not up else {"down":true}
+				return {"k":"seek%d" % hs} if up else {"stairs":[28960.0,-1.0]}
 			if not G.flag("flare"):
 				return {"k":"hearth"} if not up else {"down":true}
 			if not G.flag("letter_done"):

@@ -2,6 +2,10 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 2.2: two new scenes
+- Hide and seek in the house. The lamps go down, somebody says: count to nine. Follow the humming.
+- A funeral on the road behind the trees. They do not turn their heads.
+
 New in 2.1: a better look
 - The first picture of the game has its whole moon.
 - Rooms open onto other rooms behind them.

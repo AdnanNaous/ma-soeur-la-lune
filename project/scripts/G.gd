@@ -172,6 +172,8 @@ func goal() -> String:
 		return "Find three pieces of her voice in the dark."
 	if flag("white") and not flag("castle_done"):
 		return "Get out of the Red House." if flag("candles") else "Light all four candles at the same time."
+	if flag("hide_on") and not flag("hide_done"):
+		return "Somebody is hiding. Follow the humming."
 	return QUESTS.main.s[clampi(qstep("main"),0,QUESTS.main.s.size()-1)]
 func qstep(id: String) -> int:
 	return int(d.q.get(id, -1))
