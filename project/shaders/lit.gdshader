@@ -1,9 +1,8 @@
 shader_type canvas_item;
-global uniform float wind;
+#include "res://shaders/air.gdshaderinc"
 global uniform vec4 amb : source_color;
 global uniform vec4 moon : source_color;
 global uniform vec2 moon_dir;
-global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float sway = 0.0;
 uniform float gain = 1.0;
 uniform vec4 flash : source_color = vec4(1.0,1.0,1.0,0.0);
@@ -56,7 +55,7 @@ void fragment(){
 	if (cel > 0.5) nl = 0.26+0.50*smoothstep(0.34,0.40,nl)+0.26*smoothstep(0.80,0.84,nl); // hard steps, like a printed page
 	float cav = smoothstep(0.30,0.97,n.z); // grooves, joints and turned-away faces sit in their own shade
 	float up = rn.y*0.5+0.5; up = mix(up, band(up,3.0), cel*0.7);
-	float br = branch(wpos,wind,TIME); vec3 col = alb*(amb.rgb*(0.26+0.86*up)*mix(0.46,1.06,cav)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br));
+	float br = branch(wpos,wind,TIME); vec2 ld = land_at(wpos); float ms = mix(0.42,1.12,ld.x); vec3 col = alb*(amb.rgb*(0.26+0.86*up)*mix(0.46,1.06,cav)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br)*ms); // ms: the shadow of the roofs
 	if (ink > 0.0) { float rl = smoothstep(0.52,0.60, dot(n.xy, normalize(moon_dir)))*smoothstep(0.75,0.45,n.z); col += moon.rgb*rl*(0.35+0.5*alb)*(1.0-line); float hl = smoothstep(0.90,0.94,dot(n,normalize(vec3(moon_dir,0.9)))); col += (moon.rgb*0.5+amb.rgb*0.6)*hl*0.22*(1.0-line); }
 	if (cel > 0.5) { float rl = smoothstep(0.50,0.56,dot(n.xy,normalize(moon_dir)))*smoothstep(0.62,0.50,n.z)*smoothstep(0.06,0.14,max(c.r,max(c.g,c.b))); col += (moon.rgb*0.55+rimc.rgb*0.25)*rl*(0.30+0.9*alb); }
 	else { // moonlight glancing off varnish, slate and wet stone: strongest where the surface is smooth and pale edges face the light

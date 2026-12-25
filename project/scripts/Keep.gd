@@ -47,40 +47,27 @@ func gyk(x: float) -> float:
 func tx(n: String) -> Texture2D:
 	var p := "res://tex3/"+n
 	return load(p) if ResourceLoader.exists(p) else null
-func mat(n: String, sc := .5, tint := Color(1,1,1), rough := 1.0, bump := 1.0) -> StandardMaterial3D:
-	var k := "%s|%s|%s|%s" % [n,sc,tint,rough]
+func mat(n: String, sc := .5, tint := Color(1,1,1), rough := 1.0, bump := 1.0, own := false) -> ShaderMaterial:
+	var k := "%s|%s|%s|%s|%s" % [n,sc,tint,rough,own]
 	if mats.has(k):
 		return mats[k]
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = tx(n+"_d.jpg")
-	m.albedo_color = tint
-	m.normal_enabled = true
-	m.normal_texture = tx(n+"_n.jpg")
-	m.normal_scale = bump
-	m.roughness_texture = tx(n+"_r.jpg")
-	m.roughness = rough
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE*sc
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	toon(m)
-	mats[k] = m
-	return m
-## the page again: light falls in steps, and every solid thing has a line around it
+	var o := {"alb_t":tx(n+"_d.jpg"),"nrm_t":tx(n+"_n.jpg"),"rgh_t":tx(n+"_r.jpg"),"tint":tint,"sc":sc,"rough":rough,"bump":bump*1.25}
+	match n:
+		"dark_paneled_wood": o.merge({"wood":1.0,"moss":0.0,"wet":.2})
+		"monastery_stone_floor": o.merge({"moss":.42,"wet":1.0})
+		"castle_wall_slates": o.merge({"moss":.62,"wet":.8})
+		"medieval_blocks_05": o.merge({"moss":.55,"wet":.6})
+	if own:
+		o.merge({"local":1.0,"moss":.35},true)
+	mats[k] = FX.mat("stone3",o)
+	return mats[k]
 var hull: StandardMaterial3D
-func toon(m: StandardMaterial3D, line := true) -> void:
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	m.metallic_specular = .25
-	if line:
-		if hull == null:
-			hull = StandardMaterial3D.new()
-			hull.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			hull.albedo_color = Color(.010,.012,.022)
-			hull.cull_mode = BaseMaterial3D.CULL_FRONT
-			hull.grow = true
-			hull.grow_amount = .022
-		m.next_pass = hull
+func toon(m: StandardMaterial3D, _line := true) -> void:
+	## it was a printed page once. Now light falls on it the way it falls on real things
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	m.metallic_specular = .40
+	m.next_pass = null
 func plain(c: Color, rough := .6, metal := 0.0, em := Color(0,0,0)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -171,6 +158,13 @@ func candle(p: Vector3, h := .26, par: Node3D = null, light := 0.0) -> void:
 	cyl(p,.028,.026,h,plain(Color(.80,.74,.62),.7),par)
 	var f := mi(SphereMesh.new(),plain(Color(1,.7,.3),.5,0.0,Color(1,.62,.24)*2.6),p+Vector3(0,h+.05,0),par)
 	f.scale = Vector3(.032,.075,.032)
+	var ha := MeshInstance3D.new()
+	var hq := QuadMesh.new()
+	hq.size = Vector2.ONE*(1.9 if light > 0 else 1.0)
+	ha.mesh = hq
+	ha.material_override = halo3()
+	ha.position = f.position+Vector3(0,.02,.10)
+	(par if par else root).add_child(ha)
 	candles.append([f,randf()*9.0,null])
 	if light > 0:
 		var l := OmniLight3D.new()
@@ -182,6 +176,18 @@ func candle(p: Vector3, h := .26, par: Node3D = null, light := 0.0) -> void:
 		(par if par else root).add_child(l)
 		candles[candles.size()-1][2] = l
 		l.set_meta("e",light)
+var _h3: StandardMaterial3D
+func halo3() -> StandardMaterial3D:
+	if _h3 == null:
+		_h3 = StandardMaterial3D.new()
+		_h3.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_h3.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_h3.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_h3.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_h3.albedo_texture = FX.tex("dot")
+		_h3.albedo_color = Color(1.0,.50,.20,.34)
+		_h3.no_depth_test = false
+	return _h3
 # ------------------------------------------------------------------ the building
 func build() -> void:
 	collide()
@@ -268,7 +274,7 @@ func shell() -> void:
 	var block := mat("medieval_blocks_05",.55,Color(.46,.50,.64))
 	var flo := mat("monastery_stone_floor",.42,Color(.58,.58,.66),.85)
 	var wood := mat("dark_paneled_wood",.6,Color(.55,.45,.42),.7)
-	var red := mat("velour_velvet",1.4,Color(.26,.020,.034),1.0,.6)
+	var red := FX.mat("rag3",{"alb_t":tx("velour_velvet_d.jpg"),"tint":Color(.34,.022,.040)})
 	var gold := plain(Color(.44,.32,.15),.5,.4)
 	var iron := plain(Color(.10,.105,.125),.45,.8)
 	var X0 := K0/100.0
@@ -285,33 +291,47 @@ func shell() -> void:
 			for k in n:
 				var u0 := lerpf(x0,x1,float(k)/n)
 				var u1 := lerpf(x0,x1,float(k+1)/n)
-				box(u0,u1,y0-1.6,y0,BACK-.3,3.4,flo)
+				box(u0,u1,y0-1.6,y0-.07,BACK-.3,3.4,block)
 				box(u0,u1,y0-9.0,y0-1.6,2.6,3.4,block)
-			box(x0,x1,y0,y0+.012,-1.35,1.35,red)
-			for z in [-1.35,1.35]:
-				box(x0,x1,y0,y0+.016,z-.05,z+.05,gold)
+			flags(x0,x1,y0)
+			sheet_(x0,x1,y0+.016,red)
 		else:
 			var st := int(round((x1-x0)/.5))
 			for k in st:
 				var u0 := x0+k*.5
 				var top := lerpf(y0,y1,(k+(1.0 if y1 > y0 else 0.0))/st)
-				box(u0,u0+.52,minf(y0,y1)-1.6,top,BACK-.3,2.6,flo)
-				# a worn nose on every step catches the light
-				box(u0-.03,u0+.52,top-.07,top+.004,BACK+1.1,2.68,block)
-				box(u0-.005,u0+.505,top+.004,top+.016,-1.35,1.35,red)
+				box(u0,u0+.52,minf(y0,y1)-1.6,top-.10,BACK-.3,2.6,block)
+				# worn slabs, none of them level any more
+				tread(u0,top)
+				sheet_(u0-.005,u0+.505,top+.014,red)
 				if y1 > y0:
-					box(u0-.012,u0,top-.25,top,-1.35,1.35,red)
+					box(u0-.014,u0-.010,top-.26,top+.01,-1.35,1.35,red)
 				box(u0,u0+.5,minf(y0,y1)-9.0,top-.2,2.6,2.84,block)
-				box(u0-.02,u0+.52,top-.26,top-.02,2.55,2.95,flo)
 			# banister on the far side: posts, and a rail that bends with the flight
 			var rail: Array = []
+			# it was pulled down in places. What fell still lies there
+			var hole := [int(st*.30)+i%3,int(st*.30)+i%3+3]
 			for k in range(0,st+1,1):
 				var ux := x0+k*.5
 				var uy := lerpf(y0,y1,float(k)/st)
-				rail.append(Vector3(ux,uy+1.02,-3.1))
-				if k%2 == 0:
-					cyl(Vector3(ux,uy-.1,-3.1),.045,.035,1.1,iron,null,false,8)
-			tube(rail,.06,gold)
+				if k > hole[0] and k < hole[1]:
+					if rail.size() > 1:
+						rail[-1] += Vector3(.10,-.22,.16)
+						tube(rail,.06,gold)
+					rail = []
+					if k%2 == 0:
+						var br: MeshInstance3D = cyl(Vector3(ux+.2,uy+.06,-2.7),.045,.035,.9,iron,null,false,8)
+						br.rotation = Vector3(1.35,.4*k,.2)
+					continue
+				rail.append(Vector3(ux+rf(-.02,.02),uy+1.02+rf(-.025,.02),-3.1+rf(-.03,.03)))
+				if k%2 == 0 and rf(0,1) > .10:
+					var ps: MeshInstance3D = cyl(Vector3(ux,uy-.1,-3.1),.045,.035,1.1,iron,null,false,8)
+					ps.rotation = Vector3(rf(-.05,.05),0,rf(-.06,.06))
+			if rail.size() > 1:
+				tube(rail,.06,gold)
+			var fx_: float = x0+(hole[0]+1.5)*.5
+			var fy_: float = lerpf(y0,y1,(hole[0]+1.5)/st)
+			tube([Vector3(fx_-.7,fy_+.10-.7*signf(y1-y0)*(1.0/1.6),-2.35),Vector3(fx_+.1,fy_+.16,-2.2),Vector3(fx_+.8,fy_+.10+.8*signf(y1-y0)*(1.0/1.6),-2.5)],.06,gold)
 			var lo := minf(y0,y1)
 			var up := y1 > y0
 			for k in 3:   # blind arches, deeper where the stair is higher
@@ -329,6 +349,7 @@ func shell() -> void:
 					tube(A,.085,block)
 			for k in range(2,st,6):   # candles on the steps, against the rail
 				candle(Vector3(x0+k*.5+.25,lerpf(y0,y1,(k+(1.0 if up else 0.0))/st)+.01,-2.75),.22,null,.7 if k%12 == 2 else 0.0)
+	ruin()
 	# the far wall, bay by bay, with a window in every second one
 	var bays := int(ceil((GL[GL.size()-1][0]+120.0)/480.0))
 	for i in range(-1,bays+1):
@@ -406,8 +427,8 @@ func window(cx: float, y: float) -> void:
 	l.position = Vector3(cx,y+2.6,BACK+1.3)
 	root.add_child(l)
 	glow.append(l)
-	# what falls through the glass: a slanting shaft and a pool on the floor
-	var s := shaft_mesh(Vector3(cx,y+2.4,BACK+.1),Vector3(cx+1.6,y-1.30,-1.2),1.0,1.7)
+	# what falls through the glass: beams standing in the dust, and a pool on the floor
+	var s := shaft_mesh(Vector3(cx,y+2.4,BACK+.1),Vector3(cx+1.9,y-1.30,-1.0),1.0,1.5)
 	glow.append(s)
 	var fl := picture("win_a.png",Vector3(cx+1.7,y-1.30,-1.6),Vector2(2.6,4.2),.13,true)
 	fl.rotation = Vector3(-PI*.5,0,-.22)
@@ -416,23 +437,211 @@ func window(cx: float, y: float) -> void:
 func shaft_mesh(a: Vector3, b: Vector3, r0: float, r1: float) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var o := (k-1)*.45
-		var A0 := a+Vector3(-r0,1.4,o*.2)
-		var A1 := a+Vector3(r0,1.4,o*.2)
-		var B0 := b+Vector3(-r1+o,0,o)
-		var B1 := b+Vector3(r1+o,0,o)
-		for q in [[A0,.55],[A1,.55],[B0,0.0],[A1,.55],[B1,0.0],[B0,0.0]]:
+	for k in 5:   # five sheets one behind the other make a body
+		var o := (k-2)*.34
+		var kk: float = [.45,.8,1.0,.8,.45][k]
+		var A0 := a+Vector3(-r0*kk,1.9-.35*absf(k-2),o*.3)
+		var A1 := a+Vector3(r0*kk,1.9-.35*absf(k-2),o*.3)
+		var B0 := b+Vector3(-r1*kk+o*.5,0,o)
+		var B1 := b+Vector3(r1*kk+o*.5,0,o)
+		for q in [[A0,.62,0.0],[A1,.62,1.0],[B0,.0,0.0],[A1,.62,1.0],[B1,.0,1.0],[B0,.0,0.0]]:
 			st.set_color(Color(1,1,1,q[1]))
+			st.set_uv(Vector2(q[2],0))
 			st.add_vertex(q[0])
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(.9,.25,.2,.10)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return mi(st.commit(),m,Vector3.ZERO)
+	return mi(st.commit(),FX.mat("beam3",{"power":.30}),Vector3.ZERO)
+# ------------------------------------------------------------------ what time did to it
+var rn := RandomNumberGenerator.new()
+func rf(a: float, b: float) -> float:
+	return rn.randf_range(a,b)
+var worn_: Array = []
+func worn(i: int) -> ArrayMesh:
+	## a block whose edges have been rubbed away for three hundred years; no two sides are straight
+	if worn_.is_empty():
+		for v in 4:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var nz := FastNoiseLite.new()
+			nz.seed = v*7+3
+			nz.frequency = 1.1
+			var rv := func(p: Vector3) -> Vector3:
+				var h := Vector3(.5,.5,.5)
+				var rr := .10
+				var inn := p.clamp(-h+Vector3.ONE*rr,h-Vector3.ONE*rr)
+				var d := (p-inn)
+				var q := inn+d.normalized()*rr if d.length() > .001 else p
+				var ch: float = nz.get_noise_3dv(p*2.3)
+				return q*(1.0+.045*ch)-d*maxf(0.0,ch-.12)*2.4
+			var N := 5
+			for f in 6:
+				var ax: Vector3 = [Vector3.RIGHT,Vector3.LEFT,Vector3.UP,Vector3.DOWN,Vector3.BACK,Vector3.FORWARD][f]
+				var u := Vector3(ax.y,ax.z,ax.x)
+				var w_ := ax.cross(u)
+				var P: Array = []
+				for y in N+1:
+					for x in N+1:
+						P.append(rv.call(ax*.5+u*(float(x)/N-.5)+w_*(float(y)/N-.5)))
+				for y in N:
+					for x in N:
+						var a := y*(N+1)+x
+						for q in [a,a+N+1,a+1,a+1,a+N+1,a+N+2]:
+							st.add_vertex(P[q])
+			st.index()
+			st.generate_normals()
+			worn_.append(st.commit())
+	return worn_[i%4]
+var heap := {}               # material -> [transforms per shape]
+func block_at(m: Material, t: Transform3D, near := false) -> void:
+	var k := [m,near]
+	if not heap.has(k):
+		heap[k] = [[],[],[],[]]
+	heap[k][rn.randi()%4].append(t)
+func pour() -> void:
+	## hundreds of stones in a handful of draw calls
+	for k in heap:
+		for i in 4:
+			var L: Array = heap[k][i]
+			if L.is_empty():
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = worn(i)
+			mm.instance_count = L.size()
+			for j in L.size():
+				mm.set_instance_transform(j,L[j])
+			var o := MultiMeshInstance3D.new()
+			o.multimesh = mm
+			o.material_override = k[0]
+			o.layers = 2 if k[1] else 1
+			root.add_child(o)
+	heap.clear()
+func turned(p: Vector3, s: Vector3, r := Vector3.ZERO) -> Transform3D:
+	return Transform3D(Basis.from_euler(r)*Basis.from_scale(s),p)
+func flags(x0: float, x1: float, y: float) -> void:
+	## flagstones: laid by hand, sunk since then, some of them gone
+	var m := mat("monastery_stone_floor",.42,Color(.58,.58,.66),.85)
+	var z := BACK-.2
+	while z < 3.3:
+		var dz := rf(.7,1.25)
+		var x := x0-rf(0,.5)
+		while x < x1:
+			var dx := rf(.75,1.7)
+			var mid := z > -2.2 and z < 1.6
+			if rf(0,1) > (.02 if mid else .09):
+				block_at(m,turned(Vector3(x+dx*.5,y-.10-(rf(0,.012) if mid else absf(rn.randfn(0,.026))),z+dz*.5),Vector3(dx*1.03,.20,dz*1.03),Vector3(rf(-.010,.010),rf(-.012,.012),rf(-.008,.008))*(.4 if mid else 1.6)))
+			x += dx
+		z += dz
+func tread(u0: float, top: float) -> void:
+	var m := mat("monastery_stone_floor",.42,Color(.58,.58,.66),.85)
+	var z := BACK-.1
+	while z < 2.75:
+		var dz := rf(.8,1.7)
+		var mid := z > -2.0 and z < 1.4
+		block_at(m,turned(Vector3(u0+.25+rf(-.02,.02),top-.12-(0.0 if mid else absf(rn.randfn(0,.018))),z+dz*.5),Vector3(rf(.56,.62),.27,dz*1.02),Vector3(rf(-.012,.012),rf(-.03,.03),rf(-.02,.02))*(.5 if mid else 1.3)))
+		z += dz
+func sheet_(x0: float, x1: float, y: float, m: Material) -> void:
+	var p := PlaneMesh.new()
+	p.size = Vector2(x1-x0,2.7)
+	mi(p,m,Vector3((x0+x1)*.5,y,0))
+func web(p: Vector3, s: float, r: Vector3) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(s,s)
+	q.center_offset = Vector3(s*.5,-s*.5,0)
+	q.subdivide_width = 5
+	q.subdivide_depth = 5
+	mi(q,FX.mat("web3",{"seed":rf(0,9)}),p,null).rotation = r
+func rubble_at(p: Vector3, wd: float, n: int, big: float, m: Material, near := false) -> void:
+	## what came down stays where it fell: one or two large ones, many small ones round them
+	for i in n:
+		var s: float = big*(1.0 if i == 0 else pow(rf(.18,.85),1.6))
+		var o := Vector3(rn.randfn(0,wd*.5),0,rn.randfn(0,wd*.32))*(0.0 if i == 0 else 1.0)
+		var q := p+o
+		q.y = -gyk((q.x-K0/100.0)*100.0)/100.0+s*.22+(p.y+gyk((p.x-K0/100.0)*100.0)/100.0)
+		block_at(m,turned(q,Vector3(s*rf(.8,1.5),s*rf(.5,.9),s*rf(.7,1.2)),Vector3(rf(-.6,.6),rf(0,6.0),rf(-.6,.6))),near)
+func ruin() -> void:
+	rn.seed = 77
+	var X := K0/100.0
+	var wall_ := mat("castle_wall_slates",.36,Color(.62,.64,.74))
+	var block := mat("medieval_blocks_05",.55,Color(.46,.50,.64))
+	var dark := plain(Color(.006,.007,.012),1.0)
+	var fr := func(x: float) -> float: return -gyk(clampf((x-X)*100.0,0.0,7500.0))/100.0
+	# the wall: stones pushed out by frost, holes where others were, and the ones that fell under them
+	var x := X-1.0
+	while x < X+76.0:
+		var g: float = fr.call(x)
+		var h := g+rf(1.0,7.8)
+		for i in 2+rn.randi()%6:
+			var p := Vector3(x+rn.randfn(0,.7),h+rn.randfn(0,.5),BACK+rf(-.12,-.04))
+			block_at(wall_ if rf(0,1) < .6 else block,turned(p,Vector3(rf(.35,.85),rf(.22,.42),rf(.30,.46)),Vector3(rf(-.05,.05),rf(-.08,.08),rf(-.07,.07))))
+		if rf(0,1) < .42:
+			var hx := x+rf(-.5,.5)
+			var hy := g+rf(1.2,5.5)
+			for i in 3+rn.randi()%4:
+				var d: MeshInstance3D = mi(worn(i),dark,Vector3(hx+rf(-.4,.4),hy+rf(-.25,.25),BACK-.02))
+				d.scale = Vector3(rf(.3,.7),rf(.2,.36),.10)
+			for i in 7:
+				var a := TAU*i/7.0
+				block_at(wall_,turned(Vector3(hx+cos(a)*rf(.55,.8),hy+sin(a)*rf(.36,.52),BACK+rf(-.08,.0)),Vector3(rf(.3,.5),rf(.18,.3),.34),Vector3(rf(-.1,.1),rf(-.1,.1),rf(-.4,.4))))
+			rubble_at(Vector3(hx+rf(-.3,.3),fr.call(hx),BACK+rf(.6,1.3)),1.5,9+rn.randi()%8,rf(.34,.62),wall_)
+		x += rf(1.1,3.0)
+	# at the feet of the pillars, on the stairs, and close to the glass
+	for q in [[2.3,-4.0,1.0,8,.4],[9.7,-3.7,1.4,10,.5],[12.6,1.9,1.0,9,.42],[15.4,-3.8,.9,7,.36],[24.4,-4.2,1.3,12,.55],[29.6,2.1,1.2,9,.45],[36.4,-3.6,1.2,10,.5],[39.4,2.0,.8,8,.36],[43.4,-4.4,1.2,10,.52],[47.6,2.2,1.4,11,.5],[58.2,-3.9,1.4,12,.6],[61.8,1.9,.9,8,.4],[64.6,-3.7,1.0,8,.4],[69.4,2.1,1.2,9,.46],[72.0,-4.2,1.0,9,.4]]:
+		rubble_at(Vector3(X+q[0],fr.call(X+q[0]),q[1]),q[2],q[3],q[4],block)
+	for q in [[4.6,1.3,9,.5],[18.4,1.6,10,.6],[31.2,1.3,9,.5],[49.4,1.5,10,.55],[66.0,1.2,8,.5]]:
+		rubble_at(Vector3(X+q[0],fr.call(X+q[0])-.35,3.5),q[1],q[2],q[3],mat("medieval_blocks_05",.55,Color(.16,.17,.23)),true)
+	pour()
+	# webs in the corners, big ones where nobody reaches
+	for i in 17:
+		var kx := X+i*4.8
+		var gc: float = fr.call(kx)
+		if rf(0,1) < .8:
+			web(Vector3(kx+.28,gc+rf(5.4,6.2),-4.65),rf(1.2,2.4),Vector3(0,rf(-.4,.3),0))
+		if rf(0,1) < .7:
+			web(Vector3(kx-.28,gc+rf(4.6,6.0),-4.68),rf(1.0,2.0),Vector3(0,PI+rf(-.3,.4),0))
+		if rf(0,1) < .7:
+			web(Vector3(kx+2.4+rf(-1.2,-.9),gc+rf(3.8,5.6),BACK+.3),rf(.7,1.3),Vector3(0,rf(-.2,.5),0))
+	# mist on the floor, sheet behind sheet, down every stair
+	for i in GL.size()-1:
+		var a: Array = GL[i]
+		var b: Array = GL[i+1]
+		for q in [[-6.6,1.5,.62],[-4.9,1.2,.50],[-2.6,.95,.36],[1.7,.8,.30]]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var A := Vector3(X+a[0]/100.0-1.2,-a[1]/100.0-.1,q[0])
+			var B := Vector3(X+b[0]/100.0+1.2,-b[1]/100.0-.1,q[0])
+			var U := Vector3(0,q[1],0)
+			for v in [[A,Vector2(0,1)],[B,Vector2(1,1)],[A+U,Vector2(0,0)],[B,Vector2(1,1)],[B+U,Vector2(1,0)],[A+U,Vector2(0,0)]]:
+				st.set_uv(v[1])
+				st.add_vertex(v[0])
+			mi(st.commit(),FX.mat("mist3",{"power":q[2]}),Vector3.ZERO)
+	# dust that only shows where light is
+	motes = CPUParticles3D.new()
+	var dq := QuadMesh.new()
+	dq.size = Vector2(.030,.030)
+	motes.mesh = dq
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dm.albedo_texture = FX.tex("dot")
+	dm.vertex_color_use_as_albedo = true
+	motes.material_override = dm
+	motes.amount = 110
+	motes.lifetime = 9.0
+	motes.preprocess = 9.0
+	motes.local_coords = false
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(9.0,3.2,3.6)
+	motes.gravity = Vector3(.02,-.03,0)
+	motes.initial_velocity_min = .02
+	motes.initial_velocity_max = .16
+	motes.spread = 180.0
+	motes.scale_amount_min = .4
+	motes.scale_amount_max = 1.7
+	motes.color = Color(1.0,.78,.58,.8)
+	motes.color_ramp = FX.ramp([Color(1,1,1,0),Color(1,1,1,1),Color(1,1,1,.3),Color(1,1,1,1),Color(1,1,1,0)],[0,.2,.45,.7,1])
+	root.add_child(motes)
+var motes: CPUParticles3D
 # ------------------------------------------------------------------ the landing: one room, three nights
 func night_rooms() -> void:
 	var X := K0/100.0
@@ -540,7 +749,8 @@ func show_hour(now := false) -> void:
 			glow[i].light_color = lc
 			glow[i].light_energy = [1.2,.6,.75][h]
 		else:
-			glow[i].material_override.albedo_color = Color(lc.r,lc.g,lc.b,[.15,.07,.10][h])
+			glow[i].material_override.set_shader_parameter("col",lc)
+			glow[i].material_override.set_shader_parameter("power",[.42,.20,.34][h])
 	env.ambient_light_color = [Color(.46,.50,.62),Color(.24,.34,.58),Color(.24,.30,.52)][h]
 	env.ambient_light_energy = [.40,.22,.22][h]
 	env.fog_light_color = [Color(.075,.090,.125),Color(.028,.048,.085),Color(.036,.040,.075)][h]
@@ -557,7 +767,7 @@ func chapel() -> void:
 		p.position = Vector3(X+[51.35,52.45][i],1.0,-2.2)
 		root.add_child(p)
 		cyl(Vector3.ZERO,.42,.36,.42,stone,p,false,8)
-		var s := model("statue_%s.glb" % ["margaux","elodie"][i],Vector3(0,.42,0),.74,0.0,p,stone)
+		var s := model("statue_%s.glb" % ["margaux","elodie"][i],Vector3(0,.42,0),.74,0.0,p,mat("castle_wall_slates",.9,Color(.70,.72,.80),1.0,1.0,true))
 		sta.append(s)
 	cartm = Node3D.new()
 	root.add_child(cartm)
@@ -783,6 +993,8 @@ func _process(dt: float) -> void:
 		q.position = Vector3(c.x/100.0,-c.y/100.0,hm*.5/tan(deg_to_rad(FOV*.5)))
 		q.rotation.z = -w.cam.rotation
 	var p: Vector2 = w.pl.act.lan.global_position if w.pl.act.lan else w.pl.position+Vector2(0,-90)
+	motes.position = Vector3(c.x/100.0,-c.y/100.0,-1.6)
+	motes.emitting = Wind.q() > .3
 	lamp.position = Vector3(p.x/100.0,-p.y/100.0-.25,.75)
 	lamp.light_energy = lerpf(lamp.light_energy,(1.75+.15*sin(t*11.0)+.12*sin(t*17.0)) if w.pl.act.lantern_on else 0.0,1.0-exp(-dt*8.0))
 	for q in candles:
