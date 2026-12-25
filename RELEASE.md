@@ -1,1 +1,1 @@
-Test build. Install MaSoeurLaLune.apk on Android 7 or newer.
+Test build. Install MaSoeurLaLune.apk on Android 11 or newer (64-bit).
