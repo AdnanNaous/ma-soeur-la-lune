@@ -72,6 +72,9 @@ jobs:
         run: |
           timeout 300 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160,42700:-4,46600:-4,53200:-4,54950:-740,56300:-1466 2>&1 | tee $RUNNER_TEMP/s.log | tail -5
           if grep -A1 -E "SCRIPT ERROR|Parse Error|missing art" $RUNNER_TEMP/s.log | head -40 | grep .; then echo "::error::the game logs errors while running"; exit 1; fi
+          # fingers on the glass: every button, the stick, the slow moments and the menu
+          timeout 200 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --bot --frames=4 --at=900 --do=touch 2>&1 | grep -a "TOUCH" | tee $RUNNER_TEMP/t.log
+          if grep -q "TOUCH FAIL" $RUNNER_TEMP/t.log || [ $(grep -c "TOUCH OK" $RUNNER_TEMP/t.log) -lt 16 ]; then echo "::error::a control does not answer to touch"; exit 1; fi
       - name: Export and verify
         if: env.DONE != '1'
         run: |

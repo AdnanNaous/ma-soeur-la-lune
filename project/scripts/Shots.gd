@@ -77,6 +77,10 @@ func go(m) -> void:
 			FX.stop_t = 0.0
 		get_tree().quit()
 		return
+	if ex == "touch":
+		await touch_test(m)
+		get_tree().quit()
+		return
 	if ex in ["walkers","seek"]:
 		var W: World = m.world
 		G.bot = false
@@ -291,6 +295,155 @@ func go(m) -> void:
 		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
 
+## --do=touch: real fingers on the glass (headless is fine). Prints OK or FAIL for every control
+func finger(i: int, p: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*p
+	e.pressed = on
+	Input.parse_input_event(e)
+func slide(i: int, p: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*p
+	e.relative = rel
+	Input.parse_input_event(e)
+func say(n: String, ok: bool, x = "") -> void:
+	print("TOUCH ","OK   " if ok else "FAIL ",n,"  ",x)
+func touch_test(m) -> void:
+	var W: World = m.world
+	var H: Hud = m.hud
+	var P: Player = W.pl
+	G.bot = false
+	for t in W.trigs:
+		t.done = true
+	for e in W.enemies.duplicate():
+		e.queue_free()
+	W.enemies.clear()
+	P.place(Vector2(700,W.gy(700)-4))
+	W.zone = ""
+	W.set_zone("village",true)
+	W.snap_cam()
+	W.near = {}
+	await w(30)
+	var s := H.size
+	# the stick comes to the thumb, wherever it lands
+	var o := Vector2(s.x*.30,s.y*.55)
+	var x0 := P.position.x
+	finger(0,o,true)
+	await w(2)
+	slide(0,o+Vector2(90,0),Vector2(90,0))
+	await w(40)
+	say("stick right, away from its place",P.position.x > x0+120,int(P.position.x-x0))
+	slide(0,o+Vector2(-90,0),Vector2(-180,0))
+	x0 = P.position.x
+	await w(40)
+	say("stick left",P.position.x < x0-120,int(P.position.x-x0))
+	finger(0,o,false)
+	await w(20)
+	say("stick let go",absf(P.velocity.x) < 20,int(P.velocity.x))
+	# every button, hit beside the picture and not in the middle (between two buttons the nearer one wins)
+	var rim := Vector2(.3,1.35)
+	finger(1,H.B.jump.p+rim*H.B.jump.r*.8,true)
+	await w(6)
+	say("jump",P.velocity.y < -100,int(P.velocity.y))
+	finger(1,H.B.jump.p,false)
+	await w(70)
+	for k in ["strike"]:
+		P.n_used = {}
+		finger(1,H.B[k].p+Vector2(-1.1,.7)*H.B[k].r,true)
+		await w(3)
+		finger(1,H.B[k].p,false)
+		await w(40)
+		say("lantern tap",P.n_used.has("one"),P.n_used)
+		P.n_used = {}
+		finger(1,H.B[k].p,true)
+		await w(80)
+		finger(1,H.B[k].p,false)
+		await w(40)
+		say("lantern hold",P.n_used.has("heavy"),P.n_used)
+		P.n_used = {}
+		finger(0,o,true)
+		await w(2)
+		slide(0,o+Vector2(4,-95),Vector2(4,-95))
+		await w(4)
+		finger(1,H.B[k].p,true)
+		await w(3)
+		finger(1,H.B[k].p,false)
+		await w(30)
+		finger(0,o,false)
+		say("lantern with stick up",P.n_used.has("launch"),P.n_used)
+		await w(20)
+		P.n_used = {}
+		finger(0,o,true)
+		await w(1)
+		finger(2,H.B.jump.p,true)
+		await w(12)
+		slide(0,o+Vector2(3,95),Vector2(3,95))
+		await w(3)
+		finger(1,H.B[k].p,true)
+		await w(3)
+		finger(1,H.B[k].p,false)
+		finger(2,H.B.jump.p,false)
+		await w(60)
+		finger(0,o,false)
+		say("lantern falling",P.n_used.has("plunge"),P.n_used)
+	var l0 := P.light
+	finger(1,H.B.flare.p,true)
+	await w(4)
+	say("flare",P.light < l0-.1,P.light)
+	finger(1,H.B.flare.p,false)
+	await w(50)
+	finger(1,H.B.dash.p,true)
+	await w(4)
+	say("moth step",P.st == "dash" or absf(P.velocity.x) > 600,P.st)
+	finger(1,H.B.dash.p,false)
+	await w(50)
+	# the slow moment: tap, hold, swipe
+	for z in ["tap","hold","left"]:
+		m.qte_ui.start(1,"Test",3.0,P.position,z)
+		await w(12)
+		var q: QTE = m.qte_ui
+		var r := [false]
+		q.done.connect(func(ok): r[0] = ok,CONNECT_ONE_SHOT)
+		finger(1,q.o+Vector2(60,40),true)
+		await w(4)
+		if z == "left":
+			for i in 6:
+				slide(1,q.o-Vector2(30*i,0),Vector2(-30,0))
+				await w(1)
+		elif z == "hold":
+			await get_tree().create_timer(.8,true,false,true).timeout
+		finger(1,q.o,false)
+		await w(4)
+		say("slow moment: "+z,r[0])
+		if q.live:
+			q.finish(false)
+		await get_tree().create_timer(.7,true,false,true).timeout
+	# the menu, and out again
+	finger(1,H.B.menu.p,true)
+	await w(2)
+	finger(1,H.B.menu.p,false)
+	await w(50)
+	var open: bool = m.menu != null and is_instance_valid(m.menu)
+	say("menu opens",open)
+	if open:
+		m.menu.show_tab("set")
+		await w(50)
+		var b: Control = m.menu.words["_x"]
+		var c := InputEventMouseButton.new()
+		c.button_index = MOUSE_BUTTON_LEFT
+		c.position = get_viewport().get_screen_transform()*(b.global_position+Vector2(80,b.size.y*.5))
+		c.global_position = c.position
+		c.pressed = true
+		Input.parse_input_event(c)
+		await w(4)
+		var c2 := c.duplicate()
+		c2.pressed = false
+		Input.parse_input_event(c2)
+		await w(60)
+		say("Continue closes it",m.menu == null or not is_instance_valid(m.menu))
+	say("world runs at full speed",absf(Engine.time_scale-1.0) < .01 and not get_tree().paused,Engine.time_scale)
 ## --do=audit: every standing prop whose lowest pixel does not reach the ground under it
 func audit(W: World) -> void:
 	for c in W.get_children():

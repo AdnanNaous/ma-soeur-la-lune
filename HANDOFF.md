@@ -30,7 +30,7 @@ One finished horror metroidvania of 20 minutes or more for Android flagship phon
 
 ## Checking it
 - `godot --headless --fixed-fps 60 --path project -- --pilot` plays from the first step to the credits with real button presses and logs every fight, death and stall. `--from=crypt|cistern|wood|chapel|spirit|castle|cliff|lake` starts later, `--skill=.45` plays like a slow thumb.
-- `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene, `--do=clean` hides the HUD, `--do=blows[:one,heavy]`, `--do=keeper`, `--do=dread`, `--do=last`, `--do=ui:menu_set:pic,qte_any,dlg_wake` stage fights and screens, `--do=audit` lists every prop whose foot does not reach the ground. `--bot` answers dialogue and puzzles by itself.
+- `-- --bot --fast --at=900,28040:-4` saves screenshots to `user://shots`; `--do=gaze|siege|strike` stages a moment, `--do=cine:memory1` photographs a cutscene, `--do=clean` hides the HUD, `--do=blows[:one,heavy]`, `--do=keeper`, `--do=dread`, `--do=last`, `--do=ui:menu_set:pic,qte_any,dlg_wake` stage fights and screens, `--do=touch` puts real fingers on every control and prints OK or FAIL (part of the build), `--do=audit` lists every prop whose foot does not reach the ground. `--bot` answers dialogue and puzzles by itself.
 
 ## Art
 - `source/art/draw.py portraits|splash|paper|icons|glyphs` draws everything illustrated (needs `skia-python`). `music2.py` writes the letter's music.
