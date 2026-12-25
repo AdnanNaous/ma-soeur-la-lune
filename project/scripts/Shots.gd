@@ -81,6 +81,12 @@ func go(m) -> void:
 		await medic_test(m)
 		get_tree().quit()
 		return
+	if ex == "words":
+		var wd = load("res://scripts/Words.gd").new()
+		add_child(wd)
+		await wd.go(m,self)
+		get_tree().quit()
+		return
 	if ex == "touch":
 		await touch_test(m)
 		get_tree().quit()

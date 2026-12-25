@@ -142,8 +142,9 @@ class Sheet extends Control:
 	var off := 0.0
 	var dn := false
 	var tx: Texture2D
-	var total := 118.0
+	var total := 126.0
 	var end_y := 0.0
+	var pg := 2700.0      # the paper is as long as what is written on it
 	var bk: UI.Btn
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -173,6 +174,7 @@ class Sheet extends Control:
 			yy += 22.0
 			words += 3
 		end_y = yy
+		pg = maxf(2700.0,end_y+90.0)
 		for q in L:
 			q[5] = 3.0+q[5]/float(words)*(total-16.0)
 		bk = UI.Btn.new("Close" if menu else "Skip","",34)
@@ -203,7 +205,7 @@ class Sheet extends Control:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.006,.012))
 		var w := minf(size.x*.86,1240.0)
 		var k := w/1400.0
-		var h := 2700.0*k
+		var h := pg*k
 		# the page moves up at the pace it is written
 		var cy := 0.0
 		for q in L:
@@ -213,7 +215,7 @@ class Sheet extends Control:
 		var o := Vector2((size.x-w)*.5,clampf(off+drag,size.y-h-30.0,60.0))
 		var fl := .86+.07*sin(FX.t*8.3)+.05*sin(FX.t*19.0+1.0)
 		draw_set_transform(o+Vector2(w*.5,0),sin(FX.t*.3)*.004,Vector2(k,k))
-		draw_texture_rect(tx,Rect2(-700,0,1400,2700),false,Color(.92*fl,.86*fl,.80*fl))
+		draw_texture_rect(tx,Rect2(-700,0,1400,pg),false,Color(.92*fl,.86*fl,.80*fl))
 		for q in L:
 			var u: float = clampf((t-q[5])/2.4,0,1)
 			if u <= 0.0:
