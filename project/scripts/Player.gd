@@ -454,7 +454,7 @@ func start_dash() -> void:
 	can_dash = false
 	# one step, and another. After the third she needs a breath
 	dash_n = dash_n+1.0
-	dash_cd = .42+.30*maxf(0.0,dash_n-2.0)
+	dash_cd = .42+.50*maxf(0.0,dash_n-1.7)
 	if inp != 0:
 		face = signf(inp)
 	velocity = Vector2(face*1180.0, 0)
@@ -466,7 +466,7 @@ func start_dash() -> void:
 	FX.burst("moth", w.fxroot, position+Vector2(0,-80), 6, 22)
 	act.hide_lantern = false
 	if G.skill("o3"):
-		inv = maxf(inv, .34)
+		inv = maxf(inv, .30)
 func dash(dt: float) -> void:
 	var T := .30 if G.skill("o2") else .235
 	velocity = Vector2(face*1180.0*(1.0 - .25*stt/T), 0)

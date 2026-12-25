@@ -669,7 +669,9 @@ func act(g: Dictionary, dt: float) -> void:
 	elif g.has("raft"):
 		# from the left side, in short pushes, and quietly when somebody is close
 		var bx: float = w.cist.raft.position.x
-		if x > bx-130.0:
+		if x < bx-260.0:
+			walk(bx,.55 if x > 35700 else 1.0)
+		elif x > bx-130.0:
 			mv = -1.0
 			if x-bx < 200.0 and p.is_on_floor():
 				jump_now(.4)
@@ -678,6 +680,9 @@ func act(g: Dictionary, dt: float) -> void:
 	elif g.has("onraft"):
 		var bx: float = w.cist.raft.position.x
 		mv = signf(bx-x)
+		if not w.cist.wet_ and absf(bx-x) > 240.0:
+			walk(bx,1.0)
+			return
 		if p.is_on_floor() and absf(bx-x) < 190.0:
 			jump_now(.4)
 	elif g.has("slam"):

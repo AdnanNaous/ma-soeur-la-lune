@@ -533,8 +533,14 @@ func struck(d: int, from: Vector2, fin: bool, mv := "one") -> void:
 		return
 	act.squash = Vector2(1.18,.84)
 	tilt = dir*(.16+.10*float(Blade.MV.get(mv,Blade.MV.one).wt))
-	var held_ := armor > 0.0 and mv in ["one","two","air","launch"] and not parried
-	var st0 := st
+	if armor > 0.0 and mv in ["one","two","three","air","launch"] and not parried:
+		# the arm is up: light blows slide off it. A held blow, a fall from above or the moth goes through
+		Snd.at("hit_stone_%d" % (randi()%3),position,-2,1.2)
+		FX.burst("shard",w.fxroot,position+Vector2(-dir*16.0,-110),21,4)
+		v = dir*70.0
+		w.pl.velocity.x = -dir*260.0
+		glint = 1.0
+		return
 	damage(d,from)
 	if not alive:
 		return
@@ -543,16 +549,11 @@ func struck(d: int, from: Vector2, fin: bool, mv := "one") -> void:
 		scare(from)
 		if st == "flee":
 			return
-	if held_:
-		st = st0 if st0 != "stun" else ("hunt" if kind == "listener" else "chase")
-		tgt = w.pl.position.x
-		v = dir*60.0
-		return
 	poise += {"one":1.0,"two":1.0,"three":1.3,"air":.8,"launch":1.0}.get(mv,0.0)
 	if poise >= float(POISE[kind]) and not parried and up <= 0:
 		# it has had enough of being pushed about: the next one will not stop it
 		poise = 0.0
-		armor = 1.3
+		armor = 1.5
 		glint = 1.0
 		cd = 0.0
 		lie = 0.0

@@ -17,6 +17,13 @@ func tap(a: String) -> void:
 	Input.action_press(a)
 	await f(3)
 	Input.action_release(a)
+func ff(n: int) -> void:
+	## time passes, and whoever talks is listened to
+	for i in n:
+		await get_tree().physics_frame
+		if i%4 == 0 and m.dlg.live and m.dlg.ch.is_empty():
+			m.dlg.typing = false
+			m.dlg.next_.emit()
 func free_hands() -> void:
 	for a in ["left","right","up","down","jump","dash","strike","flare"]:
 		Input.action_release(a)
@@ -113,14 +120,16 @@ func t_dash() -> void:
 func t_ledge() -> void:
 	## hit an enemy from below a ledge where it cannot answer
 	await at(6980,w.gy(6980)-4,["wood_in","siege_clearing","met_corbeau"],["brooch"])
-	var e := w.enemy(7205,7130,7280,"shade")
+	var e: Shade
+	var g0 := w.gy(7205)
+	await at(7205,g0-4)
+	e = w.enemy(7205,7130,7280,"shade")
 	e.temp = true
-	e.hy = -165.0
 	e.st = "chase"
-	var g := w.gy(7205)
+	var g := g0
 	w.grounds.append({"pts":PackedVector2Array([Vector2(7113,g-165),Vector2(7297,g-165)]),"x0":7113.0,"x1":7297.0,"kind":"stone"})
 	e.hy = g-165.0
-	await at(7205,g-4)
+	await f(10)
 	var n := 0
 	for i in 40:
 		if not is_instance_valid(e) or not e.alive:
@@ -222,7 +231,7 @@ func t_boat() -> void:
 		if w.cist.tank == 0:
 			break
 	await f(60)
-	say("boat in the wrong place",w.cist.tank == 0 and p.is_on_floor() and G.d.hp > 0 and not G.flag("cist_gate"),"highest y %d, tank %d, floor %s, hp %d" % [over,w.cist.tank,p.is_on_floor(),G.d.hp])
+	say("boat in the wrong place",w.cist.tank == 0 and p.position.y > -30.0 and p.position.y < 30.0 and G.d.hp > 0 and not G.flag("cist_gate"),"highest y %d, tank %d, floor %s, hp %d" % [over,w.cist.tank,p.is_on_floor(),G.d.hp])
 	# from the water to the high wheel without the boat
 	w.cist.raft.position.x = 35900
 	await at(Cistern.HIGH_X-200,-4)
@@ -269,7 +278,8 @@ func t_bells() -> void:
 	say("ring all bells: how many come",al < 5,"%d around her" % al)
 func t_race() -> void:
 	## dash and jump over all the boards before anything can fall
-	await at(Race.X0+700,-4,["millopen"],["brooch"])
+	await at(Race.X0+700,-4,["millopen"])
+	G.d.items.erase("brooch")
 	w.race.reset(true)
 	await at(Race.X0+500,-4)
 	var t := 0
@@ -278,9 +288,9 @@ func t_race() -> void:
 		if (not p.is_on_floor() or p.is_on_wall()) and p.velocity.y > 0:
 			await tap("dash")
 		await tap("jump")
-		t += 7
-		await f(4)
-	say("the mill race by dash",true,"%.1f s, hearts %d, x %d" % [t/60.0,G.d.hp,p.position.x-Race.X0])
+		t += 11
+		await ff(4)
+	say("the mill race at full speed",w.race.done_[1] or p.position.x > Race.X0+5000.0,"%.1f s, hearts %d, x %d" % [t/60.0,G.d.hp,p.position.x-Race.X0])
 func t_door() -> void:
 	## leave a fight through a door and come back: are they healed, is the fight gone
 	await at(4300,w.gy(4300)-4,["wood_in"],["brooch"])
@@ -314,21 +324,21 @@ func t_march() -> void:
 	w.march.reset()
 	await w.march.begin()
 	var c := 0
-	var back := 0
 	hold("right",true)
 	for i in 700:
-		await f(1)
+		await ff(1)
+		if m.dlg.live:
+			m.dlg.typing = false
+			m.dlg.next_.emit()
 		if i%26 == 0:
 			hold("dash",true)
 		elif i%26 == 3:
 			hold("dash",false)
 		if w.march.st == 3:
 			c += 1
-		if c == 1:
-			back += 1
 		if G.flag("march") or p.position.x > 10300:
 			break
-	say("run through the march",c > 0,"caught %s, x %d" % [c > 0,p.position.x])
+	say("run through the march",c > 0 and p.position.x < 10300,"frames caught %d, x %d, flag %s" % [c,p.position.x,G.flag("march")])
 	free_hands()
 	w.march.wipe()
 	w.march.st = 4
@@ -341,6 +351,9 @@ func t_wind() -> void:
 	hold("right",true)
 	for i in 900:
 		await f(1)
+		if m.dlg.live and i%5 == 0:
+			m.dlg.typing = false
+			m.dlg.next_.emit()
 		if p.position.x > Flame.R+Flame.LAMP+60.0:
 			break
 	hold("right",false)
