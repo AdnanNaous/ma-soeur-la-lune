@@ -180,6 +180,10 @@ func boot() -> void:
 				var pb = load("res://scripts/Play.gd").new()
 				add_child(pb)
 				pb.go(self)
+			if x.begins_with("--test=") or x == "--watch":
+				var te = load("res://scripts/%s.gd" % ("TestWatch" if x == "--watch" else "Test")).new()
+				add_child(te)
+				te.go(self)
 			if x.begins_with("--at="):
 				var sh = load("res://scripts/Shots.gd").new()
 				add_child(sh)
@@ -319,7 +323,6 @@ func load_world() -> void:
 	wp.get_parent().queue_free()
 	world.touring = false
 	world.set_zone(keep[1],true)
-	world.cam_z = 1.12
 	world.snap_cam()
 	world.visible = false
 	if title:
@@ -357,13 +360,14 @@ func opening() -> void:
 	var pl = world.pl
 	pl.place(Vector2(Attic.BED.x,-2))
 	G.set_flag("woke")
+	G.d.cp = "attic"
 	pl.act.wear(0)
 	pl.act.lantern_on = false
 	world.zone = ""
 	world.set_zone("attic",true)
 	world.zoom_t = 1.75
 	world.cam_z = 2.0
-	world.snap_cam()
+	world.snap_cam(false)
 	playing = true
 	hud.shown = true
 	# she lies on the bed; her body is lifted off the floor until she puts her feet down
@@ -675,7 +679,7 @@ func settle(most := 48) -> void:
 			p.act.prev_pos = p.global_position
 			p.act.vel = Vector2.ZERO
 			if world.focus == null:
-				world.snap_cam()
+				world.snap_cam(false)
 		if cine and cine.st and is_instance_valid(cine.st) and cine.st.has_method("ready_now"):
 			firm = firm and cine.st.ready_now()
 		ok = ok+1 if calm and firm else 0

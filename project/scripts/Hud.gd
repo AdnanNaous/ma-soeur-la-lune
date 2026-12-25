@@ -316,6 +316,8 @@ func saved() -> void:
 	tq.append(["save","The shrine remembers you","Saved"])
 	await get_tree().create_timer(.4).timeout
 func _draw() -> void:
+	if m.world == null or not is_instance_valid(m.world) or m.world.pl == null:
+		return
 	var L := sf.x
 	var T := sf.y
 	if a > .01:

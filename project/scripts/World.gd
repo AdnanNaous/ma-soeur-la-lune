@@ -74,7 +74,7 @@ const ZN := {
 	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
+const CP := {"attic":Vector2(42560,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -2209,6 +2209,7 @@ func apply_state() -> void:
 		keeper = null
 	contact(pl.act,84.0)
 	pl.act.wear(G.outfit())
+	pl.act.lantern_on = G.flag("lan") or G.flag("attic") or not G.flag("woke")   # before that it still stands on the desk
 func kill_y(p: Vector2) -> float:
 	return (-160.0 if p.x > 8800 and p.x < 17000 else 520.0)
 func is_safe(p: Vector2) -> bool:
@@ -2281,7 +2282,20 @@ var shdir := .55
 var gobo_t := 0.0
 var gobo_v := 0.0
 # ------------------------------------------------------------------ frame
-func snap_cam() -> void:
+func zoom_want(z := "") -> float:
+	## how close the lens stands when it has arrived
+	if z == "":
+		z = zone
+	var base := maxf(maxf(1.76 if z == "attic" else (1.52 if z in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
+	return base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w)
+func snap_cam(near_too := true) -> void:
+	## the lens is where it belongs, at once. near_too: also as close as it belongs (not when a scene moves it on purpose)
+	if near_too and pl:
+		var z := zone_at(pl.position.x)
+		z_auto = .90 if z in ["keep","spirit"] else 1.0
+		if focus == null:
+			focus_w = 0.0
+		cam_z = zoom_want(z)
 	look = pl.face*90 if pl else 0.0
 	if pl:
 		foc = pl.ipos()
@@ -2389,8 +2403,7 @@ func _process(dt: float) -> void:
 	var cy := damp(cam_pos.y,t.y,cam_v.y,clampf(.34-air*.0007,.12,.34),dt)
 	cam_pos = Vector2(cx.x,cy.x)
 	cam_v = Vector2(cx.y,cy.y)
-	var base := maxf(maxf(1.76 if zone == "attic" else (1.52 if zone in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
-	var zz := damp(cam_z,base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w),z_v,.48,dt)
+	var zz := damp(cam_z,zoom_want(),z_v,.48,dt)
 	cam_z = zz.x
 	z_v = zz.y
 	update_view(dt)

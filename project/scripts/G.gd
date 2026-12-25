@@ -145,6 +145,8 @@ func read_save(p: String) -> Dictionary:
 		b.q[k] = int(b.q[k])
 	if not World.CP.has(b.cp):
 		b.cp = "start"
+	if b.cp == "start" and b.flags.get("woke",false) and not b.flags.get("attic",false):
+		b.cp = "attic"   # older saves: she never left her room
 	if b.items.is_empty():
 		b.items = ["lantern"]
 	return b

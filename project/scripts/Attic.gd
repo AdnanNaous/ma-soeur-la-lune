@@ -115,6 +115,7 @@ func door() -> void:
 	w.lock(false)
 func leave() -> void:
 	G.set_flag("attic")
+	G.d.cp = "start"
 	w.pl.act.wear(1)
 	await w.door_to(World.CP.start,1)
 	w.lock()
