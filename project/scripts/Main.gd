@@ -324,6 +324,8 @@ func load_world() -> void:
 	wp.get_parent().queue_free()
 	world.set_zone(keep[1],true)
 	world.touring = false
+	if not G.bot and not " ".join(OS.get_cmdline_user_args()).contains("--"):
+		randomize()      # the world is always built the same; what happens in it is not
 	world.snap_cam()
 	world.visible = false
 	if title:
@@ -506,7 +508,7 @@ func to_title() -> void:
 	inkoff()
 	show_title()
 func open_menu() -> void:
-	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead":
+	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead" or not world.pl.ctl:
 		return
 	paused = true
 	hud.release_all()
@@ -515,8 +517,17 @@ func open_menu() -> void:
 	menu = Menu.new()
 	ui.add_child(menu)
 	menu.closed.connect(func(): paused = false; get_tree().paused = false; Snd.duck = 0.0)
+func unpaused() -> bool:
+	## no scene begins behind the open menu. False when the player has left the game in the meantime
+	if not paused:
+		return true
+	while paused:
+		await get_tree().process_frame
+	return playing
 # --------------------------------------------------------------- modal helpers
 func qte(n: int, label: String, w: float, p: Vector2, pat := "") -> bool:
+	if not await unpaused():
+		return false
 	hud.release_all()
 	world.pl.ctl = false
 	world.pl.velocity = Vector2.ZERO
@@ -803,7 +814,15 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu):
 			menu.close()
-		elif playing and not busy:
+			return
+		if tscreen and is_instance_valid(tscreen) and not tscreen.gone:
+			tscreen.back()
+			return
+		for c in ui.get_children():   # a puzzle one can walk away from
+			if c.has_method("back"):
+				c.back()
+				return
+		if playing and not busy:
 			open_menu()
 	elif w == NOTIFICATION_APPLICATION_PAUSED:
 		if playing:
@@ -870,12 +889,26 @@ class TitleUI extends Control:
 			home[i] = b[i].position
 	func out() -> void:
 		gone = true
+	func back() -> void:
+		## the back button: out of the page, out of the settings, out of the game
+		if reading:
+			if page and is_instance_valid(page) and page.sheet and is_instance_valid(page.sheet):
+				page.sheet.closing = true
+			return
+		for c in get_children():
+			if c is Menu:
+				c.close()
+				return
+		G.save_cfg()
+		get_tree().quit()
+	var page: Epilogue
 	func read() -> void:
 		## the page stays on the menu for whoever finished the story
 		if reading:
 			return
 		reading = true
 		var e := Epilogue.new()
+		page = e
 		var l: CanvasLayer = m.cl(70)
 		l.add_child(e)
 		await e.letter(true)

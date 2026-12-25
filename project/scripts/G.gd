@@ -71,22 +71,31 @@ func fresh() -> Dictionary:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	d = fresh()
-	if FileAccess.file_exists(CFG):
-		var c = JSON.parse_string(FileAccess.get_file_as_string(CFG))
-		if c is Dictionary:
-			for k in c:
-				if cfg.has(k):
-					cfg[k] = c[k]
-			# older versions lowered the picture by themselves and saved that: the best picture is the setting now, and it stays
-			if int(c.get("cv",1)) < 2:
-				cfg.quality = 3
-			cfg.auto = false
-			cfg.cv = 2
+	load_cfg()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot"):
 			bot = true
 	_inputs()
 
+func load_cfg() -> void:
+	if not FileAccess.file_exists(CFG):
+		return
+	var js := JSON.new()
+	if js.parse(FileAccess.get_file_as_string(CFG)) != OK or not js.data is Dictionary:
+		return
+	var c: Dictionary = js.data
+	for k in c:
+		if cfg.has(k) and (num(cfg[k]) and num(c[k]) or cfg[k] is bool and c[k] is bool):   # a setting that makes no sense stays as it was
+			cfg[k] = c[k]
+	# older versions lowered the picture by themselves and saved that: the best picture is the setting now, and it stays
+	if not num(c.get("cv",1)) or int(c.get("cv",1)) < 2:
+		cfg.quality = 3
+	cfg.auto = false
+	cfg.cv = 2
+	cfg.quality = clampi(int(cfg.quality),0,3)
+	for k in ["music","sfx"]:
+		cfg[k] = clampf(float(cfg[k]),0.0,1.0)
+	cfg.scale = clampf(float(cfg.scale),.7,1.35)
 func _inputs() -> void:
 	var m := {"left":[KEY_A,KEY_LEFT],"right":[KEY_D,KEY_RIGHT],"up":[KEY_W,KEY_UP],"down":[KEY_S,KEY_DOWN],"jump":[KEY_SPACE],"flare":[KEY_L,KEY_F],"dash":[KEY_K,KEY_SHIFT],"use":[KEY_E,KEY_ENTER],"strike":[KEY_X,KEY_J],"menu":[KEY_ESCAPE,KEY_TAB]}
 	var j := {"jump":JOY_BUTTON_A,"flare":JOY_BUTTON_RIGHT_SHOULDER,"strike":JOY_BUTTON_X,"dash":JOY_BUTTON_B,"use":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"left":JOY_BUTTON_DPAD_LEFT,"right":JOY_BUTTON_DPAD_RIGHT,"up":JOY_BUTTON_DPAD_UP,"down":JOY_BUTTON_DPAD_DOWN}
@@ -133,16 +142,7 @@ func read_save(p: String) -> Dictionary:
 	var x = js.data
 	if not (x is Dictionary) or not x.has("cp") or int(x.get("v",0)) != 3:
 		return {}
-	var b := fresh()
-	for k in x:
-		if b.has(k) and typeof(b[k]) in [TYPE_DICTIONARY,TYPE_ARRAY] and typeof(x[k]) != typeof(b[k]):
-			continue   # a damaged field falls back to the value of a new game
-		b[k] = x[k]
-	b.hp = clampi(int(b.hp),1,9)
-	b.pts = int(b.pts)
-	b.crows = int(b.crows)
-	for k in b.q:
-		b.q[k] = int(b.q[k])
+	var b := mend(x)
 	if not World.CP.has(b.cp):
 		b.cp = "start"
 	if b.cp == "start" and b.flags.get("woke",false) and not b.flags.get("attic",false):
@@ -150,6 +150,46 @@ func read_save(p: String) -> Dictionary:
 	if b.items.is_empty():
 		b.items = ["lantern"]
 	return b
+static func num(v) -> bool:
+	return typeof(v) in [TYPE_INT,TYPE_FLOAT]
+func mend(x: Dictionary) -> Dictionary:
+	## a damaged field falls back to the value of a new game, and what nobody knows is left out
+	var b := fresh()
+	for k in x:
+		var v = x[k]
+		if v == null:
+			continue
+		if b.has(k):
+			if num(b[k]) != num(v) or not num(v) and typeof(v) != typeof(b[k]):
+				continue
+		elif (k in ["hour","hide_i","khp","lhp","kd","ld","unseen"] or String(k).begins_with("t_")) and not num(v):
+			continue
+		elif k == "kturn" and not (v is Array and v.size() == 2 and v.all(func(z): return num(z))):
+			continue
+		b[k] = v
+	b.hp = clampi(int(b.hp),1,9)
+	for k in ["pts","crows","deaths"]:
+		b[k] = maxi(0,int(b[k]))
+	var q := {"main":0}
+	for k in b.q:
+		if QUESTS.has(k) and num(b.q[k]):
+			q[k] = clampi(int(b.q[k]),0,QUESTS[k].s.size()-1)
+	b.q = q
+	var f := {}
+	for k in b.flags:
+		f[k] = true if b.flags[k] else false
+	b.flags = f
+	b["items"] = known(b["items"],ITEMS)
+	b.skills = known(b.skills,SKILLS)
+	b.lamps = known(b.lamps)
+	b.shards = known(b.shards)
+	return b
+func known(L: Array, D := {}) -> Array:
+	var o := []
+	for i in L:
+		if i is String and not i in o and (D.is_empty() or D.has(i)):
+			o.append(i)
+	return o
 func load_save() -> bool:
 	for p in [SAVE,SAVE+".bak"]:
 		var b := read_save(p)

@@ -22,6 +22,8 @@ var hits := 0
 var last_hurt := 0.0
 var safe_t := 0.0
 var zones := {}
+var alone := true           # false: a test holds this hand, sets lim and mode itself and goes on afterwards
+signal finished
 func say(s: String) -> void:
 	print("WRONG %6.1fs %s" % [T,s])
 func flag_(k: String, s: String) -> void:
@@ -49,7 +51,7 @@ func go(mm) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -50
 	set_physics_process(false)
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if alone else PackedStringArray()):
 		if a.begins_with("--wrong="):
 			mode = a.substr(8)
 		if a.begins_with("--secs="):
@@ -208,4 +210,6 @@ func done() -> void:
 	say("END %s: %d rules broken, hits taken %d, deaths %d, longest time untouched %.0f s, places %s" % [mode,bad.size(),hits,int(G.d.get("deaths",0)),safe_t,", ".join(z)])
 	for q in bad:
 		say("  %s x%d" % [q,bad[q]])
-	get_tree().quit()
+	finished.emit()
+	if alone:
+		get_tree().quit()

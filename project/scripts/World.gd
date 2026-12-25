@@ -2301,6 +2301,7 @@ func snap_cam(near_too := true) -> void:
 	if pl:
 		foc = pl.ipos()
 		gfoc = foc.y
+	foc_v = 0.0
 	lead = 0.0
 	cam_v = Vector2.ZERO
 	z_v = 0.0
@@ -2312,6 +2313,7 @@ func snap_cam(near_too := true) -> void:
 ## it comes closer when she is still or fighting one, and steps back when there are many or the room is large.
 var foc := Vector2.ZERO
 var gfoc := 0.0
+var foc_v := 0.0
 var lead := 0.0
 var cam_v := Vector2.ZERO
 var z_v := 0.0
@@ -2340,7 +2342,12 @@ func watch(dt: float) -> void:
 		gfoc = p.y+170.0
 	elif p.y > gfoc+DEAD.y:
 		gfoc = p.y
-	foc.y = damp(foc.y,gfoc,0.0,.16 if p.y > foc.y+90.0 else .30,dt).x if absf(gfoc-foc.y) > .5 else gfoc
+	# down a stair or into a shaft the lens goes ahead of her, or she would walk out of the picture
+	var vy := pl.get_real_velocity().y if fl else v.y
+	var to := gfoc+(clampf(vy-160.0,0.0,900.0)*.24 if p.y > foc.y-20.0 else 0.0)
+	var fy := damp(foc.y,to,foc_v,.16 if p.y > foc.y+90.0 else .30,dt)
+	foc.y = fy.x
+	foc_v = fy.y
 	var going := absf(v.x) > 90.0 and signf(foc.x-was.x) == signf(v.x)
 	var want := pl.face*(70.0+clampf(absf(v.x),0,620)*.21) if going else pl.face*70.0
 	lead = lerpf(lead,1.0 if going else .35,1.0-exp(-dt*2.2))
@@ -2383,12 +2390,14 @@ func cam_target() -> Vector2:
 		t.y = minf(t.y,-172.0)
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
 	return t
+var was_at := Vector2.ZERO
 func _process(dt: float) -> void:
 	if pl == null or cam == null:
 		return
 	var pz := zone_at(pl.position.x)
 	if pz != zone and pl.st != "dead":
-		set_zone(pz)
+		set_zone(pz,pl.position.distance_to(was_at) > 700.0)   # through a door: the light of the new room is there with the first picture
+	was_at = pl.position
 	watch(dt)
 	var t := cam_target()
 	if focus != null:

@@ -129,6 +129,8 @@ func adv() -> void:
 func play(id: String) -> void:
 	await run(Story.get_(id))
 func run(L: Array) -> void:
+	if not await G.main.unpaused():
+		return
 	live = true
 	var i := 0
 	while i < L.size():

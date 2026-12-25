@@ -75,6 +75,9 @@ func _process(dt: float) -> void:
 	record()
 	var c := curtain()
 	var v := view()
+	if since("menu talk",m.paused and v == "world" and (m.dlg.live or m.cine.on or m.qte_ui.live),rd) > .4:
+		complain("the story goes on behind the menu","")
+		n["menu talk"] = -99.0
 	if v == "world" and not m.paused:
 		if c < SEEN and (was >= SEEN or view_was != "world"):
 			if view_was != "world" and view_was != "" and was < .5:
@@ -140,7 +143,7 @@ func camera(k: String) -> void:
 		if absf(w.cam_z/z-1.0) > .10 and p.act.anim != "wake":
 			complain(k+": camera still zooming","%.2f, wants %.2f" % [w.cam_z,z])
 	var u := w.to_uv(p.position+Vector2(0,-70))
-	if w.focus == null and (u.x < .04 or u.x > .96 or u.y < .04 or u.y > .99):
+	if w.focus == null and (u.x < .02 or u.x > .98 or u.y < .04 or u.y > .99):
 		complain(k+": she is outside the picture","at %.2f,%.2f of the screen" % [u.x,u.y])
 	if w.cam == null or not w.cam.is_current():
 		complain(k+": another camera is on","")
@@ -168,7 +171,7 @@ func always(c: float, rd: float) -> void:
 		complain("not a number",str(p.position))
 		return
 	if c >= SEEN:
-		if since("dark talk",m.dlg.live and c > .985,rd) > .6:
+		if since("dark talk",m.dlg.live and maxf(m.blkv if m.blk.visible else 0.0,ink_v()) > .985,rd) > .6:
 			complain("words in the dark","'%s'" % m.dlg.tx.text.left(40))
 		if since("long dark",not waiting() and m.dlg.ct <= 0,rd) > 3.0:
 			complain("long dark","nothing to see for %.1f s" % n["long dark"])

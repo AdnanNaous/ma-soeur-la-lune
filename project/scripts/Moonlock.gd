@@ -27,6 +27,9 @@ func _ready() -> void:
 	b.tapped.connect(func(): if not solved: done.emit(false))
 	if G.bot:
 		(func(): await get_tree().create_timer(.3).timeout; for i in 3: ang[i] = -GOAL[i]*TAU/8; check()).call()
+func back() -> void:
+	if not solved:
+		done.emit(false)
 func top(i: int) -> int:
 	return posmod(roundi(-ang[i]/(TAU/8)),8)
 func _gui_input(e: InputEvent) -> void:

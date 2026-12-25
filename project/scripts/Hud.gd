@@ -5,6 +5,7 @@ var a := 0.0
 var shown := false
 var sf := Vector4(0,0,0,0)     # safe margins l,t,r,b
 var stick_id := -1
+var stick_t := 0.0
 var so := Vector2.ZERO
 var sp := Vector2.ZERO
 var sv := Vector2.ZERO
@@ -155,9 +156,11 @@ func _input(e: InputEvent) -> void:
 					B[k].h = 1.0
 					press(k,true)
 					return
-			if m.world.touch_world(e.position/size):
+			var left: bool = stick_id < 0 and e.position.x < size.x*.46 and e.position.y > size.y*.26
+			if not left and m.world.touch_world(e.position/size):
 				return
-			if stick_id < 0 and e.position.x < size.x*.46 and e.position.y > size.y*.26:
+			if left:
+				stick_t = FX.t       # the thumb walks; only a short tap here means the thing under it
 				stick_id = e.index
 				so = e.position
 				sp = so
@@ -171,6 +174,8 @@ func _input(e: InputEvent) -> void:
 			if e.index == stick_id:
 				stick_id = -1
 				sv = Vector2.ZERO
+				if FX.t-stick_t < .22 and e.position.distance_to(so) < 26.0 and active():
+					m.world.touch_world(e.position/size)
 			for k in B:
 				if B[k].id == e.index:
 					B[k].id = -1
