@@ -138,8 +138,8 @@ func _physics_process(dt: float) -> void:
 		return
 	t += dt
 	cd -= dt
-	var pl := w.pl
-	var dx := pl.position.x-position.x
+	var pl = w.pl
+	var dx = pl.position.x-position.x
 	var ad := absf(dx)
 	FX.fear = maxf(FX.fear,clampf(.7-ad/1500.0,0,.6))
 	match mode:
@@ -279,7 +279,7 @@ func _physics_process(dt: float) -> void:
 		"rain":
 			# he looks up, and the sky answers
 			if t > .5 and seq < (5 if not last else (8 if mercy < .5 else 6)) and t > .5+seq*.34:
-				var x := pl.position.x+(pl.velocity.x*.35 if seq%2 == 0 else randf_range(-330,330))
+				var x = pl.position.x+(pl.velocity.x*.35 if seq%2 == 0 else randf_range(-330,330))
 				var s := Spear.new()
 				s.w = w
 				s.position = Vector2(clampf(x,13060,14690),GY)
@@ -335,7 +335,7 @@ func start(m: String) -> void:
 		"reach":
 			for i in 3:
 				mark(position.x+dir*(130.0+i*140.0),95.0,.86,Color(.62,.74,1.0))
-			act.play("attack",15,false)
+			act.play("reach",12,false)
 			Snd.play("breath",0,.8)
 			Snd.at("mimic_1",position,0,.9)
 		"swipe":
@@ -344,13 +344,13 @@ func start(m: String) -> void:
 			Snd.play("keeper_swipe",0)
 		"slam":
 			mark(position.x,235.0,.62)
-			act.play("attack",22,false)
+			act.play("attack2",18,false)
 			Snd.play("riser",-6,1.3)
 		"roar":
 			act.play("cast",12)
 func seize() -> void:
 	mode = "held"
-	var pl := w.pl
+	var pl = w.pl
 	pl.velocity = Vector2.ZERO
 	act.speed = 0
 	Snd.play("hit_stone_0",0,.7)
@@ -514,7 +514,7 @@ class Lure extends Node2D:
 		G.main.hud.say("Here. I am here.",position+Vector2(0,-240),4.0)
 	func _process(d: float) -> void:
 		t += d
-		var dx := w.pl.position.x-position.x
+		var dx = w.pl.position.x-position.x
 		a.face = signf(dx) if absf(dx) > 8 else a.face
 		if gone:
 			return

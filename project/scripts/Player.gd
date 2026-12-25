@@ -258,7 +258,7 @@ var ch := -1.0               # how long the hand has been held back; -1 when it 
 var gat: Blade.Gather = null
 const CH_FULL := .62
 func swing_now(id: String) -> void:
-	var m: Dictionary = Blade.MV[id]
+	var m: Dictionary = Blade.of(id)
 	mv = id
 	n_used[id] = int(n_used.get(id,0))+1
 	att_buf = 0
@@ -289,7 +289,7 @@ func strikes(dt: float) -> void:
 	var fl := is_on_floor()
 	if att > 0:
 		att -= dt
-		var m: Dictionary = Blade.MV[mv] if mv != "" else Blade.MV.one
+		var m: Dictionary = Blade.of(mv) if mv != "" else Blade.of("one")
 		var el: float = m.T-att
 		if mv == "plunge":
 			# the whole weight of her comes down behind the light

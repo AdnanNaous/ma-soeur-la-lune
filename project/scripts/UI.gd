@@ -85,6 +85,21 @@ static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, _w :
 static func dot(ci: CanvasItem, o: Vector2, r: float, c: Color, ry := 0.0) -> void:
 	var y := ry if ry > 0.0 else r
 	ci.draw_texture_rect(FX.tex("dot"),Rect2(o-Vector2(r,y),Vector2(r,y)*2.0),false,c)
+static func poly(ci: CanvasItem, p: PackedVector2Array, c: Color) -> void:
+	## a shape that folds over itself for one frame is skipped for that frame
+	if not Geometry2D.triangulate_polygon(p).is_empty():
+		ci.draw_colored_polygon(p,c)
+static func spaced(ci: CanvasItem, s: String, o: Vector2, z: int, c: Color, gap: float, left := false, f: Font = null) -> void:
+	## letters with air between them; the air can move
+	if f == null:
+		f = fn
+	var w := 0.0
+	for ch in s:
+		w += f.get_string_size(ch,0,-1,z).x+gap
+	var x := o.x if left else o.x-(w-gap)*.5
+	for ch in s:
+		ci.draw_string(f,Vector2(x,o.y),ch,0,-1,z,c)
+		x += f.get_string_size(ch,0,-1,z).x+gap
 static func ray(ci: CanvasItem, a: Vector2, b: Vector2, h: float, c: Color) -> void:
 	## a line of light that is gone before it reaches its ends
 	var w := absf(b.x-a.x)
@@ -99,9 +114,10 @@ static func aura(ci: CanvasItem, r: Rect2, h: float, on := true, k := 1.0) -> vo
 		var b := .85+.15*sin(FX.t*4.0)
 		ci.draw_texture_rect(t,g.grow(r.size.y*.12*h),false,Color(.46,.60,.98,.42*h*b*k))
 static func aura_c(ci: CanvasItem, o: Vector2, r: float, c: Color, a: float, h := 0.0) -> void:
-	## the same, round: a breath of dark and a breath of mist, and moonlight only while it is held
-	dot(ci,o,r*1.55,Color(.008,.012,.030,.50*a))
-	dot(ci,o,r*1.25,Color(.62,.70,.92,(.10+.02*sin(FX.t*1.7+o.x))*a))
+	## the same, round: a piece of night under the sign, and moonlight only while it is held
+	dot(ci,o,r*1.80,Color(.008,.012,.030,.62*a))
+	dot(ci,o,r*1.35,Color(.010,.014,.034,.88*a))
+	dot(ci,o,r*1.10,Color(.16,.22,.42,(.12+.03*sin(FX.t*1.7+o.x))*a))
 	if h > .01:
 		dot(ci,o,r*(1.5+.5*h),Color(c.r,c.g,c.b,.55*h*a))
 		dot(ci,o,r*.95,Color(1,1,1,.38*h*a))

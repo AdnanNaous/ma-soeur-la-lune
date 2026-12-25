@@ -2,6 +2,19 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 3.0: everyone is new
+- Every character is drawn again: shapes in ink with hard light and shadow, and faces that are only darkness with two lights in it. Margaux has three outfits, and her hair, coat and scarf move with her.
+- New portraits, cutscene pictures, title lettering, icon, title screen and loading screen in the same style.
+- A new place before the Red House: a castle in real 3D, with a staircase, glass windows, and one room you can visit on three different nights. What you do on the first night has already happened on the ninth.
+- People need things from you now. The first errand also teaches you to fight before anything is dangerous, and another makes a later fight easier.
+- Something is hidden behind a wall that sounds hollow.
+- One of the people you meet does not make it. Nothing is shown.
+- New blows: painted strokes of light, sparks on contact, and enemies that are cut apart and burn away.
+- The camera holds still through a jump, looks ahead when you run, and moves with the fight.
+- Nothing opens before it is ready: after loading, doors, cutscenes and falls the picture waits until the world stands still.
+- The game watches itself: if something gets stuck it repairs it, and the save has a second copy.
+- You are warned before an ambush, and enemies climb, drop or walk in instead of appearing.
+
 New in 2.3
 - Each ambush shows your hand one new blow: hold, lift, fall, strike out of the Moth Step.
 - The title screen speaks the same quiet language as the menu.

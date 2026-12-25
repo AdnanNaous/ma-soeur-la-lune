@@ -93,7 +93,7 @@ func found(k: int) -> void:
 	G.save()
 func _process(dt: float) -> void:
 	t += dt
-	var go := on() and w.zone == "house"
+	var go = on() and w.zone == "house"
 	dim = move_toward(dim,1.0 if go else 0.0,dt*.7)
 	if dim > .001 and w.zone == "house":
 		RenderingServer.global_shader_parameter_set("amb",World.ZN.house.amb*Color(1.0-.62*dim,1.0-.60*dim,1.0-.48*dim))
@@ -111,7 +111,7 @@ func _process(dt: float) -> void:
 		return
 	place()
 	var p: Vector2 = AT[step()]
-	var d := w.pl.position-p
+	var d = w.pl.position-p
 	var far := absf(d.x)+absf(d.y)*1.5
 	hum.volume_db = lerpf(-3.0,-30.0,clampf(far/1300.0,0,1))
 	hum.pitch_scale = 1.0-.04*step()

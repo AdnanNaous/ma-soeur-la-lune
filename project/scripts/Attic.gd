@@ -42,13 +42,13 @@ func build() -> void:
 	w.lamp_light(42560,-120,520,.50,Color(.50,.64,1.0),false)
 	w.drape(42850,-372,62,300,Color(.40,.43,.55),-9)
 	w.drape(43010,-372,62,300,Color(.40,.43,.55),-9)
-	var mi := w.prop("mirror",43160,-190,1.15,-12,false,0.0,1.5)
+	var mi = w.prop("mirror",43160,-190,1.15,-12,false,0.0,1.5)
 	mi.offset = -Vector2(w.meta("mirror").w,w.meta("mirror").h)*.5
 	w.prop("bigdoor",43345,-4,.66,-12,false,0.0,1.4)
 	# three boards across the door, nailed from the other side
 	for q in [[-150.0,.10],[-235.0,-.14],[-318.0,.06]]:
 		for k in 2:   # two planks side by side make one board
-			var b := w.prop("post",43345,q[0]+k*13.0,.62,-11,false,0.0,1.7,true)
+			var b = w.prop("post",43345,q[0]+k*13.0,.62,-11,false,0.0,1.7,true)
 			b.offset = -Vector2(w.meta("post").w,w.meta("post").h)*.5
 			b.rotation = PI*.5+q[1]
 	w.writing(42160,-425,"wake up",40,-.05)

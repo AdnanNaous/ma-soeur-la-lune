@@ -109,6 +109,10 @@ func bag() -> void:
 	put(UI.label(G.ITEMS[sel][0],UI.fi,58,Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,body.size.y*.02+296),Vector2(w,70))
 	put(UI.para(G.item_text(sel),UI.fb,36,Color(.80,.83,.93)),Vector2(w*.12,body.size.y*.02+376),Vector2(w*.76,170))
 	(body.get_child(body.get_child_count()-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if sel == "book":
+		var tg := Word.new("Put it away, and take the lantern" if G.flag("book_on") else "Carry it instead of the lantern",42,1)
+		put(tg,Vector2(w*.5-420,body.size.y*.02+530),Vector2(840,86))
+		tg.tapped.connect(func(): G.set_flag("book_on",not G.flag("book_on")); Snd.play("page_1",-3); show_tab("bag"))
 	var cw := minf(170.0,w/it.size())
 	for i in it.size():
 		var c := Slot.new(it[i],it[i] == sel)

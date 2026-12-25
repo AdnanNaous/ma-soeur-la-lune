@@ -357,15 +357,16 @@ func _draw() -> void:
 		var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
 		var R: float = 92*g
 		var ca := a*soft
-		UI.dot(self,bc,R*1.9,Color(.008,.012,.030,.46*ca))
-		UI.dot(self,bc,R*1.55,Color(.66,.75,1.0,ca*lerpf(.13,.30,stick_a)))
+		UI.dot(self,bc,R*2.0,Color(.008,.012,.030,.55*ca))
+		UI.dot(self,bc,R*1.55,Color(.010,.014,.034,.72*ca))
+		UI.dot(self,bc,R*1.45,Color(.42,.54,.92,ca*.26*stick_a))
 		var ds := {"left":Vector2(-1,0),"right":Vector2(1,0)}
 		for k in ds:
-			UI.icon(self,k,bc+ds[k]*R*.82,17*g,Color(.90,.93,1.0,ca*(.26+.5*maxf(0.0,sv.dot(ds[k])))))
+			UI.icon(self,k,bc+ds[k]*R*.82,17*g,Color(.90,.93,1.0,ca*(.50+.5*maxf(0.0,sv.dot(ds[k])))))
 		if sv.y > .3:
 			UI.icon(self,"down",bc+Vector2(0,R*.86),16*g,Color(.90,.93,1.0,ca*sv.y))
 		var kn := bc+sv*R*.62
-		UI.dot(self,kn,lerpf(56.0,92.0,stick_a)*g,Color(.70,.80,1.0,ca*lerpf(.26,.62,stick_a)))
+		UI.dot(self,kn,lerpf(56.0,92.0,stick_a)*g,Color(.70,.80,1.0,ca*lerpf(.20,.62,stick_a)))
 		UI.dot(self,kn,lerpf(30.0,40.0,stick_a)*g,Color(1,1,1,ca*lerpf(.42,.95,stick_a)))
 	for k in B:
 		var q = B[k]
@@ -391,7 +392,7 @@ func _draw() -> void:
 			var uu: float = q.u/.7
 			UI.dot(self,p,r*(1.1+1.7*uu),Color(.78,.87,1.0,.42*(1.0-uu)*(1.0-uu)*va))
 		var ir = r*(.60 if k != "menu" else .66)*(1.0+.10*q.h)
-		var ia: float = va*lerpf(.46 if k != "use" else .66,1.0,q.h)
+		var ia: float = va*lerpf(.80 if k != "use" else .92,1.0,q.h)
 		UI.icon(self,q.act,p,ir,Color(cc.r,cc.g,cc.b,ia*lerpf(.42,1.0,fill)))
 		if q.h > .02:
 			UI.icon(self,q.act,p,ir*1.04,Color(1,1,1,q.h*va*.8))

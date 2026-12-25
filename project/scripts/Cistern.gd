@@ -30,13 +30,13 @@ func cavern() -> void:
 	var F1 := Color(.070,.098,.150)
 	var F2 := Color(.052,.074,.118)
 	var F3 := Color(.034,.050,.082)
-	var L := w.layer(.28,-62,.5)
+	var L = w.layer(.28,-62,.5)
 	for q in [[35300,.62,"house_b"],[35900,.55,"mill"],[36250,.60,"chapel"],[36900,.58,"house_c"],[37500,.62,"house_a"],[38100,.6,"house_b"]]:
 		w.bgs(L,q[2],36500*.28+(q[0]-36500)*.55,40,q[1]*.62,{"fog":.74,"bright":.22,"fog_col":F1,"rim":.3},int(q[0])%200==0)
 	w.fogq(L,36500*.28-1700,36500*.28+1700,120,420,.9,F1,Color(.12,.16,.24),.7)
 	L = w.layer(.48,-58,.65)
 	for q in [[35150,"house_a",-.05],[35800,"house_c",.06],[36420,"house_b",-.09],[37040,"house_a",.04],[37640,"house_c",-.05],[38200,"house_b",.08]]:
-		var s := w.bgs(L,q[1],36500*.48+(q[0]-36500)*.66,90,.60,{"fog":.52,"fog_low":.30,"bright":.34,"fog_col":F2,"rim":.5},int(q[0])%40==0)
+		var s = w.bgs(L,q[1],36500*.48+(q[0]-36500)*.66,90,.60,{"fog":.52,"fog_low":.30,"bright":.34,"fog_col":F2,"rim":.5},int(q[0])%40==0)
 		s.rotation = q[2]
 		w.emis(q[1],s,.5,.2).modulate = Color(.75,.88,1.0)
 	w.fogq(L,36500*.48-1800,36500*.48+1800,150,360,.85,F2,Color(.11,.15,.23),1.0)
@@ -47,7 +47,7 @@ func cavern() -> void:
 	w.lay_z = ""
 	# the vault: boulders overhead, wedged against each other, and the broken ends of the wall
 	for i in 13:
-		var r := w.prop("rocks_b",35230+i*225.0,-690-(i*37)%60,1.25,-14,i%2==0,0.0,.75,true)
+		var r = w.prop("rocks_b",35230+i*225.0,-690-(i*37)%60,1.25,-14,i%2==0,0.0,.75,true)
 		r.scale.y *= -1.0
 	for q in [[35290,1.5],[37830,1.5]]:
 		w.prop("pillar",q[0],40,q[1],-13,false,0.0,.8,true)
@@ -74,19 +74,19 @@ func build() -> void:
 	cavern()
 	# Saint-Lune was built on top of Saint-Lune. The old street is still down here, windows and all.
 	for q in [["house_b",35990,190,-.075,false,1.0],["house_a",37130,240,.095,true,1.0],["house_c",37960,260,-.06,true,.8],["mill",38560,330,.05,false,.6],["house_a",35180,300,-.12,false,.7]]:
-		var h := w.prop(q[0],q[1],q[2],1.0,-15,q[4],0.0,q[5],true)
+		var h = w.prop(q[0],q[1],q[2],1.0,-15,q[4],0.0,q[5],true)
 		h.rotation = q[3]
 		if q[0].begins_with("house"):
-			var e := w.emis(q[0],h,.62,.35)
+			var e = w.emis(q[0],h,.62,.35)
 			e.modulate = Color(.62,.80,1.0)
 	for q in [["lamppost",35860,30,.16],["lamppost",37260,40,-.22],["well",36800,34,.10],["cart",35470,20,-.12],["fence",36360,20,.05],["grave_b",37640,26,.14],["barrels",36250,20,.06],["rubble",36950,14,0.0],["rubble",37820,14,0.0]]:
-		var p := w.prop(q[0],q[1],q[2],.92,-7,int(q[1])%20==0,0.0,1.1,true)
+		var p = w.prop(q[0],q[1],q[2],.92,-7,int(q[1])%20==0,0.0,1.1,true)
 		p.rotation = q[3]
 		if q[0] == "lamppost":
 			w.emis("lamppost",p,.9,.5)
 			w.lamp_light(q[1]-14+sin(q[3])*330.0,q[2]-338,460,.85,Color(1,.60,.30))
 	for i in 14:
-		var rt := w.prop("rootsv",34150+i*400,-640,w.rng_(i+3,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.8 if i%3 else .3,true)
+		var rt = w.prop("rootsv",34150+i*400,-640,w.rng_(i+3,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.8 if i%3 else .3,true)
 		if i%3:
 			rt.material.set_shader_parameter("topf",.42)
 		else:
@@ -110,7 +110,7 @@ func build() -> void:
 	w.enemy(37000,36420,37380,"listener")
 	for i in 2:
 		var x: float = VALVES[i]
-		var v := w.prop("wheel",x,-128,.20,-5,false,0.0,1.7,true)
+		var v = w.prop("wheel",x,-128,.20,-5,false,0.0,1.7,true)
 		v.offset = -Vector2(w.meta("wheel").w,w.meta("wheel").h)*.5
 		v.set_meta("i",i)
 		steps.append(v)
@@ -194,8 +194,8 @@ func start_twins() -> void:
 	await get_tree().create_timer(1.3).timeout
 	Snd.play("whisper_0",2)
 	await get_tree().create_timer(1.5).timeout
-	var a := w.enemy(w.pl.position.x-520,37500,38780,"weeper")
-	var b := w.enemy(w.pl.position.x+520,37500,38780,"weeper")
+	var a = w.enemy(w.pl.position.x-520,37500,38780,"weeper")
+	var b = w.enemy(w.pl.position.x+520,37500,38780,"weeper")
 	for e in [a,b]:
 		e.pace = .42
 		e.temp = true
@@ -241,7 +241,7 @@ func leave() -> void:
 func _process(dt: float) -> void:
 	if w.zone != "cistern" or w.pl == null:
 		return
-	var p := w.pl
+	var p = w.pl
 	# thorn beds
 	for b in beds:
 		if p.position.x > b[0]-10 and p.position.x < b[1]+10 and p.position.y > 96 and p.st != "dead" and not G.main.busy:
@@ -252,7 +252,7 @@ func _process(dt: float) -> void:
 		wt += dt
 		if not G.main.busy:
 			# never lets go, never quite unfair: hurries when you are far ahead
-			var gap := wy-p.position.y
+			var gap = wy-p.position.y
 			wy -= (62.0+clampf((gap-420.0)*.55,0,190))*dt
 		FX.fear = maxf(FX.fear,.35)
 		Snd.threat(.9)

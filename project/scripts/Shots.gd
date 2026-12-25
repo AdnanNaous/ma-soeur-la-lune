@@ -58,7 +58,7 @@ func go(m) -> void:
 			W.snap_cam()
 			W.pl.face = 1.0
 			var kd: String = {"two":"crawler","launch":"shade","heavy":"listener","air":"crawler","thrust":"weeper","execute":"listener"}.get(id,"shade")
-			var e := W.enemy(x+(96.0 if id != "plunge" else 24.0),x-300,x+400,kd)
+			var e = W.enemy(x+(96.0 if id != "plunge" else 24.0),x-300,x+400,kd)
 			e.temp = true
 			e.st = "chase"
 			e.cd = 9.0
@@ -75,6 +75,10 @@ func go(m) -> void:
 			await snap("at_blow_"+id)
 			Engine.time_scale = 1.0
 			FX.stop_t = 0.0
+		get_tree().quit()
+		return
+	if ex == "medic":
+		await medic_test(m)
 		get_tree().quit()
 		return
 	if ex == "touch":
@@ -295,6 +299,38 @@ func go(m) -> void:
 		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
 
+## --do=medic: break things on purpose and see whether the game lets go of them by itself
+func medic_test(m) -> void:
+	var W: World = m.world
+	var P: Player = W.pl
+	G.bot = false
+	for t in W.trigs:
+		t.done = true
+	P.place(Vector2(700,W.gy(700)-4))
+	W.zone = ""
+	W.set_zone("village",true)
+	await w(60)
+	var M: Medic = m.medic
+	P.inv = 99999
+	for z in [["endless moment",func(): m.qte_ui.start(1,"Test",99.0,P.position)],["slow time",func(): Engine.time_scale = .2],["held scene",func(): m.busy = true; P.ctl = false],["no controls",func(): P.ctl = false],["dark screen",func(): m.dark(1.0,.1)],["frozen body",func(): P.set_state("hold")],["lost body",func(): P.position = Vector2(NAN,0)]]:
+		M.fixed.clear()
+		z[1].call()
+		var t := 0.0
+		while not z[0] in M.fixed and t < 20.0:
+			await get_tree().create_timer(.25,true,false,true).timeout
+			t += .25
+		await w(20)
+		say("repairs: "+z[0],z[0] in M.fixed and P.ctl and not m.busy and absf(Engine.time_scale-1.0) < .7,"%.1f s" % t)
+		Engine.time_scale = 1.0
+	G.save()
+	G.d.pts = 7
+	G.save()
+	var f := FileAccess.open(G.SAVE,FileAccess.WRITE)
+	f.store_string("{broken")
+	f.close()
+	say("a broken save comes back from its copy",G.load_save() and G.d.has("cp"))
+	G.wipe_save()
+	say("a wiped save stays wiped",not G.has_save())
 ## --do=touch: real fingers on the glass (headless is fine). Prints OK or FAIL for every control
 func finger(i: int, p: Vector2, on: bool) -> void:
 	var e := InputEventScreenTouch.new()
@@ -457,7 +493,7 @@ func audit(W: World) -> void:
 		for h in W.hangs:
 			held = held or h[0] == c
 		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
-		var g := W.gy(c.position.x,y)
+		var g = W.gy(c.position.x,y)
 		if not held and y < g-12.0:
 			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
 

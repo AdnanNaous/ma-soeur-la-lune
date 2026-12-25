@@ -31,13 +31,13 @@ class Gaze extends Node2D:
 		var c := near(w.pl.position.x)
 		return not c.is_empty() and absf(c[1]-w.pl.position.x) < HW and absf(w.gy(w.pl.position.x)-w.pl.position.y) < 130
 	func allowed() -> bool:
-		var x := w.pl.position.x
+		var x = w.pl.position.x
 		if not G.flag("flare") or G.main.busy or not w.pl.ctl or w.fight != null or w.pl.st == "dead" or w.touring:
 			return false
 		if not w.zone in ["village","wood","chapel"] or (x > 4940 and x < 6010) or x > 8420:
 			return false
 		var c := near(x)
-		return absf(c[1]-x) < 900.0 and absf(w.gy(x)-w.pl.position.y) < 160
+		return not c.is_empty() and absf(c[1]-x) < 900.0 and absf(w.gy(x)-w.pl.position.y) < 160
 	func stop() -> void:
 		ph = 0
 		t = 0
@@ -97,7 +97,7 @@ class Gaze extends Node2D:
 						hit = true
 						w.pl.hurt(w.pl.position+Vector2(randf_range(-9,9),0))
 						if w.alive_near(w.pl.position.x,900) < 2:
-							var e := w.enemy(w.pl.position.x+(430 if randf() < .5 else -430),w.pl.position.x-900,w.pl.position.x+900,"crawler",true)
+							var e = w.enemy(w.pl.position.x+(430 if randf() < .5 else -430),w.pl.position.x-900,w.pl.position.x+900,"crawler",true)
 							e.wake = true
 							e.temp = true
 				if t > 4.6:
@@ -122,7 +122,7 @@ class Gaze extends Node2D:
 		for q in COVER:
 			if absf(q[1]-w.pl.position.x) > 1500:
 				continue
-			var y := w.gy(q[1])
+			var y = w.gy(q[1])
 			var k := v*(.75+.25*sin(FX.t*5.0))
 			var c := Color(.42,.62,1.0)
 			draw_colored_polygon(PackedVector2Array([Vector2(q[1]-HW,y),Vector2(q[1]+HW,y),Vector2(q[1]+HW*.72,y-250),Vector2(q[1]-HW*.72,y-250)]),Color(c.r*.8,c.g,c.b,.24*k))
@@ -149,6 +149,8 @@ class Siege extends Node2D:
 	var t := 0.0
 	var done := false
 	var fin := Callable()
+	var warned := false
+	var zoom0 := 1.12
 	const TEACH := {"street":"Hold the lantern button until it shines, then let go.","ossuary":"Push the stick up and tap: it throws them into the air.","clearing":"In the air, pull down and tap: fall on them.","graves":"Step through them with the moth, and strike as you come out."}
 	var hy := 0.0
 	func _ready() -> void:
@@ -158,23 +160,33 @@ class Siege extends Node2D:
 			var y: float = w.gy(x,hy)
 			wl.append(w.wall(x,y-1500,y+120,44))
 			for k in 2:
-				var s := w.prop("thorns",x+(k*2-1)*22,y+14,.9,6-k*8,k == 1,.012,1.7,true)
+				var s = w.prop("thorns",x+(k*2-1)*22,y+14,.9,6-k*8,k == 1,.012,1.7,true)
 				s.scale.y = .01
 				th.append(s)
-				create_tween().tween_property(s,"scale:y",absf(s.scale.x),.45+k*.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		Snd.play("creak",3,.6)
-		Snd.play("sting",0)
-		FX.shake(.6)
-		FX.buzz(160,1.0)
-		Snd.music("boss",.6)
-		G.main.hud.big("They heard you.")
+				create_tween().tween_property(s,"scale:y",absf(s.scale.x),1.5+k*.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		# first the quiet, so the hand has time to find the button
+		Snd.music("",.5)
+		w.dread.silence(60.0)
+		Snd.play("creak",0,.5)
+		Snd.play("sting",-2)
+		FX.buzz(160,.7)
+		zoom0 = w.zoom_t
+		w.zoom_t = zoom0*.90
+		G.main.hud.big("Something is coming.")
 	func _process(dt: float) -> void:
 		if done:
 			return
 		t += dt
 		Snd.threat(.8)
 		if i < 0:
-			if t > 1.1:
+			FX.fear = maxf(FX.fear,.22+.10*sin(t*5.0))
+			if t > 1.2 and not warned:
+				warned = true
+				Snd.play("heartbeat",2,.9,0.0)
+				Snd.at("shade_idle",Vector2(x0 if randf() < .5 else x1,hy),2,.7)
+				FX.shake(.2)
+			if t > 2.9:
+				Snd.music("boss",.8)
 				next()
 			return
 		var n := 0
@@ -194,16 +206,18 @@ class Siege extends Node2D:
 			# each fight shows the hand one thing it can do
 			G.main.hud.hint(TEACH[id],"strike")
 		for q in waves[i].size():
-			var px := w.pl.position.x
+			var px = w.pl.position.x
 			var s := 1.0 if q%2 == 0 else -1.0
 			var x := clampf(px+s*randf_range(260,420),x0+70,x1-70)
 			if absf(x-px) < 150:
 				x = clampf(px-s*320,x0+70,x1-70)
-			var e := w.enemy(x,x0+30,x1-30,waves[i][q],true)
+			var e = w.enemy(x,x0+30,x1-30,waves[i][q],true)
 			e.hy = w.gy(x,hy)
 			e.position.y = e.hy-900-q*190
 			e.wake = true
 			e.temp = true
+			e.ent = "ground" if waves[i][q] == "crawler" else ("fog" if waves[i][q] == "listener" or (i+q)%2 == 1 else "light")
+			e.delay = q*.85
 			e.bound = Vector2(x0+40,x1-40)
 			mine.append(e)
 	func last_one(e: Shade) -> bool:
@@ -216,10 +230,11 @@ class Siege extends Node2D:
 	func close_() -> void:
 		done = true
 		w.fight = null
+		w.zoom_t = zoom0
 		for q in wl:
 			q.queue_free()
 		for s in th:
-			var tw := w.create_tween()
+			var tw = w.create_tween()
 			tw.tween_method(func(v): s.material.set_shader_parameter("dissolve",v),0.0,1.0,.9)
 			tw.tween_callback(s.queue_free)
 		Snd.cur = "x"
@@ -265,7 +280,7 @@ class Trap extends Node2D:
 		if shut or w.pl == null or absf(position.x-FX.cam.x) > 1400:
 			return
 		queue_redraw()
-		var p := w.pl
+		var p = w.pl
 		if absf(p.position.x-position.x) < 26 and absf(p.position.y-position.y) < 14 and p.is_on_floor() and p.st in ["move","hurt"] and p.ctl:
 			snap()
 			p.inv = 0
@@ -375,7 +390,7 @@ class Shape extends Node2D:
 	func _process(dt: float) -> void:
 		if w.pl == null or absf(global_position.x-FX.cam.x) > 1300:
 			return
-		var dx := w.pl.position.x-(global_position.x+sz.x*.5)
+		var dx = w.pl.position.x-(global_position.x+sz.x*.5)
 		match st:
 			0:
 				a.face = signf(dx) if absf(dx) > 20 else a.face
@@ -412,7 +427,7 @@ class Ghost extends Node2D:
 	func _process(_dt: float) -> void:
 		if out or w.pl == null:
 			return
-		var dx := w.pl.position.x-position.x
+		var dx = w.pl.position.x-position.x
 		if absf(dx) < 1500:
 			a.face = signf(dx)
 		g.modulate.a = .32+.10*sin(FX.t*2.3)
@@ -479,7 +494,7 @@ class Ember extends Node2D:
 		add_child(FX.glow(Color(1,.75,.6,1.0),14))
 	func _process(dt: float) -> void:
 		t += dt
-		var d := w.pl.position+Vector2(0,-80)-position
+		var d = w.pl.position+Vector2(0,-80)-position
 		v = v.lerp(d.normalized()*(260+t*520),1.0-exp(-dt*(1.0+t*5.0)))
 		position += v*dt
 		if d.length() < 40:
@@ -535,11 +550,11 @@ class Behind extends Node2D:
 		Snd.at("creak",position,-4,.6)
 	func _process(dt: float) -> void:
 		t += dt
-		var pl := w.pl
+		var pl = w.pl
 		if pl == null or w.fight != null or G.main.busy:
 			queue_free()
 			return
-		var dx := position.x-pl.position.x
+		var dx = position.x-pl.position.x
 		a.face = -signf(dx)
 		var look := signf(pl.face) == signf(dx)
 		if st == 0:

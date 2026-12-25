@@ -56,7 +56,7 @@ func build_dark() -> void:
 		w.add_child(m)
 	w.enemy(S0+1760,S0+1530,S0+2000,"shade").act.mat.set_shader_parameter("gain",.30)
 	w.enemy(S0+3300,S0+2900,S0+3560,"weeper").act.mat.set_shader_parameter("gain",.55)
-	var dr := w.prop("bigdoor",S0+3600,-304,.72,-9,false,0.0,1.3)
+	var dr = w.prop("bigdoor",S0+3600,-304,.72,-9,false,0.0,1.3)
 	dr.name = "sdoor"
 	w.lamp_light(S0+3600,-420,300,.55,Color(.55,.72,1.0),false)
 	w.inter("sp_door",Vector2(S0+3600,-300),100,"Open",func(): await out_of_dark(),func(): return heard() >= 3)
@@ -93,8 +93,8 @@ func out_of_dark() -> void:
 	Snd.play("gate",-2)
 	await get_tree().create_timer(.05 if G.bot else .6).timeout
 	G.set_flag("white")
-	G.d.cp = "castle"
-	await G.main.wipe(func(): w.pl.place(Vector2(C0+120,-4)); w.pl.face = 1.0; w.pl.act.wear(2))
+	G.d.cp = "keep"
+	await G.main.wipe(func(): w.keep.enter(); w.pl.act.wear(2))
 	w.lock()
 	await G.main.dlg.play("castle_in")
 	w.lock(false)
@@ -198,8 +198,8 @@ func build_castle() -> void:
 		w.prop("pillar",C0+x,-10,1.5,-11,false,0.0,1.15)
 	# windows of red glass, and what they throw on the floor
 	for x in [340,780,1220,1660,2100]:
-		var q := w.prop("iwindow",C0+x,-250,1.65,-16,false,0.0,1.1,true)
-		var e := w.emis("iwindow",q,.9,.08)
+		var q = w.prop("iwindow",C0+x,-250,1.65,-16,false,0.0,1.1,true)
+		var e = w.emis("iwindow",q,.9,.08)
 		e.modulate = Color(1.0,.12,.10)
 		w.shaft(w,C0+x-150,-560,260,700,.30,.75,-4,Color(1.0,.20,.16))
 		w.lamp_light(C0+x,-330,520,.75,Color(1.0,.24,.20),false)
@@ -402,12 +402,12 @@ class Bird extends Node2D:
 		st = "flee"
 		vel = Vector2(randf_range(-300,300),-700)
 	func _process(dt: float) -> void:
-		var pl := d.w.pl
+		var pl = d.w.pl
 		t += dt
 		flap += dt*(26.0 if st in ["dive","tell","flee"] else 11.0)
 		if pl == null or absf(position.x-d.w.cam_pos.x) > 1700:
 			return
-		var to := pl.position+Vector2(0,-86)-position
+		var to = pl.position+Vector2(0,-86)-position
 		match st:
 			"perch":
 				if angry or (to.length() < 620.0 and absf(to.y) < 520.0):
@@ -465,7 +465,7 @@ class Bird extends Node2D:
 		if fl:
 			for s in [1.0,.7]:
 				var tip := Vector2(-18.0*s,-6.0-38.0*q*s)
-				draw_colored_polygon(PackedVector2Array([Vector2(6,-7),Vector2(0,-14.0-26.0*q*s),tip,Vector2(-16,-3.0-10.0*q*s),Vector2(-6,-3)]),c if s == 1.0 else Color(.035,.030,.050))
+				UI.poly(self,PackedVector2Array([Vector2(6,-7),Vector2(0,-14.0-26.0*q*s),tip,Vector2(-16,-3.0-10.0*q*s),Vector2(-6,-3)]),c if s == 1.0 else Color(.035,.030,.050))
 				draw_line(Vector2(6,-8),Vector2(0,-15.0-26.0*q*s),Color(rim.r,rim.g,rim.b,.45*s),.7,true)
 				draw_line(Vector2(0,-15.0-26.0*q*s),tip,Color(rim.r,rim.g,rim.b,.35*s),.6,true)
 		draw_colored_polygon(B,c)
