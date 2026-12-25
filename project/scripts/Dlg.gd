@@ -87,7 +87,7 @@ func layout() -> void:
 	cap.size = Vector2(minf(s.x*.82,1500),220)
 	cap.position = Vector2((s.x-cap.size.x)/2,s.y*.92-220)
 	var hasp := por.texture != null and WHO.has(sp)
-	var tw_ := w-100.0-(por.size.x*.58 if hasp else 0.0)
+	var tw_ := w-100.0-(por.size.x*(.58 if sp in ["m","e"] else .66) if hasp else 0.0)   # a figure on the right holds its hands in front of it
 	var f: Font = tx.get_theme_font("normal_font")
 	var fs: int = tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0

@@ -147,7 +147,7 @@ static func bastien() -> Array:
 		if not G.flag("straw"):
 			if G.flag("straw_on"):
 				return [["b","The straw man. There. Three taps, then a heavy one, then lift him."],{"do":func(): G.main.world.road.straw.start()}]
-			return [["b","Oh! You are all wet. I am cold just looking at you."],["b","Oil? For Monsieur Vautrin? Yes. Yes, I have oil."],["b","But you walked here in the dark. When a lamp goes out, they come closer. You have to be ready."],["b","Hit my straw man. Three taps. Then hold, and let go. Then lift him."],["b","He does not mind. He is the only one who stays."],{"do":func(): G.set_flag("straw_on"); G.quest_changed.emit(); G.main.world.road.straw.start()}]
+			return [["b","Oh! You are all wet. I am cold just looking at you."],["b","Oil? For Monsieur Vautrin? Yes. Yes, I have oil."],["b","But you walked here in the dark. When a lamp goes out, they come closer. You have to be ready."],["b","Hit my straw man. He does not mind. He is the only one who stays."],["b","Three taps. Then hold, and let go. Then lift him."],{"do":func(): G.set_flag("straw_on"); G.quest_changed.emit(); G.main.world.road.straw.start()}]
 		return [["b","He felt that! Did you see? He felt that."],["b","And hit them when their eyes flash. Everybody forgets that."],["b","Here is the oil. It is warm. Keep it under your coat."],{"do":func(): G.give("oil"); G.quest_changed.emit()},
 			["b","My own lamp will not catch, and I am so cold. … Can you stay a minute? Only until it burns?"],{"c":[["Stay a minute","s"],["I have to go","g"]]},
 			{"l":"s"},["s","He strikes a match, and another. The wind comes from the lake. You put your hands around the flame."],{"do":func(): G.set_flag("b_stay"); G.main.world.light_lamp("village")},["b","There. … Look at that."],["b","Nobody has stood here with me for nine nights. Take the matches. Three left. For when yours goes out."],{"do":func(): G.d["matches"] = 3; G.give("matches")},{"go":"z"},
@@ -171,7 +171,7 @@ static func bastien() -> Array:
 static func corbeau() -> Array:
 	if not G.flag("met_corbeau"):
 		G.set_flag("met_corbeau")
-		var L := [["c","Sit, sit. No? The new ones never sit."],["m","The new what?","anger"],["c","Then stand by the door. You are dripping on my floor."],["c","I tell fortunes. Yours is short. Your sister is alive."],["m","Alive! Then where is she?","fear"],["c","One question, child. I am old, and it is late."],{"c":[["Where is Élodie?","up"],["Why am I so cold?","cold"]]},
+		var L := [["c","Sit, sit. No? The new ones never sit."],["m","The new what?","anger"],["c","Then stay off my carpet. You are dripping."],["c","I tell fortunes. Yours is short. Your sister is alive."],["m","Alive! Then where is she?","fear"],["c","One question, child. I am old, and it is late."],{"c":[["Where is Élodie?","up"],["Why am I so cold?","cold"]]},
 			{"l":"up"},["c","Above you. When it is darkest, look up. There will be a light, and she will be holding it."],{"do":func(): G.set_flag("c_up")},{"go":"z"},
 			{"l":"cold"},["c","Because nobody dried your hair."],["c","Give me your hand. A black thread, round the wrist. When you fall, hold on to it."],{"do":func(): G.give("thread")},{"go":"z"},
 			{"l":"z"},["c","Now something for me. Three graves by the chapel are standing open. The bells will wake what is in them."],["c","Take this salt. One hand of it for each grave, before you play the bells."],["m","It burns my fingers.","fear"],["c","I know. Carry it in the bag. Salt first. Then the bells."],{"do":func(): G.give("salt"); G.quest("salt",0)}]

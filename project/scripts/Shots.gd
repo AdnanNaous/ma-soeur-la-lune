@@ -288,6 +288,12 @@ func go(m) -> void:
 		m.world.snap_cam()
 		if ex == "clean":
 			m.hud.visible = false   # pictures for the front page
+		if ex == "traces":   # late in the story, and with a flare in the Dark
+			G.set_flag("wood_in")
+			m.world.deep.reveal = 9.0
+			for e in m.world.enemies.duplicate():
+				e.queue_free()
+			m.world.enemies.clear()
 		if ex == "gaze":
 			m.world.gaze.ph = 2
 			m.world.gaze.v = 1.0

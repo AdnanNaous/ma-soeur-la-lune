@@ -27,6 +27,8 @@ static func now() -> String:
 		if z == "roof":
 			return "Go right, along the roof." if not G.flag("see_light") else "Leave by the door at the end."
 		return "Light all four candles at the same time." if not G.flag("candles") else "Go right, and climb the tower."
+	if G.has("feather") and not G.flag("spirit_in"):
+		return "Kneel at the altar in the chapel."
 	if q >= 13:
 		return "Walk right, over the ice, to her light."
 	if q == 12:

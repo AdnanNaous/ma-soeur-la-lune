@@ -27,7 +27,7 @@ func go(m, sh) -> void:
 			D.font_for(q[0])
 			var f: Font = D.tx.get_theme_font("normal_font")
 			var fs: int = D.tx.get_theme_font_size("normal_font_size")
-			var w: float = minf(sz.x-28-28-60,1500.0)-100.0-(minf(sz.y*.86,1040.0)*.82*.58 if D.WHO.has(q[0]) else 0.0)
+			var w: float = minf(sz.x-28-28-60,1500.0)-100.0-(minf(sz.y*.86,1040.0)*.82*.66 if D.WHO.has(q[0]) else 0.0)
 			var h := f.get_multiline_string_size(q[1],HORIZONTAL_ALIGNMENT_LEFT,w-6,fs).y
 			if h > best.get(q[0],["",0.0])[1]:
 				best[q[0]] = [q[1],h]
@@ -68,19 +68,23 @@ func go(m, sh) -> void:
 	m.cl(70).add_child(e)
 	fail(e.end_y < e.pg-60.0 and e.pg < 3400.0,"the last page ends at",Epilogue.PAGE[-2][1],e.end_y)
 	e.queue_free()
+	state_of_bastien(m.world)
+	talks()
 	print("WORDS done, ",bad," bad")
 	if DisplayServer.get_name() == "headless":
 		return
 	# ---- pictures: the tallest line of everybody, a choice, the longest goals
 	m.busy = true
+	await sh.w(2)
+	m.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED   # the world behind stands still: pictures come faster
 	for k in best:
 		D.live = true
 		D.expr.clear()
 		D.say(k,best[k][0],"")
-		await sh.w(8)
+		await sh.w(3)
 		D.typing = false
 		D.tx.visible_characters = -1
-		await sh.w(10)
+		await sh.w(5)
 		await sh.snap("words_"+{"?":"voice"}.get(k,k))
 		D.next_.emit()
 		await sh.w(2)
@@ -94,4 +98,65 @@ func go(m, sh) -> void:
 	D.live = false
 	D.chosen.emit(0)
 	m.busy = false
-	await sh.w(4)
+	await sh.w(8)
+	for z in [["white","spirit_in","kgate"],["keep_done","castle_done"]]:
+		for k in z:
+			G.d.flags[k] = true
+		m.hud.quest_t = 60.0
+		m.hud.area_t = 0.0
+		await sh.w(10)
+		await sh.snap("words_goal_%d" % z.size())
+
+## the body, the sheet, the lamp and the two signs change together, the moment she walks into the wood
+func state_of_bastien(w: World) -> void:
+	var d0: Dictionary = G.d.duplicate(true)
+	for on in [false,true]:
+		G.d.flags.erase("b_note")
+		G.set_flag("wood_in",on)
+		var speak := true
+		var kneel := false
+		for i in w.inters:
+			if i.id == "bastien":
+				speak = not i.c.is_valid() or i.c.call()
+			if i.id == "blast":
+				kneel = i.c.call()
+		fail(w.npcs.bastien.visible != on and w.lk.sheet.visible == on and (w.lk.shl.energy > .5) == on and speak != on and kneel == on,"Bastien, wood_in %s" % on,"body %s sheet %s light %s speak %s kneel %s" % [w.npcs.bastien.visible,w.lk.sheet.visible,w.lk.shl.energy,speak,kneel],"")
+	G.d = d0
+	G.changed.emit()
+## everybody, at every point of the story, three times: prints the script and checks that the last words are the next step
+func talks() -> void:
+	var d0: Dictionary = G.d.duplicate(true)
+	var st := [["first night street",[],[]],["oil asked",["oil_ask"],[]],["straw man done",["straw_on","straw"],[]],["oil in hand",[],["oil"]],["key",["oil_done"],["key","-oil"]],["home again",["home_in","flare"],[]],["letter read",["letter_done"],[]],["paintings",["read_stone_1","read_stone_4"],[]],["all three",["read_stone_6"],[]],
+		["the wood",["wood_in"],["brooch"]],["salt",["met_corbeau"],["salt"]],["graves closed",["salted"],["-salt"]],["Bastien",["b_note"],[]],["bells",["bells"],[]],["white dress",["spirit_in","white","keep_done","castle_done"],["feather"]]]
+	G.d = G.fresh()
+	for q in st:
+		for k in q[1]:
+			G.d.flags[k] = true
+		for k in q[2]:
+			if k.begins_with("-"):
+				G.d.items.erase(k.substr(1))
+			elif not k in G.d["items"]:
+				G.d["items"].append(k)
+		if q[0] == "the wood":
+			G.d.q["main"] = 8
+		for who in ["vautrin","bastien","corbeau"]:
+			if who == "bastien" and G.flag("wood_in") or who == "corbeau" and not G.flag("wood_in"):
+				continue
+			var keep: Dictionary = G.d.duplicate(true)
+			for n in 3:
+				var L: Array = Story.get_(who)
+				var end := ""
+				for x in L:
+					if x is Array:
+						print("TALK [%s] %s %d | %s: %s" % [q[0],who,n+1,x[0],x[1]])
+						end = x[1]
+					elif x.has("c"):
+						print("TALK [%s] %s %d |   (%s)" % [q[0],who,n+1," / ".join(x.c.map(func(c): return c[0]))])
+				fail(L.size() > 0 and end != "…","talk ends","%s, %s: %s" % [q[0],who,end],"")
+				if q[0] in ["straw man done","oil asked","oil in hand"] or who == "vautrin" and q[0] == "oil in hand":
+					break
+			var met := G.flag("met_corbeau")
+			G.d = keep
+			if met:
+				G.d.flags["met_corbeau"] = true
+	G.d = d0
