@@ -2,7 +2,7 @@
 No black line anywhere. The edge is light: thin cloth lets it through, skin scatters it, hair catches it."""
 import sys,os,math,numpy as np,cv2,time
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.environ.get('TOON',os.path.join(HERE,'toon')))
-import core,cast,acts
+import core,cast,acts,more
 from core import *
 from cast import Fig,CAST,SK,HC,cap_,RED,BONE,IVORY,AMBER
 import bpy
@@ -118,6 +118,7 @@ def paint(p,k,who,W=1024,H=512):
             q=np.sin(u*31+v*5)*.5+np.sin(u*13-v*9+2)*.5; e=np.clip((v+.10*q+.05*mid-.74)/.12,0,1)*.9; run=np.clip(noise(W,H,3,90,sd+11)-1.1,0,1)*np.clip((v-.05)/.2,0,1); e=np.maximum(e,run*.8); c=c*(1-e[...,None])+lin((92,14,22))*e[...,None]
         if who in('watchman','keeper') and p.get('part')=='cape': g=glyphs(W,H,[(.86,27,8)] if who=='watchman' else [(.55,18,12),(.72,24,9)],seed=sd); gl+=g*(.05 if who=='watchman' else .30); c=c*(1-.5*g[...,None])+lin((200,160,90))*.5*g[...,None]
     elif kind=='skin':
+        if lum(p['c'])<60: c=c*0+lin((25,30,40))*(1+.0*u[...,None])
         c=c*(1+.22*big+.14*mid)[...,None].clip(.3,1.9); s=scratches(W,H,46 if foe else 16,sd,(.04,.20)); hgt+=.5*mid+.25*fine-1.6*s; c=c*(1-.55*s[...,None])+lin((150,150,170) if not foe else (150,70,72))*.55*s[...,None]
         if foe:
             wd=np.clip(noise(W,H,9,26,sd+12)-2.0,0,1); c=c*(1-wd[...,None])+lin((110,18,24))*wd[...,None]; hgt-=wd*2
@@ -134,12 +135,16 @@ def eyetex(kind,size,op,W=1536,H=768):
     if op<=0: return np.zeros((H,W,3),np.float32)
     for s in(-1,1):
         a=(az-s*.40)*s; b=v-.565
-        w,h,t={'sad':(.125,.083,.10),'round':(.150,.082,.04),'angry':(.165,.060,-.26),'slit':(.170,.030,.12),'hollow':(.10,.050,0),'crow':(.12,.040,.30)}[kind]
+        w,h,t={'sad':(.125,.083,.10),'round':(.150,.082,.04),'angry':(.165,.060,-.26),'slit':(.170,.030,.12),'hollow':(.10,.050,0),'crow':(.12,.040,.30),'many':(.150,.060,-.26)}[kind]
         if kind=='crow': b=b+.085
-        b=b-a*t; w*=size; h*=size*max(op,.10); r=np.sqrt(np.abs(a/w)**2.3+np.abs(b/h)**2.0); lid=np.clip((b+h*.35+a*.10)/.012,0,1) if kind=='angry' else 1.0
+        b=b-a*t; w*=size; h*=size*max(op,.10); r=np.sqrt(np.abs(a/w)**2.3+np.abs(b/h)**2.0); lid=np.clip((b+h*.35+a*.10)/.012,0,1) if kind in('angry','many') else 1.0
         disc=np.clip((1.0-r)/.16,0,1)*lid; ri=np.sqrt((a/(w*.52))**2+((b-.002)/(h*.62))**2); iris=np.clip((1-ri)/.35,0,1)
         shade=1.0-.80*iris+.62*np.exp(-((ri-.0)/.30)**2)*iris; fib=1+.10*np.sin(np.arctan2(b*3,a)*23+s)*iris; hl=np.exp(-(((a+w*.30)/(w*.17))**2+((b+h*.42)/(h*.17))**2))*(op>.5)
         disc_=np.maximum(disc_,disc); core_=np.maximum(core_,disc*shade*fib+hl*1.0*disc); halo+=np.exp(-np.maximum(r-1,0)*2.1)*.050*(.4+.6*op)
+    if kind=='many':      # everybody the lake ever took is looking out of the same dark
+        R=np.random.RandomState(9)
+        for x,y,q in((-.62,.03,.42),(.66,.05,.36),(-.20,-.115,.34),(.26,-.125,.30),(-.48,-.10,.24),(.55,-.115,.26),(.02,-.19,.26),(-.30,-.21,.18),(.36,-.22,.20),(-.86,-.05,.22),(.90,-.06,.20),(.10,.115,.18),(-.08,.16,.13)):
+            r=np.sqrt(((az-x)/(.105*q))**2+((v-.565-y)/(.074*q*max(op,.1)))**2); d=np.clip((1-r)/.3,0,1); disc_=np.maximum(disc_,d*.85); core_=np.maximum(core_,d*(.55+.45*np.exp(-(r/.4)**2))); halo+=np.exp(-np.maximum(r-1,0)*1.6)*.018*op
     return np.stack([core_,halo,disc_],-1).astype(np.float32)
 # ------------------------------------------------------------------ Blender
 def image(name,a,cs='Non-Color'):
@@ -164,8 +169,8 @@ def surf(name,p,k,who,fine=1.0):
     kind=p['kind']; t=newmat(name); col,hgt,gl=paint(p,k,who); im=t.n('ShaderNodeTexImage',image=image(name+'c',col)); ih=t.n('ShaderNodeTexImage',image=image(name+'h',np.stack([hgt*.12+.5,gl,gl*0],-1))); sp=t.n('ShaderNodeSeparateColor',{'Color':ih.outputs[0]})
     bp=t.n('ShaderNodeBump',{'Strength':{'cloth':.55,'felt':.35,'skin':.6,'leather':.6,'bone':.8}.get(kind,.4),'Distance':.012*fine,'Height':sp.outputs[0]})
     foe=who in('shade','weeper','crawler','keeper')
-    P=dict(cloth=dict(r=.78,sss=.20,sheen=.55,coat=0.),felt=dict(r=.85,sss=.05,sheen=.5,coat=0.),skin=dict(r=.36,sss=.65,sheen=0.,coat=.35),leather=dict(r=.42,sss=.05,sheen=0.,coat=.25),bone=dict(r=.45,sss=.45,sheen=0.,coat=.15)).get(kind,dict(r=.6,sss=0.,sheen=0.,coat=0.))
-    b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':im.outputs[0],'Roughness':P['r'],'Normal':bp.outputs[0],'Subsurface Weight':P['sss'],'Subsurface Radius':(.05,.035,.045),'Subsurface Scale':.6,'Sheen Weight':P['sheen'],'Sheen Roughness':.45,'Sheen Tint':(.62,.74,1,1),'Coat Weight':P['coat'],'Coat Roughness':.25,'Specular IOR Level':.45})
+    P=dict(cloth=dict(r=.78,sss=.20,sheen=.55,coat=0.),felt=dict(r=.85,sss=.05,sheen=.5,coat=0.),skin=dict(r=.52,sss=.40,sheen=.12,coat=.10),leather=dict(r=.66,sss=.0,sheen=.10,coat=.0),bone=dict(r=.45,sss=.45,sheen=0.,coat=.15)).get(kind,dict(r=.6,sss=0.,sheen=0.,coat=0.))
+    b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':im.outputs[0],'Roughness':P['r'],'Normal':bp.outputs[0],'Subsurface Weight':P['sss'],'Subsurface Radius':(.040,.038,.050) if kind=='skin' else (.05,.035,.045),'Subsurface Scale':.6,'Sheen Weight':P['sheen'],'Sheen Roughness':.45,'Sheen Tint':(.62,.74,1,1),'Coat Weight':P['coat'],'Coat Roughness':.25,'Specular IOR Level':.45})
     # thin cloth lets the light through; the turned-away edge gets thin and lets the night through
     lw=t.n('ShaderNodeLayerWeight',{'Blend':.5}); fac=lw.outputs['Facing']; sh=b.outputs[0]
     if kind=='cloth': tr=t.n('ShaderNodeBsdfTranslucent',{'Color':im.outputs[0]}); sh=t.n('ShaderNodeMixShader',{0:.28,1:sh,2:tr.outputs[0]}).outputs[0]
@@ -179,6 +184,8 @@ def face(name,eye,size,glow,op,power=1.25):
     t=newmat(name); im=t.n('ShaderNodeTexImage',image=image(name+'e',eyetex(eye,size,op)),extension='EXTEND'); sp=t.n('ShaderNodeSeparateColor',{'Color':im.outputs[0]}); g=lin(glow); d=t.n('ShaderNodeBsdfDiffuse',{'Color':(.0016,.0018,.0032,1)})
     rp=t.n('ShaderNodeValToRGB',{0:sp.outputs[0]}); el=rp.color_ramp.elements; el[0].position=.0; el[0].color=(*(g*g*.10),1); el[1].position=1.; el[1].color=(*(g*.35+.65),1); q=el.new(.45); q.color=(*(g*.62),1); e=t.n('ShaderNodeEmission',{'Color':rp.outputs[0],'Strength':t.math('MULTIPLY',sp.outputs[2],power)}); h=t.n('ShaderNodeEmission',{'Color':(*g,1),'Strength':t.math('MULTIPLY',sp.outputs[1],1.0)}); s=t.n('ShaderNodeAddShader',{0:e.outputs[0],1:h.outputs[0]}); s=t.n('ShaderNodeAddShader',{0:s.outputs[0],1:d.outputs[0]})
     lw=t.n('ShaderNodeLayerWeight',{'Blend':.5}); mr=t.n('ShaderNodeMapRange',{'Value':lw.outputs['Facing'],'From Min':.80,'From Max':1.0,'To Min':1.,'To Max':0.}); al=t.math('MAXIMUM',mr.outputs[0],sp.outputs[2],clamp=True); tp=t.n('ShaderNodeBsdfTransparent'); mx=t.n('ShaderNodeMixShader',{0:al,1:tp.outputs[0],2:s.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':mx.outputs[0]}); aov(t,'glow',t.math('MULTIPLY',sp.outputs[2],1.4)); return t.m
+def ember(name,c):
+    t=newmat(name); lw=t.n('ShaderNodeLayerWeight',{'Blend':.5}); e=t.n('ShaderNodeEmission',{'Color':(*lin(c),1),'Strength':3.0}); mr=t.n('ShaderNodeMapRange',{'Value':lw.outputs['Facing'],'From Min':.15,'From Max':.95,'To Min':1.,'To Max':0.}); tp=t.n('ShaderNodeBsdfTransparent'); mx=t.n('ShaderNodeMixShader',{0:mr.outputs[0],1:tp.outputs[0],2:e.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':mx.outputs[0]}); aov(t,'glow',t.math('MULTIPLY',mr.outputs[0],1.0)); return t.m
 def hairmat(name,c,c2,wet=0.):
     t=newmat(name); hi=t.n('ShaderNodeHairInfo'); a,b=lin(c),lin(c2); r=t.n('ShaderNodeValToRGB',{0:hi.outputs['Intercept']}); e=r.color_ramp.elements; e[0].position=.0; e[0].color=(*(a*.35),1); e[1].position=1.; e[1].color=(*b,1); q=e.new(.22); q.color=(*a,1); q=e.new(.62); q.color=(*(a*.55+b*.45),1)
     rn=t.n('ShaderNodeMapRange',{'Value':hi.outputs['Random'],'To Min':.55,'To Max':1.30}); cc=t.n('ShaderNodeVectorMath',{0:r.outputs[0]},operation='SCALE'); t.t.links.new(rn.outputs[0],cc.inputs['Scale'])
@@ -231,13 +238,14 @@ class Stage:
             o=eyes_at(par,i); o=round(o*8)/8; e=par.get('eye',s.fig.eye); key=(k,e,o)
             if key not in s.mats: s.mats[key]=face('f%d_%s_%s'%(k,e,o),e,s.fig.esize,s.fig.glow,o)
             return s.mats[key]
-        if k not in s.mats: s.mats[k]=void('v%d'%k) if p['kind']=='void' else hairmat('h%d'%k,p['c'],p['c2'],1. if s.who in('weeper',) else 0.) if p['kind']=='hair' else surf('m%d'%k,p,k,s.who)
+        if k not in s.mats: s.mats[k]=void('v%d'%k) if p['kind']=='void' else ember('e%d'%k,p['c']) if p['kind']=='ember' else hairmat('h%d'%k,p['c'],p['c2'],1. if s.who in('weeper',) else 0.) if p['kind']=='hair' else surf('m%d'%k,p,k,s.who)
         return s.mats[k]
     def add(s,parts,par,i,fuzz=1.0):
         s.box=[]; sk=[p for p in parts if p.get('part')=='skirt']
         for a,b in zip(sk[:-1],sk[1:]): tuck(a,b)
         for k,p in enumerate(parts):
-            p.setdefault('kind','bone' if lum(p['c'])>110 else 'cloth')
+            if p.get('part')=='cuff' and s.who=='keeper': continue
+            p.setdefault('kind','ember' if 'fn_glow' in p else 'bone' if lum(p['c'])>110 else 'cloth')
             if p['kind']=='cap': p=dict(p); p['kind']='void'; 
             if p['kind']=='hair':
                 X,r=strands(p,s.per,rad=s.rad); m,n=X.shape[:2]; h=bpy.data.hair_curves.new('h'); h.add_curves([n]*m); h.attributes['position'].data.foreach_set('vector',X.astype(np.float32).ravel()); a=h.attributes.get('radius') or h.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',r.astype(np.float32).ravel()); h.materials.append(s.mat(k,p,par,i)); o=bpy.data.objects.new('h',h); s.box.append(X.reshape(-1,3))
@@ -272,8 +280,11 @@ def finish(c,n,gl,view,scale):
     m=(al8>10).astype(np.uint8)      # colour runs past the edge, so filtering never picks up black
     for _ in range(4): b=cv2.blur(col.astype(np.float32)*m[...,None],(3,3)); t=cv2.blur(m.astype(np.float32),(3,3))[...,None]; nm=cv2.dilate(m,np.ones((3,3),np.uint8)); f=(nm==1)&(m==0); col[f]=(b/np.maximum(t,1e-4))[f].clip(0,255).astype(np.uint8); m=nm
     N=np.dstack([ns[...,0]*127.5+127.5,ns[...,1]*127.5+127.5,255*(1-np.clip(g*1.3,0,1))]).clip(0,255).astype(np.uint8); return np.dstack([col,al8.astype(np.uint8)]),N
-def bones(mo,i,V):
+def bones(mo,i,V,F=None):
     b={}
+    if F is not None and getattr(F,'J',None):
+        for k,q in F.J.items(): b[k]=[round(float(z),1) for z in V.px(q)]
+        for k,bn in(('sh','upperarm_r'),('shl','upperarm_l')): b[k]=[round(float(z),1) for z in V.px(mo.at(bn,i,False)[:3,3])]
     for k,bn,tail in(('neck','neck_01',0),('head','Head',1),('hand','hand_r',1),('handl','hand_l',1),('chest','spine_03',0),('pelvis','pelvis',0),('footl','foot_l',0),('footr','foot_r',0),('skull','Head',0)):
         M=mo.at(bn,i,False); p=M[:3,3]+(M[:3,1]*cast.LEN[BI[bn]] if tail else 0); b[k]=[round(float(q),1) for q in V.px(p)]
     b['face']=[round(float(q),1) for q in V.px(ap(mo.at('Head',i),HC+A3(0,-.05,0)))]; return b
