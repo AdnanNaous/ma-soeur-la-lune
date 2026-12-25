@@ -765,7 +765,7 @@ class TitleCard extends Control:
 		var a := smoothstep(0,.9,t)*smoothstep(3.5,2.8,t)
 		Main_title.draw(self,Vector2(size.x/2,size.y*.47),1.35,a)
 		UI.orn(self,Vector2(size.x/2,size.y*.60),260*a,Color(.9,.3,.28,a))
-		var s := "Chapter I  —  The Hollow Wood"
+		var s := "Nine Nights"
 		draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size(s,0,-1,46).x/2,size.y*.70),s,0,-1,46,Color(.9,.9,.95,a))
 class Main_title:
 	static func draw(ci: Control, o: Vector2, k: float, a: float, left := false) -> void:
@@ -779,7 +779,7 @@ class Main_title:
 		var x := o.x if left else o.x-(w1+w2+g)/2
 		for q in [[Vector2(0,5),Color(0,0,0,.6*a)],[Vector2.ZERO,Color(.95,.94,.97,a)]]:
 			ci.draw_string(f,Vector2(x,o.y)+q[0],s1,0,-1,z,q[1])
-			ci.draw_string(UI.fi,Vector2(x+w1+g,o.y)+q[0],s2,0,-1,z,q[1] if q[1].r < .1 else Color(.92,.20,.18,a))
+			ci.draw_string(UI.fi,Vector2(x+w1+g,o.y)+q[0],s2,0,-1,z,q[1] if q[1].r < .1 else (Color(.92,.20,.18,a) if not G.cfg.ended else Color(1.0,.90,.88,a)))
 class TitleUI extends Control:
 	var m: Node
 	var t := 0.0
@@ -843,7 +843,7 @@ class TitleUI extends Control:
 		var sf: Vector4 = m.hud.sf
 		var k := maxf(.3,minf(1.25,size.x/1700.0))
 		Main_title.draw(self,Vector2(sf.x+70,sf.y+190*k),1.25*k,a,true)
-		draw_string(UI.fi,Vector2(sf.x+78,sf.y+250*k),"Chapter I  —  The Hollow Wood" if not G.cfg.ended else "They are both home now.",0,-1,int(40*k),Color(.88,.88,.94,a))
+		draw_string(UI.fi,Vector2(sf.x+78,sf.y+250*k),"Nine Nights" if not G.cfg.ended else "They are both home now.",0,-1,int(40*k),Color(.88,.88,.94,a))
 		var s := "18+  ·  blood, horror, sudden scares  ·  headphones"
 		draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-20,size.y-sf.w-16),s,0,-1,25,Color(.8,.8,.88,.75*a))
 class Ability extends Control:

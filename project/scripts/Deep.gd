@@ -412,7 +412,7 @@ class Bird extends Node2D:
 			"perch":
 				if angry or (to.length() < 620.0 and absf(to.y) < 520.0):
 					cd -= dt
-					if cd <= 0 and pl.ctl and not G.main.busy and pl.st != "dead":
+					if cd <= 0 and pl.ctl and not G.main.busy and pl.st != "dead" and not d.w.shr.values().any(func(x): return absf(x-pl.position.x) < 300.0):
 						st = "tell"
 						t = 0
 						f = signf(to.x) if absf(to.x) > 4 else f

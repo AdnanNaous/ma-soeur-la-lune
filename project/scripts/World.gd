@@ -2223,7 +2223,7 @@ func _process(dt: float) -> void:
 	var air := absf(t.y-cam_pos.y)
 	cam_pos.x = lerpf(cam_pos.x, t.x, 1.0-exp(-dt*7.5))
 	cam_pos.y = lerpf(cam_pos.y, t.y, 1.0-exp(-dt*(4.0+air*.018)))
-	var base := maxf(maxf(1.46 if zone in ["house","inn","attic"] else 1.32, view.y/1080.0), view.x/2500.0)
+	var base := maxf(maxf(1.76 if zone == "attic" else (1.46 if zone in ["house","inn"] else 1.32), view.y/1080.0), view.x/2500.0)
 	cam_z = lerpf(cam_z, base*zoom_t/1.12, 1.0-exp(-dt*2.4))
 	update_view(dt)
 	update_inter()

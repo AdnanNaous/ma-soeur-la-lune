@@ -85,7 +85,7 @@ func _draw() -> void:
 		return
 	var k := minf(1.2,s.x/1800.0)
 	G.main.Main_title.draw(self,Vector2(L,sf.y+128*k),.98*k,1.0,true)
-	draw_string(UI.fi,Vector2(L+4,sf.y+180*k),"Chapter I  —  The Hollow Wood",0,-1,36,Color(.68,.82,1.0))
+	draw_string(UI.fi,Vector2(L+4,sf.y+180*k),"Nine Nights",0,-1,36,Color(.68,.82,1.0))
 	var yy := s.y*.285
 	var cw := minf(s.x*.34,620.0)
 	draw_line(Vector2(L+4,yy-20),Vector2(L+cw*.8,yy-20),Color(1,1,1,.25),1.2,true)

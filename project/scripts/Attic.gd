@@ -47,14 +47,10 @@ func build() -> void:
 	w.prop("bigdoor",43345,-4,.66,-12,false,0.0,1.4)
 	# three boards across the door, nailed from the other side
 	for q in [[-150.0,.10],[-235.0,-.14],[-318.0,.06]]:
-		var b := Line2D.new()
-		b.points = PackedVector2Array([Vector2(-86,-86*q[1]),Vector2(86,86*q[1])])
-		b.position = Vector2(43345,q[0])
-		b.width = 26
-		b.default_color = Color(.20,.17,.17)
-		b.z_index = -11
-		b.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.3})
-		w.add_child(b)
+		for k in 2:   # two planks side by side make one board
+			var b := w.prop("post",43345,q[0]+k*13.0,.62,-11,false,0.0,1.7,true)
+			b.offset = -Vector2(w.meta("post").w,w.meta("post").h)*.5
+			b.rotation = PI*.5+q[1]
 	w.writing(42160,-425,"wake up",40,-.05)
 	lan = Sprite2D.new()
 	lan.texture = FX.tex("lantern")

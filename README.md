@@ -4,13 +4,13 @@
 
 # Ma Sœur, la Lune
 
-A short 2.5D horror adventure for Android. Your sister is gone, and the moon has not set for nine nights.
+A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
 
 <br>
 
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game (APK)"></a>
 
-**Android 11 or newer · Made for flagship phones · 20 to 40 minutes · Adults only: blood and horror**
+**Android 11 or newer · Made for flagship phones · About half an hour, with a real ending · Adults only: blood and horror**
 
 </div>
 
@@ -29,8 +29,8 @@ A short 2.5D horror adventure for Android. Your sister is gone, and the moon has
 | Lantern button | Swing the lantern, three blows. Strike as their eyes flare to counter |
 | Moon Flare | Burn enemies, light lamps, open flowers |
 | Moth | Dash |
-| Hold the stick down | Drop through stairs and floors |
-| Touch the world | Turn mirrors, ring bells, wipe the blood off the glass |
+| Hold the stick down | Drop through thin floors |
+| Touch the world | Open doors, take stairs, turn mirrors, ring bells, wipe the blood off the glass |
 
 <div align="center">
 
@@ -47,6 +47,6 @@ A short 2.5D horror adventure for Android. Your sister is gone, and the moon has
 <img src="https://github-readme-stats.vercel.app/api?username=AdnanNaous&show_icons=true&theme=radical&hide_border=true" height="170" alt="GitHub stats">
 <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=AdnanNaous&layout=compact&theme=radical&hide_border=true" height="170" alt="Top languages">
 
-<sub>Engine: Godot. Models and textures: Poly Haven, Quaternius, MakeHuman (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
+<sub>Engine: Godot. Portraits, cutscene pictures and icon: drawn for this game. Models and textures: Poly Haven, Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
 
 </div>
