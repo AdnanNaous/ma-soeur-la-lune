@@ -19,7 +19,7 @@ static func sense(e: InputEvent) -> void:
 	elif (e is InputEventKey and e.pressed) or (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > .5):
 		keys = true
 # ---------------------------------------------------------------- the settings that belong to the hands and the eyes
-const CONF := {"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":190}
+const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0}
 static func conf() -> void:
 	## G reads only the keys it knows, so the ones of the interface are fetched here
 	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG)) if FileAccess.file_exists(G.CFG) else null
@@ -31,6 +31,7 @@ static func conf() -> void:
 	G.cfg.bright = clampf(G.cfg.bright,.6,1.6)
 	G.cfg.sharp = clampf(G.cfg.sharp,.5,1.0)
 	G.cfg.btn_a = clampf(G.cfg.btn_a,.25,1.0)
+	G.cfg.tap_ms = clampf(G.cfg.tap_ms,-120.0,400.0)
 	# one size for all buttons: older versions called it scale
 	if not (c is Dictionary and c.has("ui_scale")):
 		G.cfg.ui_scale = float(G.cfg.scale)
@@ -47,6 +48,87 @@ static func apply() -> void:
 static func z(n: float) -> int:
 	## a letter size, in the size the player asked for
 	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0)))))
+static func clock(sec: float) -> String:
+	## time as people say it
+	var mi := int(sec/60.0)
+	if mi < 1:
+		return "less than a minute"
+	return ("%d minute" % mi)+("" if mi == 1 else "s") if mi < 60 else "%d h %02d min" % [mi/60,mi%60]
+# the picture levels live in Q.gd (six of them). Without it the four old ones are offered
+static func table():
+	return load("res://scripts/Q.gd") if ResourceLoader.exists("res://scripts/Q.gd") else null
+static func levels() -> Array:
+	var q = table()
+	if q:
+		var L: Array = []
+		var c: Dictionary = q.get_script_constant_map()
+		for i in c.NAMES.size():
+			L.append([c.NAMES[i],SAYS[i] if i < SAYS.size() else str(c.get("SAY",[""])[i])])
+		return L
+	return [["Battery",SAYS[0]],["Low",SAYS[1]],["Medium",SAYS[2]],["High",SAYS[3]],["Ultra",SAYS[4]],["Extreme",SAYS[5]]]
+const SAYS := ["For old phones and long evenings. The fog stays.","For small phones. Softer, with fewer leaves and lamps.","For most phones. The whole mood, a little lighter.","For strong phones. Sharp, with all the fog and light.","For the newest phones. Everything, in full size.","Everything there is. The phone will be warm."]
+static func advise() -> int:
+	## what this phone can hold for a whole evening
+	var q = table()
+	if q and q.has_method("guess"):
+		return clampi(q.guess(),0,5)
+	var r := float(OS.get_memory_info().get("physical",0))/1073741824.0
+	return 4 if not OS.has_feature("mobile") else (0 if r < 2.6 else (1 if r < 3.8 else (2 if r < 5.6 else (3 if r < 7.6 else 4))))
+static func set_level(i: int) -> void:
+	var m = G.main
+	if m.has_method("set_quality"):
+		m.set_quality(i)
+	else:
+		G.cfg.quality = i if m.has_method("apply_cfg") else mini(i,3)
+		G.cfg.auto = false
+		G.save_cfg()
+		if m.has_method("apply_cfg"):
+			m.apply_cfg()
+		else:
+			m.resize()
+	if m.has_method("wake"):
+		m.wake(6)
+static func set_fps(n: int) -> void:
+	G.cfg["fps"] = n
+	G.save_cfg()
+	if G.main.has_method("set_fps"):
+		G.main.set_fps(n)
+	elif G.main.has_method("apply_cfg"):
+		G.main.apply_cfg()
+	else:
+		Engine.max_fps = n
+static func sharp() -> void:
+	## Main multiplies the size of its picture with ease_k
+	G.main.ease_k = float(G.cfg.sharp)
+	G.main.resize()
+	if G.main.has_method("wake"):
+		G.main.wake(6)
+static func ink(ci: CanvasItem, f: Font, s: String, o: Vector2, w: float, z: int, c: Color, n: float, gap := 1.22) -> float:
+	## a sentence that is being written: the letters behind the pen are dry, the ones under it still wet. Returns its height
+	var x := 0.0
+	var y := 0.0
+	var i := 0
+	var sp := f.get_string_size(" ",0,-1,z).x
+	for q in s.split(" "):
+		var ww := f.get_string_size(q,0,-1,z).x
+		if x+ww > w and x > 0.0:
+			x = 0.0
+			y += z*gap
+		if n >= i+q.length()+9.0:
+			ci.draw_string(f,o+Vector2(x,y),q,0,-1,z,c)
+		elif n > i:
+			var xx := x
+			for j in q.length():
+				var u := clampf((n-i-j)/9.0,0.0,1.0)
+				if u > 0.0:
+					var e := soft(u)
+					ci.draw_string(f,o+Vector2(xx,y+(1.0-e)*z*.10),q[j],0,-1,z,Color(c.r,c.g,c.b,c.a*e))
+					if u < 1.0:
+						dot(ci,o+Vector2(xx+z*.18,y-z*.22),z*.55,Color(.80,.90,1.0,.26*c.a*(1.0-u)*smoothstep(0.0,.2,u)))
+				xx = x+f.get_string_size(q.substr(0,j+1),0,-1,z).x
+		x += ww+sp
+		i += q.length()+1
+	return y+z*gap
 static func soft(x: float) -> float:
 	## out of the dark quickly, to rest slowly
 	return 1.0-pow(1.0-clampf(x,0.0,1.0),3.0)

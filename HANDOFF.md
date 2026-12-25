@@ -29,7 +29,7 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 - Cold blue and grey. Red belongs to the moon, blood and danger. Blood on the lens is rare and fades.
 - Materials show relief: `lit.gdshader` takes raking light from the normal maps; `mist.gdshader` rolls ground mist round her; `WallShadow` and `FoeShadow` throw moving shadows in rooms.
 - Lettering is quiet: pale, small, no shouting capitals.
-- Buttons and signs have no rings, outlines or strong colour: faint mist at rest, moonlight while pressed (`UI.aura_c`, `UI.icon`, `UI.dot`, `UI.ray`). Menu and settings are words on the dark with a painting behind them (`Menu.gd`).
+- Buttons and signs have no rings, outlines or strong colour. Under every word and sign lies a small piece of night (`UI.Aura`, `aura.gdshader`); touched, moonlight runs through it in thin threads. The menu is words on the world, which goes out of focus behind them (`Menu.gd`, `veil.gdshader`). Every control also has a soft light for keys and pads (`UI.keys`, `Btn.focused()`).
 - Psychological horror, no jump scares and no stingers (`Snd.SOFT` turns the old one into a slow swell). Fear comes from things that are a little wrong: `Dread.gd`.
 - Rooms need a second depth: `nook()` opens a wall onto another room that moves with parallax.
 
@@ -51,6 +51,9 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 - `Hunt.gd`: the moon's gaze and its cover list, ambush arenas, traps, falling stones, hauntings. `Cistern.gd`: the Drowned Stair. `Deep.gd`: the Dark (flare lights the level through `reveal`), the Red House, `Bird`. `Shade.gd`: all enemies.
 - `Attic.gd`: the room she wakes in. `Cine.gd` + `Pics.gd`: painted cutscenes (layers from `source/art/draw.py`). `Epilogue.gd`: credits, television, letter, last moon; it wipes the save, sets `G.cfg.ended` and quits, and the title screen then offers the letter. `World.last_fight()`: the second fight, zone `black` held by `zlock`.
 - Story truth: Margaux drowned saving Élodie and fell back as a soul. Élodie breaks the ice on the ninth night and dies holding her. Words stay simple.
+- `Loader.gd`: the scene between two places. `await loader.open("crypt", progress)` returns when the old place is covered, `await loader.close()` waits for the red thread and lets the scene thin into the world. `Main.wipe()` opens it whenever a door leads to another place, `on_death()` shows the water. Pictures: `source/art/loadscenes.py` (the baker) and `loadplaces.py` (sixteen compositions, one function each) write `tex/ls_*` and `data/loadscenes.json`; every place has one thing that swings and one that is gone when you look again (`extra('swing'|'gone')`). Layers called `tex/load_<place>_0..n.webp` are used instead when they exist. After baking: import, `python loadscenes.py --set`, import.
+- Settings of the interface live in `UI.CONF` (`bright sharp text_scale ui_scale btn btn_a tap_ms fps`); `UI.z(n)` is a letter size in the size the player asked for, use it for every text. `Menu.look()` lets the menu step aside so a setting can be judged on the game.
+- `UiShots.gd` (`--ui=load:crypt:1.4`, `title`, `set:pic`, `game:hud`, `stress`): pictures of every screen, and a test that opens the menu in every kind of moment and prints UI OK or UI FAIL.
 - Missing art never breaks the game: `FX.tex` returns a blank and logs `missing art: name` once.
 
 ## Checking it

@@ -70,7 +70,7 @@ class Sc:
         R=lambda i: cv2.resize(i[y0:y1,x0:x1],sz,interpolation=it).reshape(sz[1],sz[0],-1)
         al_=np.clip(R(a),0,1); rg=np.clip(R(rgb*a)/np.maximum(al_,1e-3),0,1); N=R(nm)*2-1 if nm is not None else None; E=np.clip(R(e),0,4) if e is not None else None
         if pane is not None:   # the glass of a window lets the night in
-            g=R(rd(n+'_e')[...,:3]).max(-1,keepdims=True); al_=al_*(1-ss(.10,.22,g)*(1-pane)); E=None
+            g=R(rd(n+'_e')[...,:3]).max(-1,keepdims=True); bars=1-ss(-.03,.015,cv2.GaussianBlur(rg[...,2]-rg[...,0],(0,0),.8))[...,None]; al_=al_*(1-ss(.10,.22,g)*(1-pane)*(1-bars*.92)); E=None
         if flip:
             al_,rg=al_[:,::-1],rg[:,::-1]
             if N is not None: N=N[:,::-1].copy(); N[...,0]*=-1
@@ -95,7 +95,7 @@ class Sc:
             m=cv2.getRotationMatrix2D((w_/2,0 if hang else h_),rot,1); D=int(abs(np.sin(np.radians(rot)))*max(h_,w_))+4; m[:,2]+=D; im=cv2.warpAffine(im,m,(w_+2*D,h_+2*D)); px-=D; py-=D
         s.over(im,px,py); return s
     def tile(s,n,x0,x1,y,h,**k):
-        d=rd(n); w=h*d.shape[1]/d.shape[0]*.985; x=x0+w/2
+        d=rd(n); c=k.get('crop',(0,0,1,1)); w=h*d.shape[1]*(c[2]-c[0])/(d.shape[0]*(c[3]-c[1]))*.985; x=x0+w/2
         while x-w/2<x1: s.sp(n,x,y,h,**k); x+=w
         return s
     def rect(s,x0,y0,x1,y1,c,a=1.,soft=0.):
@@ -117,10 +117,21 @@ class Sc:
         """always red: this is one of the nine nights"""
         s.meta["moon"]=[x,y,r,len(s.L)-1]; m=rd('moon'); a=m[...,3:4]; im=np.concatenate([m[...,:3]*np.array([1.02,.92,.86])*a,a],-1); im=cv2.resize(im,(int(2*r*1.13),)*2,interpolation=cv2.INTER_AREA)
         yy,xx=np.mgrid[0:H,0:W].astype(np.float32); D=np.sqrt((xx-x)**2+(yy-y)**2)/r
-        g=(np.exp(-(D/1.55)**2)*.34+np.exp(-(D/3.6)**2)*.20)[...,None]*np.array(BLOOD)*glow; s.a[...,:3]+=g*np.maximum(s.a[...,3:4],0); s.over(im,x-im.shape[1]/2,y-im.shape[0]/2)
+        g=(np.exp(-(D/1.42)**2)*.36+np.exp(-(D/2.7)**2)*.085)[...,None]*np.array(BLOOD)*glow; s.a[...,:3]+=g*np.maximum(s.a[...,3:4],0); s.over(im,x-im.shape[1]/2,y-im.shape[0]/2)
         n=ss(.50,.82,noise(W,H,260,31))*ss(1.6,.6,D)*.62; s.a[...,:3]=s.a[...,:3]*(1-n[...,None])+np.array([.10,.035,.050])*n[...,None]; return s
     def glow(s,x,y,r,c,a=.5,ry=None):
         yy,xx=np.mgrid[0:H,0:W].astype(np.float32); g=np.exp(-(((xx-x)/r)**2+((yy-y)/(ry or r))**2)*2.6)*a; s.a[...,:3]+=g[...,None]*np.array(c,np.float32); s.a[...,3]=np.maximum(s.a[...,3],g*max(c)); return s
+    def rays(s,x,y,r,a=.20,c=(.62,.60,.86)):
+        """moonlight that fans out between the things in front of it, cold away from the disc"""
+        yy,xx=np.mgrid[0:H,0:W].astype(np.float32); an=np.arctan2(yy-y,xx-x); D=np.hypot(xx-x,yy-y); g=np.random.default_rng(int(x)).random(4096).astype(np.float32)
+        q=lambda n: np.interp((an/(2*np.pi)+.5)*n,np.arange(n+1),np.append(g[:n],g[0])).astype(np.float32)
+        f=ss(.46,.95,q(23)*.5+q(61)*.3+q(139)*.2)*np.exp(-D/(r*3.1))*ss(r*.8,r*1.5,D)*a*(.55+.8*noise(W,H,380,61)); f=cv2.GaussianBlur(f,(0,0),3); near=np.exp(-D/(r*1.3))[...,None]
+        s.a[...,:3]+=f[...,None]*(np.array(c)*(1-near)+np.array([1.,.32,.24])*near); s.a[...,3]=np.maximum(s.a[...,3],np.clip(f,0,1)); return s
+    def hole(s,x0,y0,x1,y1,soft=5):
+        yy,xx=np.mgrid[0:H,0:W].astype(np.float32); s.a[:]*=1-ss(soft,-soft,np.maximum(np.abs(xx-(x0+x1)/2)-(x1-x0)/2,np.abs(yy-(y0+y1)/2)-(y1-y0)/2))[...,None]; return s
+    def window(s,x,y,h,pane=.12,**k):
+        """a real window: a hole in the wall, and thin glass in it"""
+        s.hole(x-.26*h,y-.80*h,x+.26*h,y-.09*h); return s.sp('iwindow',x,y,h,pane=pane,em=0,**k)
     def shaft(s,x0,y0,x1,y1,w0,w1,c,a=.3,soft=26):
         """a beam of light from x0,y0 to x1,y1"""
         P=np.array([[x0-w0,y0],[x0+w0,y0],[x1+w1,y1],[x1-w1,y1]],np.float32); m=np.zeros((H,W),np.float32); cv2.fillPoly(m,[P.astype(np.int32)],1.); m=cv2.GaussianBlur(m,(0,0),soft)
@@ -203,5 +214,6 @@ exec(open(os.path.join(HERE,'loadplaces.py')).read())
 if __name__=='__main__':
     A=sys.argv[1:]; prev=None
     if '--set' in A: settings(); sys.exit()
+    if 'girl' in A: girl(); sys.exit()
     if '--prev' in A: i=A.index('--prev'); prev=A[i+1]; del A[i:i+2]
-    for n in A or PL: done(PL[n](),prev)
+    for n in A or PL: done(PL[n](),prev); _c.clear()   # one place at a time: the pictures are large

@@ -48,6 +48,8 @@ var face: Face
 var seen := {}
 var tip := ""
 var line := ""
+var li := 0
+var left := -99999           # when the last scene was gone (ticks)
 var ctrl := false            # the first evening: the controls are shown as well
 static var J := {}
 static func place_for(x: float, zone := "") -> String:
@@ -92,6 +94,7 @@ func open(pl: String, prog := Callable()) -> void:
 	if quick():
 		least = .05
 	tip = AGAIN[(n+int(G.d.get("deaths",0)))%AGAIN.size()] if pl == "death" else ""
+	li = n
 	line = LINE[pl][n%LINE[pl].size()]
 	ctrl = pl == "start"
 	dress(pl)
@@ -140,6 +143,7 @@ func thin(s := .95) -> void:
 		drop()
 func drop() -> void:
 	## gone at once, for when something else already covers the screen
+	left = Time.get_ticks_msec()
 	live = false
 	going = false
 	covered = false
@@ -206,6 +210,10 @@ func _process(dt: float) -> void:
 	var pace := u+.075*sin(u*TAU)
 	var want := minf(real(),pace)
 	p = minf(1.0,maxf(p,move_toward(p,want,rd*(2.6 if want < 1.0 else 4.5))))
+	if t-face.born_l > 8.0 and real() < .85 and place != "death":   # a long way: the place says something else
+		li += 1
+		line = LINE[place][li%LINE[place].size()]
+		face.born_l = t
 	if st:
 		st.p = p
 		if m:
@@ -226,9 +234,15 @@ class Scene extends Node2D:
 	var swing: Array = []
 	var side := 1.0
 	var pl := ""
+	static var kept := {}        # the water is seen most often: it is never read twice
 	static func pic(n: String) -> Texture2D:
+		if kept.has(n):
+			return kept[n]
 		var q := "res://tex/%s.webp" % n
-		return load(q) if ResourceLoader.exists(q) else FX.blank()
+		var r: Texture2D = load(q) if ResourceLoader.exists(q) else FX.blank()
+		if n.begins_with("ls_death"):
+			kept[n] = r
+		return r
 	func build(name_: String, d: Dictionary) -> void:
 		pl = name_
 		D = d
@@ -473,11 +487,13 @@ class Face extends Control:
 	## the words and the thread
 	var l: Loader
 	var born := 0.0
+	var born_l := 0.0        # when the line began
 	func _init() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func fresh() -> void:
 		born = l.t
+		born_l = l.t
 	func _draw() -> void:
 		var sf: Vector4 = G.main.hud.sf if G.main and G.main.hud else Vector4(28,22,28,22)
 		var s := size
@@ -492,7 +508,7 @@ class Face extends Control:
 		# night under the words, so they can be read over any picture
 		draw_texture_rect(FX.tex("dot"),Rect2(-s.x*.45,s.y*.44,s.x*1.35,s.y*1.12),false,Color(.004,.006,.014,.78*a))
 		draw_texture_rect(FX.tex("dot"),Rect2(-s.x*.20,y-150.0*k,s.x*1.4,300.0*k),false,Color(.004,.006,.014,.66*a))
-		thread(Vector2(x0,y),x1-x0,k,out*smoothstep(0.0,.4,l.gather))
+		Face.thread(self,Vector2(x0,y),x1-x0,k,out*smoothstep(0.0,.4,l.gather),l.p,l.t,l.melt)
 		var yy := y-62.0*k-up
 		var nm: String = Loader.NAME.get(l.place,"")
 		var z2 := UI.z(34.0*k)
@@ -511,14 +527,14 @@ class Face extends Control:
 		var big: bool = nm == ""
 		var f: Font = UI.fi
 		var z := UI.z((56.0 if big else 36.0)*k)
-		var rows := wrap(f,l.line,z,w)
+		var rows: Array = rows_of(f,l.line,z,w)
 		var i0 := 0
 		var tot: int = l.line.split(" ").size()
 		yy -= (rows.size()-1)*z*1.22
 		for r in rows.size():
 			var x := x0
 			for q in rows[r]:
-				var e := smoothstep(0.0,1.0,(u-.40-.55*i0/maxf(1.0,tot))/.45)
+				var e := smoothstep(0.0,1.0,(l.t-born_l-.40-.55*i0/maxf(1.0,tot))/.45)
 				draw_string(f,Vector2(x,yy+r*z*1.22+(1.0-e)*12.0*k),q,0,-1,z,Color(.88,.91,1.0,a*e))
 				x += f.get_string_size(q+" ",0,-1,z).x
 				i0 += 1
@@ -530,7 +546,7 @@ class Face extends Control:
 			if fw > x1-x0:
 				zn = int(zn*(x1-x0)/fw*.96)
 			UI.spaced(self,nm,Vector2(x0-3.0*k-(1.0-e)*18.0*k,yy),zn,Color(.95,.96,1.0,a*e),(3.0-3.0*e)*k,true,UI.ft)
-	func wrap(f: Font, s: String, z: int, w: float) -> Array:
+	func rows_of(f: Font, s: String, z: int, w: float) -> Array:
 		var R: Array = [[]]
 		var x := 0.0
 		for q in s.split(" "):
@@ -541,13 +557,12 @@ class Face extends Control:
 			R[-1].append(q)
 			x += d
 		return R
-	func thread(o: Vector2, w: float, k: float, a: float) -> void:
+	static func thread(ci: CanvasItem, o: Vector2, w: float, k: float, a: float, p: float, t: float, melt := 0.0) -> void:
 		## her scarf, unravelled: one red thread, pulled through the dark by a small light. It is slack until the way is open
 		if a <= .003:
 			return
-		UI.ray(self,o,o+Vector2(w,0),2.2*k,Color(.62,.72,.95,.20*a))
+		UI.ray(ci,o,o+Vector2(w,0),2.2*k,Color(.62,.72,.95,.20*a))
 		var n := 72
-		var p := l.p
 		var ease_ := smoothstep(.90,1.0,p)
 		var P := PackedVector2Array()
 		var C := PackedColorArray()
@@ -555,7 +570,7 @@ class Face extends Control:
 			var u := float(i)/n
 			var x := w*p*u
 			var slack := (1.0-ease_)*(1.0-.55*p)
-			var y := (sin(x*.0085/k-l.t*2.3)*7.0+sin(x*.021/k-l.t*4.1)*2.6)*k*slack*smoothstep(0.0,.06,u)*smoothstep(1.0,.80,u)
+			var y := (sin(x*.0085/k-t*2.3)*7.0+sin(x*.021/k-t*4.1)*2.6)*k*slack*smoothstep(0.0,.06,u)*smoothstep(1.0,.80,u)
 			y += sin(PI*u)*16.0*k*slack*p
 			P.append(o+Vector2(x,y))
 			C.append(Color(.90,.13,.14,a*smoothstep(0.0,.05,u)))
@@ -563,17 +578,17 @@ class Face extends Control:
 			var G0 := PackedColorArray()
 			for c in C:
 				G0.append(Color(.75,.05,.07,c.a*.22))
-			draw_polyline_colors(P,G0,11.0*k,true)
-			draw_polyline_colors(P,C,2.6*k,true)
+			ci.draw_polyline_colors(P,G0,11.0*k,true)
+			ci.draw_polyline_colors(P,C,2.6*k,true)
 			# fibres of light run along it
 			for i in 3:
-				var v := fposmod(l.t*.9+i*.33,1.0)
+				var v := fposmod(t*.9+i*.33,1.0)
 				var q := P[int(v*n)]
-				UI.dot(self,q,34.0*k,Color(1.0,.42,.34,.32*a*sin(PI*v)),7.0*k)
+				UI.dot(ci,q,34.0*k,Color(1.0,.42,.34,.32*a*sin(PI*v)),7.0*k)
 		var e := P[n]
-		var fl := .9+.1*sin(l.t*21.0)
-		UI.dot(self,e,86.0*k*fl,Color(1.0,.60,.28,.26*a))
-		UI.dot(self,e,30.0*k,Color(1.0,.78,.50,.55*a))
-		UI.dot(self,e,9.0*k,Color(1.0,.96,.88,a))
+		var fl := .9+.1*sin(t*21.0)
+		UI.dot(ci,e,86.0*k*fl,Color(1.0,.60,.28,.26*a))
+		UI.dot(ci,e,30.0*k,Color(1.0,.78,.50,.55*a))
+		UI.dot(ci,e,9.0*k,Color(1.0,.96,.88,a))
 		if ease_ > 0.0:   # it is taut: light runs back along the whole length
-			UI.ray(self,o,o+Vector2(w,0),16.0*k*ease_,Color(1.0,.42,.32,.34*a*ease_*(1.0-l.melt)))
+			UI.ray(ci,o,o+Vector2(w,0),16.0*k*ease_,Color(1.0,.42,.32,.34*a*ease_*(1.0-melt)))
