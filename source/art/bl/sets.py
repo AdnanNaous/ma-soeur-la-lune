@@ -40,8 +40,8 @@ class Set:
     def box(s,x0,x1,y0,y1,z0,z1,m,b=.008,wob=0.,seed=0,grp=None): return s.mesh(box(((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),(x1-x0,y1-y0,z1-z0),min(b,abs(x1-x0)*.3,abs(y1-y0)*.3,abs(z1-z0)*.3),3,wob,seed),m,grp,False)
     def slab(s,x0,x1,y0,y1,z0,z1,m,grp=None):       # big plain faces, few triangles
         P=np.array([[x,y,z] for x in(x0,x1) for y in(y0,y1) for z in(z0,z1)],float); F=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]; me=bpy.data.meshes.new('s'); me.from_pydata(G(P).tolist(),[],F); me.uv_layers.new(name='UVMap'); me.materials.append(m); return s.link(bpy.data.objects.new('s',me),grp)
-    def lamp(s,p,e,col,size=.12,kind='POINT',rot=None,sy=None):
-        cold=col[2]>col[0]; e*=(7. if cold else 2.6); e=max(e,1e-4); l=bpy.data.lights.new('cold' if cold else 'warm',kind); l.energy=e; l.color=col
+    def lamp(s,p,e,col,size=.12,kind='POINT',rot=None,sy=None,g=None):
+        cold=col[2]>col[0] if g is None else g=='cold'; e*=(7. if cold else 2.6); e=max(e,1e-4); l=bpy.data.lights.new('cold' if cold else 'warm',kind); l.energy=e; l.color=col
         if kind=='AREA': l.size=size; l.shape='RECTANGLE'; l.size_y=sy or size
         else: l.shadow_soft_size=size
         o=bpy.data.objects.new('l',l); o.location=G([p])[0]
@@ -473,7 +473,7 @@ def crypt(s):
         T_=angel.text(s,'AUBERT',tuple(G([[13.30,2.36,-2.19]])[0]),.26,mat=bd,depth=.004)
         bpy.context.view_layer.update(); me=bpy.data.meshes.new_from_object(T_.evaluated_get(bpy.context.evaluated_depsgraph_get())); me.transform(T_.matrix_world); bpy.data.objects.remove(T_); me.materials.clear(); me.materials.append(bd); s.link(bpy.data.objects.new('name',me))
     with s.it('drawers'):
-        for k,(x,o) in enumerate(zip(xs,(.62,.40,.0))):     # two of the three are open
+        for k,(x,o) in enumerate(zip(xs,(.0,.62,.40))):     # two of the three are open
             z=-2.22+o; s.box(x-.375,x+.375,1.37,1.99,z-.07,z+.02,vs,.018,.005,k+30)
             if o:
                 for q in(-1,1): s.box(x+q*.345-.02,x+q*.345+.02,1.40,1.62,z-1.0,z-.06,s2,.01,.003,k)
@@ -519,13 +519,105 @@ def crypt(s):
         s.lamp((x,.45,z+.05),4.2*n**.7,(1.,.56,.24),.10)
     for x in(3.5,10.,23.3,41.3): s.lamp((x,4.4,-2.2),10,(.42,.56,1.),1.0)
     for x in(6.,16.,29.,46.): s.lamp((x,5.5,2.5),16,(.42,.56,1.),1.6)
-SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt}
+# ------------------------------------------------------------------ the Red House. x 0..34.4 is 51900..55340 in the world
+def ogive(x0,x1,ys,rise,n=18):
+    """a pointed arch: two arcs that meet"""
+    cx,r=(x0+x1)/2,(x1-x0)/2; a=np.linspace(0,math.pi/3,n+1); x=r-(2*r-2*r*np.cos(a)); y=ys+np.sin(a)/math.sin(math.pi/3)*rise; return np.concatenate([cx-x,(cx+x)[::-1][1:]]),np.concatenate([y,y[::-1][1:]])
+def gothic(s,x0,x1,ys,rise,z0,z1,top,st,rib):
+    X,Y=ogive(x0,x1,ys,rise); n=len(X); o=s.mesh(sheet(np.stack([np.stack([X,Y,np.full(n,z)],1) for z in np.linspace(z1,z0,6)])),st,None,True)
+    if o.data.polygons[len(o.data.polygons)//2].normal.z>0: o.data.flip_normals()
+    q=s.mesh(sheet(np.stack([np.stack([X,np.full(n,top),np.full(n,z1)],1),np.stack([X,Y,np.full(n,z1)],1)])),st,None,False)
+    if q.data.polygons[0].normal.y>0: q.data.flip_normals()
+    for dz,r_,k in((.10,.085,1.),(-.12,.055,.985),(.02,.045,1.045)): c=(x0+x1)/2; s.mesh(tube(np.stack([c+(X-c)*k,ys+(Y-ys)*k,np.full(n,z1+dz)],1),[r_]*n,10,40),rib)
+def cluster(s,x,z,y0,y1,r,m,cap):
+    """a pier of the old kind: one strong shaft and eight thin ones, a foot and a wreath of leaves"""
+    L=[tube([[x,y0+.3,z],[x,y1-.35,z]],[r,r],18,10)]
+    for i in range(8): a=math.pi*2*(i+.5)/8; L.append(tube([[x+math.cos(a)*r*1.05,y0+.3,z+math.sin(a)*r*1.05],[x+math.cos(a)*r*1.05,y1-.35,z+math.sin(a)*r*1.05]],[r*.27]*2,8,10))
+    s.mesh(join(L),m); s.box(x-r*1.75,x+r*1.75,y0,y0+.16,z-r*1.75,z+r*1.75,cap,.02,.004,1); s.mesh(tube([[x,y0+.16,z],[x,y0+.24,z],[x,y0+.34,z]],[r*1.62,r*1.5,r*1.2],20,4),cap); s.mesh(tube([[x,y1-.42,z],[x,y1-.34,z],[x,y1-.10,z],[x,y1,z]],[r*1.25,r*1.38,r*1.75,r*1.9],20,6),cap)
+    q=[]
+    for i in range(12): a=math.pi*2*i/12; q.append(put(ball((0,0,0),(.05,.10,.035),None,8,6),(x+math.cos(a)*r*1.55,y1-.20,z+math.sin(a)*r*1.55),rotY(-a+math.pi/2)@rotX(.4)))
+    s.mesh(join(q),cap)
+def castle(s):
+    ZB=-4.4; ZA=-1.15; ZF=1.5; W=34.4; st=s.tile('castle_wall_slates',.45,(.52,.47,.50),name='kst',grime=.7); s2=s.tile('medieval_blocks_05',.42,(.50,.44,.47),name='ks2',grime=.7); mb=s.tile('monastery_stone_floor',.7,(.30,.27,.30),name='kmb',grime=.5); cap=s.tile('medieval_blocks_05',1.1,(.64,.55,.55),name='kcap',grime=.6); rib=s.tile('monastery_stone_floor',.9,(.52,.46,.48),name='krib',grime=.6); dk=s.tile('medieval_blocks_05',.42,(.24,.20,.23),name='kdk'); old=angel.stone('oldst',0.,.15); ir=s.tile('castle_wall_slates',2,(.2,.2,.22),name='iron'); br=s.glowless('brass'); red=s.cloth('red',(52,6,12),(122,16,26)); gold=s.cloth('goldt',(70,46,18),(150,108,48)); wx=s.wood('kw',(24,14,14),(66,40,36),(2.,24,24))
+    def marble(name,c0,c1):
+        if name in s.M: return s.M[name]
+        t=newmat(name); tc=t.n('ShaderNodeTexCoord'); O=tc.outputs['Object']; n=t.n('ShaderNodeTexNoise',{'Vector':O,'Scale':2.2,'Detail':9,'Roughness':.62,'Distortion':1.6}).outputs[0]; v=t.n('ShaderNodeMapRange',{'Value':t.math('ABSOLUTE',t.math('SUBTRACT',n,.5)),'From Min':0,'From Max':.05,'To Min':1.,'To Max':0.}).outputs[0]; m=t.n('ShaderNodeMix',{0:v,'A':(*lin(c0),1),'B':(*lin(c1),1)},data_type='RGBA'); col=[o for o in m.outputs if o.type=='RGBA'][0]; d=t.n('ShaderNodeTexNoise',{'Vector':O,'Scale':1.2,'Detail':6}).outputs[0]; r=t.n('ShaderNodeMapRange',{'Value':d,'From Min':.35,'From Max':.65,'To Min':.16,'To Max':.50}).outputs[0]; b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':col,'Roughness':r,'Specular IOR Level':.6}); t.n('ShaderNodeOutputMaterial',{'Surface':b.outputs[0]}); s.M[name]=t.m; return t.m
+    mk,mw=marble('mk',(16,12,15),(70,48,52)),marble('mw',(104,84,82),(58,40,42))
+    P=[1.2+4.4*i for i in range(6)]+[26.6]; WN=[3.4,7.8,12.2,16.6,21.0]; ww,wy0,wy1=1.7,1.35,5.05
+    with s.it('shell',shell=True):
+        # the far wall of the aisle, with the red windows in it
+        xs=[-.2]+[v for c in WN for v in(c-ww/2,c+ww/2)]+[27.0]
+        for a,b in zip(xs[::2],xs[1::2]): s.slab(a,b,-.6,9.6,ZB-.5,ZB,st)
+        for c in WN: s.slab(c-ww/2,c+ww/2,-.6,wy0,ZB-.5,ZB,st); s.slab(c-ww/2,c+ww/2,wy1,9.6,ZB-.5,ZB,st); [s.slab(c+q*ww/2-.01,c+q*ww/2+.01,wy0,wy1,ZB-.5,ZB,cap) for q in(-1,1)]; s.box(c-ww/2-.12,c+ww/2+.12,wy0-.14,wy0,ZB-.5,ZB+.18,cap,.02,.004,1)
+        for a,b in zip([-3.2]+P,P[:]): 
+            if b-a>1.: gothic(s,max(a,-3.2)+.30,b-.30,4.15,2.1,ZB,ZA,9.6,s2,rib)
+        for x in P: s.slab(x-.312,x+.312,4.14,9.6,ZB,ZA-.004,s2)
+        s.slab(-.4,0,-.6,9.6,ZB,ZF,st); s.box(-.05,27.1,.0,.30,ZB,ZB+.10,cap,.012); s.box(-.05,27.1,7.05,7.25,ZA-.05,ZA+.12,cap,.02,.004,3)
+        # the floor: black and pale squares, polished by two hundred years of feet
+        n=.86; A=[];B=[]
+        for i in range(int(W/n)+1):
+            for j in range(int((ZF-ZB)/n)+1):
+                x0,x1=i*n,min((i+1)*n,W); z1=ZF-j*n; z0=max(z1-n,ZB)
+                if x1-x0>.05 and z1-z0>.05: (A if (i+j)%2 else B).append(put(box((0,-.05,0),(x1-x0-.008,.10,z1-z0-.008),.006,1,0,0),((x0+x1)/2,np.random.RandomState(i*31+j).uniform(-.004,.004),(z0+z1)/2)))
+        for L,m in((A,mk),(B,mw)): o=s.mesh(join(L),m,None,False); o['pic']=1
+        q=s.mesh(sheet(np.array([[[0,0,ZB],[W,0,ZB]],[[0,0,ZF],[W,0,ZF]]],float)),mk,None,False); q['game']=1
+        if q.data.polygons[0].normal.z<0: q.data.flip_normals()
+        s.slab(-.4,W+.4,-.55,-.10,ZB,ZF-.02,cap); s.slab(-.4,W+.4,-4.2,-.55,ZB,ZF-.12,dk)
+        # the tower: a shaft that goes up and up
+        s.slab(26.9,W+.4,-.6,18.4,ZB-.5,ZB,s2); s.slab(26.72,27.12,3.35,18.4,ZB,ZF-.4,s2); s.slab(W,W+.4,-.6,14.2,ZB,ZF,s2); s.box(26.6,27.24,3.20,3.42,ZB,ZF-.36,cap,.02,.004,5)
+        for y in(5.2,9.4,13.6): s.box(27.1,W,y,y+.22,ZB,ZB+.30,cap,.02,.004,int(y))
+        for x in(28.6,33.0): s.mesh(tube([[x,0,ZB+.14],[x,18.2,ZB+.14]],[.16,.16],12,30),cap)
+    for i,x in enumerate(P[:6]):
+        with s.it('pier'): cluster(s,x,ZA+.05,0,4.2,.27,mb,cap)
+    with s.it('pier'): cluster(s,26.55,ZA+.05,0,4.2,.24,mb,cap)
+    # red glass. The sisters are in it
+    for i,c in enumerate(WN):
+        with s.it('glass'):
+            nm='win_a' if i%2==0 else 'win_b'; P_=np.array([[[c-ww/2,wy1,ZB-.34],[c+ww/2,wy1,ZB-.34]],[[c-ww/2,wy0,ZB-.34],[c+ww/2,wy0,ZB-.34]]]); t=newmat('night_g%d'%i); im=bpy.data.images.load(f'{T3}/{nm}.png',check_existing=True); q=t.n('ShaderNodeTexImage',{'Vector':t.n('ShaderNodeUVMap',uv_map='UVMap').outputs[0]},image=im); e=t.n('ShaderNodeEmission',{'Color':q.outputs[0],'Strength':1.5}); t.n('ShaderNodeOutputMaterial',{'Surface':e.outputs[0]}); s.M['night_g%d'%i]=t.m; s.mesh((*sheet(P_)[:2],np.array([[0,1],[1,1],[0,0],[1,0]],float)),t.m,None,False)
+        with s.it('tracery'):
+            X,Y=ogive(c-ww/2,c+ww/2,wy1-1.25,1.22); s.mesh(tube(np.stack([X,Y,np.full(len(X),ZB-.10)],1),[.075]*len(X),10,30),cap); n=len(X)
+            q=s.mesh(sheet(np.stack([np.stack([X,np.full(n,wy1+.02),np.full(n,ZB-.10)],1),np.stack([X,Y,np.full(n,ZB-.10)],1)])),st,None,False)
+            if q.data.polygons[0].normal.y>0: q.data.flip_normals()
+        s.lamp((c,(wy0+wy1)/2,ZB+.05),64,(1.,.10,.08),ww*.8,'AREA',(0,-.55,1),wy1-wy0-.5,g='cold')
+    # what hangs, burns and watches
+    for i,x in enumerate((5.6,14.4,23.2)):
+        with s.it('lustre'):
+            y=4.15; s.mesh(tube(np.stack([x+.62*np.cos(np.linspace(0,2*np.pi,40)),np.full(40,y),.35+.62*np.sin(np.linspace(0,2*np.pi,40))-1.9],1),[.030]*40,8),ir); s.mesh(tube([[x,y+.02,-1.55],[x,9.4,-1.55]],[.014,.014],6,8),ir)
+            for k in range(8): a=k*math.pi/4; s.mesh(tube([[x,y+.8,-1.55],[x+.62*math.cos(a),y+.02,-1.55+.62*math.sin(a)]],[.010,.010],5,5),ir); s.candle(x+.62*math.cos(a),y+.03,-1.55+.62*math.sin(a),.16,0.)
+        s.lamp((x,y+.45,-1.55),46,(1.,.56,.24),.45)
+    for x in(3.4,12.2,21.0):
+        for k in(-1,1):
+            with s.it('banner',part='cloth'): s.curtain(x+k*1.42,6.9,1.1,.62,ZB+.42,red,int(x*3)+k,.0)
+    for x,sd in((10.0,1),(18.8,2)): statue(s,'weep',x,0,ZA+1.02,.94,0,old,'mourner'); s.lamp((x,2.7,ZA+1.7),7,(1.,.10,.08),.5,g='cold')
+    # a carpet the whole length, and the gate
+    with s.it('carpet'):
+        for a,b in((1.4,7.6),(8.6,13.4),(15.0,20.6),(21.8,24.0)):
+            s.planks(a,b,.014,-.62,.66,red,1.4,.012,seed=3); s.box(a,b,.004,.020,-.60,-.52,gold,.002); s.box(a,b,.004,.020,.56,.64,gold,.002)
+    with s.it('gate',part='gate1'):
+        L=[]
+        for i in range(15): z=-1.0+i*.18; L.append(tube([[24.4,.02,z],[24.4,3.9,z]],[.022,.022],8,8)); L.append(tube([[24.4,.10,z],[24.4,-.02,z]],[.034,.004],8,4)); L.append(ball((24.4,3.94,z),(.04,.07,.04),None,8,6))
+        for y in(.42,1.35,2.30,3.25): L.append(box((24.4,y,.26),(.040,.070,2.60),.008,2,0,1))
+        s.mesh(join(L),ir)
+    s.box(24.12,24.68,3.95,4.35,ZA-.2,ZF+.05,cap,.03,.005,8,None)
+    # the birds have been here for years: feathers, bones, wax that ran down the steps
+    for i,(x,z,n) in enumerate(((1.6,-2.6,6),(4.7,-3.5,9),(9.0,-2.9,10),(13.3,-3.4,7),(15.6,-2.6,8),(17.8,-3.3,9),(21.5,-2.9,7),(25.6,-2.7,8),(28.0,-3.3,6),(33.3,-3.2,7))):
+        q=np.random.RandomState(i)
+        with s.it('wax'):
+            for k in range(n): s.candle(x+q.uniform(-.34,.34),0,z+q.uniform(-.25,.25),q.uniform(.06,.30),0.)
+        s.lamp((x,.50,z+.05),4.6*n**.7,(1.,.52,.22),.12)
+    # the light of the red moon falls down the tower
+    s.lamp((30.6,17.6,-1.6),170,(1.,.10,.07),2.4,'AREA',(0,-1,0),2.0,g='cold')
+    for y in(7.2,11.6): s.lamp((30.6,y,.8),30,(.50,.44,.95),1.4)
+    for x in(4.,13.,22.): s.lamp((x,6.2,2.6),15,(.52,.42,.95),1.6)
+SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt,'castle':castle}
+
 
 
 
 def cam(s,cx,cy,hm=9.0,asp=2.22,fov=32.): c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); s.sc.collection.objects.link(o); s.sc.camera=o; c.sensor_fit='VERTICAL'; c.angle_y=math.radians(fov); o.location=G([[cx,cy,hm*.5/math.tan(math.radians(fov/2))]])[0]; o.rotation_euler=(math.pi/2,0,0); return o
 CAMS={k:[(x,y,11.) for y in(2.4,4.2,7.2) for x in(1.5,5.,8.5,12.,15.5,18.5)] for k in('house','inn')}
 CAMS['crypt']=[(x,y,12.) for y in(2.4,5.2) for x in np.arange(3.,49.,4.5)]
+CAMS['castle']=[(x,2.8,12.) for x in np.arange(2.,34.,4.)]+[(x,y,12.) for y in(6.,10.,14.) for x in(28.5,32.5)]
 CAMS['attic']=[(x,y,10.) for y in(1.6,2.6) for x in(1.5,4.5,7.5,10.5,13.5)]
 if __name__=='__main__':
     if sys.argv[1]=='view':

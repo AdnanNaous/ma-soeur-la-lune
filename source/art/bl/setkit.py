@@ -156,7 +156,7 @@ def pack(name,inp,out,size=4096,limit=150000):
         else: b=k
     L=fit(a); print('SHEET',len(R),'pieces, scale',round(a,3),'of',load(0,'f')[2],'px per metre',flush=True); sh=np.zeros((size,size,9),np.float32); UV=np.zeros((len(T),3,2),np.float32)
     for r,x,y,w,h in L:
-        X,B,ppm=load(r[5],r[6]); c=X[r[3]:r[4],r[1]:r[2]]; w_,h_=w-2,h-2; z=cv2.resize(c,(w_,h_),interpolation=cv2.INTER_AREA if a*r[7]<1 else cv2.INTER_CUBIC); sh[y:y+h,x:x+w]=cv2.copyMakeBorder(z,1,1,1,1,cv2.BORDER_REPLICATE); m=inv==r[0]; q=T[m]; rr,u,_n=DIRS[r[6]]; UV[m]=np.stack([(((q@rr-B[0])*ppm-r[1])*w_/(r[2]-r[1])+x+1)/size,(((B[3]-q@u)*ppm-r[3])*h_/(r[4]-r[3])+y+1)/size],-1)
+        X,B,ppm=load(r[5],r[6]); c=X[r[3]:r[4],r[1]:r[2]]; w_,h_=w-2,h-2; z=np.concatenate([cv2.resize(np.ascontiguousarray(c[...,i:i+3]),(w_,h_),interpolation=cv2.INTER_AREA if a*r[7]<1 else cv2.INTER_CUBIC).reshape(h_,w_,3) for i in(0,3,6)],-1); sh[y:y+h,x:x+w]=np.pad(z,((1,1),(1,1),(0,0)),'edge'); m=inv==r[0]; q=T[m]; rr,u,_n=DIRS[r[6]]; UV[m]=np.stack([(((q@rr-B[0])*ppm-r[1])*w_/(r[2]-r[1])+x+1)/size,(((B[3]-q@u)*ppm-r[3])*h_/(r[4]-r[3])+y+1)/size],-1)
     srgb=lambda x: np.where(x<=.0031308,x*12.92,1.055*np.maximum(x,1e-8)**(1/2.4)-.055)
     R_=np.random.RandomState(1)
     for i,(kk,g) in enumerate((('c',5.),('w',1.1),('a',0.))):

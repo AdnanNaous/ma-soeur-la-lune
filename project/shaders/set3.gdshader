@@ -6,6 +6,7 @@ uniform sampler2D warm_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D alb_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 k = vec3(1.0);
 uniform vec3 fog = vec3(0.010,0.013,0.024);
+uniform float back = -3.5;
 uniform float sway = 0.0;
 varying float dep;
 void vertex() {
@@ -21,7 +22,7 @@ void fragment() {
 	vec3 a = texture(alb_tex,UV).rgb;
 	vec3 c = open(texture(cold_tex,UV).rgb,5.0)*k.x+open(texture(warm_tex,UV).rgb,1.1)*k.y*0.42;
 	// a little of the dark air of the room lies in front of the far wall
-	float f = smoothstep(0.8,-3.8,dep);
+	float f = smoothstep(0.8,back-0.3,dep);
 	ALBEDO = a;
 	ROUGHNESS = 1.0;
 	c = c+fog*f;

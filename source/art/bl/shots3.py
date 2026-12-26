@@ -272,13 +272,13 @@ class Key(Shot):
     lens=30; fst=2.8; moon=unit(V(.235,1,.180)); gw=480; blood=5.4; amb=(.004,.007,.018)
     def build(s,S):
         def h(x,y): return .16*fbm(x,y,.5,6,4)+.05*fbm(x,y,2.6,8,3)+.30*np.clip((np.abs(x-1.3-.25*np.sin(y*.5))-1.4)/3,0,1)
-        h=town.drift(h,[(3.55,3.15,.33,.15),(-2.2,3.4,.32,.10),(-3.6,4.6,.36,.10)]); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-30,30,-8,46,480,420,pbr('forrest_ground_01',.45,(.34,.36,.44),.45,.95,1.4,.34,1.6,dist=.08),py=1.4)
-        for x,y,H,r,l,sd,rz in((-5.6,1.4,11,.50,.10,5,20),(5.9,2.6,11.,.46,-.08,12,10),(-3.6,7.,10.5,.34,.06,8,0),(7.6,8.5,11,.40,-.05,14,60),(4.9,15,10.,.30,.04,27,0),(-8.4,10,11,.42,.05,33,0),(-1.6,18,10,.28,-.05,21,40),(10.8,15,11,.4,-.04,40,0),(-12.5,17,11,.4,.02,41,0),(5.4,24,11,.35,.0,43,0),(.4,27,11,.33,.02,44,0),(-6.5,25,11,.36,.0,45,0)): [setattr(o,'matrix_world',M4((x,y,gz(x,y)-.15),rz)) for o in tree(sd,H,r,l,4,1.05)]
+        h=town.drift(h,[(3.98,2.4,.35,.15),(-2.2,3.4,.32,.10),(-3.6,4.6,.36,.10)]); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-30,30,-8,46,480,420,pbr('forrest_ground_01',.45,(.34,.36,.44),.45,.95,1.4,.34,1.6,dist=.08),py=1.4)
+        for x,y,H,r,l,sd,rz in((-5.6,1.4,11,.50,.10,5,20),(5.9,2.6,11.,.46,-.08,12,10),(-3.6,7.,10.5,.34,.06,8,0),(7.6,8.5,11,.40,-.05,14,60),(7.4,15,10.,.30,.04,27,0),(-8.4,10,11,.42,.05,33,0),(-1.6,18,10,.28,-.05,21,40),(10.8,15,11,.4,-.04,40,0),(-12.5,17,11,.4,.02,41,0),(5.4,24,11,.35,.0,43,0),(.4,27,11,.33,.02,44,0),(-6.5,25,11,.36,.0,45,0)): [setattr(o,'matrix_world',M4((x,y,gz(x,y)-.15),rz)) for o in tree(sd,H,r,l,4,1.05)]
         F=[fir(k+1,9+k,link=False,dense=.6) for k in range(3)]; R=np.random.RandomState(4)
         for i in range(48):
             x=R.uniform(-30,32); y=R.uniform(20,44); k=R.uniform(.7,1.4)*(1-.35*math.exp(-((x-y*.225)/5.)**2)); [put(me,(x,y,-.4),R.uniform(0,360),k) for me in F[i%3]]
         for x,y,k,i in((-9.5,4.5,.8,0),(9.8,5.5,.75,2),(-6.8,14,1.,1)): [put(me,(x,y,gz(x,y)-.1),x*50%360,k) for me in F[i]]
-        rk=model('rock_moss_set_02'); [put(rk[i%len(rk)],(x,y,gz(x,y)-.10),i*63,k,cen=True) for i,(x,y,k) in enumerate(((-1.2,1.2,.7),(3.3,1.7,.9),(-2.8,-.8,.6),(4.1,-.6,.7),(-.2,4.2,.8),(2.9,5.,.6),(-4.2,2.8,1.)))]; [ [put(me,(x,y,gz(x,y)-.06),rz,1.) for me in town.stone(k,i)] for i,(x,y,k,rz) in enumerate(((-2.2,3.4,0,14),(-3.6,4.6,2,8)))]; town.setangel(h,3.55,3.1,-24,1.02,'pray','',.13,1.5)
+        rk=model('rock_moss_set_02'); [put(rk[i%len(rk)],(x,y,gz(x,y)-.10),i*63,k,cen=True) for i,(x,y,k) in enumerate(((-1.2,1.2,.7),(5.4,1.9,.9),(-2.8,-.8,.6),(5.2,.2,.7),(-.2,4.2,.8),(2.9,5.,.6),(-4.2,2.8,1.)))]; [ [put(me,(x,y,gz(x,y)-.06),rz,1.) for me in town.stone(k,i)] for i,(x,y,k,rz) in enumerate(((-2.2,3.4,0,14),(-3.6,4.6,2,8)))]; town.setangel(h,3.98,2.35,-26,1.06,'pray','',.13,1.2); S.only(S.area((2.0,-2.4,2.6),(3.98,2.35,1.2),70,(.66,.78,1.),1.4))
         grass(S,h,-10,10,-4.8,10,60000,.34,2,snow=.35,lean=.6); grass(S,h,-6,6,-4.4,-2.2,6500,.66,5,lambda x,y: np.clip(.3+2.2*fbm(x,y,1.1,4,3),0,1)*(np.abs(x-1.1)>.8),name='grass',snow=.3)
         S.world((.040,.055,.12),1.,s.moon,(1.,.25,.15),1.); S.sun(unit(V(.34,1,.50)),2.2,(.55,.68,1.),1.8,'moon'); S.sun(unit(V(.22,1,.26)),.5,(1.,.2,.1),4.); S.only(S.sun(unit(V(.5,1,.7)),7.,(.66,.80,1.),5.)); S.only(S.sun(unit(V(-.9,.7,.4)),2.6,(.62,.76,1.),8.)); S.area((-5,-6,4.5),(0,0,1),70,(.48,.62,1.),4.)
         if getattr(s,'alone',False): s.lt=V(1.4,.7,.6); S.lens(s.camera(0),6.,s.fst); S.sm=[S.shade(unit(V(.30,1,.66)),(1,6,4),40,80,1024,blur=2.)]; return
@@ -287,7 +287,7 @@ class Key(Shot):
             def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.20,-.42,1.30)),M[:3,:3]@A3(-.6,.7,-.5),1)
             return dict(L=[('Walk_Loop',9,.6),('Idle_Loop',10,.4)],at=(x0,y0,gz(x0,y0)-.05),yaw=-44,lean=5,pitch=-8,hyaw=-6,mods=mods)
         s.cast('m','margaux',f,dict(drag=.30,wave=1,amp=1.4),150,.0017,extra=lambda mo,i,t:[tail(mo,i,t,k=1.35,wind=V(1.,.35,.10),L=1.15,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=1.1,wind=V(1.,.4,0),L=.8,ph=1.7,off=V(.0,.11,1.475),over=.12)])
-        ex,ey=2.92,4.7      # the little one walks behind her with a lantern of her own
+        ex,ey=3.80,5.1      # the little one walks behind her with a lantern of her own
         def g(t):
             def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.20,-.36,1.24)),M[:3,:3]@A3(-.6,.7,-.5),1)
             return dict(L=[('Walk_Loop',25,.6),('Idle_Loop',20,.4)],at=(ex,ey,gz(ex,ey)-.06),yaw=-38,lean=5,pitch=-4,hyaw=-4,mods=mods)
@@ -295,7 +295,7 @@ class Key(Shot):
     def camera(s,t): return Cam((.05,-6.2,1.25),(-.02,2,1.60),s.lens,s.S.W,s.S.H)
     def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.40,.95,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.4,.17,.55,(.034,.044,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.08,.04)*.20,.94,.88,0),air.light_moon(unit(V(.26,1,.42)),V(.22,.31,.60),.88,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]+([air.light_point(s.lt2,V(1.,.46,.15)*.060,.02)] if hasattr(s,'lt2') else []); fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
+        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.4,.17,.55,(.034,.044,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.08,.04)*.20,.94,.88,0),air.light_moon(unit(V(.26,1,.42)),V(.15,.21,.42),.88,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]+([air.light_point(s.lt2,V(1.,.46,.15)*.060,.02)] if hasattr(s,'lt2') else []); fog=[air.fog_row(.008,0,16,.35,9,8.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.016,0,4.,.9,7,8.)]
         lit=lambda P: V(1.,.46,.15)[None]*.8/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
         return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-8,-4.8,0),(8,10,6),(.4,.05,-.42),.0046,(.6,.75,1.05),1,focus=6.,lit=lit))
 # ------------------------------------------------------------------ behind the title
