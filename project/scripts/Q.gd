@@ -32,7 +32,10 @@ const T := {
 	"texd":       [1,      1,     0,     0,     0,     0],        # colour pictures: how many times halved
 	"texn":       [2,      2,     1,     0,     0,     0],        # relief pictures: how many times halved
 	"mem":        [130,    210,   380,   620,   900,   1500]}     # megabytes of pictures kept at the same time
+static var ease := 0                 # levels lower than the setting, for a tired phone (Cool.gd). Never saved
 static func n() -> int:
+	return maxi(0,set_n()-ease)
+static func set_n() -> int:
 	return clampi(int(G.cfg.quality),0,5)
 static func v(k: String):
 	return T[k][n()]
@@ -91,9 +94,8 @@ static func rate(chip: String, ram := 0.0) -> int:
 		l = mini(l,0 if ram < 2.6 else (1 if ram < 3.8 else (2 if ram < 5.6 else (3 if ram < 7.2 else 4))))
 	return l
 # ------------------------------------------------------------------ how many pictures a second
-static func pace() -> void:
+static func pace(want: int) -> void:
 	## the setting is a promise about the most, never the least. When the screen itself runs at that speed the screen sets the beat
-	var want := int(G.cfg.fps)
 	var hz := DisplayServer.screen_get_refresh_rate()
 	Engine.max_fps = 0 if hz > 1.0 and absf(hz-want) < 3.0 else want
 static func screen(want: int) -> void:

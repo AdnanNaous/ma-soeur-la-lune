@@ -234,7 +234,7 @@ func memory(L: Array) -> void:
 						keeper += p.bytes
 					big.append([p.bytes,n])
 			big.sort_custom(func(a,b): return a[0] > b[0])
-			print("MEMORY %-8s %-8s needs %4d  holds %4d  of %4d  most %4d MB  wait %4d ms  coats %d  keeper %3d MB  largest %s" % [Q.NAMES[q],k,mb(nb),mb(st.have),mb(st.limit()),mb(st.peak),t,coats,mb(keeper)," ".join(big.slice(0,5).map(func(b): return "%s:%d" % [b[1],mb(b[0])]))])
+			print("MEMORY %-8s %-8s needs %4d  holds %4d  of %4d  most %4d MB  wait %4d ms  coats %d  keeper %3d MB  chip %4d MB  largest %s" % [Q.NAMES[q],k,mb(nb),mb(st.have),mb(st.limit()),mb(st.peak),t,coats,mb(keeper),mb(Stream.real())," ".join(big.slice(0,5).map(func(b): return "%s:%d" % [b[1],mb(b[0])]))])
 			row += "%d/%d " % [mb(nb),mb(st.have)]
 ## --probe --cross: she runs from the first house to the ice, and every frame that takes too long is named
 func cross() -> void:

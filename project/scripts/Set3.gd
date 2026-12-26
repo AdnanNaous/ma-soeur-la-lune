@@ -28,6 +28,7 @@ var whole := false               # model and pictures belong together and are al
 var ql_ := -1
 var t := 0.0
 var held: Array = []
+var pics: Array = []
 var wall_z := WALL
 var gates: Array = []            # [piece, how high it hangs (a callable)]
 var rail := Vector4.ZERO         # foot x, top x, foot y, top y of the stairs
@@ -175,8 +176,11 @@ func raise() -> void:
 		M = bare()
 		whole = false
 	failed = 0
+	# the three pictures come through Stream.gd: counted in the memory, halved on the two lowest levels, read again when a reading goes wrong
+	pics = ["c","w","a"].map(func(k): return M.get_meta("pics",{}).get(k,""))
+	var T: Array = await Stream.I.fetch(pics) if M.has_meta("pics") else [null,null,null]
 	for k in ["c","w","a"]:
-		var q: Texture2D = await read(M.get_meta("pics",{}).get(k,"")) if M.has_meta("pics") else null
+		var q: Texture2D = T[held.size()]
 		if q == null or (k == "c" and q.get_width() != int(M.get_meta("size",0))):
 			if M.has_meta("pics"):
 				push_error("the room %s has no picture %s" % [id,k])
@@ -291,6 +295,7 @@ func raze() -> void:
 	parts.clear()
 	mats.clear()
 	mat = null
+	Stream.I.let(pics)
 	ql_ = -1
 func climbing() -> bool:
 	if rail == Vector4.ZERO or w.pl == null:

@@ -42,14 +42,15 @@ var tscreen: Control
 var lscreen: Loading
 var scarei: TextureRect
 var warm: Node
-var slow_n := 0
-var fps_t := 0.0
 var stream: Stream
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
 func _ready() -> void:
 	G.main = self
 	stream = Stream.new()
 	add_child(stream)
+	cool = Cool.new()
+	cool.m = self
+	add_child(cool)
 	UI.setup()
 	f_it = UI.fi
 	get_tree().quit_on_go_back = false
@@ -195,7 +196,9 @@ func resize() -> void:
 func set_quality(i: int) -> void:
 	G.cfg.quality = clampi(i,0,Q.NAMES.size()-1)
 	G.cfg.auto = false
-	cool_k = 1.0
+	G.cfg.cool = false         # whoever chooses by hand gets what they chose; "Keep it cool" can be switched on again
+	Q.ease = 0
+	cool.fresh_start()
 	G.save_cfg()
 	level()
 func level() -> void:
@@ -206,8 +209,9 @@ func level() -> void:
 	resize()
 func set_fps(n: int) -> void:
 	G.cfg.fps = n
+	cool.fresh_start()
 	G.save_cfg()
-	Q.screen(n)
+	Q.screen(cool.fps())
 	pace()
 func pace() -> void:
 	if away:
@@ -215,7 +219,7 @@ func pace() -> void:
 	elif under_menu():
 		Engine.max_fps = 30
 	else:
-		Q.pace()
+		Q.pace(cool.fps())
 func boot() -> void:
 	medic = Medic.new()
 	medic.m = self
@@ -269,7 +273,7 @@ func boot() -> void:
 		Stream.lazy -= 1
 		title.quality()
 		await gather(title,"Gathering the night")
-	Q.screen(int(G.cfg.fps))
+	Q.screen(cool.fps())
 	if "--fast" in OS.get_cmdline_user_args():
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await get_tree().process_frame
@@ -836,6 +840,7 @@ func arrive() -> void:
 	var z := world.zone_at(world.pl.position.x)
 	stream.wide = true        # behind the curtain only whole pictures count
 	stream.arrived(z)
+	cool.curtain()
 	if world.rooms.ready(z) and stream.ready_now():
 		stream.wide = false
 		return
@@ -987,7 +992,6 @@ func _process(dt: float) -> void:
 				wish = w0
 	if playing and not paused and not busy:
 		G.d.time += dt
-		auto_quality(rd)
 	passes()
 var ahead := 0.0
 func passes() -> void:
@@ -1053,38 +1057,7 @@ func wake(n := 4) -> void:
 	fresh = maxi(fresh,n)
 var cool_k := 1.0          # lowered for a tired or hot phone (Medic, Cool), never saved
 var medic: Medic
-func auto_quality(rd: float) -> void:
-	## average frame time over three seconds: step down when a phone cannot hold 60, creep up only after a long calm stretch
-	if not G.cfg.auto or rd > .25:
-		return
-	fps_t += rd
-	slow_n += 1
-	if fps_t < 3.0:
-		return
-	var ms := fps_t/slow_n*1000.0
-	fps_t = 0
-	slow_n = 0
-	var hz := minf(float(G.cfg.fps),DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0)
-	if ms > 1000.0/hz*1.12:
-		calm = 0
-		bad += 1
-		if bad >= 2 and G.cfg.quality > 0:
-			bad = 0
-			G.cfg.quality = Q.n()-1
-			dropped = true
-			level()
-			G.save_cfg()
-	else:
-		bad = 0
-		calm += 1
-		if calm > 40 and not dropped and G.cfg.quality < 2:
-			calm = 0
-			G.cfg.quality = Q.n()+1
-			level()
-			G.save_cfg()
-var bad := 0
-var calm := 0
-var dropped := false
+var cool: Cool
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu):

@@ -51,6 +51,7 @@ var flying := 0
 var jobs := {}                       # Pic -> number of the task in the other thread
 var need := {}                       # Pic -> true: what the place we are at needs
 var extra := {}                      # Pic -> msec: asked for by a door or a scene
+var kept := {}                       # Pic -> true: belongs to a room that stands (Set3); stays until let()
 var have := 0                        # bytes now
 var cx := INF
 var tick := 0.0
@@ -89,7 +90,7 @@ func pic(n: String) -> Pic:
 	var q: Pic = null
 	var i := n.find("~")
 	var base := n if i < 0 else n.substr(0,i)+n.substr(i+2)
-	if c.load("res://tex/%s.png.import" % base) == OK:
+	if c.load(("res://tex/%s.png.import" % base) if not base.begins_with("res://") else base+".import") == OK:      # a name, or the whole way to a file
 		var f := ""
 		for k in c.get_section_keys("remap"):
 			if k == "path" or k.begins_with("path.") and OS.has_feature(k.substr(5)) and f == "":
@@ -339,6 +340,7 @@ func let(L: Array) -> void:
 		if q == null:
 			continue
 		extra.erase(q)
+		kept.erase(q)
 		if q.st == 1:
 			line.erase(q)
 			open_.erase(q)
@@ -495,6 +497,7 @@ func forget(ids: Array) -> void:
 		known.erase(i)
 		dyn.erase(i)
 func clear() -> void:
+	let(kept.keys().map(func(q): return q.n))
 	cells.clear()
 	known.clear()
 	dyn.clear()
@@ -531,6 +534,13 @@ func ahead() -> float:
 ## a curtain has fallen over a new place: how much of it had been fetched before (a door that is not in DOOR shows here)
 var doors_ := []                     # [place, megabytes needed, megabytes still missing]
 func arrived(z: String) -> void:
+	var r = Set3.ALL.get(z)
+	if is_instance_valid(r):
+		for n in r.pics:
+			var q = P.get(n)
+			if q:
+				need[q] = true
+				ask(q,6.0)
 	var b := 0.0
 	var a := 0.0
 	for q in need:
@@ -594,6 +604,19 @@ func waiting() -> int:
 	for q in line:
 		s += q.full >> (2*q.goal)
 	return s
+## the pictures of something that is put up piece by piece (Set3): asked for all together, back when every one of them is here or has a stand-in.
+## Pictures that could not be read come back as null: whoever asked decides what to show instead
+func fetch(L: Array, pr := 5.0) -> Array:
+	var Z: Array = []
+	for n in L:
+		var q := pic(n) if n != "" else null
+		if q:
+			kept[q] = true
+			ask(q,pr)
+		Z.append(q)
+	while Z.any(func(q): return q != null and q.cut < 0):
+		await get_tree().process_frame
+	return Z.map(func(q): return q.t if q != null and q.sub == "" else null)
 ## 0..1: how much of what must be there is there
 func share() -> float:
 	var a := 0
@@ -627,7 +650,7 @@ var sent_ms := 0.0
 var spike := 0.0                     # the longest a single picture has held up a frame of the game
 var spike_n := ""
 func room_ms() -> float:
-	return 14.0 if wide else 1000.0/float(G.cfg.fps)*.12
+	return 14.0 if wide else 1000.0/float(G.main.cool.fps())*.12
 func room_mb() -> float:
 	return clampf(room_ms()/maxf(up_ms,.01),1.0,64.0 if wide else 24.0)
 func calm() -> bool:
@@ -762,7 +785,7 @@ func look() -> void:
 	var L: Array = []
 	for n in P:
 		var q: Pic = P[n]
-		if q and q.cut >= 0 and q.st == 0 and q.bytes > 60000 and not need.has(q) and not extra.has(q) and not held.has(q) and now-q.used > 4000:
+		if q and q.cut >= 0 and q.st == 0 and q.bytes > 60000 and not need.has(q) and not extra.has(q) and not kept.has(q) and not held.has(q) and now-q.used > 4000:
 			L.append(q)
 	L.sort_custom(func(a,b): return a.used < b.used)
 	for q in L:
