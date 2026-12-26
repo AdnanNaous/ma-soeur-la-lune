@@ -79,10 +79,6 @@ def model(S,name,limit):
         bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in L]; bpy.context.view_layer.objects.active=L[0]
         if len(L)>1: bpy.ops.object.join()
         o=bpy.context.view_layer.objects.active; bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0004)
-        for _ in range(6):
-            E=[e for e in bm.edges if e.calc_length()>.9]
-            if not E or len(bm.faces)>30000: break
-            bmesh.ops.subdivide_edges(bm,edges=E,cuts=1,use_grid_fill=True)
         bmesh.ops.triangulate(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free(); P.append((ii,o)); tot+=len(o.data.polygons)
     print('MODEL',len(P),'items',tot,'triangles',flush=True)
     def soup(o,ii):
@@ -93,6 +89,12 @@ def model(S,name,limit):
     for ii,o in P:
         n=len(o.data.polygons); lim=9000 if not S.items[ii]['shell'] else 60000
         if n>lim: m=o.modifiers.new('d','DECIMATE'); m.ratio=lim/n; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
+        bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm,faces=bm.faces)
+        for _ in range(9):                      # no face longer than a step: a big one could hide behind a chair with its middle, and would waste room on the sheet
+            E=[e for e in bm.edges if e.calc_length()>.95]
+            if not E: break
+            bmesh.ops.subdivide_edges(bm,edges=E,cuts=1); bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>3])
+        bm.to_mesh(o.data); bm.free()
     T,N,I=cat(); fn=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]); ar=np.linalg.norm(fn,axis=1); ok=ar>1e-9; T,N,I,fn,ar=T[ok],N[ok],I[ok],fn[ok],ar[ok]; fn/=ar[:,None]; C=T.mean(1); tr=tree(T); see=np.zeros(len(T),bool); V=mathutils.Vector
     pts=[C]+[T[:,i]*.86+C*.14 for i in range(3)]
     for p in pts:
@@ -130,9 +132,15 @@ def pack(name,inp,out,size=4096,limit=150000):
             IM[k,d]=(X,c['r'],float(c['ppm']))
         return IM[k,d]
     # rectangles: the faces of one item seen from one side, big ones cut in pieces
-    cell=2.6; key=np.stack([I,A,np.floor(C[:,0]/cell).astype(int),np.floor(C[:,1]/cell).astype(int)*0+np.floor(C[:,1]/cell).astype(int),np.floor(C[:,2]/cell).astype(int)],1); shell=np.array([it['shell'] for it in S.items])[I]; key[~shell,2:]=0; U,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); R=[]
+    cell=1.6; cu=np.zeros((len(T),2)); FL=lay[I]
+    for a,d in enumerate(keys): m=A==a; cu[m]=np.stack([C[m]@DIRS[d][0],C[m]@DIRS[d][1]],1)
+    lowf=(C[:,1]<-.45).astype(int); key=np.stack([FL,A,np.floor(cu[:,0]/cell).astype(int),np.floor(cu[:,1]/cell).astype(int),lowf],1); U,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); R=[]
     for j,(ii,a,*_) in enumerate(U):
-        m=inv==j; d=keys[a]; r,u,_n=DIRS[d]; t=T[m]; X,B,ppm=load(lay[ii],d); x=(t@r-B[0])*ppm; y=(B[3]-t@u)*ppm; low=S.items[ii].get('low',1.)*(.42 if t[...,1].max()<-.4 else 1.); R.append([j,max(0,int(x.min())-3),min(X.shape[1],int(x.max())+4),max(0,int(y.min())-3),min(X.shape[0],int(y.max())+4),lay[ii],d,low])
+        m=inv==j; d=keys[a]; r,u,_n=DIRS[d]; t=T[m]; X,B,ppm=load(ii,d); x=(t@r-B[0])*ppm; y=(B[3]-t@u)*ppm; low=.42 if U[j][4] else 1.; R.append([j,max(0,int(x.min())-3),min(X.shape[1],int(x.max())+4),max(0,int(y.min())-3),min(X.shape[0],int(y.max())+4),ii,d,low])
+    if os.environ.get('AREA'):
+        q={}
+        for r in R: n=f'{r[5]}.{r[6]}'; w,c=q.get(n,(0,0)); q[n]=(w+(r[2]-r[1])*(r[4]-r[3])*r[7]**2/1e3,c+1)
+        print(sum(v[0] for v in q.values()),sorted(((round(v[0]),v[1],k) for k,v in q.items()),reverse=True)[:22])
     def fit(k):
         q=sorted(((int(math.ceil((r[4]-r[3])*k*r[7]))+2,int(math.ceil((r[2]-r[1])*k*r[7]))+2,r) for r in R),key=lambda t:(-t[0],-t[1])); x=y=h=0; L=[]
         for hh,ww,r in q:
