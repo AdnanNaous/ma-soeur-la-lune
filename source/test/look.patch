@@ -1,0 +1,162 @@
+diff --git a/project/scripts/Cistern.gd b/project/scripts/Cistern.gd
+index 1b569da..270f0ad 100644
+--- a/project/scripts/Cistern.gd
++++ b/project/scripts/Cistern.gd
+@@ -82,7 +82,7 @@ func build() -> void:
+ 	for x in [34160,34620,35120,35900,36500,37100,37900,38600]:
+ 		w.prop("pillar",x,-10,1.15,-12,false,0.0,.95)
+ 	for x in [34400,36260,37500,38260]:
+-		w.prop("archway",x,-8,.9,-10,false,0.0,1.0)
++		w.prop("archway",x,10,.9,-10,false,0.0,1.0)
+ 	cavern()
+ 	# Saint-Lune was built on top of Saint-Lune. The old street is still down here, windows and all.
+ 	for q in [["house_b",35990,190,-.075,false,1.0],["house_a",37130,240,.095,true,1.0],["house_c",37960,260,-.06,true,.8],["mill",38560,330,.05,false,.6],["house_a",35180,300,-.12,false,.7]]:
+diff --git a/project/scripts/Shots.gd b/project/scripts/Shots.gd
+index 070c627..2779ab4 100644
+--- a/project/scripts/Shots.gd
++++ b/project/scripts/Shots.gd
+@@ -535,6 +535,8 @@ func audit(W: World) -> void:
+ 			held = held or h[0] == c
+ 		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
+ 		var g = W.gy(c.position.x,y)
++		if c.position.x < 17000.0 and c.z_index <= -12:
++			g += W.yard_y(c.z_index)-24.0      # it stands on the ground that runs back behind the road
+ 		if not held and y < g-12.0:
+ 			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
+ 
+diff --git a/project/scripts/World.gd b/project/scripts/World.gd
+index ba8ba97..96ef834 100644
+--- a/project/scripts/World.gd
++++ b/project/scripts/World.gd
+@@ -1693,7 +1693,8 @@ const POOLS := [[20660.0,150.0],[22780.0,90.0],[23900.0,80.0]]
+ func shine(x: float) -> float:
+ 	## how much the ground under somebody gives back. Only what is wet or polished does
+ 	match zone:
+-		"village": return .17
++		"village": return .42         # but only where water stands between the stones (dry, below)
++		"lake","black": return .32
+ 		"cistern": return .26
+ 		"castle": return .34          # marble
+ 		"crypt":
+@@ -3418,6 +3419,7 @@ class Cast extends Sprite2D:
+ 			rf.offset = offset
+ 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
+ 			rf.material.set_shader_parameter("k",f*wk)
++			rf.material.set_shader_parameter("dry",{"village":1.0,"lake":.6,"black":.5}.get(w.zone,0.0))
+ 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
+ 		m.set_shader_parameter("k",f*.62)
+ class Prints extends Node2D:
+diff --git a/project/shaders/yard.gdshader b/project/shaders/yard.gdshader
+index ce5a75c..3624523 100644
+--- a/project/shaders/yard.gdshader
++++ b/project/shaders/yard.gdshader
+@@ -28,7 +28,9 @@ void fragment(){
+ #endif
+ 	vec3 n; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); vec2 ld = land_at(vec2(at.x,99999.0)); float ms = ld.x;
+ 	float gr = dot(c.rgb,vec3(0.3,0.6,0.1)); c.rgb = mix(c.rgb,vec3(gr)*vec3(0.80,0.92,1.12),0.35)*gain; float br = 0.0;
++#if LQ >= 2
+ 	if (gobo > 0.01) { vec2 q = at*vec2(0.00062,0.0016); q.x += wind*0.026+0.0085*sin(TIME*0.9+at.y*0.004)*(0.5+abs(wind)); br = texture(gobo_tex,q).r*gobo; }
++#endif
+ 	float nl = pow(max(0.0,dot(normalize(vec3(n.xy*1.35,n.z)),normalize(vec3(moon_dir,0.40)))),1.2); float cav = smoothstep(0.25,0.95,n.z);
+ 	vec3 col = c.rgb*(amb.rgb*(0.34+0.72*(n.y*0.5+0.5))*mix(0.55,1.05,cav)*(1.0-0.35*br)+moon.rgb*nl*1.05*(1.0-0.80*br)*mix(0.18,1.20,ms));
+ 	alb = c.rgb; NORMAL_MAP = vec3(nm.rg,1.0);
+diff --git a/project/tex/g_ice.png.import b/project/tex/g_ice.png.import
+index 7d26394..3974355 100644
+--- a/project/tex/g_ice.png.import
++++ b/project/tex/g_ice.png.import
+@@ -3,15 +3,17 @@
+ importer="texture"
+ type="CompressedTexture2D"
+ uid="uid://campq00x11v0n"
+-path="res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.ctex"
++path.bptc="res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.bptc.ctex"
++path.astc="res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.astc.ctex"
+ metadata={
+-"vram_texture": false
++"imported_formats": ["s3tc_bptc", "etc2_astc"],
++"vram_texture": true
+ }
+ 
+ [deps]
+ 
+ source_file="res://tex/g_ice.png"
+-dest_files=["res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.ctex"]
++dest_files=["res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.bptc.ctex", "res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.astc.ctex"]
+ 
+ [params]
+ 
+diff --git a/project/tex/g_ice_n.png.import b/project/tex/g_ice_n.png.import
+index d5efe19..1c69df9 100644
+--- a/project/tex/g_ice_n.png.import
++++ b/project/tex/g_ice_n.png.import
+@@ -3,15 +3,17 @@
+ importer="texture"
+ type="CompressedTexture2D"
+ uid="uid://de154wh8gyq0w"
+-path="res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.ctex"
++path.bptc="res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.bptc.ctex"
++path.astc="res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.astc.ctex"
+ metadata={
+-"vram_texture": false
++"imported_formats": ["s3tc_bptc", "etc2_astc"],
++"vram_texture": true
+ }
+ 
+ [deps]
+ 
+ source_file="res://tex/g_ice_n.png"
+-dest_files=["res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.ctex"]
++dest_files=["res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.bptc.ctex", "res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.astc.ctex"]
+ 
+ [params]
+ 
+diff --git a/project/tex/g_snow.png.import b/project/tex/g_snow.png.import
+index 27fa5b8..ea81a7e 100644
+--- a/project/tex/g_snow.png.import
++++ b/project/tex/g_snow.png.import
+@@ -3,15 +3,17 @@
+ importer="texture"
+ type="CompressedTexture2D"
+ uid="uid://ctqttwvnh03f5"
+-path="res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.ctex"
++path.bptc="res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.bptc.ctex"
++path.astc="res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.astc.ctex"
+ metadata={
+-"vram_texture": false
++"imported_formats": ["s3tc_bptc", "etc2_astc"],
++"vram_texture": true
+ }
+ 
+ [deps]
+ 
+ source_file="res://tex/g_snow.png"
+-dest_files=["res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.ctex"]
++dest_files=["res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.bptc.ctex", "res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.astc.ctex"]
+ 
+ [params]
+ 
+diff --git a/project/tex/g_snow_n.png.import b/project/tex/g_snow_n.png.import
+index 62db9f7..806f26b 100644
+--- a/project/tex/g_snow_n.png.import
++++ b/project/tex/g_snow_n.png.import
+@@ -3,15 +3,17 @@
+ importer="texture"
+ type="CompressedTexture2D"
+ uid="uid://dteibitvrw0hs"
+-path="res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.ctex"
++path.bptc="res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.bptc.ctex"
++path.astc="res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.astc.ctex"
+ metadata={
+-"vram_texture": false
++"imported_formats": ["s3tc_bptc", "etc2_astc"],
++"vram_texture": true
+ }
+ 
+ [deps]
+ 
+ source_file="res://tex/g_snow_n.png"
+-dest_files=["res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.ctex"]
++dest_files=["res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.bptc.ctex", "res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.astc.ctex"]
+ 
+ [params]
+ 
