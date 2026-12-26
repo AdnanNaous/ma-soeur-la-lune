@@ -2185,6 +2185,8 @@ func apply_state() -> void:
 		lk.door_glow.modulate.a = .8
 	if G.flag("sheet"):
 		inn_done = true
+		if Set3.ALL.has("inn") and is_instance_valid(bed_sheet):
+			Set3.ALL.inn.flat(bed_sheet,.34)
 	for i in flowers.size():
 		if G.flag("flower%d" % i):
 			flowers[i].open(true)

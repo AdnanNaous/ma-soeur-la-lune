@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.." || exit 2
 GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ -x "$GODOT" ] || { echo "no godot: GODOT=/path/to/godot $0"; exit 2; }
 OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT"; SEED=${SEED:-1}; JOBS=${JOBS:-1}
 FAST=--fast; [ -n "$FULL" ] && FAST=
-BASE="touch medic title sound loads broken cuts fold edges moments keeper slow quickframes trail"
+BASE="touch medic title sound loads broken cuts fold rooms edges moments keeper slow quickframes trail"
 LONG="pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner $(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done) leak"
 L=${*:-$BASE}; [ "$L" = long ] && L="$BASE $LONG"; [ "$L" = onlylong ] && L=$LONG
 one() {
