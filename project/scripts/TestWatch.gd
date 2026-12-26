@@ -183,6 +183,9 @@ func always(c: float, rd: float) -> void:
 	if is_nan(p.position.x) or is_nan(w.cam_pos.x) or is_nan(w.cam_z):
 		complain("not a number",str(p.position))
 		return
+	if since("no room",c < SEEN and Set3.ALL.has(w.zone) and not (Set3.ALL[w.zone].up and Set3.ALL[w.zone].whole),rd) > .25:
+		complain("the place is not there",w.zone)
+		n["no room"] = -60.0
 	if c >= SEEN:
 		if since("dark talk",m.dlg.live and maxf(m.blkv if m.blk.visible else 0.0,ink_v()) > .985,rd) > .6:
 			complain("words in the dark","'%s'" % m.dlg.tx.text.left(40))

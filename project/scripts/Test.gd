@@ -23,7 +23,7 @@ func go(mm: Node) -> void:
 		if a.begins_with("--test="):
 			L = Array(a.substr(7).split(","))
 		if a.begins_with("--only="):
-			only = a.substr(7)
+			only = a.substr(7).replace("+"," ")
 		if a.begins_with("--seed="):
 			sd = int(a.substr(7))
 	seed(sd)

@@ -1698,6 +1698,18 @@ func smear(x: float, y: float, sc: float, rot := 0.0, z := -4) -> void:
 	s.rotation = rot
 	s.z_index = z
 	add_child(s)
+const POOLS := [[20660.0,150.0],[22780.0,90.0],[23900.0,80.0]]
+func shine(x: float) -> float:
+	## how much the ground under somebody gives back. Only what is wet or polished does
+	match zone:
+		"village": return .17
+		"cistern": return .26
+		"castle": return .34          # marble
+		"crypt":
+			for q in POOLS:
+				if absf(x-q[0]) < q[1]:
+					return .34*smoothstep(q[1],q[1]*.6,absf(x-q[0]))
+	return 0.0
 func writing(x: float, y: float, txt: String, sz := 44, rot := 0.0) -> void:
 	var l := Label.new()
 	l.text = txt
@@ -3405,13 +3417,14 @@ class Cast extends Sprite2D:
 			rf.light_mask = 0
 			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			get_parent().add_child(rf)
-		rf.visible = w.casts > 1 and w.zone in ["village","crypt","cistern"]
+		var wk := w.shine(p.x)
+		rf.visible = w.casts > 1 and wk > .02
 		if rf.visible:
 			rf.texture = texture
 			rf.region_rect = region_rect
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
-			rf.material.set_shader_parameter("k",f*{"village":.17,"crypt":.22,"cistern":.26}[w.zone])
+			rf.material.set_shader_parameter("k",f*wk)
 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
 		m.set_shader_parameter("k",f*.62)
 class Prints extends Node2D:

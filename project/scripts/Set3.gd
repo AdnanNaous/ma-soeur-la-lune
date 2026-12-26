@@ -24,6 +24,7 @@ var fires: Array = []
 var warm := 1.0
 var cold := 1.0
 var up := false
+var whole := false               # model and pictures belong together and are all there
 var ql_ := -1
 var t := 0.0
 var held: Array = []
@@ -135,19 +136,36 @@ class Guest extends Node2D:
 			if seen > 2.6 and absf(dx) > 700.0:
 				a.visible = false
 # ------------------------------------------------------------------ up and down
+func read(n: String) -> Resource:
+	## in the second thread, up to three times
+	for i in 3:
+		if n == "" or not ResourceLoader.exists(n):
+			return null
+		if ResourceLoader.load_threaded_request(n) == OK:
+			while ResourceLoader.load_threaded_get_status(n) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				await w.get_tree().process_frame
+			var r := ResourceLoader.load_threaded_get(n)
+			await w.rooms.breath(id)
+			if r != null:
+				return r
+		await w.get_tree().create_timer(.2).timeout
+	return null
 func raise() -> void:
-	var L := ["res://set/%s.res" % id,"res://set/%s_c.webp" % id,"res://set/%s_w.webp" % id,"res://set/%s_a.webp" % id,"res://shaders/set3.gdshader"]
-	for n in L:
-		ResourceLoader.load_threaded_request(n)
+	# the model knows by name which pictures belong to it: older or newer ones can never slip under it
 	held.clear()
-	for n in L:
-		while ResourceLoader.load_threaded_get_status(n) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			await w.get_tree().process_frame
-		held.append(ResourceLoader.load_threaded_get(n))
-		await w.rooms.breath(id)
-	if held[0] == null:
-		push_warning("no model for "+id)
+	var M: ArrayMesh = await read("res://set/%s.res" % id)
+	if M == null:
+		push_error("no model for the room "+id)
 		return
+	whole = true
+	for k in ["c","w","a"]:
+		var q: Texture2D = await read(M.get_meta("pics",{}).get(k,""))
+		if q == null or (k == "c" and q.get_width() != int(M.get_meta("size",0))):
+			push_error("the room %s has no picture %s" % [id,k])
+			whole = false
+			q = null
+		held.append(q)
+	held.append(await read("res://shaders/set3.gdshader"))
 	vb = SubViewport.new()
 	vb.own_world_3d = true
 	vb.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -180,12 +198,13 @@ func raise() -> void:
 	lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID if Q.n() < 4 else OmniLight3D.SHADOW_CUBE
 	root.add_child(lamp)
 	mat = ShaderMaterial.new()
-	mat.shader = held[4]
-	mat.set_shader_parameter("cold_tex",held[1])
-	mat.set_shader_parameter("warm_tex",held[2])
-	mat.set_shader_parameter("alb_tex",held[3])
+	mat.shader = held[3]
+	mat.set_shader_parameter("plain",0.0 if whole else 1.0)      # without its pictures it is still a room: bare walls in the dark
+	if whole:
+		mat.set_shader_parameter("cold_tex",held[0])
+		mat.set_shader_parameter("warm_tex",held[1])
+		mat.set_shader_parameter("alb_tex",held[2])
 	mat.set_shader_parameter("back",wall_z)
-	var M: ArrayMesh = held[0]
 	var names: Array = M.get_meta("parts")
 	for i in M.get_surface_count():
 		var one := ArrayMesh.new()

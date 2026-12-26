@@ -8,6 +8,7 @@ uniform vec3 k = vec3(1.0);
 uniform vec3 fog = vec3(0.010,0.013,0.024);
 uniform float back = -3.5;
 uniform float sway = 0.0;
+uniform float plain = 0.0;
 varying float dep;
 void vertex() {
 	if (sway > 0.0) {
@@ -21,6 +22,7 @@ vec3 open(vec3 c, float g) { return -log(max(vec3(1.0)-c,vec3(0.004)))/g; }
 void fragment() {
 	vec3 a = texture(alb_tex,UV).rgb;
 	vec3 c = open(texture(cold_tex,UV).rgb,5.0)*k.x+open(texture(warm_tex,UV).rgb,1.1)*k.y*0.42;
+	if (plain > 0.5) { a = vec3(0.16,0.17,0.22); c = vec3(0.012,0.016,0.030)*(0.5+0.5*NORMAL.y); }
 	// a little of the dark air of the room lies in front of the far wall
 	float f = smoothstep(0.8,back-0.3,dep);
 	ALBEDO = a;
