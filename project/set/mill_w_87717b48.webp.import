@@ -2,18 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8eu31cc3loqp"
-path.bptc="res://.godot/imported/castle_w_1618fa63.webp-f692efbda1f01d5e7063e7c2ad1961c3.bptc.ctex"
-path.astc="res://.godot/imported/castle_w_1618fa63.webp-f692efbda1f01d5e7063e7c2ad1961c3.astc.ctex"
+uid="uid://d2ilyad50ry4l"
+path="res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://set/castle_w_1618fa63.webp"
-dest_files=["res://.godot/imported/castle_w_1618fa63.webp-f692efbda1f01d5e7063e7c2ad1961c3.bptc.ctex", "res://.godot/imported/castle_w_1618fa63.webp-f692efbda1f01d5e7063e7c2ad1961c3.astc.ctex"]
+source_file="res://set/mill_w_87717b48.webp"
+dest_files=["res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.ctex"]
 
 [params]
 
