@@ -31,6 +31,8 @@ var held: Array = []
 var pics: Array = []
 var wall_z := WALL
 var gates: Array = []            # [piece, how high it hangs (a callable)]
+var air := Color(.010,.013,.024) # the dark that lies in front of what is far away
+var pools: Array = []            # black water: [left, right, height, far edge, near edge, how restless], metres in the room
 var rail := Vector4.ZERO         # foot x, top x, foot y, top y of the stairs
 static func put(w_: World, id_: String, x: float, l := 2000.0) -> Set3:
 	var s := Set3.new()
@@ -228,6 +230,7 @@ func raise() -> void:
 		mat.set_shader_parameter("warm_tex",held[1])
 		mat.set_shader_parameter("alb_tex",held[2])
 	mat.set_shader_parameter("back",wall_z)
+	mat.set_shader_parameter("fog",Vector3(air.r,air.g,air.b))
 	var names: Array = M.get_meta("parts")
 	for i in names.size():
 		var one: ArrayMesh = M.get_meta("pieces")[i] if M.has_meta("pieces") else M
@@ -247,6 +250,15 @@ func raise() -> void:
 			parts[names[i]] = m
 		await w.rooms.breath(id)
 	mats.append(mat)
+	for q in pools:
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(q[1]-q[0],q[4]-q[3])
+		var m := MeshInstance3D.new()
+		m.mesh = pm
+		m.material_override = FX.mat("pool3",{"back":wall_z,"stir":q[5]})
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(x0/100.0+(q[0]+q[1])*.5,q[2],(q[3]+q[4])*.5)
+		root.add_child(m)
 	# she throws a shadow on the walls too: nobody sees the shape itself, only what it takes from the light
 	body = Node3D.new()
 	root.add_child(body)

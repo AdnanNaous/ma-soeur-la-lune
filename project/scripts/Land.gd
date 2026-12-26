@@ -399,13 +399,6 @@ static func cistern(w: World) -> void:
 		wax(w,q[0],q[2],q[3])
 	for q in [[35050,-900,240,900,.08,.40],[37680,-900,300,900,-.06,.45]]:
 		w.shaft(w,q[0],q[1],q[2],q[3],q[4],q[5],-4,Color(.50,.68,1.0))
-static func under(w: World, R: float) -> void:
-	hall(w,"under",R+40,R+1000,61)
-	hall(w,"under",R+3580,R+5520,62)
-	for q in [[420,-330,120,41],[4460,-520,150,42],[5080,-420,120,43]]:
-		breach(w,R+q[0],q[1],q[2],q[3],w.gy(R+q[0]))
-	for q in [[760,-4,5,44],[3720,-4,5,45],[4180,-4,9,46],[5200,-4,6,47]]:
-		wax(w,R+q[0],q[2],q[3],.40)
 static func roof(w: World, R: float) -> void:
 	## the terrace between the towers: battlements that lost some of their teeth, and behind them the slates and spires of the whole house
 	for i in 2:

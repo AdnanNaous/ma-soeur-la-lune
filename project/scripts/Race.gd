@@ -17,47 +17,19 @@ var run_ := -1                # which stretch is falling right now
 var fx_ := 0.0                # how far it has fallen
 var next_k := 0.0
 var calm_ := 0.0
-var wheel_: Sprite2D
+var set_: Set3
+var turn_ := 0.0            # how far the wheel has turned
 var done_ := [false,false]
 func build() -> void:
-	w.lay_z = "race"
-	var bk := ColorRect.new()
-	bk.position = Vector2(X0-900,-1700)
-	bk.size = Vector2(7600,2800)
-	bk.color = Color(.014,.021,.036)
-	bk.z_index = -70
-	bk.light_mask = 0
-	bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.add_child(bk)
-	var F1 := Color(.046,.066,.098)
-	var F2 := Color(.032,.048,.076)
-	var mid := X0+2850.0
-	var L = w.layer(.40,-62,.5)
-	for q in [[-1500,"pillar",2.6],[-700,"arch_street",1.1],[300,"pillar",2.8],[1100,"arch_street",1.0],[1900,"pillar",2.5],[2700,"arch_street",1.1]]:
-		w.bgs(L,q[1],mid*.40+q[0],260,q[2],{"fog":.72,"bright":.20,"fog_col":F1,"rim":.5},int(q[0])%200==0)
-	w.fogq(L,mid*.40-2400,mid*.40+2600,60,460,.9,F1,Color(.09,.13,.20),.7)
-	L = w.layer(.66,-52,.72)
-	for q in [[-2000,"pillar",1.9],[-1250,"pillar",2.1],[-420,"pillar",1.8],[420,"pillar",2.2],[1200,"pillar",1.9],[2050,"pillar",2.0],[2800,"pillar",1.9]]:
-		w.bgs(L,q[1],mid*.66+q[0],300,q[2],{"fog":.42,"fog_low":.4,"bright":.34,"fog_col":F2,"rim":.8},false)
-	w.fogq(L,mid*.66-3000,mid*.66+3200,170,400,.85,F2,Color(.07,.11,.18),1.2)
-	w.lay_z = ""
+	# the tunnel is one model (Set3): a vault over black water, the wheel, the sluice, thirteen mouths in the wall behind
+	var V := Set3.put(w,"mill",X0,X1-X0)
+	V.wall_z = -8.0
+	V.pools = [[-.4,57.4,-2.5,-11.2,7.5,1.0]]
+	set_ = V
 	for q in PIER:
-		w.ground("crypt",[Vector2(X0+q[0]-(60 if q[0] == 0.0 else 0),0),Vector2(X0+(q[0]+q[1])*.5,5),Vector2(X0+q[1]+(60 if q[1] > 5600.0 else 0),0)],q[0] > 0,q[1] < 5600.0,1.0)
+		w.ground("crypt",[Vector2(X0+q[0]-(60 if q[0] == 0.0 else 0),0),Vector2(X0+(q[0]+q[1])*.5,5),Vector2(X0+q[1]+(60 if q[1] > 5600.0 else 0),0)],q[0] > 0,q[1] < 5600.0,1.0,1500.0,true)
 	for x in [-20.0,5720.0]:
 		w.wall(X0+x,-1600,200)
-	for x in [120,470,2210,2410,5130,5480]:
-		w.prop("pillar",X0+x,-8,1.15,-12,false,0.0,.85)
-	for q in [[300,1.0],[5300,1.0]]:
-		w.prop("archway",X0+q[0],-6,.95,-11,q[0] > 2000,0.0,.9)
-	# the wheel that does not turn any more, and what holds the gangway up
-	wheel_ = w.prop("wheel",X0+3700,-120,1.15,-13,false,0.0,.75,true)
-	wheel_.offset = -Vector2(w.meta("wheel").w,w.meta("wheel").h)*.5
-	for i in 5:
-		w.prop("ibeam",X0+400+i*1270.0,-640,1.0,-14,i%2==0,0.0,.8)
-	for i in 14:
-		var x := X0+180+i*400.0
-		var c = w.prop("chains",x,-760,1.1,-9 if i%3 else 8,i%2==0,.012,.8 if i%3 else .3)
-		w.hang(c,null,-760)
 	# what lies side by side lies level: she can run over it without a thought. Where a board is missing the next ones may be higher or lower,
 	# and a full jump from the edge always finds wood
 	for q in SPAN:
@@ -69,8 +41,6 @@ func build() -> void:
 			b.position = Vector2(X0+q[0]+114.0+i*228.0,q[2])
 			w.add_child(b)
 			boards.append(b)
-			if boards.size()%2 == 0:
-				w.post(X0+q[0]+i*228.0+214.0,q[2]+14.0,WATER+260,-3,.62)
 	var wt := ColorRect.new()
 	wt.position = Vector2(X0-60,WATER)
 	wt.size = Vector2(5860,900)
@@ -79,13 +49,16 @@ func build() -> void:
 	wt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wt.material = FX.mat("water")
 	w.add_child(wt)
-	for q in [[260,-240,520,.8,Color(1,.66,.36)],[1300,-420,640,.55,Color(.50,.66,1.0)],[2310,-230,520,.85,Color(1,.66,.36)],[3700,-430,820,.7,Color(.50,.66,1.0)],[5320,-240,560,.9,Color(.55,.72,1.0)]]:
-		w.lamp_light(X0+q[0],q[1],q[2],q[3],q[4],false)
-	for q in [[900,280,.12],[2000,240,.10],[3000,340,.12],[4300,300,.10]]:
-		w.shaft(w,X0+q[0],-1100,q[1],1500,q[2],.55,-4,Color(.50,.66,1.0))
-	w.fogq(w,X0-100,X0+5800,170,330,.9,Color(.040,.058,.090),Color(.09,.13,.20),1.6,5)
-	w.writing(X0+2230,-300,"do not answer the knocking",34,-.02)
-	w.prop("bigdoor",X0+5560,-4,.72,-9,false,0.0,1.0)
+	for q in [[262,-215,430,.75,-1.95],[2402,-190,470,.85,-2.72]]:
+		V.light(X0+q[0],q[1],q[2],q[3],q[4],Color(1,.62,.32))
+	for q in [[1385,-420,640,.60],[2760,-420,520,.35],[3705,-430,820,.80],[4660,-420,620,.55],[5560,-120,420,.70]]:
+		w.lamp_light(X0+q[0],q[1],q[2],q[3],Color(.52,.68,1.0),false)
+	for q in [[1385,-700,170,-4.7,.75],[3705,-720,370,-4.6,1.0],[4660,-700,160,-4.7,.6]]:
+		V.cold_shaft(X0+q[0],q[1],q[2],q[3],q[4])
+	V.web(X0+2,-560,190,1.0,-2.3)
+	w.fogq(w,X0-100,X0+5800,215,170,.55,Color(.040,.058,.090),Color(.09,.13,.20),1.6,5)
+	w.writing(X0+10,-330,"do not answer the knocking",30,-.02)
+	V.pin(w.get_child(-1),-2.36)
 	w.inter("raceout",Vector2(X0+5560,0),100,"Go down",func(): await out(),func(): return true)
 	w.trig("race0",X0+850,X0+1300,func(): start(0),func(): return run_ < 0 and not done_[0] and w.pl.position.y > -200,false)
 	w.trig("race1",X0+2560,X0+2900,func(): start(1),func(): return run_ < 0 and not done_[1] and w.pl.position.y > -200,false)
@@ -127,7 +100,8 @@ func out() -> void:
 func _process(dt: float) -> void:
 	if w.pl == null or w.zone != "mill":
 		return
-	wheel_.rotation += dt*(.05+(.5 if run_ >= 0 else 0.0))*sin(FX.t*.6)
+	turn_ += dt*(.05+(.5 if run_ >= 0 else 0.0))*sin(FX.t*.6)
+	set_.turn("wheel",Vector3(37.0,.75,0),turn_)
 	var p := w.pl
 	if p.position.y > WATER+20.0 and p.st != "dead" and not G.main.busy:
 		Snd.play("splash",0,.8)
