@@ -68,7 +68,7 @@ def musicbox():
 @film('s_bed',14.)
 class Bed(Shot):
     """white moon through the window, dust in it. Two sisters, one bed, one small warm light"""
-    lens=40; fst=2.; moon=unit(V(1.37,.70,.66)); amb=(.004,.007,.016); blo=.25; far=30.; cost=.8
+    lens=40; fst=2.; moon=unit(V(1.37,.70,.66)); amb=(.004,.007,.016); blo=.25; far=30.; cost=.6; every=4
     def build(s,S):
         P=town.pbr; wall=P('quatrefoil_jacquard_fabric',1.1,(.30,.38,.60),.35,.92,.5,key='wall'); wd=P('medieval_wood',.8,(.26,.20,.20),.6,.55,.7,key='bed',wet=.12); pl=P('wood_floor_worn',.6,(.34,.27,.26),.5,.6,.7,key='fl',wet=.1); lin_=P('rough_linen',1.6,(.62,.64,.74),.2,.85,.5,key='li',dist=.01)
         K=MB(); wx,wz,ww,wh=1.30,1.62,.92,1.18; yb=1.62; s.wc=V(wx,yb,wz)

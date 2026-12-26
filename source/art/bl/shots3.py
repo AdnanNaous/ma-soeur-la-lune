@@ -78,19 +78,19 @@ class Ice(Under):
     def camera(s,t): u=core.sst(0,1,t/19.5); v=core.sst(10.,19.5,t); return Cam((.75-.35*u,-4.9-.35*u+.2*v,-4.05-.55*u-1.35*v),(.06,0,-1.35-.35*u-1.35*v),s.lens,s.S.W,s.S.H)
     def col(s,t): return smooth(s.red-1.2,s.red+1.4,t)
     def step(s,t):
-        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,0,-1.6)-cam.C),s.fst); sway(s.w,t); u=s.col(t); c=redwhite(1-u,V(1.,.13,.08),V(.78,.92,1.)); s.top.data.color=tuple(c); s.top.data.energy=8.*(1-.35*u); s.sidel.data.color=tuple(V(.45,.72,1.)*(1-u)+V(.85,.30,.26)*u); s.sidel.data.energy=5.5*(1-.25*u)
+        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,0,-1.6)-cam.C),s.fst); sway(s.w,t); u=s.col(t); c=redwhite(1-u,V(1.,.13,.08),V(.78,.92,1.)); s.top.data.color=tuple(c); s.top.data.energy=8.*(1-.35*u); s.sidel.data.color=tuple(V(.45,.72,1.)*(1-u)+V(.85,.30,.26)*u); s.sidel.data.energy=8.*(1-.25*u)
         for k,o in enumerate(s.fl): o.location.z=-.04+.03*math.sin(t*.9+k*2)+(.10*math.exp(-abs(t-3.5)*2)); 
         s.lensonly(t)
     def post(s,t,c,a,d):
         cam=s.S.cam; u=s.col(t); hc=redwhite(1-u,V(1.,.075,.035),V(.85,.96,1.05)); k=1+.6*math.exp(-max(0,t-3.4)*1.2)*(t>3.35); sky=s.hsky(cam,t,hc,1.15,6.2,(.05,.18)); lc=V(.50,.80,1.)*(1-u)+V(1.,.14,.09)*u*.85
-        L=[air.light_moon(unit(V(.10,.12,1)),lc*1.0*k,.35,.45,0),air.light_point(V(0,0,-.25),lc*.16*k,.6),air.light_moon(V(0,0,1),V(.010,.026,.046),0,.3,-1)]; hd=lambda x: V(*s.small(x)['at'])+V(0,0,1.45-20.); hb=lambda x: V(*s.big(x)['at'])+V(0,0,1.2-20.)
+        L=[air.light_moon(unit(V(.10,.12,1)),lc*.80*k,.35,.45,0),air.light_point(V(0,0,-.25),lc*.16*k,.6),air.light_moon(V(0,0,1),V(.010,.026,.046),0,.3,-1)]; hd=lambda x: V(*s.small(x)['at'])+V(0,0,1.45-20.); hb=lambda x: V(*s.big(x)['at'])+V(0,0,1.2-20.)
         parts=many(s.dust(cam,t,(-4,-4.4,-6.5),(4,3.5,0),lc*2.6),bubbles(t,hd,260,3.2,.9,.10,.011,lc*3.2+.2,1,0.,9.6),bubbles(t,lambda x: V(0,.1,min(-.2,s.big(x)['at'][2]-19.)),900,2.6,.8,.34,.016,lc*3.6+.2,2,3.3,4.5),bubbles(t,hb,170,3.6,.8,.09,.010,lc*3.+.2,3,4.6,15.5),bubbles(t,lambda x:V(math.sin(x*3)*2.2,1.2,-6.),60,6.,.7,1.2,.008,lc*1.5,4))
-        return s.air_(t,cam,L,parts,sky,c,a,d,.62)
+        return s.air_(t,cam,L,parts,sky,c,a,d,.54)
 # ------------------------------------------------------------------ the embrace
 @film('s_two',22.)
 class Two(Under):
     """far down. She has found her. Foreheads together, one hand in the other, a small warmth between them. The red above goes white"""
-    lens=40; fst=2.8; cost=.9; far=24.; Z=20.
+    lens=40; fst=2.8; cost=.9; far=24.; Z=20.; every=3
     def build(s,S):
         Z=s.Z; s.hole=(.15,1.6); s.base(S,1.15,9,z=Z+4.6,floes=False,shadec=(0,0,Z+1.3)); 
         for o in list(S.sc.collection.objects):
@@ -134,7 +134,7 @@ def openwater(S,p,r,seed=2):
 @film('s_rise',20.)
 class Rise(Shot):
     """the lake in the ninth night. The red leaves the moon, it is white, it moves; two lights go up where one came down"""
-    lens=30; fst=5.6; m0=V(-.02,1,.20); cost=.9
+    lens=30; fst=5.6; m0=V(-.02,1,.178); cost=1.; every=3
     def build(s,S):
         h=lake(S,1.2,s.m0,.42,3,far_y=52.,gap=(-1.,9.)); s.h=h; s.hp=V(.15,7.6,-.3); s.water=openwater(S,s.hp,1.6)
         for x,y,H,r,l,sd,rz in((-5.0,1.7,8.8,.27,.12,5,20),(5.9,3.6,8.,.24,-.16,12,0),(-10.,9.,9.,.3,.05,8,0),(10.5,12,9.,.26,-.08,14,60)): [setattr(o,'matrix_world',M4((x,y,float(h(np.array(x),np.array(y))) if y<2.5 else -.4),rz)) for o in tree(sd,H,r,l,4,1.1)]
@@ -144,7 +144,7 @@ class Rise(Shot):
         grass(S,h,-8,8,-4.5,1.6,26000,.27,2); grass(S,h,-3.4,3.4,-3.6,-1.9,2600,.45,5,lambda x,y: np.clip(.25+2.2*fbm(x,y,1.3,4,3),0,1)*(np.abs(x)>.6),name='grass')
         S.world((.045,.065,.13),1.,s.m0,(1.,.3,.2),1.6); s.key=S.sun(unit(V(.02,1,.42)),2.2,(.62,.74,1.),1.6,'moon'); s.red_=S.sun(unit(V(-.02,1,.24)),.6,(1.,.22,.12),5.,'red'); S.area((-5,-6,4.2),(0,0,1),70,(.50,.64,1.),3.5); s.a=S.point(s.hp,0.,(.62,.80,1.),.05,'a'); s.b=S.point(s.hp,0.,(1.,.66,.36),.05,'b'); s.g=S.point(s.hp+V(0,0,-.0),0.,(.7,.85,1.),.4,'g')
         S.lens(s.camera(0),9.,s.fst); S.sm=[S.shade(unit(V(-.02,1,.34)),(0,6,3),38,76,800)]; s.step(0)
-    def camera(s,t): u=core.sst(0,1,t/19.); v=core.sst(9,20,t); return Cam((.10-.10*u,-5.6+1.1*u,1.75+.95*u),(0,9.,1.05+.75*u+1.5*v),s.lens-1.*v,s.S.W,s.S.H)
+    def camera(s,t): u=core.sst(0,1,t/19.); v=core.sst(9,20,t); return Cam((.10-.10*u,-5.6+1.1*u,1.75+.95*u),(0,9.,1.45+.75*u+1.6*v),s.lens-1.*v,s.S.W,s.S.H)
     def moon(s,t): k=max(0,t-8.6); k=k*k/(1+.55*k)*.0105; return unit(s.m0+V(1.0,0,.42)*k)
     def white(s,t): return smooth(4.0,8.2,t)
     def soul(s,t,j):
@@ -170,7 +170,7 @@ class Rise(Shot):
 @film('s_last',22.)
 class Last(Shot):
     """two crosses at the lake in the morning mist. White moon. The scarf on one, the ribbon on the other. Made to go round: the last two seconds melt into the first"""
-    lens=40; fst=2.8; moon=unit(V(-.045,1,.165)); T=20.; cost=.9; expo=1.
+    lens=40; fst=2.8; moon=unit(V(-.045,1,.165)); T=20.; cost=1.; expo=1.; every=3
     def build(s,S):
         h=lake(S,2.0,s.moon,.42,3,far_y=48.,gap=(-2.,9.)); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); s.C=[(-.62,.10,1.60,-3,3),(.66,.32,1.36,6,9)]; s.top=[]
         for x,y,H,rz,sd in s.C: [setattr(o,'matrix_world',M4((x,y,gz(x,y)-.05),rz,1.,0,(-2 if x<0 else 2.5))) for o in town.wcross(H,.92*H/1.55,sd,.12)]; s.top.append(V(x,y,gz(x,y)-.05+H*.70))

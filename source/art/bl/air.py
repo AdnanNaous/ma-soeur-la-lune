@@ -152,6 +152,9 @@ def srgb(x): x=np.maximum(x,0); return np.where(x<=.0031308,x*12.92,1.055*np.pow
 def film(c,expo=1.,toe=.0,sat=1.,shadow=(0,0,0)):
     """soft shoulder, colours keep their hue"""
     c=np.maximum(c*expo,0); m=c.max(-1,keepdims=True); k=np.where(m>.55,(.55+(1-np.exp(-(m-.55)*1.15))*.45)/np.maximum(m,1e-4),1.); c=c*k; over=np.clip((m-1.2)/6.,0,.55); c=c*(1-over)+c.max(-1,keepdims=True)*over; l=c@np.float32((.25,.62,.13)); c=l[...,None]+(c-l[...,None])*sat; return srgb(np.maximum(c,0)+np.asarray(shadow,np.float32)*np.exp(-l[...,None]*9))
+def deepred(x,k=.55):
+    """fog makes a red moon pink. Give it its blood back; lamps and skin of light stay as they are"""
+    m=x[...,1:].max(-1); r=np.maximum(x[...,0],1e-3); d=np.clip((r-m)/r*1.9-.22,0,1)*np.clip(1-np.maximum(x[...,1]-x[...,2],0)/r*3.2,0,1)*np.clip(r*2.2-.25,0,1); y=x.copy(); y[...,1:]*=(1-k*d)[...,None]; y[...,0]*=1-.05*d; return y
 def soft(c,k=.35,s=1.3):
     """a lens that forgives: the sharp picture with its own blur laid over it"""
     s=s*c.shape[1]/1280; return c*(1-k)+cv2.GaussianBlur(c,(0,0),s)*k

@@ -10,7 +10,7 @@ def film(name,dur):
 smooth=lambda a,b,x: float(core.sst(a,b,x))
 loop=lambda c,t,k=30.,ph=0.: (c,(t*k+ph)%(len(clip(c))-1))
 class Shot:
-    cost=1.; fps=24; lens=50; fst=2.8; amb=(.03,.045,.09); expo=1.; blo=.22; gw=320; far=110.; haze=.07; softk=.35; sat=1.; shadow=(.000,.0006,.0022); far0=.6
+    every=2; cost=1.; fps=24; lens=50; fst=2.8; amb=(.03,.045,.09); expo=1.; blo=.22; gw=320; far=110.; haze=.07; softk=.35; sat=1.; shadow=(.000,.0006,.0022); far0=.6
     def __init__(s,S): s.S=S; s.act={}; s.ev=s.fps; s.build(S)
     def cast(s,n,who,fn,par=None,per=100,rad=.0024,lagk=1.7,deform=None,extra=None): a=Actor(who,per,rad); s.act[n]=(a,Take(a.fig,fn,s.dur+1,24),par or {},lagk,deform,extra)
     def people(s,t):
@@ -27,7 +27,7 @@ class Shot:
         if parts: 
             dep=np.where(a>.4,d,s.far*3); im=np.zeros_like(x,np.float64); parts(im,cam,dep,G); x=x+im.astype(np.float32)
         if after: x=after(x)
-        x=air.soft(x.astype(np.float32),s.softk); x=air.bloom(x,s.blo,haze=s.haze); return air.film(x,s.expo,sat=s.sat,shadow=s.shadow)
+        x=air.soft(x.astype(np.float32),s.softk); x=air.bloom(x,s.blo,haze=s.haze); return air.deepred(air.film(x,s.expo,sat=s.sat,shadow=s.shadow))
 def fogcol(G,cam,P):
     """how much light there is at points in the air (for snow and dust)"""
     q=cam.px(P); z=np.linalg.norm(P-cam.C,axis=1); return q,z
@@ -236,11 +236,11 @@ def halfway(A,B,u=.5):
     a=w(A,F,u); b=w(B,G,1-u); e=np.abs(a[0]-b[0]).max(-1); e=cv2.GaussianBlur(e,(0,0),2); k=np.full((H,W),1-u,np.float32); return [a[j]*(k[...,None] if a[j].ndim==3 else k)+b[j]*((1-k)[...,None] if a[j].ndim==3 else 1-k) for j in range(3)]
 def reel(J,k,n,OUT):
     """whole films: Blender draws every second picture, the one between is carried over; fog, snow and light are calculated for every single one"""
-    W,H=J.get('res',[1280,720]); fps=24; todo=[]; st=J.get('step',2)
-    for a in J['shots']: N=int(round(SHOTS[a].dur*fps))//st*st; r=J.get('range',{}).get(a,[0,N]); todo+=[(a,i) for i in range(r[0],r[1],st)]
+    W,H=J.get('res',[1280,720]); fps=24; todo=[]
+    for a in J['shots']: st=J.get('step',SHOTS[a].every); N=int(round(SHOTS[a].dur*fps))//st*st; r=J.get('range',{}).get(a,[0,N]); todo+=[(a,i) for i in range(r[0],r[1],st)]
     w=[SHOTS[a].cost for a,_ in todo]; c=np.cumsum(w)/sum(w); me=[q for q,v in zip(todo,c) if k<=(v-1e-9)*n<k+1]; cur=None; last=None
     for z,(a,i) in enumerate(me):
-        t0=time.time()
+        t0=time.time(); st=J.get('step',SHOTS[a].every)
         if a!=cur: sh=SHOTS[a](Scene(W,H,J.get('spp',24))); cur=a; last=None; print(a,'set',round(time.time()-t0,1),'s',flush=True); t0=time.time()
         A=last if last is not None else sh.beauty(i/fps,OUT+'/tmp'); sh.lensonly(i/fps); save(f'{OUT}/{a}.{i:04d}.jpg',sh.post(i/fps,*A),97)
         if st>1:
