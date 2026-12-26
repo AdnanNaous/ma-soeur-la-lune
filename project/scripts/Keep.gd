@@ -184,8 +184,45 @@ func candle(p: Vector3, h := .26, par: Node3D = null, light := 0.0) -> void:
 		l.set_meta("e",light)
 # ------------------------------------------------------------------ the building
 func build() -> void:
+	## the ground, the walls and what can be touched are always there. The building itself comes when she is near (Rooms.gd)
 	collide()
 	things()
+	w.rooms.add("keep",raise,raze)
+## everything the stone is made of is read in another thread first
+var held: Array = []
+func fetch() -> void:
+	var L: Array = []
+	for f in DirAccess.get_files_at("res://tex3"):
+		var n := "res://tex3/"+f.trim_suffix(".import").trim_suffix(".remap")
+		if not n in L and (n.ends_with(".png") or n.ends_with(".jpg")):
+			L.append(n)
+	for d in DirAccess.get_directories_at("res://m3"):
+		L.append("res://m3/%s/%s.gltf" % [d,d])
+	L.append_array(["res://m3/statue_margaux.glb","res://m3/statue_elodie.glb"])
+	L = L.filter(func(n): return ResourceLoader.exists(n))
+	for n in L:
+		ResourceLoader.load_threaded_request(n)
+	for n in L:
+		while ResourceLoader.load_threaded_get_status(n) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await w.get_tree().process_frame
+		held.append(ResourceLoader.load_threaded_get(n))
+		await breath()
+func breath() -> void:
+	await w.rooms.breath("keep")
+func raze() -> void:
+	ready_ = false
+	for q in [tb,tf,vb,vf]:
+		q.queue_free()
+	tb = null
+	tf = null
+	for L in [wins,candles,glow,sta,held]:
+		L.clear()
+	mats.clear()
+	hull = null
+	hours = [null,null,null]
+	ql_ = -1
+func raise() -> void:
+	await fetch()
 	vb = SubViewport.new()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	vb.own_world_3d = true
@@ -258,9 +295,12 @@ func build() -> void:
 	lamp.shadow_bias = .04
 	lamp.light_size = .1
 	root.add_child(lamp)
-	shell()
-	night_rooms()
+	await shell()
+	await breath()
+	await night_rooms()
+	await breath()
 	chapel()
+	await breath()
 	ready_ = true
 	show_hour(true)
 func shell() -> void:
@@ -274,6 +314,7 @@ func shell() -> void:
 	var X0 := K0/100.0
 	# floors and steps, all the way to the far wall and out to the glass
 	for i in GL.size()-1:
+		await breath()
 		var a: Array = GL[i]
 		var b: Array = GL[i+1]
 		var x0: float = X0+a[0]/100.0
@@ -293,6 +334,7 @@ func shell() -> void:
 		else:
 			var st := int(round((x1-x0)/.5))
 			for k in st:
+				await breath()
 				var u0 := x0+k*.5
 				var top := lerpf(y0,y1,(k+(1.0 if y1 > y0 else 0.0))/st)
 				box(u0,u0+.52,minf(y0,y1)-1.6,top,BACK-.3,2.6,flo)
@@ -332,6 +374,7 @@ func shell() -> void:
 	# the far wall, bay by bay, with a window in every second one
 	var bays := int(ceil((GL[GL.size()-1][0]+120.0)/480.0))
 	for i in range(-1,bays+1):
+		await breath()
 		var cx := X0+i*4.8+2.4
 		var gyw := -gyk(clampf(i*480.0+240.0,0.0,7500.0))/100.0
 		box(cx-2.4,cx+2.4,gyw-3.0,gyw+13.0,BACK-.8,BACK,wall_)
@@ -359,6 +402,7 @@ func shell() -> void:
 	model("large_castle_door/large_castle_door.gltf",Vector3(X0-.1,0,-1.0),1.25,PI*.5)
 	model("large_castle_door/large_castle_door.gltf",Vector3(X0+73.6,5.0,BACK+.42),1.25)
 	for q in [[5.2,0.0],[26.0,5.0],[50.5,1.0],[70.0,5.0]]:
+		await breath()
 		var c := model("Chandelier_01/Chandelier_01.gltf",Vector3(X0+q[0],q[1]+4.9,-1.9),1.5)
 		tube([c.position+Vector3(0,.9,0),c.position+Vector3(0,9,0)],.03,iron)
 		var l := OmniLight3D.new()
@@ -370,8 +414,10 @@ func shell() -> void:
 		root.add_child(l)
 		candles.append([null,randf()*9.0,l])
 	for q in [[7.6,0.0,-5.6],[20.2,5.0,-5.6],[33.8,5.0,-5.6],[57.5,1.0,-5.6]]:
+		await breath()
 		model("gothic_statue/gothic_statue.gltf",Vector3(X0+q[0],q[1],q[2]),1.5,0.2)
 	for q in [[3.4,0.0],[44.6,1.0],[57.0,1.0],[68.2,5.0]]:
+		await breath()
 		model("brass_candleholders/brass_candleholders.gltf",Vector3(X0+q[0],q[1]+.85,-3.6),2.2)
 		box(X0+q[0]-.7,X0+q[0]+.7,q[1],q[1]+.85,-3.95,-3.3,wood)
 		for k in 3:
@@ -469,6 +515,7 @@ func night_rooms() -> void:
 	for z in [-3.3,3.1]:
 		box(X+33.3,X+34.1,5.0,9.4,z-.35,z+.35,stone)
 	for h in 3:
+		await breath()
 		var n := Node3D.new()
 		root.add_child(n)
 		hours[h] = n
@@ -506,6 +553,7 @@ func night_rooms() -> void:
 		for k in 15:
 			var u := k/14.0
 			P.append(Vector3(X+26.1-1.7*u+sin(u*7.0+b)*.20,5.5+2.25*u+sin(u*4.0+b*2.0)*.10,-.55+.10*b-.25+sin(u*9.0+b)*.12))
+		await breath()
 		tube(P,.030+.006*(b%3),plain(Color(.09,.07,.05),.95),iv,false,6)
 		for p in P:
 			for z in 5:
@@ -547,6 +595,12 @@ func show_hour(now := false) -> void:
 	if now:
 		gy_ = 3.6 if G.flag("kgate") else 0.0
 # ------------------------------------------------------------------ below: two stone girls and one lamp
+## one stands near the lamp, the other a long way behind her: that is why their shadows are not the same size,
+## and why they pass each other when the lamp moves. Nothing here is a trick, the wall is calculated the way light does it
+const STA := [Vector2(50.60,-2.2),Vector2(52.40,-4.6)]      # x and depth of the two plinths
+const HAND := Vector2(-.14,.34)                             # the outstretched hand, seen from above
+const LZ := 1.0                                             # the lamp's depth, and the wall's
+const WALLZ := BACK+.05
 func chapel() -> void:
 	var X := K0/100.0
 	var stone := mat("castle_wall_slates",.9,Color(.70,.72,.80))
@@ -554,7 +608,7 @@ func chapel() -> void:
 	box(X+48.6,X+56.6,1.6,7.4,BACK,BACK+.05,plain(Color(.42,.40,.42),.95))
 	for i in 2:
 		var p := Node3D.new()
-		p.position = Vector3(X+[51.35,52.45][i],1.0,-2.2)
+		p.position = Vector3(X+STA[i].x,1.0,STA[i].y)
 		root.add_child(p)
 		cyl(Vector3.ZERO,.42,.36,.42,stone,p,false,8)
 		var s := model("statue_%s.glb" % ["margaux","elodie"][i],Vector3(0,.42,0),.74,0.0,p,stone)
@@ -609,7 +663,7 @@ func collide() -> void:
 		ivy[-1].collision_layer = 0
 	cart = Cart.new()
 	cart.k = self
-	cart.position = Vector2(K0+4900,LOW)
+	cart.position = Vector2(K0+5470,LOW)
 	w.add_child(cart)
 class Cart extends StaticBody2D:
 	## the lamp on its rail
@@ -627,8 +681,8 @@ class Cart extends StaticBody2D:
 	func shove(d: float, dt: float) -> void:
 		if G.flag("kshadow"):
 			return
-		# the rail has a notch where the lamp once stood: it slows down there
-		var sl := .45 if absf(position.x-(K0+5190.0)) < 34.0 else 1.0
+		# the nearer the two hands are on the wall, the heavier the lamp gets
+		var sl := clampf(.30+absf(k.gap())*.55,.30,1.0)
 		position.x = clampf(position.x+d*120.0*sl*dt,K0+4790,K0+5610)
 		snd -= dt
 		if snd < 0:
@@ -641,8 +695,8 @@ func things() -> void:
 	w.inter("kpot",Vector2(K0+2700,LAND),62,"Look",func(): await pot(),func(): return not (hour() == 2 and G.flag("kseed")))
 	w.inter("kcrank",Vector2(K0+2380,-764),80,"Take",func(): await take("kcrank","kcrank"),func(): return not G.flag("kcrank"))
 	w.inter("kwinch",Vector2(K0+3205,LAND),78,"Turn",func(): await winch(),func(): return not G.flag("kgate"))
-	w.inter("kst0",Vector2(K0+5120,LOW),54,"Turn her",func(): await spin(0),func(): return not G.flag("kshadow"))
-	w.inter("kst1",Vector2(K0+5262,LOW),54,"Turn her",func(): await spin(1),func(): return not G.flag("kshadow"))
+	w.inter("kst0",Vector2(K0+5060,LOW),70,"Turn her",func(): await spin(0),func(): return not G.flag("kshadow"))
+	w.inter("kst1",Vector2(K0+5240,LOW),70,"Turn her",func(): await spin(1),func(): return not G.flag("kshadow"))
 	w.inter("kdoor",Vector2(K0+7360,LAND),100,"Open",func(): await leave(),func(): return G.flag("kshadow") and G.flag("siege_keep"))
 	w.inter("kdoor0",Vector2(K0+7360,LAND),100,"Look",func(): await w.read_note("k_seal" if not G.flag("kshadow") else "k_seal2"),func(): return not G.flag("kshadow") or not G.flag("siege_keep"))
 	w.trig("kg0",K0+3240,K0+3330,func(): await w.read_note("k_gate"),func(): return not G.flag("kgate") and w.pl.position.y > -560)
@@ -700,27 +754,48 @@ func winch() -> void:
 	w.lock(false)
 	G.shard("keep1")
 	G.save()
+var help := Pz.Help.new([func(): br = 1.0,
+	func(): G.main.hud.say("Do not look at them. Look at the wall.",Vector2(K0+5300.0,-560),4.8),
+	func(): G.set_flag("kst_told"); Pz.want("Make their shadows hold hands: turn them to each other, then move the lamp.")],[30.0,55.0,90.0])
+var br := 0.0
+var near_ := 9.0
 func turns() -> Array:
 	if not G.d.has("kturn"):
-		G.d["kturn"] = [2,5]
+		G.d["kturn"] = [5,1]
 	return G.d.kturn
 func spin(i: int) -> void:
 	var T := turns()
 	T[i] = (int(T[i])+1)%8
+	help.step()
 	Snd.at("drag",Vector2(K0+5150,LOW),-6,1.2)
 	w.pl.act.play("interact",30,false)
 	await get_tree().create_timer(.05 if G.bot else .35).timeout
-func aligned() -> bool:
-	## her hand and her sister's hand, thrown against the wall, meet when the lamp stands between them
+func palm(i: int) -> Vector2:
+	## where the hand of a stone girl is: x and depth, in metres
+	var an := PI*.5+float(turns()[i])*PI*.25
+	return STA[i]+Vector2(HAND.x*cos(an)+HAND.y*sin(an),-HAND.x*sin(an)+HAND.y*cos(an))
+func grow_(i: int) -> float:
+	return (LZ-WALLZ)/(LZ-palm(i).y)
+func gap() -> float:
+	## metres between the two hands on the wall. 9 when they are not reaching for each other
 	var T := turns()
-	return int(T[0]) == 0 and int(T[1]) == 4 and absf(cart.position.x-(K0+5190.0)) < 26.0
+	if not int(T[0]) in [7,0,1] or not int(T[1]) in [3,4,5]:
+		return 9.0
+	var l: float = (cart.position.x-K0)/100.0
+	return (l+(palm(1).x-l)*grow_(1))-(l+(palm(0).x-l)*grow_(0))
+func best() -> float:
+	## where the lamp has to stand for them to touch, as they are turned now
+	return K0+100.0*clampf((palm(0).x*grow_(0)-palm(1).x*grow_(1))/(grow_(0)-grow_(1)),47.9,56.1)
+func aligned() -> bool:
+	return absf(gap()) < .20
 func solved() -> void:
 	G.set_flag("kshadow")
 	w.lock()
-	cart.position.x = K0+5190.0
+	Pz.want("")
+	create_tween().tween_property(cart,"position:x",best(),.6).set_trans(Tween.TRANS_SINE)
 	Snd.play("hum",-4)
 	Snd.music("memory",2.0)
-	w.focus = Vector2(K0+5190.0,-420)
+	w.focus = Vector2(K0+5300.0,-420)
 	w.zoom_t = .92
 	await get_tree().create_timer(.05 if G.bot else 3.6).timeout
 	await G.main.dlg.play("k_hands")
@@ -748,6 +823,7 @@ func enter() -> void:
 	show_hour(true)
 	w.pl.place(Vector2(K0+150,-4))
 	w.pl.face = 1.0
+var ql_ := -1
 func _process(dt: float) -> void:
 	if not ready_:
 		return
@@ -762,14 +838,19 @@ func _process(dt: float) -> void:
 		return
 	t += dt
 	# best: every pixel the screen has, smoother edges, finer shadows. Low: less of everything, the same room
-	var ql := int(G.cfg.quality)
-	var sz: Vector2i = Vector2i((Vector2(G.main.vp.size).min(Vector2(DisplayServer.window_get_size()))*[.75,.9,1.0,1.0][ql]).max(Vector2(64,64)))
-	if vb.size != sz:
+	# (two levels may have the same size, so the level itself is remembered too)
+	var ql := Q.n()
+	var sz: Vector2i = Vector2i((Vector2(G.main.vp.size)*float(Q.v("k3"))).max(Vector2(64,64)))
+	if vb.size != sz or ql != ql_:
+		ql_ = ql
 		vb.size = sz
-		vf.size = Vector2i(Vector2(sz)*[.5,.6,.8,1.0][ql])
-		vb.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][ql]
-		vf.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][ql]
-		vb.positional_shadow_atlas_size = [1024,2048,2048,4096][ql]
+		vf.size = Vector2i((Vector2(sz)*float(Q.v("k3f"))).max(Vector2(32,32)))
+		vb.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
+		vf.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
+		vb.positional_shadow_atlas_size = int(Q.v("k3sh"))
+		for i in candles.size():
+			if candles[i][2]:
+				candles[i][2].visible = Q.keep(i,"k3l")
 	var z: float = w.cam.zoom.x
 	var s = w.view/z
 	var c: Vector2 = w.cam.position
@@ -800,5 +881,16 @@ func _process(dt: float) -> void:
 	cart.collision_layer = 0 if G.flag("kshadow") else 1
 	cartm.position = Vector3(cart.position.x/100.0,1.0,0)
 	seal.visible = not G.flag("kshadow")
+	if not G.flag("kshadow"):
+		var gp := absf(gap())
+		help.run(dt,G.flag("kgate") and w.pl.position.x > K0+4650.0 and w.pl.position.x < K0+5700.0)
+		cartl.light_energy = lerpf(cartl.light_energy,3.0+2.2*clampf(1.0-gp,0.0,1.0)+br*(.8+.8*sin(t*3.2)),1.0-exp(-dt*5.0))
+		if gp < 1.2 and gp < near_-.18:
+			# every hand's width closer sounds
+			near_ = gp
+			Snd.play("mbox_%d" % clampi(5-int(gp*4.0),1,5),-9,1.0,0.0)
+			help.step()
+		elif gp > near_+.35:
+			near_ = gp
 	if not G.flag("kshadow") and aligned() and w.pl.ctl and not G.main.busy and w.pl.is_on_floor():
 		solved()

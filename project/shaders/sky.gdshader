@@ -1,5 +1,9 @@
 shader_type canvas_item;
 render_mode unshaded;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec4 top : source_color = vec4(0.006,0.010,0.024,1.0);
 uniform vec4 mid : source_color = vec4(0.018,0.030,0.062,1.0);
@@ -28,7 +32,11 @@ void fragment(){
 	float band = exp(-pow(b.y*4.6+(n1-0.5)*0.9,2.0)); float lane = smoothstep(0.42,0.62,n2*0.6+n1*0.4)*exp(-pow(b.y*11.0+(n2-0.5)*1.2,2.0));
 	vec3 mw = mix(vec3(0.10,0.13,0.24),vec3(0.26,0.23,0.27),n1)*band*(0.35+0.9*n2)*(1.0-0.75*lane);
 	c += mw*0.55*stars*clear;
+#if LQ >= 2
 	c += (field(s,34.0,0.10,0.060)*1.0 + field(s+4.7,70.0,0.16+0.30*band,0.075)*0.62 + field(s+9.1,140.0,0.18+0.50*band,0.10)*0.34)*stars*clear;
+#else
+	c += (field(s,34.0,0.10,0.060)+field(s+4.7,70.0,0.16+0.30*band,0.085)*0.80)*stars*clear;
+#endif
 	// a red halo that stays close to the moon
 	c += (mix(vec3(0.20,0.28,0.46),vec3(0.55,0.10,0.075),red)*exp(-md*5.0)*0.46 + mix(vec3(0.62,0.74,1.0),vec3(1.0,0.34,0.22),red)*exp(-md*13.0)*0.40)*glow;
 	// two decks of thin cloud; they glow only where they cross the moon

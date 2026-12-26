@@ -1,9 +1,9 @@
 class_name Epilogue extends Control
-## Everything after the last blow: the long credits, the television going dark, Élodie's last page, the red moon over black ice. Then the game closes itself.
+## Everything after the last blow: the long credits, the television going dark, Élodie's last page, the white moon over black ice. Then the game closes itself.
 signal done
 const LINK := "https://linktr.ee/VC351"
-const ROLL := [["t","Ma Sœur, la Lune"],["i","The End"],["",""],["h","A game by"],["n","VC351"],["n","Adnan Naous"],["",""],["h","With"],["n","Margaux Aubert"],["n","Élodie Aubert"],["n","Monsieur Vautrin, who kept the key"],["n","Bastien, who lit the lamps"],["n","Madame Corbeau, who knew"],["n","The Keeper of the Lake"],["",""],["i","The village did not sleep for nine nights."],["i","On the tenth, everybody did."],["",""],["h","Pictures and portraits"],["n","Drawn for this game"],["h","Scenery, models and textures"],["n","Poly Haven, CC0"],["h","Bodies and motion"],["n","Quaternius, CC0"],["h","Moon map"],["n","NASA Scientific Visualization Studio"],["",""],["h","Music"],["n","Written for this game, on one lullaby in A minor"],["h","Sound library"],["n","GAME STUDIO DEV KIT, SFXMint, CC0"],["h","Letters"],["n","Cormorant Garamond, EB Garamond, OFL"],["h","Engine"],["n","Godot"],["",""],["i","A lantern was found on the ice in the morning."],["i","It was still warm."],["",""],["h","Thank you"],["n","For walking with her to the end"],["",""],["n","linktr.ee/VC351"],["",""],["n","If it is dark where you are, tell one person."],["n","findahelpline.com knows a number in your country."],["",""],["i","If someone you love is afraid of the dark,"],["i","hold their hand until it is over."]]
-const PAGE := [["d","Saint-Lune, the ninth night"],["p","My name is Élodie Aubert. I had a sister."],["p","We had a fight at the lake. I wanted to go to Paris. I ran out on the ice so she would not see me cry."],["p","The ice broke. I fell in. Margaux jumped after me."],["p","She pushed me up. I held on to the edge and I put my arm in the water, all the way, and I could not find her hand."],["p","They buried an empty box. Everyone hid their face. They say the moon learns it, and keeps the ones who are loved too much."],["p","That same night a light fell out of the sky. It was small. It went in at our window."],["p","Now the floor creaks in her room. In the morning her bed is wet. We nailed the door shut. I pulled the nails out again."],["p","She does not know. She walks down the street and asks everyone where I am. I walk behind her with a lantern. She never turns around."],["p","The thing in the lake is not a monster. It is all of them. Every one the water ever took, standing up together. It keeps the door closed so that nobody else will fall in. It thinks that is love."],["p","Tonight I will break the ice and give her my hand."],["p","If I am strong enough, we will both come home."],["p","If I am not, do not be sad. Leave a lamp in the window. We will be together, and it will not be dark."],["p","I was always the one who was afraid. She held my hand until it was over."],["p","Now it is my turn."],["s","Élodie"]]
+const ROLL := [["t","Ma Sœur, la Lune"],["i","The End"],["",""],["h","A game by"],["n","VC351"],["n","Adnan Naous"],["",""],["h","With"],["n","Margaux Aubert"],["n","Élodie Aubert"],["n","Monsieur Vautrin, who kept the key"],["n","Bastien, who lit the lamps"],["n","Madame Corbeau, who knew"],["n","The Keeper of the Lake"],["",""],["i","The village did not sleep for nine nights."],["i","On the tenth, everybody did."],["i","The moon is white again. In the morning it goes down, as it should."],["",""],["h","Pictures and portraits"],["n","Drawn for this game"],["h","Scenery, models and textures"],["n","Poly Haven, CC0"],["h","Bodies and motion"],["n","Quaternius, CC0"],["h","Moon map"],["n","NASA Scientific Visualization Studio"],["",""],["h","Music"],["n","Written for this game, on one lullaby in A minor"],["h","Sound library"],["n","GAME STUDIO DEV KIT, SFXMint, CC0"],["h","Letters"],["n","Cormorant Garamond, EB Garamond, OFL"],["h","Engine"],["n","Godot"],["",""],["i","A lantern was found on the ice in the morning."],["i","It was still warm."],["",""],["i","The four lamps of Saint-Lune are lit every evening."],["i","Nobody says who does it."],["",""],["h","Thank you"],["n","For walking with her to the end"],["",""],["n","linktr.ee/VC351"],["",""],["n","If it is dark where you are, tell one person."],["n","findahelpline.com knows a number in your country."],["",""],["i","If someone you love is afraid of the dark,"],["i","hold their hand until it is over."]]
+const PAGE := [["d","Saint-Lune, the ninth night"],["p","My name is Élodie Aubert. I had a sister."],["p","We had a fight at the lake. I wanted to go to Paris. I ran out on the ice so she would not see me cry."],["p","The ice broke. I fell in. Margaux jumped after me."],["p","She pushed me up. I held on to the edge and I put my arm in the water, all the way, and I could not find her hand."],["p","The moon turned red that minute, and it has not moved since. I paint it white, so that I do not forget."],["p","That same night a light fell out of the sky. It was small. It went in at our window."],["p","They buried a box with her white dress in it. There was nothing else to put in. Everyone hides their face now. They say the moon learns it, and keeps the ones who are loved too much."],["p","The floor creaks in her room. In the morning her bed is wet. They nailed the door shut. I climb in by the window and light our lantern on her desk."],["p","She does not know. She walks down the street and asks everyone where I am, and lake water runs out of her sleeves. I walk behind her. She never turns around."],["p","The thing in the lake is not a monster. It is all of them. Every one the water ever took, standing up together. It keeps the door closed so that nobody else will fall in. It thinks that is love."],["p","Tonight I will break the ice and give her my hand."],["p","If I am strong enough, we will both come home."],["p","If I am not, do not be sad. Leave a lamp in the window. We will be together, and it will not be dark."],["p","I was always the one who was afraid. She held my hand until it was over."],["p","Now it is my turn."],["s","Élodie"]]
 var ph := ""
 var t := 0.0
 var y := 0.0
@@ -93,7 +93,7 @@ func letter(from_menu := false) -> void:
 	add_child(sheet)
 	await sheet.done
 	sheet.queue_free()
-# ------------------------------------------------------------------ 4. red moon, black ice
+# ------------------------------------------------------------------ 4. a white moon, black ice
 func last() -> void:
 	ph = "last"
 	t = 0
@@ -130,7 +130,7 @@ func _draw() -> void:
 				o += h
 		"last":
 			var s := "Good night, Margaux.  Good night, Élodie."
-			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.90),s,48,Color(.98,.92,.92,smoothstep(5.0,8.0,t)),12)
+			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.90),s,48,Color(.93,.95,1.0,smoothstep(5.0,8.0,t)),12)
 class Sheet extends Control:
 	signal done
 	var menu := false
@@ -142,8 +142,9 @@ class Sheet extends Control:
 	var off := 0.0
 	var dn := false
 	var tx: Texture2D
-	var total := 118.0
+	var total := 126.0
 	var end_y := 0.0
+	var pg := 2700.0      # the paper is as long as what is written on it
 	var bk: UI.Btn
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -173,6 +174,7 @@ class Sheet extends Control:
 			yy += 22.0
 			words += 3
 		end_y = yy
+		pg = maxf(2700.0,end_y+90.0)
 		for q in L:
 			q[5] = 3.0+q[5]/float(words)*(total-16.0)
 		bk = UI.Btn.new("Close" if menu else "Skip","",34)
@@ -203,7 +205,7 @@ class Sheet extends Control:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.006,.012))
 		var w := minf(size.x*.86,1240.0)
 		var k := w/1400.0
-		var h := 2700.0*k
+		var h := pg*k
 		# the page moves up at the pace it is written
 		var cy := 0.0
 		for q in L:
@@ -213,7 +215,7 @@ class Sheet extends Control:
 		var o := Vector2((size.x-w)*.5,clampf(off+drag,size.y-h-30.0,60.0))
 		var fl := .86+.07*sin(FX.t*8.3)+.05*sin(FX.t*19.0+1.0)
 		draw_set_transform(o+Vector2(w*.5,0),sin(FX.t*.3)*.004,Vector2(k,k))
-		draw_texture_rect(tx,Rect2(-700,0,1400,2700),false,Color(.92*fl,.86*fl,.80*fl))
+		draw_texture_rect(tx,Rect2(-700,0,1400,pg),false,Color(.92*fl,.86*fl,.80*fl))
 		for q in L:
 			var u: float = clampf((t-q[5])/2.4,0,1)
 			if u <= 0.0:

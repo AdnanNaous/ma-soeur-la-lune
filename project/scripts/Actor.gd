@@ -49,8 +49,8 @@ static func data(w: String) -> Dictionary:
 	if not atlases.has(w):
 		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/ch_%s.json" % w))
 		var ct := CanvasTexture.new()
-		ct.diffuse_texture = load("res://tex/ch_%s.png" % w)
-		ct.normal_texture = load("res://tex/ch_%s_n.png" % w)
+		ct.diffuse_texture = FX.tex("ch_%s" % w)
+		ct.normal_texture = FX.tex("ch_%s_n" % w)
 		j["tex"] = ct
 		if w.begins_with("margaux"):
 			# in the air she leaps like a runner instead of hanging with her arms out

@@ -1,4 +1,8 @@
 shader_type canvas_item;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 global uniform float wind;
 global uniform float camx;
 global uniform vec4 amb : source_color;
@@ -10,7 +14,11 @@ uniform sampler2D nrm : repeat_enable, filter_linear_mipmap;
 uniform float wet = 0.0;
 global uniform float gobo;
 global uniform sampler2D gobo_tex : repeat_enable, filter_linear_mipmap;
+#if LQ >= 1
 float branch(vec2 p, float w, float t){ vec2 q = p*vec2(0.00062,0.00070)+vec2(p.y*0.00018,0.0); q.x += w*0.016+0.0045*sin(t*0.9+p.y*0.004)+0.0022*sin(t*2.3+p.x*0.006); float a = texture(gobo_tex,q).r; float b = texture(gobo_tex,q*0.55+vec2(0.31+w*0.010,0.2)).r; return clamp(a*0.75+b*0.55,0.0,1.0)*gobo; }
+#else
+float branch(vec2 p, float w, float t){ return clamp(texture(gobo_tex,p*vec2(0.00062,0.00070)+vec2(p.y*0.00018+w*0.016,0.0)).r*1.05+0.10,0.0,1.0)*gobo; }
+#endif
 varying vec3 alb;
 varying float wk;
 varying vec2 wpos;

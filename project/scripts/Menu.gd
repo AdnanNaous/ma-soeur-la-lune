@@ -120,7 +120,7 @@ func bag() -> void:
 		var id: String = it[i]
 		c.tapped.connect(func(): sel = id; show_tab("bag"))
 	if G.flag("flare"):
-		var b := Word.new("Hum the lullaby",42,1)
+		var b := Word.new("Play the music box",42,1)
 		put(b,Vector2(w*.5-240,body.size.y-104),Vector2(480,96))
 		b.tapped.connect(hum.bind(w*.5))
 func hum(x: float) -> void:
@@ -174,11 +174,11 @@ func settings() -> void:
 			var sm: String = {AudioServer.SPEAKER_MODE_STEREO:"Stereo. Best with headphones: every sound has its place",AudioServer.SPEAKER_SURROUND_31:"Surround 3.1",AudioServer.SPEAKER_SURROUND_51:"Surround 5.1",AudioServer.SPEAKER_SURROUND_71:"Surround 7.1"}.get(AudioServer.get_speaker_mode(),"Stereo")
 			put(UI.para("Output: "+sm+".",UI.fn,33,Color(.66,.72,.86)),Vector2(0,y+374),Vector2(w,60))
 		"pic":
-			choice("Quality","Stays where you put it",["Low","Medium","High","Best"],int(G.cfg.quality),y,func(i): G.cfg.quality = i; G.cfg.auto = false; G.save_cfg(); G.main.resize())
+			choice("Quality","Stays where you put it",Q.NAMES,Q.n(),y,func(i): G.main.set_quality(i))
 			toggle("Old screen","The bent glass of an old television","crt",y+118)
 			toggle("Shaking picture","When something heavy lands","shake",y+236)
 			toggle("Tilt for depth","Move the phone to look around things","tilt",y+354)
-			toggle("Full speed","As many pictures a second as the screen can show. Off: 60, cooler phone","hz",y+472)
+			choice("Pictures a second","Fewer: a cooler phone, a longer evening",Q.FPS.map(func(f): return str(f)),Q.FPS.find(int(G.cfg.fps)),y+472,func(i): G.main.set_fps(Q.FPS[i]))
 		"touch":
 			slider("Button size","scale",.7,1.35,y)
 			toggle("Vibration","It beats with your heart","haptics",y+118)

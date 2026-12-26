@@ -73,7 +73,7 @@ func go(mm) -> void:
 		await get_tree().create_timer(1.0).timeout
 	say("start %s" % mode)
 	set_physics_process(true)
-const NEED := {"house":["key","item"],"crypt":["millopen","flag"],"cistern":["brooch","item"],"spirit":["feather","item"],"keep":["white","flag"],"castle":["keep_done","flag"],"roof":["candles","flag"],}
+const NEED := {"house":["key","item"],"mill":["millopen","flag"],"crypt":["race","flag"],"cistern":["brooch","item"],"spirit":["feather","item"],"keep":["white","flag"],"castle":["keep_done","flag"],"roof":["candles","flag"],}
 func rules() -> void:
 	## what must always be true, whoever is playing
 	var z := w.zone
@@ -113,16 +113,16 @@ func _physics_process(dt: float) -> void:
 			m.dlg.next_.emit()
 		return
 	if m.qte_ui.live:
-		if randf() < dt*2.2:
+		# the song is played in real time: a hand that only hammers, or one that does not listen
+		var r := dt/maxf(.001,Engine.time_scale) if m.qte_ui.st.live else dt
+		if randf() < r*(2.2 if not m.qte_ui.st.live else {"mash":9.0,"pogo":4.0,"corner":3.0}.get(mode,2.2)):
 			m.qte_ui.hit()
 		return
 	for c in m.ui.get_children():
 		if c is LetterPz:
 			c.finish()
 		elif c is Moonlock:
-			for i in 3:
-				c.ang[i] = -c.GOAL[i]*TAU/8
-			c.check()
+			c.solve()
 		elif is_instance_of(c,load("res://scripts/Main.gd").Ability):
 			c.end = true
 	rules()

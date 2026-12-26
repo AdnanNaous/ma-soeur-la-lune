@@ -28,7 +28,6 @@ var lamps := {}
 var bells: Array = []
 var mirrors: Array = []
 var eye := {}
-var bell_in: Array = []
 var beam_nodes: Array = []
 var beam_t := 0.0
 var gate_d: Sprite2D
@@ -40,12 +39,18 @@ var deep: Deep
 var dread: Dread
 var seek: Seek
 var keep: Keep
+var rooms: Rooms             # places that are only put up when she comes near
 var road: Road
 var kbar := false
 var crypt_gate: Node2D
 var crypt_gate_b: StaticBody2D
 var crate: Crate
 var plate_on := false
+var crypt: Crypt
+var duet: Duet
+var race: Race
+var march: March
+var flame: Flame
 var lk := {}
 var npcs := {}
 var amb_l: Array = []
@@ -72,9 +77,10 @@ const ZN := {
 	"keep":{"n":"The Stair of Nine Nights","x":[59900.0,67700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.40,.38,.52),"moon":Color(.62,.50,.62),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[59960.0,67540.0]},
 	"under":{"n":"The Road Under the Road","x":[69900.0,75700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.46,.64),"moon":Color(.38,.52,.80),"mus":"memory","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.2,.9),"gobo":.0,"cam":[70010.0,75560.0]},
 	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
-	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"boss","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
+	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"keeper2","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
+	"mill":{"n":"Under the Mill","x":[77000.0,84000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.33,.40,.56),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[78010.0,83690.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
+const CP := {"mill":Vector2(78130,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -189,25 +195,44 @@ func fogq(L: Node, x0: float, x1: float, y: float, h: float, den: float, col: Co
 	fogs.append(r)
 	return r
 var fogs: Array = []
-func lite(on: bool) -> void:
+func thin(n, on: bool) -> void:
+	## shows again only what it has hidden itself
+	if not is_instance_valid(n) or on == not n.has_meta("thin"):
+		return
+	n.visible = on
+	if on:
+		n.remove_meta("thin")
+	else:
+		n.set_meta("thin",true)
+func quality() -> void:
+	## the picture level (Q.gd) decides how many sheets of fog, planes and trees are shown, and how many leaves fly
 	for i in fogs.size():
-		fogs[i].visible = not on or i%3 == 0
+		thin(fogs[i],Q.keep(i,"fog"))
+	for i in mists.size():
+		thin(mists[i],Q.keep(i,"mist"))
+	for i in shafts.size():
+		thin(shafts[i],Q.keep(i,"shaft"))
 	for L in layers:
-		if L.f > 1.6:
-			L["off"] = on
+		if L.f > 1.0:   # what stands closest to the lens is the first thing a slow phone can lose
+			L["off"] = L.f > float(Q.v("front"))
 		elif L.f < 1.0 and L.n.get_child_count() > 14:
 			var i := 0
 			for c in L.n.get_children():
 				i += 1
-				if c is Sprite2D and i%3 == 0:
-					c.visible = not on
-		# the leaves closest to the lens are the first thing a slow phone can lose
+				if c is Sprite2D:
+					thin(c,Q.keep(i,"far"))
+	for k in pfx:
+		pfx[k].amount = maxi(1,int(float(pfx[k].get_meta("base",pfx[k].amount))*float(Q.v("parts"))))
+var lamp_r := 1e9
+var mists: Array = []
+var shafts: Array = []
 func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.58,.70,1.0)) -> void:
 	var r := ColorRect.new()
 	r.size = Vector2(wd, ln)
 	r.position = Vector2(x,y)
 	r.rotation = rot
 	r.material = FX.mat("shaft", {"power":pw*.72,"seed":randf()*4.0,"col":col,"asp":ln/wd})
+	shafts.append(r)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.light_mask = 0
 	r.z_index = z
@@ -509,6 +534,8 @@ func trig(id: String, x0: float, x1: float, cb: Callable, cond := Callable(), on
 func build(prog: Callable) -> void:
 	y_sort_enabled = false
 	seed(7)
+	rooms = Rooms.new()
+	rooms.w = self
 	fxroot = Node2D.new()
 	fxroot.z_index = 0
 	add_child(fxroot)
@@ -571,6 +598,16 @@ func build(prog: Callable) -> void:
 	road.w = self
 	add_child(road)
 	road.build()
+	race = Race.new()
+	race.w = self
+	add_child(race)
+	race.build()
+	march = March.new()
+	march.w = self
+	add_child(march)
+	flame = Flame.new()
+	flame.w = self
+	add_child(flame)
 	keep = Keep.new()
 	keep.w = self
 	add_child(keep)
@@ -578,6 +615,8 @@ func build(prog: Callable) -> void:
 	add_child(cist)
 	await prog.call(.70, "Opening the crypt")
 	build_lake()
+	march.build()
+	flame.build()
 	build_horror()
 	doorsteps()
 	cast_shadows()
@@ -610,6 +649,7 @@ func build(prog: Callable) -> void:
 	build_hunt()
 	apply_state()
 	await prog.call(.88, "Lighting your lantern")
+	rooms.sort_()
 	snap_cam()
 	zone = ""
 	set_zone(zone_at(pl.position.x), true)
@@ -703,12 +743,17 @@ func alive_near(x: float, r: float) -> int:
 		if is_instance_valid(e) and e.alive and absf(e.position.x-x) < r and not (e.hang and not e.wake):
 			n += 1
 	return n
+var last_atk := 0.0          # when somebody last raised an arm, and who
+var last_by: Shade = null
 func my_turn(me: Shade) -> bool:
+	## two at once at the most, never in the same breath, and only one when she is almost out
+	if last_by != me and FX.t-last_atk < (.55 if G.d.hp > 2 else .85) and FX.t >= last_atk:
+		return false
 	var n := 0
 	for e in enemies:
 		if is_instance_valid(e) and e != me and e.alive and e.st == "attack":
 			n += 1
-	return n < 2
+	return n < (2 if G.d.hp > 2 else 1)
 var rip_cd := 6.0            # the next chance to throw a blow back in slow time
 func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "one") -> bool:
 	var got := false
@@ -727,10 +772,15 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 			who.slip(signf(who.position.x-keeper.position.x+.01))
 		Blade.impact(self,Vector2(clampf(c.x,keeper.position.x-90,keeper.position.x+90),c.y-40),"stone",m.wt,who.face,mv)
 		got = true
+	if zone == "chapel":   # a bell is a bell, whatever hits it
+		for i in bells.size():
+			if absf(bells[i].x-c.x) < half.x+34.0 and absf(bells[i].y-215.0-c.y) < half.y+70.0 and absf(bells[i].v) < 2.0:
+				ring(i,false)
+				got = true
 	for q in traps:
 		if not q.shut and absf(q.position.x-c.x) < half.x and absf(q.position.y-who.position.y) < 60:
 			q.snap(false)
-	if road.strike(c,half,mv,float(m.wt)):
+	if road.strike(c,half,mv,float(m.wt)) or (zone == "crypt" and crypt.struck(c,half,mv)):
 		got = true
 	if deep.strike(c,half):
 		Blade.impact(self,c,"flesh",m.wt,who.face,mv)
@@ -740,6 +790,8 @@ func strike(who: Player, c: Vector2, half: Vector2, dmg: int, fin: bool, mv := "
 	return got
 func quake(p: Vector2, r: float, dmg: int, who: Player) -> void:
 	## everything with its feet on this ground is thrown off them
+	if zone == "crypt":
+		crypt.shaken(p,1.0)
 	for e in enemies.duplicate():
 		if is_instance_valid(e) and e.alive and not e.hang and not e.st in ["drop","grab"] and e.up <= 0 and absf(e.position.x-p.x) < r and absf(e.position.y-p.y) < 70:
 			e.struck(dmg,who.position,false,"quake")
@@ -753,6 +805,11 @@ func rearm() -> void:
 	if crate and not plate_on:
 		crate.position = Vector2(20800,-1)
 		crate.velocity = Vector2.ZERO
+	crypt.rearm()
+	duet.reset()
+	race.reset(true)
+	march.reset()
+	flame.reset()
 	if fight != null:
 		fight.close_()
 	gaze.stop()
@@ -883,6 +940,7 @@ func mist(x0: float, x1: float, h: float, den: float, z: int, col := Color(.17,.
 		r.size = Vector2(1080,h)
 		r.position = Vector2(x-90.0,y+dy-h)
 		r.material = FX.mat("mist",{"density":den,"col":col})
+		mists.append(r)
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r.light_mask = 0
 		r.z_index = z
@@ -1352,6 +1410,10 @@ func build_chapel() -> void:
 		f.z_index = -6
 		var ii := i
 		inter("bell%d" % i, Vector2(x,y0), 92, "Ring", func(): await ring(ii))
+	duet = Duet.new()
+	duet.w = self
+	add_child(duet)
+	duet.build()
 	veil = FX.glow(Color(.5,.7,1.0,.8), 400, "smoke")
 	veil.position = Vector2(8290,gy(8290)-140)
 	veil.z_index = 6
@@ -1360,7 +1422,7 @@ func build_chapel() -> void:
 	emis("altar",get_child(-1),1.0)
 	lamp_light(8290,gy(8290)-200,340,.8)
 	inter("altar", Vector2(8290,gy(8290)), 130, "Kneel", func(): await feather(), func(): return G.flag("bells") and not G.has("feather"))
-	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await read_note("veil"), func(): return not G.flag("bells"))
+	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await Pz.note(self,"veil"), func(): return not G.flag("bells"))
 	inter("name", Vector2(8010,gy(8010)), 80, "Read", func(): await read_note("statue"))
 	inter("cliff", Vector2(8620,-60), 80, "Look", func(): await read_note("cliff"), func(): return not G.has("feather"))
 func build_wood() -> void:
@@ -1427,7 +1489,11 @@ func build_crypt() -> void:
 	shrine("crypt",20350)
 	lamp("crypt",22860,-4)
 	enemy(21100,20480,21690,"crawler",true)
-	enemy(23350,22420,23960,"weeper")
+	crypt = Crypt.new()
+	crypt.w = self
+	add_child(crypt)
+	crypt.her = enemy(23350,22420,23960,"weeper")
+	crypt.her.undying = true
 	crate = Crate.new()
 	crate.position = Vector2(20800,-1)
 	crate.w = self
@@ -1440,7 +1506,6 @@ func build_crypt() -> void:
 	add_child(crypt_gate)
 	prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,crypt_gate)
 	crypt_gate_b = wall(21900,-1400,30,36)
-	inter("plate", Vector2(21660,0), 90, "Look", func(): await read_note("plate"), func(): return not plate_on)
 	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.044,.059,.085),1.0,-1)
 	# moonbeam and mirrors
 	plat("p_brick",23130,-345,150)
@@ -1454,7 +1519,7 @@ func build_crypt() -> void:
 	column(23970,-323,0.72,-8)
 	plat("p_stone_s",22820,-190,88)
 	column(22820,-168,0.62,-8)
-	var init := [1,2,0,1]
+	var init := [3,3,0,2]
 	var pos := [Vector2(22600,-112),Vector2(23260,-112),Vector2(23260,-470),Vector2(23800,-470)]
 	for i in 4:
 		prop("mirror_base",pos[i].x,pos[i].y+(118 if pos[i].y > -200 else 122),1.0,-1,false,0.0,1.9)
@@ -1463,6 +1528,9 @@ func build_crypt() -> void:
 		mirrors.append({"s":m,"k":init[i],"p":pos[i],"a":init[i]*45.0})
 		m.rotation_degrees = init[i]*45.0+90.0
 		var ii := i
+		if i == 1:   # nobody stands here: she left (Crypt)
+			m.visible = false
+			continue
 		inter("mir%d" % i, Vector2(pos[i].x-20*(1 if i>1 else 0),0 if pos[i].y > -200 else -345), 100, "Turn", func(): turn_mirror(ii), func(): return not G.flag("beam"))
 	var eg := FX.glow(Color(.55,.75,1,.35),120)
 	eg.position = Vector2(23800,-96)
@@ -1494,6 +1562,7 @@ func build_crypt() -> void:
 	lamp_light(24290,-200,420,.9,Color(1,.62,.32),false)
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
 	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
+	crypt.build()
 	shaft(self,24400,-900,260,900,.04,.45,6,Color(.62,.74,1.0))
 	shaft(self,22480,-900,240,900,.0,.5,-4,Color(.55,.7,1.0))
 	redraw_beam()
@@ -1858,7 +1927,7 @@ func build_horror() -> void:
 	writing(1235,-190,"she looked up",38,-.04)
 	writing(20640,-300,"DON'T LOOK AWAY",50,-.03)
 	writing(23000,-560,"she only moves when you turn",36,.02)
-	writing(7010,-420,"4 5 3 1 2 3",34,.05)
+	writing(7010,-420,"she sings first      I sing last",34,.03)
 	writing(27220,-700,"it still has her face",34,-.03)
 	trig("lights",1120,1500,func(): lights_out())
 	trig("shadow0",560,760,func(): run_shadow(pl.position.x+1500,pl.position.x-1500,-40,3.2); await get_tree().create_timer(.5).timeout; Snd.play("sting",-5))
@@ -1975,13 +2044,13 @@ func touch_world(uv: Vector2) -> bool:
 		return true
 	if zone == "crypt" and not G.flag("beam"):
 		for i in 4:
-			if mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 1300:
+			if i != 1 and mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 430:
 				turn_mirror(i)
 				FX.burst("petal",fxroot,mirrors[i].p,20,8)
 				return true
 	if zone == "chapel":
 		for i in bells.size():
-			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 900:
+			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 260:
 				ring(i)
 				return true
 	for f in flowers.size():
@@ -2197,6 +2266,7 @@ func apply_state() -> void:
 		redraw_beam()
 		lk.cgate2.position.y = -330
 		lk.cgate2b.collision_layer = 0
+	crypt.restore()
 	if G.flag("millopen"):
 		lk.door_glow.modulate.a = .8
 	if G.flag("sheet"):
@@ -2222,9 +2292,10 @@ func breathe(p: Vector2) -> void:
 		keeper.position.x = minf(keeper.position.x,p.x-620.0)
 	if cist.rising:
 		cist.wy = maxf(cist.wy,p.y+420.0)
+	race.reset()
 func recover(p: Vector2) -> Vector2:
 	return p
-const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle","keep","under"]
+const INDOOR := ["crypt","house","inn","cistern","attic","spirit","castle","keep","under","mill"]
 var zlock := ""
 # the moon rule: white only before the ice broke (memories) and after the end. In every one of the nine nights it is red
 const BLOOD := {"village":.80,"wood":.82,"chapel":.86,"lake":.94,"black":1.0,"spirit":.0,"castle":.90,"roof":.95}
@@ -2242,10 +2313,12 @@ func set_zone(z: String, instant := false) -> void:
 		return
 	var first := zone == ""
 	zone = z
+	if rooms:
+		rooms.wake(z)
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
 	Snd.set_space(z)
-	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
+	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","mill":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
@@ -2396,17 +2469,22 @@ func _process(dt: float) -> void:
 	update_view(dt)
 	update_inter()
 	update_trigs()
-	mirror_help(dt)
 	stillness(dt)
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
+	# only as many lamps as the picture level allows, the nearest first
+	var near_l: Array = []
 	for i in amb_l.size():
 		var l = amb_l[i]
-		var c := absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
+		var c := absf(l.position.x-cam_pos.x) < lamp_r and absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
 		l.visible = c
+		if absf(l.position.x-cam_pos.x) < 2200.0 and l.energy > 0:
+			near_l.append(absf(l.position.x-cam_pos.x)+1.0)
 		if c and l.energy > 0:
 			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
 			l.offset = Vector2(sin(FX.t*7+i)*3, cos(FX.t*9+i)*3)
 			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.15/128.0*fl, .5)
+	near_l.sort()
+	lamp_r = near_l[int(Q.v("lights"))-1] if near_l.size() > int(Q.v("lights")) else 1e9
 	gobo_v = lerpf(gobo_v,gobo_t,1.0-exp(-dt*1.5))
 	RenderingServer.global_shader_parameter_set("gobo",gobo_v)
 	for a in watchers:
@@ -2437,8 +2515,8 @@ func _process(dt: float) -> void:
 	if veil and veil.visible:
 		veil.modulate.a = .55+.25*sin(FX.t*1.7)
 		veil.rotation += dt*.1
-	if crate and not plate_on and absf(crate.position.x-21660) < 46:
-		press_plate()
+	if crate and not plate_on:
+		crypt.weigh()
 func update_view(_dt: float) -> void:
 	var sh := Vector2.ZERO
 	var rot := 0.0
@@ -2598,7 +2676,7 @@ func kneel(id: String) -> void:
 	zoom_t = 1.12
 	lock(false)
 ## each shrine gives something once, the first time she kneels there
-const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it. You will find the moth soon, or you have it already.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"castle":["m3","Steady Hands","You keep one more breath of light in the lantern.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
+const GIFTS := {"village":["l1","Wider Light","Your lantern reaches further into the dark.","lantern"],"crypt":["m1","A Stronger Heart","You can take one more hit.","lantern"],"cistern":["o2,o3","Long Step","Moth Step goes further, and nothing can touch you while you do it.","dash"],"wood":["o1,l2","Quiet Feet","The dead hear you later. The Moon Flare costs less light.","left"],"chapel":["m4,m2","Her Hand in Mine","If you fall, Élodie catches you. Once, between two shrines.","hand"],"castle":["m3","Steady Hands","You keep one more breath of light in the lantern.","hand"],"lake":["l3,l4","Eclipse","The Moon Flare is wider, burns twice as hard, and stays on the ground.","flare"]}
 func teach(id: String) -> void:
 	var q = GIFTS.get(id)
 	if q == null or G.skill(String(q[0]).split(",")[0]):
@@ -2662,7 +2740,13 @@ func flare_at(p: Vector2, r: float, dmg: int) -> void:
 		if Vector2(lamps[id].p.x-p.x,(lamps[id].p.y-p.y)*.5).length() < r:
 			light_lamp(id)
 	hit_enemies(p,r,dmg*2,pl)
+	for e in enemies:   # whatever is left of them runs from the light
+		if is_instance_valid(e) and e.alive and (e.position+Vector2(0,-80)).distance_to(p) < r*1.5:
+			e.scare(p)
 	deep.flared(p,r)
+	flame.flared(p,r)
+	if zone == "crypt":
+		crypt.shaken(p,.5)
 	if keeper and is_instance_valid(keeper):
 		keeper.flared(p,r)
 func hit_enemies(p: Vector2, r: float, dmg: int, _src) -> void:
@@ -2684,11 +2768,11 @@ func mill_door() -> void:
 		G.main.hud.hint("Too dark to read the rings. Warm the lantern at the hearth first.","")
 		return
 	if G.flag("millopen"):
-		await go_crypt()
+		await go_mill()
 		return
 	lock()
 	pl.act.play("interact",26,false)
-	await G.main.dlg.play("mill" if not G.flag("saw_mill") else "mill2")
+	await Pz.tell("mill" if not G.flag("saw_mill") else ("mill2" if G.flag("read_stone_1") and G.flag("read_stone_4") and G.flag("read_stone_6") else "mill0"))
 	G.set_flag("saw_mill")
 	if G.qstep("main") >= 3:
 		G.quest("main",5)
@@ -2702,9 +2786,23 @@ func mill_door() -> void:
 		await get_tree().create_timer(1.4).timeout
 		lock(false)
 		G.save()
-		await go_crypt()
+		await go_mill()
 		return
 	lock(false)
+func go_mill() -> void:
+	## the first time the way down goes over the mill race. After that the boards are gone, and somebody has left a rope
+	if G.flag("race"):
+		await go_crypt()
+		return
+	lock()
+	Snd.play("stone",-4)
+	await G.main.wipe(func(): race.enter(); G.d.cp = "mill")
+	lock()
+	if not G.flag("race_in"):
+		G.set_flag("race_in")
+		await Pz.tell("race_in")
+	lock(false)
+	G.save()
 func go_crypt() -> void:
 	lock()
 	Snd.play("stone",-4)
@@ -2718,9 +2816,6 @@ func go_crypt() -> void:
 	G.save()
 func press_plate() -> void:
 	plate_on = true
-	Snd.play("lever")
-	FX.shake(.25)
-	lk.plate.position.y += 6
 	crate.locked = true
 	G.set_flag("plate")
 	await get_tree().create_timer(.3).timeout
@@ -2741,27 +2836,9 @@ func turn_mirror(i: int) -> void:
 	Snd.play("mirror",-3,1.0+i*.05)
 	pl.act.play("interact",34,false)
 	FX.buzz(14,.4)
-	mt = 0.0
+	crypt.h_beam.t = minf(crypt.h_beam.t,20.0)
 	redraw_beam()
 const MSOL := [1,3,3,1]
-var mt := 0.0
-func mirror_help(dt: float) -> void:
-	## the light rests on every mirror that is right; after a while the next wrong one begins to breathe
-	if zone != "crypt" or G.flag("beam") or mirrors.is_empty() or not plate_on:
-		return
-	if absf(pl.position.x-23200.0) < 900.0:
-		mt += dt
-	var first := true
-	for i in 4:
-		var ok: bool = mirrors[i].k == MSOL[i]
-		var g := 1.0
-		if ok and first:
-			g = 1.35
-		elif first:
-			first = false
-			if mt > 9.0:
-				g = 1.15+.55*sin(FX.t*4.0)
-		mirrors[i].s.modulate = mirrors[i].s.modulate.lerp(Color(g,g,g*1.08),1.0-exp(-dt*6.0))
 func redraw_beam() -> void:
 	var p := Vector2(22600,-760)
 	var d := Vector2(0,1)
@@ -2774,7 +2851,7 @@ func redraw_beam() -> void:
 		var best := 1e9
 		var bi := -2
 		for i in 4:
-			if i in used and i == used[-1]:
+			if (i in used and i == used[-1]) or (i == 1 and not crypt.held):
 				continue
 			var r: Vector2 = mirrors[i].p-p
 			var t := r.dot(d)
@@ -2787,6 +2864,8 @@ func redraw_beam() -> void:
 			best = et
 			bi = 9
 		var L := best if bi > -2 else 620.0
+		if d.x > .5 and bi == -2 and p.y > -200.0:
+			L = 840.0   # over the empty plinth and into the dark
 		if d.y > .5 and bi == -2:
 			L = minf(L, maxf(20.0, -p.y))
 		beam_nodes[n].set_seg(p, p+d*L, bi == -2)
@@ -2864,7 +2943,7 @@ func go_wood() -> void:
 		await G.main.dlg.play("wood_in")
 	lock(false)
 	G.save()
-func ring(i: int) -> void:
+func ring(i: int, hand_ := true) -> void:
 	var b = bells[i]
 	Snd.play("bell_%d" % (i+1),1.0,1.0,0.0)
 	noise(Vector2(b.x,b.y),1500)
@@ -2874,47 +2953,25 @@ func ring(i: int) -> void:
 	FX.buzz(30,.5)
 	FX.burst("flare",fxroot,Vector2(b.x,b.y-240),6,10)
 	G.main.wave(Vector2(b.x,b.y-240),.5)
-	pl.act.play("interact",34,false)
+	if hand_:
+		pl.act.play("interact",34,false)
 	if G.flag("bells"):
 		return
-	bell_in.append(i)
-	var n := bell_in.size()
-	if bell_in[n-1] != MEL[n-1]:
-		var keep := i == MEL[0]
-		bell_in = [i] if keep else []
-		if n > 1:
-			await get_tree().create_timer(.4).timeout
-			Snd.play("ui_error",-6)
-			for q in bells:
-				q.g.wrong()
-			if n > 2 and enemies.filter(func(e): return is_instance_valid(e) and e.alive and e.position.x > 6700 and e.position.x < 8640).size() < 2:
-				var sx := pl.position.x+(420 if randf() < .5 else -420)
-				sx = clampf(sx,6900,8100)
-				Snd.play("sting",-3)
-				enemy(sx,6800,8300,"crawler" if randf() < .5 else "shade",true)
-		G.main.hud.notes(bell_in.size(), MEL.size())
-		return
-	G.main.hud.notes(n, MEL.size())
-	if n == MEL.size():
-		G.set_flag("bells")
-		lock()
-		await get_tree().create_timer(1.0).timeout
-		for q in MEL:
-			Snd.play("bell_%d" % (q+1),-2,1.0,0.0)
-			bells[q].v += 4.0
-			bells[q].g.pulse()
-			await get_tree().create_timer(.42).timeout
-		focus = Vector2(8290,-330)
-		Snd.play("jingle_item",-2)
-		await get_tree().create_timer(1.2).timeout
-		Snd.play("stone",-4)
-		create_tween().tween_property(veil,"scale",Vector2.ZERO,1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		await get_tree().create_timer(1.8).timeout
-		veil.visible = false
-		focus = null
-		await G.main.dlg.play("bells")
-		lock(false)
-		G.save()
+	await duet.rung(i)
+func open_veil() -> void:
+	## the song is whole: the light over the chapel door folds up (called by Duet with the controls held)
+	G.set_flag("bells")
+	focus = Vector2(8290,-330)
+	Snd.play("jingle_item",-2)
+	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
+	Snd.play("stone",-4)
+	create_tween().tween_property(veil,"scale",Vector2.ZERO,1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await get_tree().create_timer(.05 if G.bot else 1.8).timeout
+	veil.visible = false
+	focus = null
+	await G.main.dlg.play("bells")
+	lock(false)
+	G.save()
 func feather() -> void:
 	lock()
 	pl.act.play("kneel",22,false)
@@ -2978,7 +3035,6 @@ func start_boss() -> void:
 		G.set_flag("boss_seen")
 	focus = null
 	lock(false)
-	Snd.music("boss",.5)
 	kbar = true
 	G.main.hud.boss(true)
 	keeper.fight()
@@ -3035,8 +3091,7 @@ func last_fight(again := false) -> void:
 		await G.main.dlg.play("last")
 	focus = null
 	lock(false)
-	Snd.music("boss",.4)
-	G.main.hud.boss(true,4)
+	G.main.hud.boss(true)
 	keeper.fight()
 func last_done() -> void:
 	G.main.hud.boss(false)

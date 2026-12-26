@@ -7,7 +7,8 @@ signal quest_changed
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
-var cfg := {"music":0.85, "sfx":0.9, "quality":3, "auto":false, "wiped":false,"ended":false,"cv":2, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "hz":true}
+## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "tap_ms":0}
 var main: Node = null
 var bot := false
 
@@ -16,14 +17,16 @@ const ITEMS := {
 	"ribbon":["Blue Ribbon","I tied it in her hair every morning, until she said she was too old for it."],
 	"key":["The House Key","The key to our own front door. Monsieur Vautrin did not let our fingers touch."],
 	"musicbox":["The Music Box","Six notes: four, five, three, one, two, three. She could not sleep without it."],
-	"letter":["The Burnt Letter","\"I am going to Paris in the spring, and I am going alone. Please do not be angry, Margaux.\""],
+	"letter":["The Burnt Letter","\"I am going to Paris in the spring, and I am going alone. Please don't be angry.\""],
 	"brooch":["Moth Brooch","A silver moth. When I hold my breath, it holds its breath too."],
 	"crow":["Black Feathers","Madame Corbeau says they are hers. They are warm, and they have a heartbeat."],
 	"feather":["Silver Feather","It weighs nothing. I think I weigh nothing too."],
 	"oil":["A Flask of Oil","It is warm. Bastien said to keep it under my coat. For Monsieur Vautrin's lamp."],
-	"salt":["A Bag of Salt","For three open graves by the chapel. Before the bells, Madame Corbeau said. Not after."],
+	"salt":["A Bag of Salt","For three open graves by the chapel. Before the bells, not after. It burns my fingers."],
 	"book":["The Book of Names","Every name the lake ever learned. It is angry, and it is on my side."],
-	"mask":["White Mask","There is no face on it yet. It fits me perfectly."]}
+	"matches":["Bastien's Matches","For when my lantern goes out, he said."],
+	"thread":["A Black Thread","Madame Corbeau tied it round my wrist. It is for falling."],
+	"mask":["A Piece of the Dark","It was for my face. I could have stopped missing her."]}
 const SKILLS := {
 	"l1":{"n":"Wider Glow","b":0,"c":1,"r":"","t":"The lantern reaches a third further into the dark."},
 	"l2":{"n":"Thrifty Flame","b":0,"c":1,"r":"l1","t":"A flare burns less moonlight."},
@@ -39,31 +42,18 @@ const SKILLS := {
 	"m4":{"n":"Her Hand in Mine","b":2,"c":2,"r":"m3","t":"Once between shrines, she catches you when you fall."}}
 const QUESTS := {
 	"salt":{"n":"Salt","main":false,"s":[
-		"Lay salt on the three open graves by the chapel, before you play for the bells.",
+		"Lay salt on the three open graves by the chapel. Then ring the bells.",
 		"The graves are closed. What was in them will stay there."]},
 	"lamps":{"n":"The Lamplighter","main":false,"s":[
-		"Four lamps went cold: the street, the crypt, the wood, the chapel. Wake them with a flare.",
-		"All four lamps burn. Tell Bastien.",
-		"Bastien can see the road again."]},
+		"Bastien's lamps went cold: the street, the crypt, the wood, the chapel. Wake them with a flare.",
+		"All four lamps burn. He must be near the last one.",
+		"He lit the last one himself. Leave it on."]},
 	"crows":{"n":"Three Black Feathers","main":false,"s":[
 		"Madame Corbeau lost three feathers: over the roofs, under the village, above the wood road.",
 		"I have all three feathers. Take them to her tent.",
 		"She sewed them to my shadow."]},
-	"main":{"n":"Nine Nights","main":true,"s":[
-		"Go down the street to the man with the lamp. He sees everybody who passes.",
-		"Ask Monsieur Vautrin about Élodie.",
-		"Open our front door with the key. It is the tall house, back up the street.",
-		"Warm the lantern at the fire in our kitchen.",
-		"Search Élodie's room, upstairs.",
-		"The cellar door has three moons. Find Élodie's three paintings.",
-		"Go through the crypt. The crying comes from the other end.",
-		"There is a second village down here. Climb out of it.",
-		"Cross the Hollow Wood.",
-		"Play our song on the chapel bells.",
-		"Climb the cliff behind the chapel, up to the lake.",
-		"Run.",
-		"Face the Keeper.",
-		"Go to her."]}}
+	## the main road only counts here; what the corner says is worked out in Goals.gd
+	"main":{"n":"Nine Nights","main":true,"s":["the street","Bastien's oil","the key","the fire","the letter","the paintings","the crypt","the village below","the wood","the bells","the cliff","the chase","the Keeper","her light"]}}
 
 func fresh() -> Dictionary:
 	return {"v":3,"cp":"start","hp":5,"items":["lantern"],"q":{"main":0},"skills":[],"pts":0,"shards":[],"flags":{},"lamps":[],"deaths":0,"crows":0,"time":0.0,"choice":""}
@@ -77,11 +67,12 @@ func _ready() -> void:
 			for k in c:
 				if cfg.has(k):
 					cfg[k] = c[k]
-			# older versions lowered the picture by themselves and saved that: the best picture is the setting now, and it stays
-			if int(c.get("cv",1)) < 2:
-				cfg.quality = 3
-			cfg.auto = false
-			cfg.cv = 2
+			Q.migrate(c,cfg)
+			cfg.quality = clampi(int(cfg.quality),0,5)
+			cfg.fps = int(cfg.fps) if int(cfg.fps) in Q.FPS else 60
+	else:
+		cfg.quality = Q.guess()
+		cfg.auto = OS.has_feature("mobile")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot"):
 			bot = true
@@ -106,10 +97,17 @@ func _inputs() -> void:
 		e.axis_value = ax[2]
 		InputMap.action_add_event(ax[0], e)
 
-const LATER := {"book":"The page after mine is still empty. I look every time.","lantern":"It was burning beside the hole in the ice. It gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
+const LATER := {"book":"The page after mine is still empty. I look every time.","lantern":"There was only ever one lantern in our house. This one gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
 func item_text(i: String) -> String:
 	## the things in the bag do not change. What she knows about them does
+	if i == "crow" and not flag("met_corbeau"):
+		return "Somebody must be missing them. They are warm, and they have a heartbeat."
+	if i == "matches":
+		return ITEMS[i][1]+(" Three left." if int(d.get("matches",0)) >= 3 else (" Two left." if int(d.get("matches",0)) == 2 else " One left."))
 	return LATER[i] if has("feather") and LATER.has(i) else ITEMS[i][1]
+func q() -> float:
+	## the picture level as 0..1, for effects that want to grow with it
+	return Q.n()/5.0
 func bot_skip_intro() -> bool:
 	return bot and not "--intro" in OS.get_cmdline_user_args()
 func has_save() -> bool:
@@ -191,25 +189,13 @@ func quest(id: String, step: int) -> void:
 	d.q[id] = step
 	quest_changed.emit()
 	changed.emit()
-	if step > 0 or id != "main":
+	if id != "main":   # the main road speaks in the corner, in one voice only (Goals.gd)
 		toast.emit("quest", QUESTS[id].n, QUESTS[id].s[step])
 func goal() -> String:
-	if not has("key") and flag("oil_ask"):
-		if has("oil"):
-			return "Take the oil to Monsieur Vautrin, up the street."
-		return "Hit Bastien's straw man." if flag("straw_on") and not flag("straw") else "Ask Bastien for oil. He is by the well, further down the street."
 	## what to do now, in one line
-	if flag("spirit_in") and not flag("white"):
-		return "Find three pieces of her voice in the dark."
-	if flag("white") and not flag("keep_done") and main and main.world and main.world.zone == "keep":
-		if not flag("kgate"):
-			return "The clock on the landing remembers other nights." if flag("kclock") else "Go up the great stair."
-		return "Make their shadows hold hands." if not flag("kshadow") else "Leave by the door at the end."
-	if flag("white") and not flag("castle_done"):
-		return "Get out of the Red House." if flag("candles") else "Light all four candles at the same time."
-	if flag("hide_on") and not flag("hide_done"):
-		return "Somebody is hiding. Follow the humming."
-	return QUESTS.main.s[clampi(qstep("main"),0,QUESTS.main.s.size()-1)]
+	if Pz.goal != "":
+		return Pz.goal
+	return Goals.now()
 func qstep(id: String) -> int:
 	return int(d.q.get(id, -1))
 func shard(id: String) -> void:

@@ -40,6 +40,8 @@ func story() -> void:
 	Snd.duck = 0.0
 	await get_tree().create_timer(.05 if G.bot else 1.4).timeout
 	await say("There is a light under the ice.",2.4)
+	if G.flag("c_up"):
+		await say("When it is darkest, look up.",2.4)
 	await say("No.",1.0)
 	await say("Not under. Above.",2.0)
 	ph = 1
@@ -56,16 +58,17 @@ func story() -> void:
 	Snd.play("jingle_power",-6)
 	await get_tree().create_timer(.05 if G.bot else 1.2).timeout
 	await say("\"Margaux? Margaux! I found you. I found you.\"",3.4)
-	await say("\"Nine nights I've come. I brought the lantern.\"",3.2)
+	await say("\"I came every night. I brought our lantern.\"",3.2)
+	await say("There was only ever one lantern.",3.0)
 	await say("Nothing happened to my sister.",2.8)
 	await say("It happened to me.",3.2)
 	G.main.dlg.caption("",0)
 	truth.emit()
 	await back
 	ph = 3
-	await say("Behind me, in the dark, somebody holds out a white mask.",3.4)
-	await say("\"Put it on. Forget her. It will not hurt.\"",3.2)
-	var o := ["Take the mask","Break the ice"]
+	await say("Behind me, everybody the lake ever took holds out their hands. There is only dark in them.",4.6)
+	await say("\"Put it over your face. Forget her. It will not hurt.\"",3.6)
+	var o := ["Cover my face","Break the ice"]
 	for i in 2:
 		var b := UI.Btn.new(o[i],"",42)
 		b.f = UI.fi
@@ -91,12 +94,13 @@ func pick(k: int) -> void:
 	if k == 0:
 		G.give("mask",false)
 		ph = 4
-		await say("It fits me perfectly.",2.6)
+		await say("It is soft. It does not hurt.",2.6)
+		await say("I had a sister. I think I had a sister.",3.4)
 		await say("Then, above the ice, she says my name.",3.2)
 		Snd.play("mask_crack",3)
 		flash = 1.0
 		ph = 5
-		await say("The mask breaks. I remember everything.",3.0)
+		await say("The dark tears. I remember everything.",3.0)
 	else:
 		ph = 5
 		for i in 3:

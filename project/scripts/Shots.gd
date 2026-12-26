@@ -81,6 +81,12 @@ func go(m) -> void:
 		await medic_test(m)
 		get_tree().quit()
 		return
+	if ex == "words":
+		var wd = load("res://scripts/Words.gd").new()
+		add_child(wd)
+		await wd.go(m,self)
+		get_tree().quit()
+		return
 	if ex == "touch":
 		await touch_test(m)
 		get_tree().quit()
@@ -178,6 +184,11 @@ func go(m) -> void:
 			await w(N)
 			await snap("at_wake_%d" % i)
 		get_tree().quit()
+		return
+	if ex.begins_with("pz:"):
+		var z = load("res://scripts/PzShots.gd").new()
+		add_child(z)
+		await z.go(self,m,ex.substr(3),N)
 		return
 	if ex == "audit":
 		audit(m.world)
@@ -282,6 +293,12 @@ func go(m) -> void:
 		m.world.snap_cam()
 		if ex == "clean":
 			m.hud.visible = false   # pictures for the front page
+		if ex == "traces":   # late in the story, and with a flare in the Dark
+			G.set_flag("wood_in")
+			m.world.deep.reveal = 9.0
+			for e in m.world.enemies.duplicate():
+				e.queue_free()
+			m.world.enemies.clear()
 		if ex == "gaze":
 			m.world.gaze.ph = 2
 			m.world.gaze.v = 1.0
@@ -289,6 +306,16 @@ func go(m) -> void:
 			m.world.siege("t",x-420,x+420,[["shade","crawler"]])
 		elif ex == "strike":
 			m.world.enemy(x+150,x-300,x+400,"shade")
+		if ex == "go":     # she runs to the right by herself; a picture every few frames
+			G.bot = false
+			Input.action_press("right")
+			for i in 5:
+				await w(9 if i > 0 else 34)
+				await snap("at_%s_go%d" % [q.replace(":","_"),i])
+			Input.action_release("right")
+			await w(5)
+			await snap("at_%s_go5" % q.replace(":","_"))
+			continue
 		await w(N)
 		if ex == "bench":
 			await bench(m,q)
