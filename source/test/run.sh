@@ -11,7 +11,7 @@ MODE=run; [ "$1" = --jobs ] && { MODE=jobs; shift; }; [ "$1" = --judge ] && { MO
 GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ $MODE != run ] || [ -x "$GODOT" ] || { echo "no godot: GODOT=/path/to/godot $0"; exit 2; }
 OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT"; SEED=${SEED:-1}; JOBS=${JOBS:-1}
 FAST=--fast; [ -n "$FULL" ] && FAST=
-BASE="params rooms inside touch medic title sound loads broken cuts fold phone edges moments keeper slow quickframes trail"
+BASE="params rooms inside touch medic title levels stream sound loads broken cuts fold phone edges moments keeper slow quickframes trail"
 PLAY="fingers-.8-1 pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner"
 HANDS="$(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done)"
 L=${*:-$BASE}; [ "$L" = long ] && L="$BASE $PLAY $HANDS leak"; [ "$L" = onlylong ] && L="$PLAY $HANDS leak"; [ "$L" = play ] && L=$PLAY; [ "$L" = hands ] && L=$HANDS
@@ -51,11 +51,11 @@ judge() {   # NAME LOG EXITCODE: what the log means
 	grep -a "BROKEN" "$f" | sed "s/^/FAIL $n: /" | cut -c1-200
 	case $n in medic|broken) ;; *) grep -a "^REPAIR" "$f" | grep -v "save restored" | sort | uniq -c | sed "s/^/FAIL $n: /";; esac
 	case $n in pilot-*|fingers-*|hands-*|mash|pogo|corner) grep -a "^WATCH SUM" "$f" | sed "s/^WATCH SUM/FAIL $n: picture:/";; esac
-	grep -a -A1 "SCRIPT ERROR\|Parse Error\|missing art\|no audio\|no model" "$f" | grep -v "^--" | paste - - | sed 's/  */ /g' | sort | uniq -c | sed "s/^ */FAIL $n: x/" | cut -c1-260 | head -12
+	grep -a -A1 "SCRIPT ERROR\|SHADER ERROR\|Parse Error\|missing art\|no audio\|no model" "$f" | grep -v "^--" | paste - - | sed 's/  */ /g' | sort | uniq -c | sed "s/^ */FAIL $n: x/" | cut -c1-260 | head -12
 }
 one() {
 	n=$1; f="$OUT/$n.log"; spec "$n"
-	if [ "$n" = params ]; then { python3 source/test/shader_params.py > "$f" && echo "OK   params: every shader parameter exists" || sed 's/^/FAIL params: /' "$f"; } | tee "$f.res"; return; fi
+	if [ "$n" = params ]; then { { python3 source/test/shader_params.py && python3 source/test/levels.py; } > "$f" && echo "OK   params: every shader parameter exists" || sed 's/^/FAIL params: /' "$f"; } | tee "$f.res"; return; fi
 	h="$OUT/home_$n"; rm -rf "$h"; mkdir -p "$h"
 	for try in 1 2; do
 		HOME=$h $SLOT timeout $lim "$GODOT" --headless --fixed-fps $fps --path project -- "${a[@]}" > "$f" 2>&1; r=$?

@@ -250,6 +250,8 @@ func raise() -> void:
 	vf.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vf)
 	vf.world_3d = vb.world_3d
+	vb.add_to_group("eye3")
+	vf.add_to_group("eye3")
 	cf = Camera3D.new()
 	cf.fov = FOV
 	cf.near = .3

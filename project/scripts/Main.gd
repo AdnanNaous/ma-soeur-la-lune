@@ -137,7 +137,6 @@ func _ready() -> void:
 	loader.m = self
 	cl(55).add_child(loader)
 	get_viewport().size_changed.connect(resize)
-	ease_k = float(G.cfg.sharp)
 	resize()
 	UI.apply()
 	boot()
@@ -157,7 +156,7 @@ func resize() -> void:
 	lsize = get_viewport().get_visible_rect().size
 	var win := Vector2(DisplayServer.window_get_size())
 	var k: float = maxf(.4,win.y/lsize.y)
-	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*ease_k
+	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*float(G.cfg.sharp)*cool_k
 	vp.size_2d_override = Vector2i(lsize)
 	vp.size = Vector2i((lsize*s).max(Vector2(32,32)))
 	# the glow is worked out on small pictures of a fixed height, so it is equally wide at every level
@@ -196,7 +195,7 @@ func resize() -> void:
 func set_quality(i: int) -> void:
 	G.cfg.quality = clampi(i,0,Q.NAMES.size()-1)
 	G.cfg.auto = false
-	ease_k = 1.0
+	cool_k = 1.0
 	G.save_cfg()
 	level()
 func level() -> void:
@@ -763,6 +762,8 @@ func true_end() -> void:
 	await e.letter()
 	await e.last()
 	print("THE END")
+	if OS.has_feature("editor"):
+		print("STREAM ",stream.report(),"\nSTREAM doors (place, MB needed, MB missing when the curtain fell) ",stream.doors_)
 	black(1.0,.01)
 	await get_tree().create_timer(.05 if G.bot else .8).timeout
 	if "--stay" in OS.get_cmdline_user_args():
@@ -833,11 +834,13 @@ func arrive() -> void:
 		world.snap_cam()
 	stream.at(world.cam_pos.x,true)
 	var z := world.zone_at(world.pl.position.x)
+	stream.wide = true        # behind the curtain only whole pictures count
+	stream.arrived(z)
 	if world.rooms.ready(z) and stream.ready_now():
+		stream.wide = false
 		return
 	world.rooms.want(z)
 	arriving = true
-	stream.wide = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
 	while not (world.rooms.ready(z) and stream.ready_now()):
@@ -997,7 +1000,15 @@ func passes() -> void:
 			wake(3)
 	fresh = maxi(0,fresh-1)
 	var idle := away or under and fresh <= 0
-	var hid: bool = under and fresh <= 0 and menu.get("opaque") == true
+	var hid: bool = under and fresh <= 0 and over().opaque
+	if idle != blind:       # the 3D rooms draw into pictures of their own (Keep, Set3): nobody sees those either
+		blind = idle
+		for v in get_tree().get_nodes_in_group("eye3"):
+			if idle:
+				v.set_meta("md",v.render_target_update_mode)
+				v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			elif v.has_meta("md"):
+				v.render_target_update_mode = v.get_meta("md")
 	post.visible = not hid
 	hud.visible = not hid and hud_on
 	var wm := SubViewport.UPDATE_DISABLED if idle or still else SubViewport.UPDATE_ALWAYS
@@ -1025,13 +1036,22 @@ func passes() -> void:
 var ray_v := 0.0
 var fresh := 0             # frames the world must still be drawn although a menu lies over it (new size, new level)
 var was_under := false
+var blind := false
 var still := false         # tests switch the world off
 var hud_on := true
+func over() -> Menu:
+	## the menu that lies over the game, or over the title
+	if menu != null and is_instance_valid(menu):
+		return menu if paused else null
+	if tscreen != null and is_instance_valid(tscreen) and tscreen.get("sub") and is_instance_valid(tscreen.sub):
+		return tscreen.sub
+	return null
 func under_menu() -> bool:
-	return paused and menu != null and is_instance_valid(menu) and menu.a >= 1.0 and not menu.closing
+	var o := over()
+	return o != null and o.a >= 1.0 and not o.closing
 func wake(n := 4) -> void:
 	fresh = maxi(fresh,n)
-var ease_k := 1.0          # lowered by the medic only, never saved
+var cool_k := 1.0          # lowered for a tired or hot phone (Medic, Cool), never saved
 var medic: Medic
 func auto_quality(rd: float) -> void:
 	## average frame time over three seconds: step down when a phone cannot hold 60, creep up only after a long calm stretch
