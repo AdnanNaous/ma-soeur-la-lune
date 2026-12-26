@@ -17,7 +17,7 @@ A 2.5D horror adventure for Android phones and Windows. You wake in a wet bed. Y
 
 **Phone**
 
-1. Press the phone button. The whole game is one file (about 1.4 GB), so use Wi-Fi.
+1. Press the phone button. The whole game is one file (about 1.6 GB), so use Wi-Fi.
 2. Open the file. If Android asks, allow installs from your browser.
 3. Use headphones. Play in the dark.
 
