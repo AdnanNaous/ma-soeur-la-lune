@@ -24,10 +24,16 @@ one() {
 		leak) lim=6000; a=(--test=leak --seed=$SEED);;
 		*) a=(--test=$n --seed=$SEED);;
 	esac
-	HOME=$h $SLOT timeout $lim "$GODOT" --headless --fixed-fps $fps --path project -- $FAST "${a[@]}" > "$f" 2>&1; r=$?
+	for try in 1 2; do
+		HOME=$h $SLOT timeout $lim "$GODOT" --headless --fixed-fps $fps --path project -- $FAST "${a[@]}" > "$f" 2>&1; r=$?
+		# the engine's sound thread can fall over when a test runs a thousand pictures a second (freed bus details); once is not the game's fault
+		grep -aq handle_crash "$f" && [ $try = 1 ] && { cp "$f" "$f.crash"; echo "NOTE $n: the engine crashed, tried again ($f.crash)"; continue; }
+		break
+	done
 	{
 		grep -a "^TEST \(OK\|FAIL\)" "$f" | sed 's/^TEST //'
 		grep -a "^TOUCH \(OK\|FAIL\)" "$f" | sed "s/^TOUCH \(OK\|FAIL\) */\1 $n: /"
+		grep -aq handle_crash "$f" && echo "FAIL $n: the engine crashed twice"
 		[ $r = 124 ] && echo "FAIL $n: did not end in $lim s"
 		case $n in
 			pilot-*) if grep -aq "CREDITS" "$f"; then echo "OK   $n: $(grep -a CREDITS "$f" | cut -d' ' -f3- | cut -c1-120)"; else echo "FAIL $n: never saw the credits"; fi

@@ -15,6 +15,8 @@ var lock_t := -1.0           # since when the picture is open and the hands are 
 var trail: FileAccess = null
 var last_state := ""
 var loud := true
+var only_dark := false
+var od_was := false
 var off := false             # a test stages something no player can see
 const SEEN := .97
 func go(mm: Node) -> void:
@@ -56,6 +58,7 @@ func curtain() -> float:
 	if m.blk.visible:
 		c = maxf(c,m.blkv)
 	c = maxf(c,ink_v())
+	only_dark = c < .5 and m.darkv > .5       # the game put out the light on purpose: she may be running through it
 	c = maxf(c,m.darkv)
 	c = maxf(c,scene_v())
 	if loading():
@@ -93,6 +96,7 @@ func _process(dt: float) -> void:
 	else:
 		lock_t = -1.0
 	was = c
+	od_was = only_dark
 	view_was = v
 func first() -> void:
 	## the first picture of the world after something covered it
@@ -104,9 +108,10 @@ func first() -> void:
 		return
 	if w.process_mode == Node.PROCESS_MODE_DISABLED:
 		complain("first: world asleep","visible but not running")
-	if not p.is_on_floor() and not p.st in ["climb"]:
+	var runs := od_was and p.ctl
+	if not p.is_on_floor() and not p.st in ["climb"] and not runs:
 		complain("first: in the air","velocity %s" % p.velocity)
-	if p.act.anim in ["air","jump","djump","land","dash","death","hit"]:
+	if p.act.anim in ["air","jump","djump","land","dash","death","hit"] and not runs:
 		complain("first: wrong pose",p.act.anim)
 	pose("first")
 	if not p.visible or not p.act.visible or p.act.spr.modulate.a < .5 or fdis(p) > .05:
