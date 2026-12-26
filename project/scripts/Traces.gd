@@ -49,14 +49,6 @@ func build() -> void:
 	b.material = FX.mat("lit",{"gain":1.2,"cel":1.0})
 	w.add_child(b)
 	Set3.ALL.inn.pin(b,-3.2)
-	# three drawers in the wall of the crypt, under one name (source/art/drawers.py)
-	var d := Sprite2D.new()
-	d.texture = w.ctex("pr_drawers")
-	d.scale = Vector2.ONE*.31
-	d.position = Vector2(21130,-176)
-	d.z_index = -9
-	d.material = FX.mat("lit",{"gain":1.15})
-	w.add_child(d)
 	# the ribbon in the Dark: only a flare shows how far it goes
 	for q in [[Vector2(47560,-118),Vector2(47735,-126)],[Vector2(47735,-126),Vector2(47900,-110)]]:
 		var l := Line2D.new()
@@ -105,7 +97,7 @@ class Marks extends Node2D:
 		elif w.zone == "crypt":
 			for i in 2:       # the open ones breathe, very slowly, and not together
 				var u := .5+.5*sin(FX.t*(.52+.09*i)+i*2.0)
-				var o := Vector2(21130.0+i*93.0,-158.0)
+				var o := Vector2(21130.0+i*93.0,-165.0)
 				UI.dot(self,o+Vector2(0,6.0+10.0*u),30.0+16.0*u,Color(.42,.56,.86,.10*(1.0-u*.6)),15.0+8.0*u)
 		elif w.zone == "lake":
 			for i in 9:

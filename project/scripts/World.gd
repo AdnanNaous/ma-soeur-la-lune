@@ -889,8 +889,8 @@ func build_ground() -> void:
 	ground("forest", [Vector2(3440,-178),Vector2(3700,-150),Vector2(3940,-60),Vector2(4180,-6),Vector2(4400,-52),Vector2(4640,-66),Vector2(4830,-36),Vector2(5000,0)], false, true)
 	ground("forest", [Vector2(5900,-8),Vector2(6120,-70),Vector2(6330,-48),Vector2(6560,22),Vector2(6800,30),Vector2(7050,2),Vector2(7300,-34),Vector2(7600,-20),Vector2(7900,-46),Vector2(8180,-30),Vector2(8450,-62),Vector2(8700,-60)], true, false)
 	ground("lake", [Vector2(8690,-560),Vector2(8980,-552),Vector2(9200,-590),Vector2(9420,-560),Vector2(9660,-508),Vector2(9960,-484)], true, false, .9)
-	ground("crypt", [Vector2(19850,0),Vector2(20350,0),Vector2(20560,34),Vector2(20760,34),Vector2(20960,0),Vector2(22000,0)], false, true, 1.0)
-	ground("crypt", [Vector2(22270,0),Vector2(24700,0)], true, false, 1.0)
+	ground("crypt", [Vector2(19850,0),Vector2(20350,0),Vector2(20560,34),Vector2(20760,34),Vector2(20960,0),Vector2(22000,0)], false, true, 1.0, 1500.0, true)
+	ground("crypt", [Vector2(22270,0),Vector2(24700,0)], true, false, 1.0, 1500.0, true)
 	wall(-330,-1600,200)
 	wall(8750,-520,60,110)
 	wall(19900,-1400,200)
@@ -1383,23 +1383,19 @@ func build_wood() -> void:
 	shaft(self,7050,-1200,420,1300,.42,.55,6)
 	shaft(self,8000,-1050,520,1300,.40,.5,-4)
 func build_crypt() -> void:
-	for i in 4:
-		prop("wallcrypt",20450.0+i*1278.0,-200,1.0,-20,false,0.0,.75)
-		prop("wallcrypt",20450.0+i*1278.0,-838,1.0,-21,true,0.0,.55)
-	for x in [20080,20700,21450,22420,22960,23560,24180]:
-		prop("pillar",x,-14,1.12,-12,false,0.0,.95)
-	for x in [20390,21950,24420]:
-		prop("archway",x,-10,.86,-10,false,0.0,1.0)
-	for i in 14:
-		var rt := prop("rootsv",19950+i*350,-640,rng_(i,.8,1.25),(-11 if i%3 else 8),i%2==0,.012,.9 if i%3 else .25,true)
-		if i%3:
-			rt.material.set_shader_parameter("topf",.42)
-		else:
-			hang(rt,null,-640)
-	for x in [20560,21300,22700,23900]:
-		prop("rocks_a",x,2,.62,-9,x>21500,0.0,.9)
+	# what it looks like is a model (Set3): an arcade of vaults with the dead of Saint-Lune in them
+	var V := Set3.put(self,"crypt",19800.0,5000.0)
+	V.wall_z = -5.35
+	V.gates = [["gate1",func(): return crypt_gate.position.y],["gate2",func(): return lk.cgate2.position.y]]
+	for q in [[20120,-1.0,.5],[21680,-3.4,.75],[22700,-2.7,.65],[24170,-.5,.5],[24420,-3.2,.65],[20940,-1.5,.45],[23660,-3.2,.35]]:
+		V.light(q[0],-45,330,q[2],q[1],Color(1,.56,.24))
+	V.cold_shaft(20110,-430,210,-4.2,.7)
+	V.cold_shaft(23290,-540,240,-2.7,1.0)
+	lamp_light(20110,-330,560,.55,Color(.55,.70,1.0),false)
+	lamp_light(23290,-300,620,.9,Color(.55,.70,1.0),false)
+	for q in [[20516,-286,150,1.0],[21414,-286,140,1.0],[22436,-286,150,1.0],[23604,-286,140,1.0]]:
+		V.web(q[0],q[1],q[2],q[3],-1.05)
 	shrine("crypt",20350)
-	Land.crypt(self)
 	lamp("crypt",22860,-4)
 	enemy(21100,20480,21690,"crawler",true)
 	crypt = Crypt.new()
@@ -1417,7 +1413,6 @@ func build_crypt() -> void:
 	crypt_gate.position = Vector2(21900,0)
 	crypt_gate.z_index = -4
 	add_child(crypt_gate)
-	prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,crypt_gate)
 	crypt_gate_b = wall(21900,-1400,30,36)
 	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.044,.059,.085),1.0,-1)
 	# moonbeam and mirrors
@@ -1468,7 +1463,6 @@ func build_crypt() -> void:
 	lk.cgate2.position = Vector2(24060,0)
 	lk.cgate2.z_index = -4
 	add_child(lk.cgate2)
-	prop("gate_door",0,-4,1.0,0,true,0.0,1.1,false,lk.cgate2)
 	lk["cgate2b"] = wall(24060,-1400,30,36)
 	prop("altar",24290,2,.86,-6)
 	emis("altar",get_child(-1),1.0)
@@ -1476,8 +1470,6 @@ func build_crypt() -> void:
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
 	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
 	crypt.build()
-	shaft(self,24400,-900,260,900,.04,.45,6,Color(.62,.74,1.0))
-	shaft(self,22480,-900,240,900,.0,.5,-4,Color(.55,.7,1.0))
 	redraw_beam()
 func rng_(i: int, a: float, b: float) -> float:
 	return lerpf(a,b,fposmod(sin(i*12.9898)*43758.5453,1.0))
@@ -1651,8 +1643,6 @@ func build_front() -> void:
 	fogq(Z,-900,16000,520,420,.34,Color(.075,.09,.13),Color(.11,.12,.17),3.2)
 	# the lake: nothing stands in front of the ice; a dark shape there reads as something hovering
 	# crypt: chains only, hung from above the frame
-	for i in 6:
-		hang(fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.0,.10,false),L,-560)
 	var F := layer(1.10,30,1.0)
 	fogq(F,-900,9800,250,330,.40,Color(.075,.085,.12),Color(.12,.13,.18),2.0)
 	fogq(F,19000*1.10,27400,240,300,.45,Color(.045,.055,.08),Color(.07,.075,.10),1.2)
@@ -1783,7 +1773,7 @@ func build_physics() -> void:
 		s.arm = q[0] in [905,1849,2765]
 		s.z_index = -3
 		add_child(s)
-	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",20900,.48],["crate",22900,.46],["crate",4620,.42]]:
+	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",4620,.42]]:
 		if q[2] > 0:
 			var b := Loose.new()
 			b.w = self
@@ -1834,13 +1824,13 @@ func build_threats() -> void:
 var threat_n := 0
 func build_horror() -> void:
 	build_threats()
-	for q in [[22900,-200,.6]]:
-		smear(q[0],q[1],q[2],randf()*6.0,-13 if q[0] < 9000 else (-11 if q[0] < 26000 else -17))
 	for x in [3160,6060,21400,23200]:
 		blood(Vector2(x,0),3)
 	writing(1235,-190,"she looked up",38,-.04)
-	writing(20640,-300,"DON'T LOOK AWAY",50,-.03)
-	writing(23000,-560,"she only moves when you turn",36,.02)
+	writing(20995,-355,"DON'T LOOK AWAY",42,-.03)
+	Set3.ALL.crypt.pin(get_child(-1),-2.18)
+	writing(22460,-345,"she only moves when you turn",34,.02)
+	Set3.ALL.crypt.pin(get_child(-1),-5.3)
 	writing(7010,-420,"she sings first      I sing last",34,.03)
 	writing(27220,-700,"it still has her face",34,-.03)
 	Set3.ALL.house.pin(get_child(-1))

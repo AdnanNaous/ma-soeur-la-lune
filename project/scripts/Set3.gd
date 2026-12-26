@@ -27,6 +27,8 @@ var up := false
 var ql_ := -1
 var t := 0.0
 var held: Array = []
+var wall_z := WALL
+var gates: Array = []            # [piece, how high it hangs (a callable)]
 var rail := Vector4.ZERO         # foot x, top x, foot y, top y of the stairs
 static func put(w_: World, id_: String, x: float, l := 2000.0) -> Set3:
 	var s := Set3.new()
@@ -47,7 +49,9 @@ static func here(w_: World) -> Set3:
 func far(z: float) -> float:
 	var d := w.view.y/w.cam.zoom.x/100.0*.5/tan(deg_to_rad(FOV*.5))
 	return d/(d-z)
-func pin(n: CanvasItem, z := WALL) -> CanvasItem:
+func pin(n: CanvasItem, z := INF) -> CanvasItem:
+	if z == INF:
+		z = wall_z
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	pins.append([n,n.position,z,n.scale])
 	return n
@@ -88,10 +92,11 @@ func fire(x: float, y: float, wd: float, h: float, z: float) -> void:
 func cold_shaft(x: float, y: float, wd: float, z: float, pw: float) -> void:
 	w.shaft(w,x-wd*.5,y,wd*1.5,420,.28,pw,-7,Color(.55,.68,1.0))
 	pin(w.get_child(-1),z*.55)
-func web(x: float, y: float, s: float, fx: float) -> void:
+func web(x: float, y: float, s: float, fx: float, z := -3.3) -> void:
 	Land.web(w,x,y,s,fx,1.0,-8,.9)
-	pin(w.dress(x).get_child(-1),-3.3)
-	pins[-1].append(0 if y > -470.0 else 1)
+	pin(w.dress(x).get_child(-1),z)
+	if rail != Vector4.ZERO:
+		pins[-1].append(0 if y > -470.0 else 1)
 func guest(x: float, y: float, who: String) -> void:
 	var g := Guest.new()
 	g.s = self
@@ -175,6 +180,7 @@ func raise() -> void:
 	mat.set_shader_parameter("cold_tex",held[1])
 	mat.set_shader_parameter("warm_tex",held[2])
 	mat.set_shader_parameter("alb_tex",held[3])
+	mat.set_shader_parameter("back",wall_z)
 	var M: ArrayMesh = held[0]
 	var names: Array = M.get_meta("parts")
 	for i in M.get_surface_count():
@@ -304,6 +310,9 @@ func _process(dt: float) -> void:
 	var p: Vector2 = lan.global_position if lan else w.pl.position+Vector2(0,-90)
 	lamp.position = Vector3(p.x/100.0,-p.y/100.0,.55)
 	lamp.light_energy = lerpf(lamp.light_energy,(1.5+.12*sin(t*11.0)+.09*sin(t*17.0)) if w.pl.act.lantern_on else 0.0,1.0-exp(-dt*8.0))
+	for g in gates:
+		if parts.has(g[0]):
+			parts[g[0]].position.y = -float(g[1].call())/100.0
 	body.position = Vector3(w.pl.position.x/100.0,-w.pl.position.y/100.0,0.0)
 	var dim: float = 1.0-.62*float(w.seek.dim if w.seek and w.zone == "house" else 0.0)
 	var kk := Vector3(cold*dim,warm*dim*(1.0+.05*sin(t*7.3)+.035*sin(t*17.9+1.0)+.02*sin(t*31.0)),1.0)
