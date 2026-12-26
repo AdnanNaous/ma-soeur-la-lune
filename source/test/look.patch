@@ -1,12 +1,711 @@
-diff --git a/source/art/bl/sets.py b/source/art/bl/sets.py
-index dd5e72f..4902819 100644
---- a/source/art/bl/sets.py
-+++ b/source/art/bl/sets.py
-@@ -609,6 +609,7 @@ def castle(s):
-     s.lamp((30.6,17.6,-1.6),170,(1.,.10,.07),2.4,'AREA',(0,-1,0),2.0,g='cold')
-     for y in(7.2,11.6): s.lamp((30.6,y,.8),30,(.50,.44,.95),1.4)
-     for x in(4.,13.,22.): s.lamp((x,6.2,2.6),15,(.52,.42,.95),1.6)
-+# ------------------------------------------------------------------ all of them
- SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt,'castle':castle}
+diff --git a/project/scripts/Cool.gd b/project/scripts/Cool.gd
+new file mode 100644
+index 0000000..891f462
+--- /dev/null
++++ b/project/scripts/Cool.gd
+@@ -0,0 +1,214 @@
++class_name Cool extends Node
++## A long evening. When the phone gets hot, or cannot keep its beat, the picture becomes a little easier for a while, one small step at a
++## time, and comes back when the phone has rested. What the player has set stays what the player has set: nothing of this is saved, and it
++## is off as soon as somebody chooses a level by hand (G.cfg.cool, "Keep it cool" in the settings, switches it on again).
++## Only when the game itself has chosen the level (G.cfg.auto) does it learn from a whole evening and begin the next one easier.
++##   what it looks at: the time of every frame of real play (middle, 95 of 100, share that came late), and the heat where Android tells it
++##   what it does: STEPS below; the number of pictures a second last of all, because half as many that are steady are better than a stumble
++## A hundred and twenty pictures a second are only offered after this phone has shown for a few seconds that it can hold them (trial()).
++const STEPS := [[1.0,0,1],[.90,0,1],[.80,0,1],[.80,1,1],[.72,1,1],[.72,1,2]]      # sharpness, levels lower, only every n-th picture
++const LOOK := 4.0                    # seconds of play in one look
++var m: Node
++var rung := 0
++var F := PackedFloat32Array()        # ms of every frame since the last look
++var last := 0
++var skip := 60                       # frames that do not count: something has just been put up
++var slow := 0                        # looks in a row that were too slow
++var good := 0.0                      # seconds without any trouble
++var rest := 90.0                     # how long it must be good before a step back is tried; longer after every try that failed
++var tried := -1.0                    # seconds since the last step back, -1: none is on trial
++var on_rung := 0.0                   # seconds on this step
++var heat := {"state":-1,"headroom":-1.0}
++var heat_t := 0.0
++var med := 0.0
++var p95 := 0.0
++var late := 0.0
++var trial_t := 0.0                   # > 0 while a hundred and twenty are being tried
++var trial_done := false
++var steady := 0.0                    # seconds at sixty without a stumble
++var said := false
++func _init() -> void:
++	name = "Cool"
++	process_mode = Node.PROCESS_MODE_ALWAYS
++	process_priority = -900
++# ------------------------------------------------------------------ how many pictures a second
++func screen() -> float:
++	var s := DisplayServer.screen_get_refresh_rate()
++	return s if s > 1.0 else 60.0
++static func can() -> bool:
++	## may a hundred and twenty be offered? On a computer always, on a phone only when it has been measured
++	return not OS.has_feature("mobile") or int(G.cfg.get("can120",0)) == 1
++func fps() -> int:
++	if trial_t > 0.0:
++		return 120
++	var f := int(G.cfg.fps)
++	if f > 60 and not can():
++		f = 60
++	return maxi(30,f/int(STEPS[rung][2]))
++func level() -> int:
++	## how many levels lower than the setting, just now
++	return int(STEPS[rung][1])
++# ------------------------------------------------------------------ looking
++func counts() -> bool:
++	return m.playing and not m.paused and not m.busy and not m.away and not m.arriving and not m.loader.live and m.world != null and m.world.visible and Engine.time_scale > .9
++func _process(_dt: float) -> void:
++	var now := Time.get_ticks_usec()
++	var ms := (now-last)/1000.0
++	last = now
++	if not counts():
++		skip = 60
++		return
++	if skip > 0:
++		skip -= 1
++		return
++	F.append(ms)
++	heat_t -= ms/1000.0
++	if heat_t <= 0.0:
++		heat_t = 12.0          # Android does not like to be asked more often
++		heat = Gauge.warm()
++	if trial_t > 0.0:
++		trial_t -= ms/1000.0
++		if trial_t <= 0.0:
++			judge()
++		return
++	var sum := 0.0
++	if F.size() >= 20:
++		for x in F:
++			sum += x
++	if sum >= LOOK*1000.0:
++		look(sum/1000.0)
++static func share(L: PackedFloat32Array, p: float) -> float:
++	var S := L.duplicate()
++	S.sort()
++	return S[clampi(int(S.size()*p),0,S.size()-1)] if S.size() > 0 else 0.0
++func beat() -> float:
++	## how long one picture may take, in ms
++	return 1000.0/minf(float(fps()),screen())
++func look(sec: float) -> void:
++	med = share(F,.5)
++	p95 = share(F,.95)
++	var n := 0
++	var b := beat()
++	for x in F:
++		n += 1 if x > b*1.5 else 0
++	late = float(n)/F.size()
++	F.clear()
++	decide(sec)
++func decide(sec: float) -> void:
++	var b := beat()
++	var tired := late > .12 or med > b*1.15
++	var hot: bool = int(heat.state) >= 2 or float(heat.headroom) >= .95
++	var fresh: bool = int(heat.state) <= 1 and float(heat.headroom) < .85 and late < .03
++	on_rung += sec
++	if not tired and not hot and rung == 0 and int(G.cfg.fps) >= 60:
++		steady += sec
++		if steady > 45.0:
++			trial()
++	elif tired or hot:
++		steady = 0.0
++	if not G.cfg.cool:
++		# the hand has chosen. Nothing is changed behind its back; only once, when it can hardly be played, a word about it
++		if rung > 0:
++			step(0)
++		slow = slow+1 if med > 45.0 else 0
++		if slow >= 4 and not said:
++			said = true
++			m.hud.hint("The phone cannot keep up with this picture. A lower one is in the settings.","")
++		return
++	if tried >= 0.0:
++		tried += sec
++	if tired:
++		slow += 1
++	else:
++		slow = 0
++	if slow >= 2 or hot and on_rung > 30.0:
++		if rung < STEPS.size()-1:
++			if tried >= 0.0 and tried < 60.0:
++				rest = minf(rest*2.0,900.0)       # the last step back was too early
++			tried = -1.0
++			step(rung+1)
++		slow = 0
++		good = 0.0
++	elif fresh:
++		good += sec
++		if rung > 0 and good > rest:
++			good = 0.0
++			tried = 0.0
++			step(rung-1)
++	else:
++		good = 0.0
++	if G.cfg.auto and rung >= 3 and on_rung > 180.0:
++		learn()
++var due := false                     # the level itself is changed behind the next curtain, never in the middle of a step
++func step(n: int) -> void:
++	var was := rung
++	rung = n
++	on_rung = 0.0
++	print("COOL step %d -> %d  middle %.1f ms, 95 of 100 under %.1f, late %.0f%%, heat %s" % [was,n,med,p95,late*100.0,heat])
++	due = int(STEPS[was][1]) != int(STEPS[n][1]) or due
++	apply()
++func apply() -> void:
++	m.cool_k = float(STEPS[rung][0])
++	if due and (m.stream.wide or m.paused or m.loader.live or not counts()):
++		curtain()
++	else:
++		m.resize()
++	skip = 40
++func curtain() -> void:
++	## Main says that nobody can see anything now
++	if due:
++		due = false
++		if Q.ease != level():
++			Q.ease = level()
++			m.level()
++func learn() -> void:
++	## a whole evening on the lower steps: the game chose too high, and begins easier from now on
++	if Q.set_n() > 0:
++		G.cfg.quality = Q.set_n()-1
++		if int(STEPS[rung][2]) > 1:
++			G.cfg.fps = maxi(30,int(G.cfg.fps)/2)
++		G.save_cfg()
++		print("COOL the level is %s from now on" % Q.NAMES[Q.set_n()])
++	rung = 0
++	on_rung = 0.0
++	good = 0.0
++	rest = 90.0
++	due = true
++	apply()
++func fresh_start() -> void:
++	## the player has touched the settings: begin again from there
++	rung = 0
++	slow = 0
++	good = 0.0
++	on_rung = 0.0
++	tried = -1.0
++	steady = 0.0
++	trial_done = false
++	due = false
++	m.cool_k = 1.0
++# ------------------------------------------------------------------ a hundred and twenty
++func trial() -> void:
++	## five seconds in the middle of quiet play. Nobody notices more than that everything runs a little smoother
++	if trial_done or can() or screen() < 100.0 or m.world.fight != null:
++		return
++	trial_done = true
++	trial_t = 5.0
++	F.clear()
++	skip = 20
++	Q.screen(120)
++	m.pace()
++func judge() -> void:
++	trial_t = 0.0
++	med = share(F,.5)
++	p95 = share(F,.95)
++	var n := 0
++	for x in F:
++		n += 1 if x > 12.5 else 0
++	late = float(n)/maxf(1.0,F.size())
++	F.clear()
++	G.cfg.can120 = 1 if med < 9.3 and late < .08 else 0
++	print("COOL a hundred and twenty: middle %.1f ms, 95 of 100 under %.1f, late %.0f%% -> %s" % [med,p95,late*100.0,"offered" if G.cfg.can120 == 1 else "not offered"])
++	G.save_cfg()
++	Q.screen(fps())
++	m.pace()
++	skip = 60
+diff --git a/project/scripts/G.gd b/project/scripts/G.gd
+index 0b3e3a2..24bbe8c 100644
+--- a/project/scripts/G.gd
++++ b/project/scripts/G.gd
+@@ -9,7 +9,7 @@ const CFG := "user://settings.json"
+ var d := {}
+ var lent := false            # the night on the table is a borrowed one (Gauge.walk): the disk is neither read nor written
+ ## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
+-var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "tap_ms":0, "measure":false}
++var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "cool":false, "can120":0, "tap_ms":0, "measure":false}
+ var main: Node = null
+ var bot := false
  
- 
+@@ -70,6 +70,8 @@ func load_cfg() -> void:
+ 	if not FileAccess.file_exists(CFG):
+ 		cfg.quality = Q.guess()
+ 		cfg.auto = OS.has_feature("mobile")
++		cfg.cool = cfg.auto
++		cfg.fps = 30 if cfg.quality == 0 else 60      # thirty that are steady, on a phone that would stumble at sixty
+ 		return
+ 	var js := JSON.new()
+ 	if js.parse(FileAccess.get_file_as_string(CFG)) != OK or not js.data is Dictionary:
+diff --git a/project/scripts/Main.gd b/project/scripts/Main.gd
+index a5bea24..776b761 100644
+--- a/project/scripts/Main.gd
++++ b/project/scripts/Main.gd
+@@ -42,14 +42,15 @@ var tscreen: Control
+ var lscreen: Loading
+ var scarei: TextureRect
+ var warm: Node
+-var slow_n := 0
+-var fps_t := 0.0
+ var stream: Stream
+ ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
+ func _ready() -> void:
+ 	G.main = self
+ 	stream = Stream.new()
+ 	add_child(stream)
++	cool = Cool.new()
++	cool.m = self
++	add_child(cool)
+ 	UI.setup()
+ 	f_it = UI.fi
+ 	get_tree().quit_on_go_back = false
+@@ -195,7 +196,9 @@ func resize() -> void:
+ func set_quality(i: int) -> void:
+ 	G.cfg.quality = clampi(i,0,Q.NAMES.size()-1)
+ 	G.cfg.auto = false
+-	cool_k = 1.0
++	G.cfg.cool = false         # whoever chooses by hand gets what they chose; "Keep it cool" can be switched on again
++	Q.ease = 0
++	cool.fresh_start()
+ 	G.save_cfg()
+ 	level()
+ func level() -> void:
+@@ -206,8 +209,9 @@ func level() -> void:
+ 	resize()
+ func set_fps(n: int) -> void:
+ 	G.cfg.fps = n
++	cool.fresh_start()
+ 	G.save_cfg()
+-	Q.screen(n)
++	Q.screen(cool.fps())
+ 	pace()
+ func pace() -> void:
+ 	if away:
+@@ -215,7 +219,7 @@ func pace() -> void:
+ 	elif under_menu():
+ 		Engine.max_fps = 30
+ 	else:
+-		Q.pace()
++		Q.pace(cool.fps())
+ func boot() -> void:
+ 	medic = Medic.new()
+ 	medic.m = self
+@@ -269,7 +273,7 @@ func boot() -> void:
+ 		Stream.lazy -= 1
+ 		title.quality()
+ 		await gather(title,"Gathering the night")
+-	Q.screen(int(G.cfg.fps))
++	Q.screen(cool.fps())
+ 	if "--fast" in OS.get_cmdline_user_args():
+ 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+ 	await get_tree().process_frame
+@@ -836,6 +840,7 @@ func arrive() -> void:
+ 	var z := world.zone_at(world.pl.position.x)
+ 	stream.wide = true        # behind the curtain only whole pictures count
+ 	stream.arrived(z)
++	cool.curtain()
+ 	if world.rooms.ready(z) and stream.ready_now():
+ 		stream.wide = false
+ 		return
+@@ -987,7 +992,6 @@ func _process(dt: float) -> void:
+ 				wish = w0
+ 	if playing and not paused and not busy:
+ 		G.d.time += dt
+-		auto_quality(rd)
+ 	passes()
+ var ahead := 0.0
+ func passes() -> void:
+@@ -1053,38 +1057,7 @@ func wake(n := 4) -> void:
+ 	fresh = maxi(fresh,n)
+ var cool_k := 1.0          # lowered for a tired or hot phone (Medic, Cool), never saved
+ var medic: Medic
+-func auto_quality(rd: float) -> void:
+-	## average frame time over three seconds: step down when a phone cannot hold 60, creep up only after a long calm stretch
+-	if not G.cfg.auto or rd > .25:
+-		return
+-	fps_t += rd
+-	slow_n += 1
+-	if fps_t < 3.0:
+-		return
+-	var ms := fps_t/slow_n*1000.0
+-	fps_t = 0
+-	slow_n = 0
+-	var hz := minf(float(G.cfg.fps),DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0)
+-	if ms > 1000.0/hz*1.12:
+-		calm = 0
+-		bad += 1
+-		if bad >= 2 and G.cfg.quality > 0:
+-			bad = 0
+-			G.cfg.quality = Q.n()-1
+-			dropped = true
+-			level()
+-			G.save_cfg()
+-	else:
+-		bad = 0
+-		calm += 1
+-		if calm > 40 and not dropped and G.cfg.quality < 2:
+-			calm = 0
+-			G.cfg.quality = Q.n()+1
+-			level()
+-			G.save_cfg()
+-var bad := 0
+-var calm := 0
+-var dropped := false
++var cool: Cool
+ func _notification(w: int) -> void:
+ 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
+ 		if menu and is_instance_valid(menu):
+diff --git a/project/scripts/Medic.gd b/project/scripts/Medic.gd
+index 08c1dba..3b20031 100644
+--- a/project/scripts/Medic.gd
++++ b/project/scripts/Medic.gd
+@@ -6,7 +6,6 @@ var n := {}                 # how long each trouble has lasted, in real seconds
+ var fixed: Array = []       # what was repaired, for the log and the tests
+ var beat := 0.0
+ var last := Vector2.ZERO
+-var slow := 0.0
+ func _ready() -> void:
+ 	process_mode = Node.PROCESS_MODE_ALWAYS
+ func since(k: String, bad: bool, rd: float) -> float:
+@@ -116,11 +115,3 @@ func _process(dt: float) -> void:
+ 			p.ctl = true
+ 			k.back(.8)
+ 			did("stunned keeper")
+-	# when a phone cannot follow at all, the picture gets a little softer for tonight. The setting stays where it was put
+-	var fps := Engine.get_frames_per_second()
+-	slow = slow+rd if fps > 0 and fps < 22 and not G.bot and not m.busy else maxf(0.0,slow-rd*2.0)
+-	if slow > 9.0 and m.cool_k > .62:
+-		slow = 0.0
+-		m.cool_k -= .13
+-		m.resize()
+-		did("slow picture")
+diff --git a/project/scripts/Menu.gd b/project/scripts/Menu.gd
+index 411453c..b194520 100644
+--- a/project/scripts/Menu.gd
++++ b/project/scripts/Menu.gd
+@@ -274,7 +274,7 @@ func settings() -> void:
+ 			lv.best = UI.advise()
+ 			lv.v = clampi(int(G.cfg.quality),0,lv.names.size()-1)
+ 			put(lv,Vector2(0,y),Vector2(w,Level.high(w)))
+-			lv.moved.connect(func(i): UI.set_level(i); look(lv,1.1))
++			lv.moved.connect(func(i): UI.set_level(i); cool_off(); look(lv,1.1))
+ 			y += lv.size.y+6.0
+ 			var br := slider("Brightness","Turn it up until you can only just see the third girl","bright",.6,1.6,y,true)
+ 			br.moved.connect(func(_v): UI.apply())
+@@ -282,14 +282,15 @@ func settings() -> void:
+ 			var cal := Calib.new()
+ 			put(cal,Vector2(w*.44,y),Vector2(w*.56-70.0,190.0))
+ 			y += 206.0
+-			var fp: Array = [30,60,120]
+-			var ch := choice("Pictures a second",{30:"Cool phone, long evening",60:"Smooth",120:"Very smooth, if your screen can do it. Warmer phone"},fp,int(G.cfg.get("fps",60)),y,func(v): UI.set_fps(v))
++			var fp: Array = [30,60,120] if Cool.can() else [30,60]      # 120 only after this phone has shown that it holds them (Cool.gd)
++			var ch := choice("Pictures a second",{30:"Cool phone, long evening",60:"Smooth",120:"Very smooth, if your screen can do it. Warmer phone"},fp,mini(int(G.cfg.get("fps",60)),fp[-1]),y,func(v): UI.set_fps(v))
+ 			y += ch+4.0
+ 			var sh := slider("Sharpness","Less is softer, and easier for the phone","sharp",.5,1.0,y,false)
+ 			sh.let.connect(func(): UI.sharp(); look(sh,.9))
+ 			y += 124.0
++			if not Desk.pc:
++				y = toggle("Keep it cool","When the phone is hot or tired the picture gets a little softer, and comes back when it has rested","cool",y)
+ 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
+-			y = toggle("Motion blur","The world runs a little when she rushes. She stays clear","blur",y)
+ 			y = toggle("Shaking picture","When something heavy lands","shake",y)
+ 			for k in ["blur","mblur","motion"]:      # Main knows which: what the picture does while it moves
+ 				if typeof(G.cfg.get(k)) == TYPE_BOOL:
+@@ -405,9 +406,15 @@ func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, s
+ 	s.moved.connect(func(v): G.cfg[k] = v; if see: look(s,.7))
+ 	s.let.connect(func(): G.save_cfg())
+ 	return s
++func cool_off() -> void:
++	## a level chosen by hand is kept exactly: the switch below says so at once
++	for c in body.find_children("*","",true,false):
++		if c is Tog and c.get_meta("k","") == "cool":
++			c.on = G.cfg.cool
+ func toggle(l: String, sub: String, k: String, y: float, see := false) -> float:
+ 	var s := Tog.new(l,sub,42)
+ 	s.on = G.cfg[k]
++	s.set_meta("k",k)
+ 	put(s,Vector2(0,y),Vector2(body.size.x,Row.high(s,body.size.x)))
+ 	s.tapped.connect(func():
+ 		G.cfg[k] = not G.cfg[k]
+diff --git a/project/scripts/Probe.gd b/project/scripts/Probe.gd
+index d21655e..e8ae7bf 100644
+--- a/project/scripts/Probe.gd
++++ b/project/scripts/Probe.gd
+@@ -234,7 +234,7 @@ func memory(L: Array) -> void:
+ 						keeper += p.bytes
+ 					big.append([p.bytes,n])
+ 			big.sort_custom(func(a,b): return a[0] > b[0])
+-			print("MEMORY %-8s %-8s needs %4d  holds %4d  of %4d  most %4d MB  wait %4d ms  coats %d  keeper %3d MB  largest %s" % [Q.NAMES[q],k,mb(nb),mb(st.have),mb(st.limit()),mb(st.peak),t,coats,mb(keeper)," ".join(big.slice(0,5).map(func(b): return "%s:%d" % [b[1],mb(b[0])]))])
++			print("MEMORY %-8s %-8s needs %4d  holds %4d  of %4d  most %4d MB  wait %4d ms  coats %d  keeper %3d MB  chip %4d MB  largest %s" % [Q.NAMES[q],k,mb(nb),mb(st.have),mb(st.limit()),mb(st.peak),t,coats,mb(keeper),mb(Stream.real())," ".join(big.slice(0,5).map(func(b): return "%s:%d" % [b[1],mb(b[0])]))])
+ 			row += "%d/%d " % [mb(nb),mb(st.have)]
+ ## --probe --cross: she runs from the first house to the ice, and every frame that takes too long is named
+ func cross() -> void:
+diff --git a/project/scripts/Q.gd b/project/scripts/Q.gd
+index 9680b0e..04bd61b 100644
+--- a/project/scripts/Q.gd
++++ b/project/scripts/Q.gd
+@@ -32,7 +32,10 @@ const T := {
+ 	"texd":       [1,      1,     0,     0,     0,     0],        # colour pictures: how many times halved
+ 	"texn":       [2,      2,     1,     0,     0,     0],        # relief pictures: how many times halved
+ 	"mem":        [130,    210,   380,   620,   900,   1500]}     # megabytes of pictures kept at the same time
++static var ease := 0                 # levels lower than the setting, for a tired phone (Cool.gd). Never saved
+ static func n() -> int:
++	return maxi(0,set_n()-ease)
++static func set_n() -> int:
+ 	return clampi(int(G.cfg.quality),0,5)
+ static func v(k: String):
+ 	return T[k][n()]
+@@ -91,9 +94,8 @@ static func rate(chip: String, ram := 0.0) -> int:
+ 		l = mini(l,0 if ram < 2.6 else (1 if ram < 3.8 else (2 if ram < 5.6 else (3 if ram < 7.2 else 4))))
+ 	return l
+ # ------------------------------------------------------------------ how many pictures a second
+-static func pace() -> void:
++static func pace(want: int) -> void:
+ 	## the setting is a promise about the most, never the least. When the screen itself runs at that speed the screen sets the beat
+-	var want := int(G.cfg.fps)
+ 	var hz := DisplayServer.screen_get_refresh_rate()
+ 	Engine.max_fps = 0 if hz > 1.0 and absf(hz-want) < 3.0 else want
+ static func screen(want: int) -> void:
+diff --git a/project/scripts/Set3.gd b/project/scripts/Set3.gd
+index 6681964..f177ce4 100644
+--- a/project/scripts/Set3.gd
++++ b/project/scripts/Set3.gd
+@@ -28,6 +28,7 @@ var whole := false               # model and pictures belong together and are al
+ var ql_ := -1
+ var t := 0.0
+ var held: Array = []
++var pics: Array = []
+ var wall_z := WALL
+ var gates: Array = []            # [piece, how high it hangs (a callable)]
+ var rail := Vector4.ZERO         # foot x, top x, foot y, top y of the stairs
+@@ -175,8 +176,11 @@ func raise() -> void:
+ 		M = bare()
+ 		whole = false
+ 	failed = 0
++	# the three pictures come through Stream.gd: counted in the memory, halved on the two lowest levels, read again when a reading goes wrong
++	pics = ["c","w","a"].map(func(k): return M.get_meta("pics",{}).get(k,""))
++	var T: Array = await Stream.I.fetch(pics) if M.has_meta("pics") else [null,null,null]
+ 	for k in ["c","w","a"]:
+-		var q: Texture2D = await read(M.get_meta("pics",{}).get(k,"")) if M.has_meta("pics") else null
++		var q: Texture2D = T[held.size()]
+ 		if q == null or (k == "c" and q.get_width() != int(M.get_meta("size",0))):
+ 			if M.has_meta("pics"):
+ 				push_error("the room %s has no picture %s" % [id,k])
+@@ -291,6 +295,7 @@ func raze() -> void:
+ 	parts.clear()
+ 	mats.clear()
+ 	mat = null
++	Stream.I.let(pics)
+ 	ql_ = -1
+ func climbing() -> bool:
+ 	if rail == Vector4.ZERO or w.pl == null:
+diff --git a/project/scripts/Stream.gd b/project/scripts/Stream.gd
+index 747770b..4ddc2ac 100644
+--- a/project/scripts/Stream.gd
++++ b/project/scripts/Stream.gd
+@@ -51,6 +51,7 @@ var flying := 0
+ var jobs := {}                       # Pic -> number of the task in the other thread
+ var need := {}                       # Pic -> true: what the place we are at needs
+ var extra := {}                      # Pic -> msec: asked for by a door or a scene
++var kept := {}                       # Pic -> true: belongs to a room that stands (Set3); stays until let()
+ var have := 0                        # bytes now
+ var cx := INF
+ var tick := 0.0
+@@ -89,7 +90,7 @@ func pic(n: String) -> Pic:
+ 	var q: Pic = null
+ 	var i := n.find("~")
+ 	var base := n if i < 0 else n.substr(0,i)+n.substr(i+2)
+-	if c.load("res://tex/%s.png.import" % base) == OK:
++	if c.load(("res://tex/%s.png.import" % base) if not base.begins_with("res://") else base+".import") == OK:      # a name, or the whole way to a file
+ 		var f := ""
+ 		for k in c.get_section_keys("remap"):
+ 			if k == "path" or k.begins_with("path.") and OS.has_feature(k.substr(5)) and f == "":
+@@ -339,6 +340,7 @@ func let(L: Array) -> void:
+ 		if q == null:
+ 			continue
+ 		extra.erase(q)
++		kept.erase(q)
+ 		if q.st == 1:
+ 			line.erase(q)
+ 			open_.erase(q)
+@@ -495,6 +497,7 @@ func forget(ids: Array) -> void:
+ 		known.erase(i)
+ 		dyn.erase(i)
+ func clear() -> void:
++	let(kept.keys().map(func(q): return q.n))
+ 	cells.clear()
+ 	known.clear()
+ 	dyn.clear()
+@@ -531,6 +534,13 @@ func ahead() -> float:
+ ## a curtain has fallen over a new place: how much of it had been fetched before (a door that is not in DOOR shows here)
+ var doors_ := []                     # [place, megabytes needed, megabytes still missing]
+ func arrived(z: String) -> void:
++	var r = Set3.ALL.get(z)
++	if is_instance_valid(r):
++		for n in r.pics:
++			var q = P.get(n)
++			if q:
++				need[q] = true
++				ask(q,6.0)
+ 	var b := 0.0
+ 	var a := 0.0
+ 	for q in need:
+@@ -594,6 +604,19 @@ func waiting() -> int:
+ 	for q in line:
+ 		s += q.full >> (2*q.goal)
+ 	return s
++## the pictures of something that is put up piece by piece (Set3): asked for all together, back when every one of them is here or has a stand-in.
++## Pictures that could not be read come back as null: whoever asked decides what to show instead
++func fetch(L: Array, pr := 5.0) -> Array:
++	var Z: Array = []
++	for n in L:
++		var q := pic(n) if n != "" else null
++		if q:
++			kept[q] = true
++			ask(q,pr)
++		Z.append(q)
++	while Z.any(func(q): return q != null and q.cut < 0):
++		await get_tree().process_frame
++	return Z.map(func(q): return q.t if q != null and q.sub == "" else null)
+ ## 0..1: how much of what must be there is there
+ func share() -> float:
+ 	var a := 0
+@@ -627,7 +650,7 @@ var sent_ms := 0.0
+ var spike := 0.0                     # the longest a single picture has held up a frame of the game
+ var spike_n := ""
+ func room_ms() -> float:
+-	return 14.0 if wide else 1000.0/float(G.cfg.fps)*.12
++	return 14.0 if wide else 1000.0/float(G.main.cool.fps())*.12
+ func room_mb() -> float:
+ 	return clampf(room_ms()/maxf(up_ms,.01),1.0,64.0 if wide else 24.0)
+ func calm() -> bool:
+@@ -762,7 +785,7 @@ func look() -> void:
+ 	var L: Array = []
+ 	for n in P:
+ 		var q: Pic = P[n]
+-		if q and q.cut >= 0 and q.st == 0 and q.bytes > 60000 and not need.has(q) and not extra.has(q) and not held.has(q) and now-q.used > 4000:
++		if q and q.cut >= 0 and q.st == 0 and q.bytes > 60000 and not need.has(q) and not extra.has(q) and not kept.has(q) and not held.has(q) and now-q.used > 4000:
+ 			L.append(q)
+ 	L.sort_custom(func(a,b): return a.used < b.used)
+ 	for q in L:
+diff --git a/project/scripts/TestCool.gd b/project/scripts/TestCool.gd
+new file mode 100644
+index 0000000..2357296
+--- /dev/null
++++ b/project/scripts/TestCool.gd
+@@ -0,0 +1,86 @@
++extends Node
++## The long evening: a phone that is hot or too slow gets an easier picture step by step and gets it back; what the hand has chosen is
++## never touched; a hundred and twenty is offered only after it was measured.  --test=cool
++var t
++var c: Cool
++const OK_ := {"state":0,"headroom":.3}
++func feed(ms: float, late: float, heat: Dictionary, secs: float) -> void:
++	## so many seconds of play with frames like these
++	c.heat = heat
++	c.heat_t = 1e9
++	var s := 0.0
++	while s < secs:
++		c.med = ms
++		c.p95 = ms*1.4
++		c.late = late
++		c.decide(4.0)
++		s += 4.0
++func run() -> void:
++	var m = t.m
++	c = m.cool
++	await t.start(t.state("wood"))
++	c.set_process(false)
++	c.trial_done = true
++	G.cfg.fps = 60
++	m.set_quality(3)
++	t.ok("a level chosen by hand switches the adaptation off",not G.cfg.cool and not G.cfg.auto)
++	var size0: Vector2i = m.vp.size
++	feed(30.0,.8,{"state":3,"headroom":1.1},120.0)
++	t.ok("and then nothing is changed, however slow and hot it is",c.rung == 0 and Q.n() == 3 and int(G.cfg.quality) == 3 and m.vp.size == size0 and c.fps() == 60,[c.rung,Q.n(),m.vp.size])
++	# switched on: softer first, a level lower behind a curtain, fewer pictures last
++	G.cfg.cool = true
++	c.fresh_start()
++	m.resize()
++	feed(17.0,.05,OK_,40.0)
++	t.ok("sixty that are held stay as they are",c.rung == 0)
++	feed(24.0,.4,OK_,8.0)
++	t.ok("too slow: first the picture gets softer",c.rung == 1 and m.vp.size.y < size0.y and Q.n() == 3 and c.fps() == 60,[c.rung,m.vp.size])
++	feed(24.0,.4,OK_,16.0)
++	var before := Q.n()
++	await m.arrive()
++	await t.frames(3)
++	t.ok("then one level lower, behind a curtain",c.rung == 3 and before == 3 and Q.n() == 2 and int(G.cfg.quality) == 3,[c.rung,before,Q.n()])
++	feed(24.0,.4,OK_,40.0)
++	t.ok("at last steady thirty",c.rung == Cool.STEPS.size()-1 and c.fps() == 30 and Engine.max_fps == 30,[c.rung,Engine.max_fps])
++	t.ok("the setting is what it was",int(G.cfg.quality) == 3 and int(G.cfg.fps) == 60)
++	feed(33.0,.0,{"state":0,"headroom":.4},100.0)
++	t.ok("it comes back when the phone has rested",c.rung == Cool.STEPS.size()-2,c.rung)
++	feed(24.0,.5,OK_,12.0)
++	t.ok("too early: the next try waits twice as long",c.rung == Cool.STEPS.size()-1 and c.rest >= 180.0,[c.rung,c.rest])
++	c.rest = 90.0
++	feed(33.0,.0,OK_,900.0)
++	await m.arrive()
++	t.ok("after a long rest everything is as it was set",c.rung == 0 and Q.n() == 3 and m.vp.size == size0,[c.rung,Q.n(),m.vp.size])
++	# heat alone
++	feed(16.6,.0,{"state":2,"headroom":-1.0},40.0)
++	t.ok("heat alone is enough, where the phone tells it",c.rung == 1,c.rung)
++	c.fresh_start()
++	feed(16.6,.0,{"state":-1,"headroom":-1.0},200.0)
++	t.ok("a phone that tells nothing is judged by its frames only",c.rung == 0)
++	# the game's own choice may learn
++	G.cfg.auto = true
++	c.fresh_start()
++	feed(26.0,.5,OK_,400.0)
++	t.ok("where the game has chosen the level, it learns from a whole evening",int(G.cfg.quality) < 3 and G.cfg.auto,G.cfg.quality)
++	# 120
++	G.cfg.can120 = 0
++	m.set_quality(3)
++	G.cfg.fps = 120
++	t.ok("a hundred and twenty: not before it is measured",c.fps() == (120 if Cool.can() else 60))
++	c.skip = 0
++	c.trial_t = 5.0
++	c.F = PackedFloat32Array()
++	for i in 500:
++		c.F.append(8.4)
++	c.judge()
++	t.ok("measured and held: offered",int(G.cfg.can120) == 1)
++	c.F = PackedFloat32Array()
++	for i in 300:
++		c.F.append(8.4 if i%3 else 16.7)
++	c.judge()
++	t.ok("measured and not held: not offered",int(G.cfg.can120) == 0)
++	G.cfg.fps = 60
++	Q.ease = 0
++	c.fresh_start()
++	m.set_quality(3)
++	c.set_process(true)
+diff --git a/source/test/levels.py b/source/test/levels.py
+index 5b42ab4..eda6a89 100644
+--- a/source/test/levels.py
++++ b/source/test/levels.py
+@@ -16,7 +16,7 @@ for k,v in rows.items():
+     if k!='far' and v!=sorted(v) and v!=sorted(v,reverse=True): no('row',k,'jumps up and down',v)
+ used=set()
+ # where the level may be read once: file.function -> why that is right
+-ONCE={'Gauge.text':'a report of the moment','FX.parts':'each burst is new','World.grass':'blades are planted when the world is built','Land.grass':'the same','Land.blades':'the same','G.load_cfg':'the setting itself','Desk._ready':'the setting itself','UI.set_level':'the setting itself','UI.advise':'the setting itself','Menu.settings':'shows the setting','Loader.fit':'each loading scene is new','G.q':'asked every time','Drip.q':'asked every time','Wind.q':'asked every time','Main.set_quality':'the setting itself','Main.auto_quality':'the setting itself'}
++ONCE={'FX.parts':'each burst is new','World.grass':'blades are planted when the world is built','Land.grass':'the same','Land.blades':'the same','G.load_cfg':'the setting itself','Desk._ready':'the setting itself','UI.set_level':'the setting itself','UI.advise':'the setting itself','Menu.settings':'shows the setting','Loader.fit':'each loading scene is new','G.q':'asked every time','Drip.q':'asked every time','Wind.q':'asked every time','Main.set_quality':'the setting itself','Gauge.text':'writes it down','G.stamp':'the setting itself'}
+ # and where it is asked again whenever it changes
+ LIVE={'Main._process','Main.resize','Main.passes','World.quality','World._process','Stream.cut_of','Stream.limit','Stream.weigh','Stream.look','Wind.lens','Wind._process','Keep._process','Set3._process','Set3.level','Keep.level','Cool','Main.level','Cloth3.level'}
+ for f,s in src.items():
+diff --git a/source/test/run.sh b/source/test/run.sh
+index 899d35c..2178d99 100755
+--- a/source/test/run.sh
++++ b/source/test/run.sh
+@@ -11,7 +11,7 @@ MODE=run; [ "$1" = --jobs ] && { MODE=jobs; shift; }; [ "$1" = --judge ] && { MO
+ GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ $MODE != run ] || [ -x "$GODOT" ] || { echo "no godot: GODOT=/path/to/godot $0"; exit 2; }
+ OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT"; SEED=${SEED:-1}; JOBS=${JOBS:-1}
+ FAST=--fast; [ -n "$FULL" ] && FAST=
+-BASE="params rooms inside touch medic title levels stream sound loads broken cuts fold phone edges moments keeper slow quickframes trail"
++BASE="params rooms inside touch medic title levels stream cool sound loads broken cuts fold phone edges moments keeper slow quickframes trail"
+ PLAY="fingers-.8-1 pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner"
+ HANDS="$(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done)"
+ L=${*:-$BASE}; [ "$L" = long ] && L="$BASE $PLAY $HANDS leak"; [ "$L" = onlylong ] && L="$PLAY $HANDS leak"; [ "$L" = play ] && L=$PLAY; [ "$L" = hands ] && L=$HANDS
