@@ -1,1 +1,1 @@
-{"shots":[],"test":{"key":[0]},"shards":1,"res":[1600,634],"spp":25}
+{"vol": ["fir_a", "fir_b", "fir_c", "altar", "bush_a", "shrub", "fern"], "shards": 7, "spp": 32, "ppm": 192}

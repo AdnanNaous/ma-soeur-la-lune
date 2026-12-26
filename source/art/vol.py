@@ -8,7 +8,7 @@ import numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__)); PRJ=os.path.join(HERE,'..','..','project',''); OUT=os.environ.get('OUT','/tmp/vol/')+'/'
 DEEP=8.0        # metres of depth in the blue channel, the front plane at .125
 TEX='bark_willow_02 jolcham_oak_bark_01 medieval_blocks_02 castle_wall_slates worn_mossy_plasterwall medieval_wood weathered_planks roof_slates_02 roof_slates_03 mossy_rock forrest_ground_01 cobblestone_floor_08 mossy_brick snow_field_aerial rock_boulder_cracked stone_wall_04 quatrefoil_jacquard_fabric dark_wood dark_paneled_wood rough_linen'.split()
-MOD='fir_sapling_medium grass_medium_01 grass_medium_02 rock_moss_set_01 rock_moss_set_02 fern_02 dry_branches_medium_01 wooden_barrels_01 wooden_bucket_01 modular_wooden_pier wooden_lantern_01 gothic_statue tree_stump_01 dead_tree_trunk_02 street_lamp_01 large_iron_gate namaqualand_cliff_01 brass_candleholders'.split()
+MOD='fir_sapling_medium grass_medium_01 grass_medium_02 rock_moss_set_01 rock_moss_set_02 fern_02 dry_branches_medium_01 wooden_barrels_01 wooden_bucket_01 modular_wooden_pier wooden_lantern_01 gothic_statue tree_stump_01 dead_tree_trunk_02 street_lamp_01 large_iron_gate namaqualand_cliff_01 brass_candleholders searsia_lucida shrub_02'.split()
 if __name__=='__main__' and sys.argv[1]=='fetch':
     # everything is CC0 from Poly Haven
     import concurrent.futures as cf,urllib.request; W=os.environ['WORK'].rstrip('/'); os.makedirs(W+'/tex',exist_ok=True); os.makedirs(W+'/ph',exist_ok=True); sys.path.insert(0,HERE); os.chdir(W); from ph import get,dl
@@ -53,7 +53,21 @@ if __name__=='__main__' and sys.argv[1]=='far':
     def air_(c,d,f0,f1,col=(150,118,92)):
         a=c[...,3:]/255.; f=np.clip(f0+(f1-f0)*np.clip((d-.125)/.875,0,1),0,1)[...,None]; h=np.linspace(1,0,c.shape[0])[:,None,None]; f=np.clip(f+.35*(1-h)**3,0,.95); return np.concatenate([c[...,:3]*(1-f)+np.array(col)*f,c[...,3:]],2)
     for n in sys.argv[2:]:
-        if n in('conif_a','conif_b','mount'):
+        if n in('conif_a','conif_b'):     # the edge of the wood: the three firs of the game, small, in four rows with air between them
+            W_,H_=2048,{'conif_a':700,'conif_b':460}[n]; o=np.zeros((H_,W_,4),'f4'); R=np.random.RandomState({'conif_a':4,'conif_b':9}[n]); T=[cv2.imread(PRJ+f'tex/{q}.png',-1).astype('f4') for q in('fir_a','fir_b','fir_c')]; K=1.0 if n=='conif_a' else .66
+            for lay in range(4):
+                m=[17,14,11,7][lay]; f=[.74,.52,.30,.08][lay]; base=H_-np.array([120,78,40,6])[lay]*K
+                for i in range(m):
+                    if R.rand()<[.05,.12,.22,.30][lay]: continue
+                    im=T[R.randint(3)]; h=[330,390,450,540][lay]*K*R.uniform(.55,1.12); sc=h/im.shape[0]; k=cv2.resize(im,None,fx=sc*R.uniform(.9,1.1),fy=sc,interpolation=cv2.INTER_AREA); k=k[:,::-1] if R.rand()<.5 else k; k=k.copy()
+                    lum=np.linspace(1.75,.80,k.shape[0])[:,None,None]; k[...,:3]=np.clip(k[...,:3]*lum*1.15,0,255)*(1-f)+np.array((150,118,92))*f; x=int((i+R.uniform(.05,.95))*W_/m-k.shape[1]/2); y=int(base-k.shape[0]*.965+R.uniform(-10,10)*K)
+                    for dx in(-W_,0,W_):
+                        x0=x+dx; a0,b0=max(0,x0),max(0,y); a1,b1=min(W_,x0+k.shape[1]),min(H_,y+k.shape[0])
+                        if a1<=a0 or b1<=b0: continue
+                        s_=k[b0-y:b1-y,a0-x0:a1-x0]; al=s_[...,3:]/255.; q=o[b0:b1,a0:a1]; na=al+q[...,3:]/255.*(1-al); q[...,:3]=(s_[...,:3]*al+q[...,:3]*(q[...,3:]/255.)*(1-al))/np.maximum(na,1e-4); q[...,3:]=na*255
+                yy=np.arange(H_)[:,None]; xx=np.arange(W_)[None]*2*np.pi/W_; ln=base+(9*np.sin(xx*2+lay)+6*np.sin(xx*5+lay*2)+3*np.sin(xx*13))*K; g=np.clip((yy-ln)/(5*K),0,1)[...,None]*255; c_=np.array((62,54,44))*(1-f)+np.array((150,118,92))*f; na=np.maximum(o[...,3:],g); o[...,:3]=o[...,:3]*(1-g/255.)+c_*(g/255.); o[...,3:]=na
+            o=np.clip(o,0,255).astype('u1')
+        elif n=='mount':
             c,d=rd_(n); o=air_(c*np.array([1.5,1.5,1.5,1]),d,.05,.75 if n!='mount' else .88); o=np.clip(o,0,255).astype('u1')
         else:                    # the roofs of the lower town, put together from the houses that stand in the street
             W_,H_=2048,460; o=np.zeros((H_,W_,4),'f4'); R=np.random.RandomState(5); T=[]
@@ -358,7 +372,7 @@ def mount():
 #        elev yaw  ppm
 AGAIN=dict(cart=(17,-24,150),fence=(19,0,150,.40),crate=(20,-26,190),barrels=(18,0,170),well=(17,-20,170),rubble=(20,-14,160),stairs_stone=(18,-22,170),lamppost=(12,-20,230),gate=(11,-20,170),gate_door=(9,-10,170),arch_street=(9,-20,150),
     balcony=(22,0,170,-.36),p_wood=(24,0,170,.36),p_brick=(24,0,170,.34),p_stone=(24,0,170,.30),p_stone_s=(24,0,190,.30),p_branch=(20,0,170,.2),grave_a=(18,-26,200),grave_c=(18,24,200),statue=(15,-22,200),altar=(20,0,190,.36),bellframe=(16,0,190,.40),
-    tent=(14,-18,170),boat=(22,-22,170),pier=(24,0,150,.36),pillar=(14,-14,180),shrine=(14,-24,200),stump=(20,0,170),log=(18,-14,170),rocks_a=(18,0,200),rocks_b=(16,0,200),mirror_base=(18,-20,200))
+    tent=(14,-18,170),boat=(22,-22,170),pier=(24,0,150,.36),pillar=(14,-14,180),shrine=(14,-24,200),stump=(20,0,170),log=(18,-14,170),rocks_a=(18,0,200),rocks_b=(16,0,200),mirror_base=(18,-20,200),fir_a=(4,0,150),fir_b=(4,0,150),fir_c=(4,0,150),bush_a=(12,0,190),shrub=(14,0,190),fern=(20,0,190),tree_a=(4,0,170),tree_d=(4,0,160))
 # big things that stand behind the road, drawn from the street like the houses: front plane, eye, picture (centre x, centre z, width, height), ppm
 STREET=dict(chapel=(-4.0,(6.5,3.0),(-1.6,9.3,14.6,20.6),110),mill=(-3.0,(8.0,3.0),(.6,6.2,12.0,13.6),120),arch_street=(-.55,(-4.6,2.0),(.25,3.55,7.6,8.0),150),gate=(-.47,(-5.0,2.0),(.2,2.5,6.0,6.0),170))
 import env2,env3
@@ -377,6 +391,8 @@ def again(n):
         else:
             if sk: skew(sk[0])
             shotA(n,el,yw,int(pp*kp))
+    if n=='altar':      # a flame sits on its wick, it does not hang above it
+        _b=env.blobm; env.blobm=lambda c,r,mat:(lambda o:(setattr(o,'scale',(.42,.42,1.0)),setattr(o,'location',(c[0],c[1],c[2]-.085)),o)[2])(_b(c,r,mat))
     old=[(m,m.__dict__['shot']) for m in(env,env2,env3)]
     for m in(env,env2,env3): m.shot=cap
     try: F()
