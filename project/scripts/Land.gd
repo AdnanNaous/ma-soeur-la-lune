@@ -106,7 +106,7 @@ static func strew(w: World, x0: float, x1: float, sd: int, gap: float, set_ := S
 			var s := stone(w,q[0],px,y,sc,z,clampf(q[3]+r.randf_range(-.12,.16),.12,.62),r.randf_range(-.24,.24)+atan2(w.gy(px+30.0,ny)-w.gy(px-30.0,ny),60.0),gain*[.85,1.0,1.1,.95][row]*r.randf_range(.8,1.12),r.randf() < .5)
 			damp(w,px,y+3.0,float(w.meta(q[0]).w)*absf(s.scale.x)*r.randf_range(.8,1.1),.55,z if row > 1 else -2)
 		x += gap*r.randf_range(.45,1.7)
-static func yard(w: World, tx: String, x0: float, x1: float, gain := 1.0, h := 150.0, z := -19, lip := -26.0) -> void:
+static func yard(w: World, tx: String, x0: float, x1: float, gain := 1.0, h := 150.0, z := -19, lip := -26.0, level := INF) -> void:
 	## seven metres of real ground behind the road. It starts under the far edge of the road and ends in the fog
 	var V := PackedVector3Array()
 	var U := PackedVector2Array()
@@ -118,8 +118,8 @@ static func yard(w: World, tx: String, x0: float, x1: float, gain := 1.0, h := 1
 	var n := int((x1-x0)/40.0)
 	for i in n+1:
 		var x := lerpf(x0,x1,float(i)/n)
-		var g := w.gy(x)+lip
-		var g2 := (w.gy(x-260.0)+w.gy(x)*2.0+w.gy(x+260.0))*.25+lip      # far away the land is calmer than under her feet
+		var g := (w.gy(x) if level == INF else level)+lip
+		var g2 := (w.gy(x-260.0)+w.gy(x)*2.0+w.gy(x+260.0))*.25+lip if level == INF else g      # far away the land is calmer than under her feet
 		var e := smoothstep(0.0,140.0,minf(x-x0,x1-x))
 		for r in R:
 			var t := float(r)/(R-1)
@@ -241,14 +241,21 @@ static func windowlight(w: World, x: float, y: float, wd: float, ln: float, rot:
 	## what a lit window does to the fog in front of it
 	w.shaft(w,x-wd*.5,y,wd,ln,rot,pw,5,Color(1.0,.62,.30))
 static func village(w: World) -> void:
+	beams(w,[[120,360,1150,.40,.52,-13],[560,240,1100,.41,.42,-13],[1330,330,1200,.40,.50,-15],[2140,360,1200,.39,.50,-13],[3080,300,1150,.40,.46,-13]])
 	yard(w,"g_yard",-700,3560)
 	# what stands in the yards between the houses: [what, where, how big, how far back, mirrored]
-	for q in [["wall_low",-60,.95,-15,false],["wall_low",470,.88,-16,true],["fir_b",660,.80,-18,false],["fir_c",1395,.86,-18,true],["woodpile",1372,.95,-13,false],["fir_a",2130,.84,-18,false],["wall_low",2210,.92,-15,false],["fir_b",2395,.72,-18,true],["fence_iron",2990,.95,-14,false],["wall_low",3190,.90,-16,true],["fir_c",3020,.90,-18,false],["fir_a",3420,.98,-17,true],["fir_a",-380,1.0,-17,false],["fir_b",40,.78,-18,true]]:
+	for q in [["wall_low",-60,.95,-15,false],["wall_low",470,.88,-16,true],["fir_b",660,.80,-18,false],["fir_c",1395,.86,-18,true],["woodpile",2128,.86,-15,false],["fir_a",2130,.84,-18,false],["wall_low",2210,.92,-15,false],["fir_b",2395,.72,-18,true],["fence_iron",2990,.95,-14,false],["wall_low",3190,.90,-16,true],["fir_c",3020,.90,-18,false],["fir_a",3420,.98,-17,true],["fir_a",-380,1.0,-17,false],["fir_b",40,.78,-18,true]]:
 		w.gprop(q[0],q[1],-10,q[2],q[3],q[4],.009 if q[0].begins_with("fir") else 0.0)
 	strew(w,-380,3440,11,190,STREET,INF,1.0)
 	for q in [[1182,-262,130,430,.42],[1564,-262,120,420,.40],[2651,-262,130,420,.44]]:
 		windowlight(w,q[0],w.gy(q[0])+q[1],q[2],q[3],q[4],.42)
+static func beams(w: World, L: Array) -> void:
+	## moonlight that finds a hole in the crowns: [x, width, length, lean, strength, z]
+	for q in L:
+		var foot: float = float(q[0])-float(q[2])*sin(q[3])+float(q[1])*.5      # a beam leans to the left as it falls
+		w.shaft(w,q[0],w.gy(foot)+40.0-float(q[2])*cos(q[3]),q[1],q[2],q[3],q[4],q[5],Color(.60,.72,1.0))
 static func wood(w: World) -> void:
+	beams(w,[[3780,330,1150,.40,.62,-13],[4020,190,1100,.42,.50,6],[4480,420,1200,.38,.66,-13],[4700,170,1050,.41,.46,6],[6020,360,1150,.40,.60,-13],[6420,210,1100,.42,.48,6]])
 	yard(w,"g_wild",3380,5060)
 	yard(w,"g_wild",5850,6900)
 	strew(w,3520,4960,21,150)
@@ -277,6 +284,7 @@ static func graves(w: World) -> void:
 		wax(w,q[0],q[1],q[2],.40)
 static func chapel(w: World) -> void:
 	yard(w,"g_wild",6780,8740,1.05)
+	beams(w,[[6760,420,1250,.40,.66,-13],[7180,210,1150,.42,.50,6],[7420,480,1300,.39,.70,-14],[7760,200,1150,.41,.44,6],[8060,360,1250,.40,.56,-13]])
 	# a wall goes round the dead, as far as it still stands
 	for q in [["wall_low",6880,.86,-18,false],["wall_low",7440,.90,-18,true],["wall_low",7930,.88,-18,false],["tomb",7075,.98,-16,false],["tomb",7800,.86,-17,true],["fence_iron",6700,.98,-12,false],["fence_iron",7215,.92,-12,true],["fir_c",7330,.92,-18,false],["fir_b",7980,.86,-18,true],["fir_a",8640,1.0,-17,false]]:
 		w.gprop(q[0],q[1],-8,q[2],q[3],q[4],.009 if q[0].begins_with("fir") else 0.0)
@@ -337,7 +345,7 @@ static func near(w: World, zone: String, x0: float, x1: float, tx: String, sd: i
 			n = things[(things.find(n)+1)%things.size()]
 		last = n
 		var sc: float = {"rubble":r.randf_range(.5,1.1),"rocks_a":r.randf_range(.2,.6),"rocks_b":r.randf_range(.16,.42)}.get(n,r.randf_range(.5,.8))
-		var s := w.root(N,1.10,n,x,w.bank_y(x,off,1.05)+r.randf_range(4,26),sc,{"fog":.06,"fog_col":Color(.030,.040,.062),"bright":.38,"lod":.4,"rim":.40},r.randf() < .5)
+		var s := w.root(N,1.10,n,x,w.bank_y(x,off,1.05)+r.randf_range(4,26),sc,{"fog":.06,"fog_col":Color(.030,.040,.062),"bright":.36,"lod":.4,"rim":.35,"tint":Vector3(.84,.90,1.06)},r.randf() < .5)
 		s.rotation = r.randf_range(-.16,.16)
 		x += r.randf_range(90,340)
 	w.bank(N,1.10,x0,x1,off,1.05,tx,dark,1.0)
@@ -407,10 +415,22 @@ static func roof(w: World, R: float) -> void:
 		var s := w.prop(q[0],R+q[1],-1440.0+(18.0+q[3])*-14.0,q[2],q[3],q[4],0.0,.95)
 		w.emis(q[0],s,.9,.10)
 	strew(w,R+40,R+1880,91,170,STREET,INF,.95)
-	near(w,"roof",R-60,R+1960,"g_village",92,.34,NB+6.0,["rubble","rocks_b","rocks_a"])
+	var keep_ := w.lay_z
+	w.lay_z = "roof"
+	var N := w.layer(1.10,31,1.05)
+	w.lay_z = keep_
+	var r := RandomNumberGenerator.new()
+	r.seed = 92
+	var x := R-80.0
+	while x < R+2060.0:      # the coping of the outer wall, broken here and there
+		var s := w.bgs(N,"wall_low",x*1.10,-1460.0*1.05+196.0+r.randf_range(-7,7),1.05,{"fog":.05,"fog_col":Color(.026,.028,.050),"bright":.42,"lod":.3,"rim":.35,"tint":Vector3(.84,.88,1.08)},r.randf() < .4)
+		s.rotation = r.randf_range(-.012,.012)
+		x += r.randf_range(500,560)
 static func ice(w: World) -> void:
 	## the lake runs back into the night. What was frozen into it stands at every distance
-	yard(w,"g_ice",9760,16900,1.0,300.0,-4,34.0)
+	yard(w,"g_ice",9760,16900,.62,300.0,-4,34.0,-480.0)
+	# where the ice ends nobody has ever seen: mist lies on it, thicker the further away
+	w.fogq(w,9500,17000,-560,330,1.0,Color(.050,.066,.112),Color(.105,.105,.165),.9,-4)
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
 	var K := ["rocks_a","log","tree_c","rocks_b","stump","tree_a","rocks_a","tree_e"]

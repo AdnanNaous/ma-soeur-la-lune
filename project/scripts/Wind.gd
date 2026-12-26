@@ -111,6 +111,8 @@ func _process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("airq",k)
 	G.main.pm.set_shader_parameter("lod_q",k)
 	lens(dt)
+	if k > .3:
+		drops(dt)
 	if w.zone in World.INDOOR and w.zone != "under" and hi < lo:
 		return
 	var n0 := int(floor(w.cam.position.x/CELL))-N/2
@@ -183,6 +185,36 @@ func body(p: Vector2, vx: float, dt: float, k: float) -> void:
 		v[i] = lerpf(v[i],clampf(vx/160.0,-3,3)*f,e*f)
 		lo = mini(lo,i)
 		hi = maxi(hi,i)
+# ------------------------------------------------------------------ standing water
+static var _nz: Image
+static func pool(p: Vector2) -> float:
+	## is there a puddle here? The same places as in the shaders (air.gdshaderinc, pool_at)
+	if _nz == null:
+		var t := FX.tex("noise")
+		_nz = t.get_image() if t else null
+		if _nz == null or _nz.is_empty():
+			_nz = Image.create(4,4,false,Image.FORMAT_RGBA8)
+		elif _nz.is_compressed():
+			_nz.decompress()
+	var s := Vector2(_nz.get_size())
+	var a := Vector2(fposmod(p.x*.0011+.17,1.0),fposmod(p.y*.0046,1.0))*s
+	var b_ := Vector2(fposmod(p.x*.0037,1.0),fposmod(p.y*.013,1.0))*s
+	return smoothstep(.52,.62,_nz.get_pixel(int(a.x),int(a.y)).r*.7+_nz.get_pixel(int(b_.x),int(b_.y)).g*.3)
+var drip := 2.0
+func drops(dt: float) -> void:
+	## it has stopped raining a while ago, but the eaves have not noticed
+	drip -= dt
+	if drip > 0.0:
+		return
+	drip = randf_range(1.1,3.6)
+	if not w.zone in ["village","chapel"] or G.main.busy:
+		return
+	var x: float = w.cam_pos.x+randf_range(-620,620)
+	var p := Vector2(x,w.gy(x)+randf_range(-26,22))
+	if pool(p) > .6:
+		Water.drop(p,.16,95.0,1.3,9.0)
+		if absf(x-w.pl.position.x) < 420.0:
+			Snd.at("drip",p,-24,randf_range(1.0,1.4))
 # ------------------------------------------------------------------ the lens
 func lens(dt: float) -> void:
 	## only a real rush smears the picture: a dash, a fall, the chase

@@ -7,7 +7,7 @@ import sys,os,json,math,random
 import numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__)); PRJ=os.path.join(HERE,'..','..','project',''); OUT=os.environ.get('OUT','/tmp/vol/')+'/'
 DEEP=8.0        # metres of depth in the blue channel, the front plane at .125
-TEX='bark_willow_02 jolcham_oak_bark_01 medieval_blocks_02 castle_wall_slates worn_mossy_plasterwall medieval_wood weathered_planks roof_slates_02 roof_slates_03 mossy_rock forrest_ground_01 cobblestone_floor_08 mossy_brick snow_field_aerial rock_boulder_cracked stone_wall_04 quatrefoil_jacquard_fabric dark_wood dark_paneled_wood rough_linen'.split()
+TEX='bark_willow_02 jolcham_oak_bark_01 medieval_blocks_02 castle_wall_slates worn_mossy_plasterwall medieval_wood weathered_planks poly_wool_herringbone knitted_fleece roof_slates_02 roof_slates_03 mossy_rock forrest_ground_01 cobblestone_floor_08 mossy_brick snow_field_aerial rock_boulder_cracked stone_wall_04 quatrefoil_jacquard_fabric dark_wood dark_paneled_wood rough_linen'.split()
 MOD='fir_sapling_medium grass_medium_01 grass_medium_02 rock_moss_set_01 rock_moss_set_02 fern_02 dry_branches_medium_01 wooden_barrels_01 wooden_bucket_01 modular_wooden_pier wooden_lantern_01 gothic_statue tree_stump_01 dead_tree_trunk_02 street_lamp_01 large_iron_gate namaqualand_cliff_01 brass_candleholders searsia_lucida shrub_02'.split()
 if __name__=='__main__' and sys.argv[1]=='fetch':
     # everything is CC0 from Poly Haven
@@ -373,6 +373,64 @@ def mount():
     n=m.node_tree.nodes; l=m.node_tree.links; b=[x for x in n if x.type=='BSDF_PRINCIPLED'][0]; src=b.inputs['Base Color'].links[0].from_socket; g=n.new('ShaderNodeNewGeometry'); sp=n.new('ShaderNodeSeparateXYZ'); l.new(g.outputs['Normal'],sp.inputs[0]); ns=n.new('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value=1.6; ns.inputs['Detail'].default_value=9
     ad=n.new('ShaderNodeMath'); ad.operation='MULTIPLY_ADD'; l.new(ns.outputs[0],ad.inputs[0]); ad.inputs[1].default_value=.7; l.new(sp.outputs[2],ad.inputs[2]); mr=n.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.95; mr.inputs[2].default_value=1.12; l.new(ad.outputs[0],mr.inputs[0]); mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; l.new(mr.outputs[0],mx.inputs[0]); l.new(src,mx.inputs[6]); mx.inputs[7].default_value=(.62,.70,.86,1); l.new(mx.outputs[2],b.inputs['Base Color'])
     shotA('mount',7,0,100,box_=(-P0/2,P0/2,-.6,5.4),tone=1.6)
+# ------------------------------------------------------------------ Bastien's pupil: sacking, straw and a post. The body is its own picture, it swings on the post
+def cloth(name,c,sc=60.,b=.5):
+    """woven stuff: threads both ways, stains, wear"""
+    m=flat(name,c,.92,spec=.15); n=m.node_tree.nodes; l=m.node_tree.links; q=n['Principled BSDF']; tc=n.new('ShaderNodeTexCoord'); H=[]
+    for ax in((1,0,0),(0,0,1)): mp=n.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value=(0,math.pi/2*ax[2],0); w=n.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value=sc; w.inputs['Distortion'].default_value=1.6; w.inputs['Detail'].default_value=2; l.new(tc.outputs['Object'],mp.inputs[0]); l.new(mp.outputs[0],w.inputs['Vector']); H.append(w.outputs[1])
+    ad=n.new('ShaderNodeMath'); ad.operation='MULTIPLY'; l.new(H[0],ad.inputs[0]); l.new(H[1],ad.inputs[1]); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=b; bp.inputs['Distance'].default_value=.006; l.new(ad.outputs[0],bp.inputs['Height']); l.new(bp.outputs[0],q.inputs['Normal'])
+    ns=n.new('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value=5; ns.inputs['Detail'].default_value=8; l.new(tc.outputs['Object'],ns.inputs['Vector']); mr=n.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.35; mr.inputs[2].default_value=.70; mr.inputs[3].default_value=.45; mr.inputs[4].default_value=1.25; l.new(ns.outputs[0],mr.inputs[0]); x=n.new('ShaderNodeVectorMath'); x.operation='SCALE'; x.inputs[0].default_value=c; l.new(mr.outputs[0],x.inputs['Scale']); l.new(x.outputs[0],q.inputs['Base Color']); return m
+def _straw(coat):
+    r=R0(5); bl=cloth('sack',(.26,.185,.10)); st=island(flat('strw',(.40,.29,.12),.85),.45,1.6); wd=M('bark'); rp=flat('rope',(.13,.10,.07),.95); rd=cloth('scf',(.22,.016,.020),50.,.8)
+    def blob(rows,mat,seed,sy=.72,fold=.05,n=44):       # a stuffed thing: rings of (z, radius, x, y)
+        v=[];f=[]
+        for i,(z,R_,x,y) in enumerate(rows):
+            for k in range(n): a=2*math.pi*k/n; q=R_*(1+fold*math.sin(a*7+z*9+seed)+fold*.8*noise.noise(V(math.cos(a)*2,math.sin(a)*2,z*4+seed))); v.append((x+math.cos(a)*q,y+math.sin(a)*q*sy,z))
+        for i in range(len(rows)-1):
+            for k in range(n): f.append((i*n+k,i*n+(k+1)%n,(i+1)*n+(k+1)%n,(i+1)*n+k))
+        f+=[tuple(range(n))[::-1],tuple(range((len(rows)-1)*n,len(rows)*n))]; o=mesh('bl',v,f,mat,True); m=o.modifiers.new('s','SUBSURF'); m.levels=m.render_levels=1; return o
+    def tuft(p,d,n,L,sp):
+        v=[];f=[]; d=V(*d).normalized()
+        for i in range(n):
+            q=(d+V(r.gauss(0,sp),r.gauss(0,sp),r.gauss(0,sp))).normalized(); l=L*r.uniform(.5,1.15); b=len(v); s_=q.cross(V(.3,1,.2)).normalized()*.0045; o=V(*p)+V(r.gauss(0,.02),r.gauss(0,.02),r.gauss(0,.012)); g=V(0,0,-.10*l*r.random()); v+=[o-s_,o+s_,o+q*l*.55+s_+g,o+q*l*.55-s_+g,o+q*l+g*3]; f+=[(b,b+1,b+2,b+3),(b+3,b+2,b+4)]
+        mesh('tf',v,f,st)
+    m=MB(); m.tube([V(-.66,.03,.60),V(-.2,.03,.635),V(.25,.03,.62),V(.67,.03,.655)],lambda u:.030+.006*math.sin(u*9),9); m.tube([V(0,.05,-.62),V(.01,.05,.95)],lambda u:.040,9); m.obj('ar',wd)
+    blob([(-.14,.11,0,0),(-.10,.20,0,0),(.02,.245,.01,0),(.16,.235,0,0),(.28,.175,-.005,0),(.42,.225,0,0),(.58,.235,.005,0),(.68,.19,0,0),(.74,.09,0,0)],bl,2)
+    blob([(.76,.06,0,-.01),(.80,.115,0,-.02),(.88,.165,.005,-.03),(.98,.185,.012,-.03),(1.08,.170,.02,-.03),(1.16,.115,.03,-.02),(1.20,.05,.04,-.02),(1.25,.055,.055,-.02),(1.285,.075,.075,-.02)],bl,7,.86,.035)
+    m=MB()
+    for z,R_ in((.28,.185),(1.205,.052)): m.tube([V(math.cos(a)*R_*1.02+(.04 if z>1 else 0),math.sin(a)*R_*(.76 if z<1 else .9),z+.012*math.sin(a*2)) for a in [2*math.pi*i/26 for i in range(27)]],lambda u:.013,6)
+    # stitches: two crosses for the eyes, a seam that is almost a mouth
+    ey=MB()
+    for sx in(-1,1):
+        c=V(.012+sx*.070,-.186,1.005+.006*sx)
+        for d in(-1,1): ey.tube([c+V(-.032*d,.004,-.034),c+V(0,-.006,0),c+V(.032*d,.004,.034)],lambda u:.0065,5)
+    ey.tube([V(-.075+.15*i/8+.012,-.168-.018*math.sin(i/8*math.pi),.895+.010*math.sin(i*1.9)) for i in range(9)],lambda u:.0045,5)
+    for i in range(6): x=-.060+.026*i+.012; ey.tube([V(x,-.176-.014*math.sin((i+1)/7*math.pi),.880),V(x+.004,-.180-.014*math.sin((i+1)/7*math.pi),.915)],lambda u:.0035,5)
+    ey.obj('ey',flat('thr',(.02,.014,.012),.8)); m.obj('rp',rp)
+    # hands of straw tied to the stick, straw at the neck and out of a torn side
+    for sx in(-1,1): tuft((sx*.60,.0,.625),(sx*1.0,-.25,-.10),150,.24,.26); mm=MB(); mm.tube([V(sx*.59,.03+math.cos(a)*.045,.625+math.sin(a)*.045) for a in [2*math.pi*i/12 for i in range(13)]],lambda u:.010,5); mm.obj('tw',rp)
+    tuft((0,-.10,.74),(0,-.8,-.3),120,.13,.5); tuft((.17,-.12,.10),(.5,-1,-.4),90,.16,.35); tuft((0,0,-.13),(0,-.2,-1),170,.22,.34)
+    if coat:       # the coat he gave away
+        ct=cloth('coat',(.030,.062,.078),42.,.6); v=[];f=[]; n=50; R_=[(.74,.13),(.70,.235),(.58,.285),(.40,.285),(.20,.300),(-.02,.335),(-.24,.375),(-.34,.390)]
+        for z,q in R_:
+            for k in range(n+1): a=-math.pi/2+.10+k/n*(2*math.pi-.20); w_=q*(1+.05*math.sin(a*6+z*3)*(1.2-z)); v.append((math.cos(a)*w_,math.sin(a)*w_*.74,z+.02*math.sin(a*3)))
+        for i in range(len(R_)-1):
+            for k in range(n): b=i*(n+1)+k; f.append((b,b+1,b+n+2,b+n+1))
+        o=mesh('ct',v,f,ct,True); q=o.modifiers.new('s','SOLIDIFY'); q.thickness=.022
+        for sx in(-1,1): mm=MB(); mm.tube([V(sx*.14,.02,.66),V(sx*.30,.01,.66),V(sx*.44,.0,.635),V(sx*.56,.0,.615)],lambda u:.105-.022*u+.008*math.sin(u*14),16); mm.obj('sl',ct); mesh('lp',[(sx*.02,-.20,.72),(sx*.15,-.225,.66),(sx*.055,-.245,.46)],[(0,1,2)],ct)
+        for i in range(5): o=blobm((.045,-.232-.012*i,.44-.145*i),.017,M('brass')); o.scale=(1,.5,1)
+    # a red rag for a scarf
+    mm=MB(); mm.tube([V(math.cos(a)*(.135+.01*math.sin(a*3)),-.02+math.sin(a)*.125,.772+.016*math.sin(a*2+1)) for a in [2*math.pi*i/26 for i in range(27)]],lambda u:.034+.006*math.sin(u*31),10); mm.tube([V(.09,-.14,.77),V(.13,-.20,.66),V(.12,-.215,.52),V(.155,-.21,.40)],lambda u:.032*(1-.2*u)+.004*math.sin(u*20),9); mm.obj('sc',rd)
+@vol
+def straw_b(): _straw(False); shotA('straw_b',7,-10,330,.05)
+@vol
+def straw_c(): _straw(True); shotA('straw_c',7,-10,330,.05)
+@vol
+def straw_p():
+    m=MB(); m.tube([V(.0,.05,-.35),V(.012,.05,.2),V(-.008,.05,.72)],lambda u:.052+.006*math.sin(u*17),12); m.obj('p',M('bark')); r=R0(3); rk=lib('rock_moss_set_02'); g=lib('grass_medium_02')
+    for i in range(9): a=r.random()*6.3; put(r.choice(rk),(math.cos(a)*.15,.05+math.sin(a)*.13,-.05),r.uniform(.05,.11),r.random()*360)
+    for i in range(16): a=r.random()*6.3; put(r.choice(g),(math.cos(a)*.22,.05+math.sin(a)*.18,-.03),r.uniform(.5,1.0),r.random()*360)
+    shotA('straw_p',12,0,300,box_=(-.45,.45,-.12,.85))
 # ------------------------------------------------------------------ everything else keeps its model and gets a new eye: from above, turned, so its top and one flank show
 #        elev yaw  ppm
 AGAIN=dict(cart=(17,-24,150),fence=(19,0,150,.40),crate=(20,-26,190),barrels=(18,0,170),well=(15,-9,180),rubble=(20,-14,160),stairs_stone=(18,-22,170),lamppost=(12,-20,230),gate=(11,-20,170),gate_door=(9,-10,170),arch_street=(9,-20,150),

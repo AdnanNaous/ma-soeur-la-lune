@@ -210,7 +210,7 @@ func errands() -> void:
 	straw.w = w
 	straw.position = Vector2(2740,w.gy(2740))
 	straw.z_index = -1
-	straw.modulate = Color(.34,.38,.52)
+	straw.modulate = Color(.80,.84,.95)
 	w.add_child(straw)
 	straw.visible = not G.has("feather")
 	for i in 3:
@@ -458,37 +458,19 @@ class Straw extends Node2D:
 		a += v*d
 		if is_visible_in_tree():
 			queue_redraw()
+	var body: Array = []
+	func _ready() -> void:
+		# a post in the ground, and on it a body of sacking that swings when it is hit
+		w.prop("straw_p",0,4,1.0,0,false,0.0,1.0,true,self)
+		for n in ["straw_b","straw_c"]:
+			var s := w.prop(n,0,-64,1.0,0,false,0.0,.86,true,self)
+			s.material.set_shader_parameter("aged",0.0)
+			body.append(s)
+		Land.damp(w,position.x,position.y+2.0,70.0,.7,-1)
 	func _draw() -> void:
-		var K := Color(.035,.035,.055)
-		draw_line(Vector2(0,6),Vector2(0,-70),K,13,true)
-		draw_line(Vector2(0,6),Vector2(0,-70),Color(.24,.19,.17),8,true)
-		draw_set_transform(Vector2(0,-64),a,Vector2.ONE)
-		for q in [[K,3.0],[Color(.42,.35,.24),0.0]]:
-			var g: float = q[1]
-			var c: Color = q[0]
-			draw_line(Vector2(-54-g,-64),Vector2(54+g,-64),c,9+g*2,true)
-			draw_colored_polygon(PackedVector2Array([Vector2(-22-g,8+g),Vector2(-27-g,-72-g),Vector2(27+g,-72-g),Vector2(22+g,8+g)]),c)
-			draw_circle(Vector2(0,-98),21+g,c if g > 0 else Color(.50,.43,.31),true,-1,true)
-		for i in 7:
-			draw_line(Vector2(-50+i*3.0-(8 if i%2 else 0),-64),Vector2(-62-(i%3)*6,-64+(i-3)*5),Color(.55,.47,.32),2,true)
-			draw_line(Vector2(50-i*3.0+(8 if i%2 else 0),-64),Vector2(62+(i%3)*6,-64+(i-3)*5),Color(.55,.47,.32),2,true)
-		if G.flag("wood_in"):   # Bastien's coat, buttoned to the top
-			for q in [[K,3.0],[Color(.10,.17,.19),0.0]]:
-				var g: float = q[1]
-				draw_colored_polygon(PackedVector2Array([Vector2(-33-g,20+g),Vector2(-29-g,-66),Vector2(-13,-79-g),Vector2(13,-79-g),Vector2(29+g,-66),Vector2(33+g,20+g)]),q[0])
-				draw_line(Vector2(-27,-62),Vector2(-60,-56),q[0],17+g*2,true)
-				draw_line(Vector2(27,-62),Vector2(60,-56),q[0],17+g*2,true)
-			draw_line(Vector2(0,-76),Vector2(0,18),Color(.04,.06,.07),2.0,true)
-			for i in 5:
-				draw_circle(Vector2(5,-66+i*18),2.6,Color(.50,.44,.30),true,-1,true)
-		for y in ([-14,-40] if not G.flag("wood_in") else []):
-			draw_line(Vector2(-25,y),Vector2(25,y+3),Color(.20,.14,.12),4,true)
-		for s in [-1.0,1.0]:   # somebody gave him eyes
-			draw_line(Vector2(s*8-4,-104),Vector2(s*8+4,-96),K,2.6,true)
-			draw_line(Vector2(s*8+4,-104),Vector2(s*8-4,-96),K,2.6,true)
-		draw_line(Vector2(-17,-80),Vector2(18,-78),Color(.62,.10,.12),7,true)
-		draw_line(Vector2(14,-78),Vector2(20,-50),Color(.52,.08,.10),6,true)
-		draw_set_transform(Vector2.ZERO)
+		for i in 2:      # after the wood he wears Bastien's coat
+			body[i].visible = (i == 1) == G.flag("wood_in")
+			body[i].rotation = a
 class Open extends Node2D:
 	## a grave somebody forgot to close, or opened
 	var on := true
