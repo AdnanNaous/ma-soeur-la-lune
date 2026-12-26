@@ -36,6 +36,8 @@ var cov_t := 0
 var cov_from := ""
 var title_ms := 0
 var play_ms := 0
+var go_t := 0
+var falls := 0                            # times she fell or died and was put back
 var end := "still running"
 var walking := false
 var said := ""
@@ -91,6 +93,9 @@ func _process(_dt: float) -> void:
 	if m.away or first:
 		covered = false
 		return
+	# from the tap on Continue to the first picture of the game
+	if go_t == 0 and title_ms > 0 and (m.tscreen == null or not is_instance_valid(m.tscreen) or m.tscreen.gone):
+		go_t = Time.get_ticks_msec()
 	# the ways between two places
 	var d := dark()
 	if d and not covered:
@@ -98,7 +103,9 @@ func _process(_dt: float) -> void:
 		cov_from = zone()
 	elif covered and not d and m.playing:
 		if play_ms == 0:
-			play_ms = Time.get_ticks_msec()-cov_t
+			play_ms = maxi(1,Time.get_ticks_msec()-go_t)
+		elif cov_from == zone():
+			falls += 1
 		else:
 			ways.append([cov_from,zone(),Time.get_ticks_msec()-cov_t,int(m.waited)])
 	covered = d
@@ -205,12 +212,14 @@ func text() -> String:
 		L.append("late     %.2f%% of all pictures, %d longer than 50 ms" % [100.0*late/maxi(1,n_all),hitch])
 		L.append("memory   at most %d MB, pictures on the graphics chip at most %d MB" % [int(maxf(peak_ram,r.y)),int(maxf(peak_tex,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.0))])
 		L.append("heat     %s" % (WARM[hot]+" at most" if heat().state >= 0 or hot > 0 else "this device does not tell"))
+	if falls > 0:
+		L.append("falls    %d" % falls)
 	if not ways.is_empty():
 		var T := []
 		for q in ways:
 			T.append(q[2])
 		T.sort()
-		L.append("ways     %d, median %.1f s, longest %.1f s" % [T.size(),T[T.size()/2]/1000.0,T[-1]/1000.0])
+		L.append("ways     %d, median %.1f s, longest %.1f s in the dark" % [T.size(),T[T.size()/2]/1000.0,T[-1]/1000.0])
 	if not place.is_empty():
 		L.append("")
 		L.append("place      pictures  median   p95   p99 (ms)")
