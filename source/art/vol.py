@@ -1,0 +1,455 @@
+"""The outdoors with a body: houses, walls and piers seen the way an eye in the street sees them.
+One-point perspective: what faces us keeps its true size (100 pixels in the game are one metre on the front plane), everything behind it runs
+away towards the eye. Three pictures per thing: colour, normal, and in the blue channel of the normal how far behind the front plane each pixel
+lies (env.gdshader uses it to slide the depth when she walks past, project/shaders/env.gdshader `deep`), and a light picture for lit windows.
+usage: OUT=dir PPM=192 SPP=20 python3 source/art/vol.py NAME...       pack them with: python3 source/art/vol.py pack NAME..."""
+import sys,os,json,math,random
+import numpy as np
+HERE=os.path.dirname(os.path.abspath(__file__)); PRJ=os.path.join(HERE,'..','..','project',''); OUT=os.environ.get('OUT','/tmp/vol/')+'/'
+DEEP=8.0        # metres of depth in the blue channel, the front plane at .125
+TEX='bark_willow_02 jolcham_oak_bark_01 medieval_blocks_02 castle_wall_slates worn_mossy_plasterwall medieval_wood weathered_planks roof_slates_02 roof_slates_03 mossy_rock forrest_ground_01 cobblestone_floor_08 mossy_brick snow_field_aerial rock_boulder_cracked stone_wall_04 quatrefoil_jacquard_fabric dark_wood dark_paneled_wood rough_linen'.split()
+MOD='fir_sapling_medium grass_medium_01 grass_medium_02 rock_moss_set_01 rock_moss_set_02 fern_02 dry_branches_medium_01 wooden_barrels_01 wooden_bucket_01 modular_wooden_pier wooden_lantern_01 gothic_statue tree_stump_01 dead_tree_trunk_02 street_lamp_01'.split()
+if __name__=='__main__' and sys.argv[1]=='fetch':
+    # everything is CC0 from Poly Haven
+    import concurrent.futures as cf,urllib.request; W=os.environ['WORK'].rstrip('/'); os.makedirs(W+'/tex',exist_ok=True); os.makedirs(W+'/ph',exist_ok=True); sys.path.insert(0,HERE); os.chdir(W); from ph import get,dl
+    def tx_(a):
+        try:
+            f=json.loads(get('https://api.polyhaven.com/files/'+a))
+            for suf,ks in(('d',('Diffuse','diffuse','col_01','coll1','Color')),('n',('nor_gl',)),('r',('Rough','rough','arm'))):
+                k=[x for x in ks if x in f]
+                if k: g=f[k[0]]; g=g.get('2k') or g['1k']; open(f'tex/{a}_{suf}.jpg','wb').write(get((g.get('jpg') or g.get('png'))['url']))
+            return a,'ok'
+        except Exception as e: return a,'ERR',repr(e)[:120]
+    with cf.ThreadPoolExecutor(6) as ex:
+        for r in list(ex.map(tx_,TEX))+list(ex.map(dl,MOD)): print(*r,flush=True)
+    import cv2
+    for a in('medieval_wood','weathered_planks','dark_wood'):      # the grain the other way round
+        for q in 'dnr': cv2.imwrite(f'tex/{a}_rot_{q}.jpg',cv2.rotate(cv2.imread(f'tex/{a}_{q}.jpg'),cv2.ROTATE_90_CLOCKWISE))
+    sys.exit()
+if __name__=='__main__' and sys.argv[1]=='pack':
+    import cv2
+    MT=json.load(open(PRJ+'data/env.json'))
+    for n in sys.argv[2:]:
+        m=json.load(open(OUT+n+'.json')); c=cv2.imread(OUT+n+'_c.png',-1); nn=cv2.imread(OUT+n+'_n.png',-1); al=(c[...,3]>8).astype(np.uint8); k=np.ones((3,3),np.uint8)
+        def bleed(im,N=6):
+            im=im.copy(); q=al.copy()
+            for _ in range(N): b=cv2.blur((im[...,:3]*q[...,None]).astype(np.float32),(3,3)); w=cv2.blur(q.astype(np.float32),(3,3))[...,None]; d=cv2.dilate(q,k); f=(d==1)&(q==0); im[f,:3]=(b/np.maximum(w,1e-4))[f].clip(0,255).astype(np.uint8); q=d
+            return im
+        c=bleed(c); f=c[...,:3].astype(np.float32); g=cv2.GaussianBlur(f,(0,0),1.4,borderType=cv2.BORDER_REFLECT); c[...,:3]=np.clip(f+(f-g)*.40,0,255).astype(np.uint8)
+        nn[...,:3]=cv2.bilateralFilter(nn[...,:3],5,26,2.0); nb=bleed(nn,10)[...,:3]; far=int(m.get('dmin',.125)*255); _,lb=cv2.distanceTransformWithLabels((1-al).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); yy,xx=np.where(al>0); idx=np.zeros(lb.max()+1,np.int64); idx[lb[yy,xx]]=yy*al.shape[1]+xx; dp=nn[...,0].reshape(-1)[idx[lb]]; dp=np.where(al>0,dp,cv2.GaussianBlur(dp,(0,0),6)); nb[cv2.dilate(al,np.ones((21,21),np.uint8))==0]=(0,128,128); nb[...,0]=cv2.medianBlur(dp.astype(np.uint8),5)
+        cv2.imwrite(PRJ+f'tex/{n}.png',c); cv2.imwrite(PRJ+f'tex/{n}_n.png',nb)
+        if os.path.exists(OUT+n+'_e.png'):
+            e=cv2.imread(OUT+n+'_e.png',-1); ef=e[...,:3].astype(np.float32)*(e[...,3:]/255.); h,w=ef.shape[:2]; s=cv2.resize(ef,(w//4,h//4),interpolation=cv2.INTER_AREA); bl=cv2.GaussianBlur(s,(0,0),max(2,m['ppm']*.10/4))*.40+cv2.GaussianBlur(s,(0,0),max(4,m['ppm']*.32/4))*.55; bl=cv2.resize(bl,(w,h),interpolation=cv2.INTER_CUBIC); o=np.clip(ef+bl,0,255); cv2.imwrite(PRJ+f'tex/{n}_e.png',o.astype(np.uint8))
+        a=c[...,3]>110; ys=np.where(a.sum(1)>2)[0]; yb=int(ys[-1]); band=a[max(0,yb-max(4,int(a.shape[0]*.05))):yb+1]; xs=np.where(band.any(0))[0]
+        q={x:m[x] for x in('w','h','ox','oy','ppm')}; q.update(fl=round(float(xs[0]-m['ox']),1),fr=round(float(xs[-1]-m['ox']),1),fb=round(float(yb-m['oy']),1),ft=round(float(ys[0]-m['oy']),1)); q['deep']=m.get('eye',0.0); q['ex']=m.get('ex',0.0)
+        MT[n]=q; print(n,q)
+    json.dump(MT,open(PRJ+'data/env.json','w')); sys.exit()
+if __name__=='__main__' and sys.argv[1]=='far':
+    # the furthest planes: real trees, real hills, real houses, with the air between them already in the picture (2048 wide, they repeat)
+    import cv2
+    def rd_(n): c=cv2.imread(OUT+n+'_c.png',-1).astype('f4'); d=cv2.imread(OUT+n+'_n.png',-1)[...,0].astype('f4')/255.; return c,d
+    def air_(c,d,f0,f1,col=(150,118,92)):
+        a=c[...,3:]/255.; f=np.clip(f0+(f1-f0)*np.clip((d-.125)/.875,0,1),0,1)[...,None]; h=np.linspace(1,0,c.shape[0])[:,None,None]; f=np.clip(f+.35*(1-h)**3,0,.95); return np.concatenate([c[...,:3]*(1-f)+np.array(col)*f,c[...,3:]],2)
+    for n in sys.argv[2:]:
+        if n in('conif_a','conif_b','mount'):
+            c,d=rd_(n); o=air_(c*np.array([1.5,1.5,1.5,1]),d,.05,.75 if n!='mount' else .88); o=np.clip(o,0,255).astype('u1')
+        else:                    # the roofs of the lower town, put together from the houses that stand in the street
+            W_,H_=2048,460; o=np.zeros((H_,W_,4),'f4'); R=np.random.RandomState(5); T=[]
+            for q in('house_a','house_b','house_c'): T.append((cv2.imread(PRJ+f'tex/{q}.png',-1).astype('f4'),cv2.imread(PRJ+f'tex/{q}_e.png').astype('f4'),json.load(open(PRJ+'data/env.json'))[q]))
+            ch=(cv2.imread(PRJ+'tex/chapel.png',-1).astype('f4'),None,json.load(open(PRJ+'data/env.json'))['chapel'])
+            for lay in range(3):
+                n_=[13,10,8][lay]
+                for i in range(n_):
+                    t=ch if lay==1 and i==5 else T[R.randint(3)]; im,em,m=t; sc=[.185,.225,.27][lay]*160./m['ppm']*R.uniform(.85,1.12); k=cv2.resize(im,None,fx=sc,fy=sc,interpolation=cv2.INTER_AREA); k[...,:3]=k[...,:3]*1.25; e=cv2.resize(em,(k.shape[1],k.shape[0]),interpolation=cv2.INTER_AREA) if em is not None else 0*k[...,:3]
+                    if R.rand()<.6: e=e*0
+                    k[...,:3]=np.clip(k[...,:3]+e*1.2,0,255)
+                    if R.rand()<.5: k=k[:,::-1]
+                    f=[.62,.36,.10][lay]; k=np.concatenate([k[...,:3]*(1-f)+np.array((150,118,92))*f,k[...,3:]],2); y=H_-[96,48,6][lay]-int(k.shape[0]*.96)+R.randint(-14,14); x=int((i+R.uniform(.1,.9))*W_/n_)
+                    for dx in(-W_,0,W_):
+                        x0,y0=x+dx,y; a0,b0=max(0,x0),max(0,y0); a1,b1=min(W_,x0+k.shape[1]),min(H_,y0+k.shape[0])
+                        if a1<=a0 or b1<=b0: continue
+                        s_=k[b0-y0:b1-y0,a0-x0:a1-x0]; al=s_[...,3:]/255.; q=o[b0:b1,a0:a1]; q[...,:3]=q[...,:3]*(1-al)+s_[...,:3]*al; q[...,3:]=np.maximum(q[...,3:],s_[...,3:])
+                g=np.linspace(0,1,H_)[:,None]; gy=np.clip((np.arange(H_)[:,None]-(H_-[104,56,14][lay]+8*np.sin(np.arange(W_)[None]*2*np.pi*3/W_)))/6.,0,1)[...,None]; o[...,:3]=o[...,:3]*(1-gy)+np.array([(120,96,76),(90,72,58),(60,50,42)][lay])*gy; o[...,3:]=np.maximum(o[...,3:],gy*255)
+            o=np.clip(o,0,255).astype('u1')
+        a=(o[...,3]>8).astype('u1'); bl=cv2.blur((o[...,:3]*a[...,None]).astype('f4'),(9,9)); w=cv2.blur(a.astype('f4'),(9,9))[...,None]; o[...,:3]=np.where(a[...,None]>0,o[...,:3],(bl/np.maximum(w,1e-3)).clip(0,255)); cv2.imwrite(PRJ+f'tex/{n}.png',o); print(n,o.shape)
+    sys.exit()
+os.environ.setdefault('K','1'); sys.path.insert(0,HERE); import hd; from hd import *; import env; from env import *; from rlib import *; pbr=hd.pbr
+R0=random.Random
+def island(m,lo=.62,hi=1.30,hue=.0):
+    """every stone, slate and board has a colour of its own"""
+    if m.get('isl'): return m
+    m['isl']=1; n=m.node_tree.nodes; l=m.node_tree.links; b=[x for x in n if x.type=='BSDF_PRINCIPLED'][0]; src=b.inputs['Base Color'].links[0].from_socket if b.inputs['Base Color'].is_linked else None
+    g=n.new('ShaderNodeNewGeometry'); mr=n.new('ShaderNodeMapRange'); mr.inputs[3].default_value=lo; mr.inputs[4].default_value=hi; l.new(g.outputs['Random Per Island'],mr.inputs[0]); x=n.new('ShaderNodeVectorMath'); x.operation='SCALE'; l.new(mr.outputs[0],x.inputs['Scale'])
+    if src: l.new(src,x.inputs[0])
+    else: x.inputs[0].default_value=b.inputs['Base Color'].default_value[:3]
+    l.new(x.outputs[0],b.inputs['Base Color']); return m
+class Pile:
+    """many boxes in one mesh, each an island. jit: how crooked the mason was"""
+    def __init__(s,mat,bevel=.012,seg=1): s.v=[];s.f=[];s.m=mat;s.b=bevel;s.seg=seg
+    def box(s,c,d,rot=(0,0,0),top=1.0):
+        x,y,z=[a/2 for a in d]; R=mathutils.Euler([math.radians(a) for a in rot]).to_matrix(); b=len(s.v); c=V(*c)
+        for p in((-x,-y,-z),(x,-y,-z),(x,y,-z),(-x,y,-z),(-x*top,-y*top,z),(x*top,-y*top,z),(x*top,y*top,z),(-x*top,y*top,z)): s.v.append(c+R@V(*p))
+        for q in((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)): s.f.append(tuple(b+i for i in q))
+    def done(s,name='pile'):
+        if not s.v: return
+        o=mesh(name,s.v,s.f,s.m)
+        if s.b: m=o.modifiers.new('b','BEVEL'); m.width=s.b; m.segments=s.seg; m.limit_method='NONE'
+        return o
+def walls(P,x0,x1,z0,z1,y,holes,th,side=None):
+    """a wall with real openings. holes: (xmin,xmax,zmin,zmax). side: the wall runs along y instead (x is fixed)"""
+    X=sorted({x0,x1,*[h[0] for h in holes],*[h[1] for h in holes]}); Z=sorted({z0,z1,*[h[2] for h in holes],*[h[3] for h in holes]})
+    for a,b in zip(X,X[1:]):
+        for c,d in zip(Z,Z[1:]):
+            mx,mz=(a+b)/2,(c+d)/2
+            if any(h[0]<mx<h[1] and h[2]<mz<h[3] for h in holes): continue
+            if side is None: P.box((mx,y+th/2,mz),(b-a+.002,th,d-c+.002))
+            else: P.box((side+math.copysign(th/2,-side+y),mx,mz),(th,b-a+.002,d-c+.002))
+def pane(x,y,z,w,h,lit,rnd,rec=.20,shut=True,arch=False,sill=True,cold=False):
+    """a window with depth: glass far back in the wall, leaded bars, a deep frame, a sill that throws a shadow, shutters that hang"""
+    wd=island(M('wood')); fr=Pile(wd,.008); g=flat('E_win',(.9,.5,.2),.5,(1.0,.52,.18),2.6) if lit else M('dark')
+    if cold and lit: g=M('glowc')
+    n=6; v=[(x+(i/n-.5)*w,y+rec,z+(j/n-.5)*h) for j in range(n+1) for i in range(n+1)]; f=[(j*(n+1)+i,j*(n+1)+i+1,(j+1)*(n+1)+i+1,(j+1)*(n+1)+i) for j in range(n) for i in range(n)]; mesh('gl',v,f,g)
+    if lit:      # curtains and what stands on the sill: only shapes against the light
+        cl=flat('curt',(.10,.045,.030),.95); q=Pile(cl,.0)
+        for sx in(-1,1):
+            for k in range(5): q.box((x+sx*(w/2-.035-.045*k*(.6+.4*rnd.random())),y+rec-.05-.02*(k%2),z+.02),(.05,.03,h*(1.0-.02*k)),(0,sx*k*1.2,0))
+        q.done()
+        if rnd.random()<.7: k=x+rnd.uniform(-.2,.2)*w; lathe2([(.045,0),(.06,.05),(.04,.12),(.05,.15),(.0,.15)],flat('pot',(.02,.018,.02),.6),12,(k,y+rec-.09,z-h/2+.01))
+    for sx in(-1,1): fr.box((x+sx*(w/2-.02),y+rec-.05,z),(.07,.10,h)); fr.box((x+sx*(w/2+.055),y-.02,z),(.12,.16,h+.12),(0,rnd.uniform(-.6,.6),0))
+    fr.box((x,y+rec-.05,z),(.05,.08,h)); fr.box((x,y+rec-.05,z+h*.10),(w,.08,.05)); fr.box((x,y+rec-.05,z+h/2-.02),(w,.10,.07)); fr.box((x,y+rec-.05,z-h/2+.02),(w,.10,.07)); fr.box((x,y-.035,z+h/2+.10),(w+.42,.20,.15),(0,rnd.uniform(-.8,.8),0)); fr.done('fr')
+    ld=Pile(M('iron'),0)
+    for k in range(1,4):
+        if k!=2: ld.box((x+(k/4-.5)*w,y+rec-.02,z),(.012,.012,h))
+    for k in range(1,6): ld.box((x,y+rec-.02,z+(k/6-.5)*h),(w,.012,.012))
+    ld.done('ld')
+    if sill: s=Pile(island(M('stone')),.018); s.box((x,y-.07,z-h/2-.07),(w+.34,.34,.10),(3,0,0)); s.done('sl')
+    if shut:
+        P=Pile(island(M('planks'),.5,1.2),.006); I=Pile(M('iron'),0)
+        for sx in(-1,1):
+            a=rnd.choice([4,7,24]) if sx<0 else rnd.choice([3,6,10]); W_=w*.52; ca,sa=math.cos(math.radians(a)),math.sin(math.radians(a)); hx=x+sx*(w/2+.12)
+            for k in range(4): t=(k+.5)*W_/4; P.box((hx+sx*t*ca,y-.07-t*sa,z+rnd.uniform(-.012,.012)),(W_/4-.008,.035,h+.06),(0,rnd.uniform(-.7,.7),-sx*a))
+            for q in(-.32,.32): t=W_/2; P.box((hx+sx*t*ca,y-.10-t*sa,z+q*h),(W_*.94,.030,.085),(0,0,-sx*a)); I.box((hx+sx*W_*.25,y-.125-W_*.25*sa,z+q*h),(W_*.5,.012,.035),(0,0,-sx*a))
+        P.done('sh'); I.done('ir')
+def slates(x0,z0,x1,z1,y0,y1,mat,rnd,nr=None,miss=.02,th=.028):
+    """one slope from the eave (x0,z0) to the ridge (x1,z1): slate over slate, a few slipped, a few gone. what lies under it is dark boarding"""
+    dx,dz=x1-x0,z1-z0; L=math.hypot(dx,dz); ux,uz=dx/L,dz/L; nx,nz=-uz*math.copysign(1,dx),abs(ux); nr=nr or int(L/.205); P=Pile(mat,0); a=-math.degrees(math.atan2(dz,dx)); nc=int((y1-y0)/.27)
+    sagf=lambda t,q:-.10*math.sin(t*math.pi)-.10*math.sin(q*math.pi)*t
+    for r in range(nr):
+        t=(r+.5)/nr
+        for c in range(nc+1):
+            if rnd.random()<miss: continue
+            y=y0+(c+(.5 if r%2 else 0))*(y1-y0)/nc; w=(y1-y0)/nc-.012
+            if y-w/2<y0-.03 or y+w/2>y1+.03: continue
+            s=sagf(t,(y-y0)/(y1-y0)); sl=-.05*rnd.random() if rnd.random()<.06 else 0; q=t*L+sl
+            P.box((x0+ux*q+nx*(.05+rnd.uniform(0,.012)),y,z0+uz*q+nz*(.05+rnd.uniform(0,.012))+s),(L/nr*1.55,w,th),(rnd.uniform(-1.5,1.5),a-4.0*math.copysign(1,-dx)*-1,rnd.uniform(-2.2,2.2)))
+    P.done('slates'); B=Pile(flat('under',(.030,.026,.028),.9),0); n=10
+    for i in range(n): t=(i+.5)/n; B.box((x0+ux*t*L-nx*.02,(y0+y1)/2,z0+uz*t*L-nz*.02+sagf(t,.5)*.95-.02),(L/n*1.06,y1-y0-.02,.07),(0,a,0))
+    B.done('under')
+def ivy(rnd,x0,x1,z1,y,n=1500,side=None,mat=None):
+    """it starts at the ground, climbs, and takes the corners first"""
+    mt=mat or island(flat('ivy',(.030,.052,.026),.55,spec=.35),.45,1.7); v=[];f=[]; ws=[]
+    for k in range(9):
+        x=rnd.uniform(x0,x1); z=.0; d=rnd.uniform(-.15,.15); H=z1*rnd.uniform(.45,1.0)
+        while z<H: ws.append((x,z)); d=max(-.7,min(.7,d+rnd.uniform(-.25,.25))); x=max(x0,min(x1,x+d*.10)); z+=.07
+    for i in range(n):
+        x,z=rnd.choice(ws); s=rnd.uniform(.045,.095)*(1.2-.5*z/z1); x+=rnd.gauss(0,.13); z+=rnd.gauss(0,.11); a=rnd.uniform(-.7,.7); o=rnd.uniform(.03,.14); b=len(v)
+        for px,pz in((0,-.9),(.75,-.25),(.55,.45),(0,.95),(-.55,.45),(-.75,-.25)):
+            qx=px*math.cos(a)-pz*math.sin(a); qz=px*math.sin(a)+pz*math.cos(a); dp=.35*abs(px)*s
+            p=(x+qx*s,y-o-dp+qz*s*.35,z+qz*s) if side is None else (side-math.copysign(o+dp-qz*s*.35,1) if side<0 else side+o+dp-qz*s*.35,x+qx*s,z+qz*s); v.append(p)
+        f.append(tuple(range(b,b+6)))
+    mesh('ivy',v,f,mt)
+def shot1p(name,c,w,h,ppm,eye,D=13.0,y0=0.0,spp=None,lit=False,tone=1.45):
+    """c: (x,z) middle of the picture on the front plane y0. eye: (x,z) where we stand, D metres before the front plane"""
+    tint_import(); s=bpy.context.scene
+    sun((46,0,38),(.93,.96,1.0),2.7*tone,.06); sun((64,0,-150),(.66,.80,1.0),1.7*tone,.10); sun((70,0,-30),(.70,.80,1.0),.55*tone,.6)      # key from the right where the moon stands, a cold rim, a breath from the left
+    bg=s.world.node_tree.nodes['Background']; bg.inputs[0].default_value=(.52,.62,.86,1); bg.inputs[1].default_value=.50*tone
+    cd=bpy.data.cameras.new('c'); cd.type='PERSP'; cd.sensor_width=36; cd.clip_end=300; m=max(w,h); cd.lens=36*D/m; cd.shift_x=(c[0]-eye[0])/m; cd.shift_y=(c[1]-eye[1])/m; o=bpy.data.objects.new('c',cd); bpy.context.collection.objects.link(o); o.location=(eye[0],y0-D,eye[1]); o.rotation_euler=(math.radians(90),0,0); s.camera=o
+    s.render.resolution_x=int(round(w*ppm)); s.render.resolution_y=int(round(h*ppm)); s.render.threads=int(os.environ.get('TH','4')); os.makedirs(OUT,exist_ok=True); p=OUT+name; spp=spp or int(os.environ.get('SPP','20'))
+    MT=dict(w=int(round(w*ppm)),h=int(round(h*ppm)),ox=round((w/2-c[0])*ppm,1),oy=round((h/2+c[1])*ppm,1),ppm=ppm,eye=round(D,2),ex=eye[0])
+    em=[q for q in bpy.data.materials if q.name.startswith('E_')]; st={}
+    for q in em: b=q.node_tree.nodes['Principled BSDF']; st[q.name]=b.inputs['Emission Strength'].default_value; b.inputs['Emission Strength'].default_value=0
+    s.cycles.samples=spp; render(p+'_c.png')
+    if em and lit:
+        for q in em: q.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=st[q.name]
+        L=[q for q in bpy.data.objects if q.type=='LIGHT']
+        for q in L: q.hide_render=True
+        bg.inputs[1].default_value=0; s.cycles.samples=16; render(p+'_e.png')
+    depths(p,(0,1,0),y0); json.dump(MT,open(p+'.json','w')); print('SHOT',name,MT,flush=True)
+def depths(p,dr,o0):
+    """normal in red and green, distance behind the front plane (along dr, from o0) in blue"""
+    s=bpy.context.scene; patch_normals()
+    for q in bpy.data.materials:
+        if not q.use_nodes: continue
+        n=q.node_tree.nodes; l=q.node_tree.links
+        for e in [x for x in n if x.type=='EMISSION' and x.inputs[0].is_linked]:
+            src=e.inputs[0].links[0].from_socket; sp=n.new('ShaderNodeSeparateXYZ'); l.new(src,sp.inputs[0]); g=n.new('ShaderNodeNewGeometry'); sg=n.new('ShaderNodeVectorMath'); sg.operation='DOT_PRODUCT'; sg.inputs[1].default_value=dr; l.new(g.outputs['Position'],sg.inputs[0]); mr=n.new('ShaderNodeMapRange'); mr.inputs[1].default_value=o0-DEEP*.125; mr.inputs[2].default_value=o0+DEEP*.875; l.new(sg.outputs['Value'],mr.inputs[0]); cb=n.new('ShaderNodeCombineXYZ'); l.new(sp.outputs[0],cb.inputs[0]); l.new(sp.outputs[1],cb.inputs[1]); l.new(mr.outputs[0],cb.inputs[2]); l.new(cb.outputs[0],e.inputs[0])
+    s.cycles.use_denoising=False; s.cycles.samples=12; s.view_settings.view_transform='Raw'; s.cycles.max_bounces=0; render(p+'_n.png')
+def shotA(name,elev,yaw,ppm,pad=.10,spp=None,lit=None,tone=1.45,box_=None):
+    """a thing seen from above and a little from the side, without perspective, so it can stand anywhere on the road. The frame fits itself round it"""
+    tint_import(); bpy.context.view_layer.update(); e,y=math.radians(elev),math.radians(yaw); rt=V(math.cos(y),math.sin(y),0); fw=V(-math.sin(y)*math.cos(e),math.cos(y)*math.cos(e),-math.sin(e)); up=rt.cross(fw)
+    A=[]
+    for o in bpy.data.objects:
+        if o.type=='MESH' and not o.hide_render and o.name in bpy.context.scene.objects:
+            for q in o.bound_box: w=o.matrix_world@V(*q); A.append((w.dot(rt),w.dot(up)))
+    A=np.array(A); x0,z0=A.min(0)-pad; x1,z1=A.max(0)+pad
+    if box_: x0,x1,z0,z1=box_
+    w,h=x1-x0,z1-z0; c=rt*((x0+x1)/2)+up*((z0+z1)/2); s=bpy.context.scene
+    sun((46,0,38),(.93,.96,1.0),2.7*tone,.06); sun((64,0,-150),(.66,.80,1.0),1.7*tone,.10); sun((70,0,-30),(.70,.80,1.0),.55*tone,.6); bg=s.world.node_tree.nodes['Background']; bg.inputs[0].default_value=(.52,.62,.86,1); bg.inputs[1].default_value=.50*tone
+    cd=bpy.data.cameras.new('c'); cd.type='ORTHO'; cd.ortho_scale=max(w,h); cd.clip_end=300; o=bpy.data.objects.new('c',cd); bpy.context.collection.objects.link(o); o.location=c-fw*60; o.rotation_euler=(math.radians(90)-e,0,y); s.camera=o
+    s.render.resolution_x=int(round(w*ppm)); s.render.resolution_y=int(round(h*ppm)); s.render.threads=int(os.environ.get('TH','4')); os.makedirs(OUT,exist_ok=True); p=OUT+name
+    MT=dict(w=int(round(w*ppm)),h=int(round(h*ppm)),ox=round(float(-x0*ppm),1),oy=round(float(z1*ppm),1),ppm=ppm,eye=0.0); em=[q for q in bpy.data.materials if q.name.startswith('E_')]; st={}
+    for q in em: b=q.node_tree.nodes['Principled BSDF']; st[q.name]=b.inputs['Emission Strength'].default_value; b.inputs['Emission Strength'].default_value=0
+    s.cycles.samples=spp or int(os.environ.get('SPP','20')); render(p+'_c.png')
+    if em and lit is not False:
+        for q in em: q.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=st[q.name]
+        for q in bpy.data.objects:
+            if q.type=='LIGHT': q.hide_render=True
+        bg.inputs[1].default_value=0; s.cycles.samples=16; render(p+'_e.png')
+    depths(p,tuple(V(-math.sin(y),math.cos(y),0)),0.0); json.dump(MT,open(p+'.json','w')); print('SHOT',name,MT,flush=True)
+# ------------------------------------------------------------------ the houses
+def house3(name,seed,cx,W,d,h1,h2,rh,dx,wins1,wins2,gab,eye,view,sl='slate',chim=None,ivy_=None,side=1,brick=.5,signb=False):
+    """the front plane is y=0. side: which flank we see (-1 left, 1 right). dx door, wins1/wins2 windows of the two floors (x,z,w,h,lit), gab: window in the gable"""
+    rnd=R0(seed); st=island(M('stone'),.55,1.35); wd=island(M('wood'),.7,1.2); pl=M('plaster'); pk=island(M('planks'),.55,1.25); T=.34; J=.34; pz=.42; z1=pz+h1; zt=z1+h2; x0,x1=cx-W/2,cx+W/2; X0,X1=x0-.26,x1+.26; sx=x0 if side<0 else x1; SX=X0 if side<0 else X1
+    # footing: rough stones, bigger below, some come forward
+    P=Pile(st,.03,2)
+    for r in range(3):
+        x=x0-.12
+        while x<x1+.10: w=rnd.uniform(.24,.62); P.box((x+w/2,.02+rnd.uniform(-.05,.05)+J*.0,r*.155+.06),(w-.015,.50+rnd.uniform(0,.10),.165),(rnd.uniform(-2,2),rnd.uniform(-1.5,1.5),rnd.uniform(-2,2))); x+=w
+        y=.1
+        while y<d: w=rnd.uniform(.3,.7); P.box((sx-side*.02+side*rnd.uniform(-.04,.05),y+w/2,r*.155+.06),(.50,w-.015,.165),(rnd.uniform(-2,2),rnd.uniform(-1.5,1.5),rnd.uniform(-2,2))); y+=w
+    P.done('foot')
+    # ground floor, with its openings
+    door=(dx-.50,dx+.50,pz-.05,pz+2.02); H1=[door]+[(x-w/2,x+w/2,z-h/2,z+h/2) for x,z,w,h,_ in wins1]; Q=Pile(pl,0); walls(Q,x0,x1,pz-.05,z1,.0,H1,T); walls(Q,T,d,pz-.05,z1,0,[(d*.42,d*.42+.7,pz+.85,pz+1.8)],T,side=sx); Q.done('w1')
+    box((cx,d/2+.2,(pz+z1)/2),(W-2*T-.02,d-T,z1-pz-.02),M('dark'),bevel=0); box((cx,d-.1,(pz+zt)/2),(W-.1,.2,zt-pz),pl,bevel=0)
+    # where the plaster fell off you see what the wall is made of
+    bk=island(M('brick'),1.1,2.2)
+    for k in range(int(9*brick)):
+        fx=rnd.uniform(x0+.2,x1-.2); fz=rnd.choice([rnd.uniform(pz,pz+.7),rnd.uniform(z1-.7,z1-.2)]); 
+        if any(h[0]-.35<fx<h[1]+.35 and h[2]-.35<fz<h[3]+.3 for h in H1): continue
+        r=rnd.uniform(.18,.5); m=22; mesh('bl',[(fx+math.cos(a)*r*(1+.35*noise.noise(V(math.cos(a)*1.7+k,math.sin(a)*1.7,seed))),-.004-.003*k,fz+math.sin(a)*r*.75*(1+.45*noise.noise(V(math.cos(a)*2.3+k,math.sin(a)*2.3,9)))) for a in [2*math.pi*i/m for i in range(m)]],[tuple(range(m))],bk)
+    for k in range(3): fy=rnd.uniform(.4,d-.5); fz=rnd.uniform(pz,z1-.3); r=rnd.uniform(.25,.6); m=22; mesh('bl',[(sx+side*(.004+.003*k),fy+math.cos(a)*r*(1+.4*noise.noise(V(math.cos(a)*1.7+k,math.sin(a)*1.7,seed+3))),fz+math.sin(a)*r*.7) for a in [side*2*math.pi*i/m for i in range(m)]],[tuple(range(m))],bk)
+    # corner stones
+    P=Pile(st,.02,2); z=pz; i=0
+    while z<z1-.1:
+        h=rnd.uniform(.22,.32)
+        for X_,s in((x0,-1),(x1,1)): w=.46 if (i+(s>0))%2 else .28; P.box((X_-s*(w/2-.03),T/2-.05,z+h/2),(w,T+.08,h-.015),(0,rnd.uniform(-.8,.8),0)); 
+        P.box((sx-side*(.17-.03),(.46 if i%2 else .28)/2+T*.4,z+h/2),(T,.5,h-.015)); z+=h; i+=1
+    P.done('quoin')
+    # the upper floor stands out over the street on its joists
+    H2=[(x-w/2,x+w/2,z-h/2,z+h/2) for x,z,w,h,_ in wins2]; Q=Pile(pl,0); walls(Q,X0,X1,z1,zt,-J,H2,T); walls(Q,-J+T,d+.1,z1,zt,0,[(d*.30,d*.30+.62,z1+.75,z1+1.65)],T,side=SX); Q.done('w2'); box((cx,d/2+.2,(z1+zt)/2),(X1-X0-2*T-.02,d-T,h2-.02),M('dark'),bevel=0); box((cx,(d-J)/2,z1+.03),(X1-X0-.04,d+J-.04,.06),pk,bevel=0)
+    B=Pile(wd,.012,2); n=int((X1-X0)/.62)
+    for i in range(n+1): B.box((X0+.10+(X1-X0-.2)*i/n,-J/2+.05,z1-.10),(.15,J+.34,.18),(0,rnd.uniform(-1.5,1.5),0))
+    for i in range(int(d/.75)): B.box((SX-side*.10,.35+i*.75,z1-.10),(.62,.14,.16))
+    yb=-J-.035
+    for z,t in((z1+.09,.20),(zt-.08,.18)): B.box((cx,yb,z),(X1-X0+.06,.13,t),(0,rnd.uniform(-.35,.35),0)); B.box((SX+side*.035,d/2-J/2,z),(.13,d+J,t))
+    m=5
+    for i in range(m+1):
+        x=X0+.09+(X1-X0-.18)*i/m
+        if any(h[0]-.10<x<h[1]+.10 for h in H2): continue
+        B.box((x,yb,(z1+zt)/2),(.16,.11,h2),(0,rnd.uniform(-.8,.8),0))
+    for s in(-1,1): a=s*rnd.uniform(24,30); xx=cx+s*(X1-X0)*.40; B.box((xx,yb+.01,z1+h2*.46),(.13,.09,h2*.92),(0,a,0))
+    for i in range(int(d/1.05)+1): B.box((SX+side*.03,-J+.10+i*1.05,(z1+zt)/2),(.11,.15,h2)); 
+    for i in range(int(d/1.05)):
+        if i%2==0: B.box((SX+side*.025,-J+.62+i*1.05,z1+h2*.5),(.09,.12,h2*.98),(rnd.choice([-1,1])*24,0,0))
+    # the gable, and the roof over it
+    gy=-J; mesh('gab',[(X0,gy,zt),(X1,gy,zt),(cx,gy,zt+rh),(X0,d+.1,zt),(X1,d+.1,zt),(cx,d+.1,zt+rh)],[(0,1,2),(4,3,5)],pl); L=math.hypot((X1-X0)/2,rh); an=math.degrees(math.atan2(rh,(X1-X0)/2))
+    B.box((cx,gy-.03,zt+rh*.40),((X1-X0)*.60,.11,.14)); 
+    for s in(-1,1): B.box((cx+s*(X1-X0)*.155,gy-.03,zt+rh*.20),(.13,.10,rh*.40),(0,s*0,0)); B.box((cx+s*(X1-X0)*.10,gy-.03,zt+rh*.60),(.12,.09,rh*.42),(0,-s*22,0))
+    ov=.46; f0=gy-.52; f1=d+.35; ex=(X1-X0)/2+ov; ez=zt-ov*rh/((X1-X0)/2); sm=island(M(sl),.55,1.45)
+    for s in(-1,1):
+        slates(cx+s*ex,ez,cx+s*.02,zt+rh+.02,f0,f1,sm,rnd)
+        B.box((cx+s*ex/2,f0+.02,(ez+zt+rh)/2-.13),(math.hypot(ex,zt+rh-ez)+.05,.07,.24),(0,-math.degrees(math.atan2(zt+rh-ez,-s*ex))*1.0,0))
+        for i in range(9): B.box((cx+s*(ex-.32),f0+.35+i*(f1-f0-.6)/8,ez+.18),(.80,.10,.12),(0,(-an if s<0 else an),0))
+    for i in range(int((f1-f0)/.34)): P2=(cx,f0+.17+i*.34,zt+rh+.035+rnd.uniform(-.01,.01)-.10*math.sin(math.pi*i*.34/(f1-f0))); mesh('rt',[(P2[0]+a,P2[1]+b,P2[2]+c_) for a,c_ in((-.17,-.16),(0,.06),(.17,-.16)) for b in(-.17,.17)],[(0,1,3,2),(2,3,5,4)],sm)
+    B.done('beams')
+    for x,z,w,h,l in wins1: pane(x,0,z,w,h,l,rnd)
+    for x,z,w,h,l in wins2: pane(x,-J,z,w,h,l,rnd,shut=w>.6)
+    if gab: Q=Pile(M('dark'),0); pane(gab[0],gy-.13,gab[1],gab[2],gab[3],gab[4],rnd,rec=.12,shut=False)
+    # flank windows: dark, deep
+    F=Pile(wd,.01)
+    for y,z,w,h,X_ in((d*.42+.35,pz+1.32,.7,.95,sx),(d*.30+.31,z1+1.2,.62,.90,SX)):
+        F.box((X_-side*.16,y,z),(.02,w,h)); 
+        for q in(-1,1): F.box((X_+side*.03,y+q*(w/2+.04),z),(.12,.10,h+.2)); F.box((X_+side*.04,y,z+q*(h/2+.05)),(.16,w+.24,.10))
+        F.box((X_-side*.08,y,z),(.05,.05,h)); F.box((X_-side*.08,y,z),(.05,w,.05))
+    F.done('flk')
+    # the door: steps, posts, a lid of slates over it, iron
+    D_=Pile(pk,.008); 
+    for i in range(5): D_.box((dx-.40+.2*i,.20,pz+.98),(.192,.05,2.0),(0,rnd.uniform(-.3,.3),0))
+    D_.done('door'); D2=Pile(wd,.012,2)
+    for s in(-1,1): D2.box((dx+s*.57,-.04,pz+1.03),(.17,.30,2.16),(0,rnd.uniform(-.5,.5),0))
+    D2.box((dx,-.06,pz+2.14),(1.46,.34,.18),(0,rnd.uniform(-.5,.5),0))
+    for s in(-1,1): D2.box((dx+s*.74,-.34,pz+2.36),(.09,.72,.09),(-28,0,0)); D2.box((dx+s*.74,-.40,pz+2.26),(.08,.60,.08))
+    D2.done('dfr'); I=Pile(M('iron'),.004)
+    for z in(.45,1.55): I.box((dx-.05,.165,pz+z),(.78,.02,.07))
+    I.done('irn'); blobm((dx+.33,.12,pz+1.0),.045,M('brass')); S2=Pile(st,.025,2)
+    for i in range(3): S2.box((dx+rnd.uniform(-.03,.03),-.30-.26*i,pz-.12-.14*i),(1.34+.16*i,.50,.15),(0,rnd.uniform(-.5,.5),rnd.uniform(-1,1)))
+    S2.done('steps'); r2=rnd; q=Pile(sm,0)
+    for r in range(4):
+        for c in range(7): q.box((dx-.78+.26*c+(.13 if r%2 else 0),-.16-.16*r,pz+2.62-.095*r),(.25,.26,.026),(-30+rnd.uniform(-2,2),0,rnd.uniform(-2,2)))
+    q.done('lid')
+    if chim:
+        c=Pile(st,.02,2); hx,hy,ht=chim; z=zt+rh*.20; i=0
+        while z<ht:
+            h=.20
+            for a in range(4): s=1 if (a+i)%2 else 0; c.box((hx+[-.30,.30,0,0][a]*(1 if a<2 else 1),hy+[0,0,-.30,.30][a],z),((.24,.84-.24*s,h-.012) if a<2 else (.60+.24*s,.24,h-.012)),(0,0,rnd.uniform(-1,1)))
+            z+=h; i+=1
+        c.box((hx,hy,ht+.02),(1.06,1.06,.12)); c.done('chim')
+        for s in(-.2,.2): lathe2([(.11,0),(.13,.05),(.10,.42),(.13,.46),(.10,.46),(.09,.1)],flat('pot2',(.16,.075,.05),.8),14,(hx+s,hy,ht+.07))
+    if ivy_: ivy(R0(seed+5),*ivy_[:3],-.0,ivy_[3])
+    ivy(R0(seed+6),.2,d*.7,zt*.75,0,1300,side=sx+side*.0)
+    # what people leave against a wall
+    lg=lib('wooden_barrels_01'); put(lg[0],(sx-side*.45 if side<0 else sx-.5,-.42,0),.95,rnd.random()*90) if name!='house_b' else None
+    rk=lib('rock_moss_set_02'); gr=lib('grass_medium_02')+lib('grass_medium_01')
+    for i in range(16): put(rnd.choice(rk),(rnd.uniform(x0-.3,x1+.3),rnd.uniform(-.55,-.30),-.05),rnd.uniform(.07,.22),rnd.random()*360)
+    for i in range(70): px=rnd.uniform(x0-.4,x1+.4); (put(rnd.choice(gr),(px,rnd.uniform(-.62,-.28),-.03),rnd.uniform(.5,1.0),rnd.random()*360) if abs(px-dx)>.8 else None)
+    for i in range(30): put(rnd.choice(gr),(sx+side*rnd.uniform(.25,.6),rnd.uniform(0,d),-.03),rnd.uniform(.5,1.1),rnd.random()*360)
+    shot1p(name,view[0],view[1],view[2],int(os.environ.get('PPM','192')),eye,lit=True)
+V3={}
+def vol(f): V3[f.__name__]=f; return f
+@vol
+def house_a(): house3('house_a',2,.60,4.30,5.0,2.50,2.40,4.10,-.80,[(1.72,1.62,.88,1.08,True)],[(-.38,4.22,.64,1.02,True),(1.62,4.22,.64,1.02,True)],(.60,6.45,.58,.78,True),(-7.2,2.4),((.05,5.05),9.1,11.3),'slate',(1.75,1.5,9.1),(2.3,2.75,3.2,500),-1,.6)
+@vol
+def house_b(): house3('house_b',5,-.52,5.40,5.0,2.50,2.20,3.35,.86,[(-1.96,1.62,.88,1.08,True)],[(-1.64,4.14,.64,1.00,False),(.62,4.14,.64,1.00,True)],None,(8.0,2.4),((.15,4.35),10.6,9.9),'slate2',(-1.9,1.2,8.2),(-3.2,-2.6,3.0,520),1,.8)
+@vol
+def house_c(): house3('house_c',7,.38,3.70,4.4,2.60,3.00,4.90,1.10,[(-.39,1.62,.80,1.04,True)],[(-.38,4.55,.60,1.05,True),(1.15,4.55,.60,1.05,True)],(.38,7.75,.52,.80,True),(-6.6,2.4),((-.05,5.75),8.3,12.8),'slate2',(1.3,1.5,10.6),(1.7,2.2,4.2,520),-1,.5)
+# ------------------------------------------------------------------ the furthest planes
+def firs(name,W_,H_,ppm,n,deep,s0,s1,seed):
+    P0=W_/ppm; r=R0(seed); L=lib('fir_sapling_medium'); q=[o for o in L]; print('firs',[(o.name,round(o.dimensions.z,1)) for o in q])
+    hz=lambda x,y:.35*math.sin(2*math.pi*x/P0*2+y)+.25*math.sin(2*math.pi*x/P0*5+y*2)
+    for i in range(n):
+        x=P0*(i+r.random())/n-P0/2; y=r.random()**.8*deep; o=put(r.choice(q),(x,y,hz(x,y)-.3),r.uniform(s0,s1),r.random()*360,r.uniform(-3,3))
+    v=[];f=[]
+    for i in range(121):
+        x=-1.5*P0+3*P0*i/120
+        for j in range(9): v.append((x,-1+(deep+2)*j/8,hz(x,-1+(deep+2)*j/8)-.2 if j else -3))
+    for i in range(120):
+        for j in range(8): a=i*9+j; f.append((a,a+9,a+10,a+1))
+    mesh('gr',v,f,M('dirt'),True)
+    for x in [x for x in bpy.data.objects if x.get('sc')]:
+        for dx in(-P0,P0): c=x.copy(); c.location.x+=dx; c['sc']=0; bpy.context.collection.objects.link(c)
+    global DEEP; DEEP=deep*1.15; shotA(name,5,0,ppm,box_=(-P0/2,P0/2,-.4,H_/ppm-.4),tone=2.2)
+@vol
+def conif_a(): firs('conif_a',2048,700,52,30,15,2.2,3.1,4)
+@vol
+def conif_b(): firs('conif_b',2048,460,38,48,26,2.0,3.0,8)
+@vol
+def mount():
+    P0=20.48; n1,n2=560,150; v=[];f=[]
+    def rid(x,y):
+        a=2*math.pi*x/P0; h=0; am=1.0; fr=1.0
+        for o in range(6): q=noise.noise(V(math.cos(a)*1.1*fr,math.sin(a)*1.1*fr,y*.42*fr+o*7)); h+=am*(1-abs(q)*2.1); am*=.48; fr*=2.05
+        return h
+    for i in range(n1+1):
+        x=-P0/2+P0*i/n1
+        for j in range(n2+1): y=9.0*j/n2; e=math.sin(min(1,y/8.0)*math.pi*.5)**1.3; v.append((x,y,rid(x,y)*1.05*e*(.55+.45*math.sin(2*math.pi*x/P0+.8)**2)+y*.16-.3))
+    for i in range(n1):
+        for j in range(n2): a=i*(n2+1)+j; f.append((a,a+n2+1,a+n2+2,a+1))
+    m=pbr('rock_boulder_cracked',.9,(.50,.58,.80),.8,.35,1.8); mesh('mt',v,f,m,True); global DEEP; DEEP=9.5
+    n=m.node_tree.nodes; l=m.node_tree.links; b=[x for x in n if x.type=='BSDF_PRINCIPLED'][0]; src=b.inputs['Base Color'].links[0].from_socket; g=n.new('ShaderNodeNewGeometry'); sp=n.new('ShaderNodeSeparateXYZ'); l.new(g.outputs['Normal'],sp.inputs[0]); ns=n.new('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value=1.6; ns.inputs['Detail'].default_value=9
+    ad=n.new('ShaderNodeMath'); ad.operation='MULTIPLY_ADD'; l.new(ns.outputs[0],ad.inputs[0]); ad.inputs[1].default_value=.7; l.new(sp.outputs[2],ad.inputs[2]); mr=n.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.95; mr.inputs[2].default_value=1.12; l.new(ad.outputs[0],mr.inputs[0]); mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; l.new(mr.outputs[0],mx.inputs[0]); l.new(src,mx.inputs[6]); mx.inputs[7].default_value=(.62,.70,.86,1); l.new(mx.outputs[2],b.inputs['Base Color'])
+    shotA('mount',7,0,100,box_=(-P0/2,P0/2,-.6,5.4),tone=1.6)
+# ------------------------------------------------------------------ everything else keeps its model and gets a new eye: from above, turned, so its top and one flank show
+#        elev yaw  ppm
+AGAIN=dict(cart=(17,-24,150),fence=(19,0,150,.40),crate=(20,-26,190),barrels=(18,0,170),well=(17,-20,170),rubble=(20,-14,160),stairs_stone=(18,-22,170),lamppost=(12,-20,230),gate=(11,-20,170),gate_door=(9,-10,170),arch_street=(9,-20,150),
+    balcony=(22,0,170,-.36),p_wood=(24,0,170,.36),p_brick=(24,0,170,.34),p_stone=(24,0,170,.30),p_stone_s=(24,0,190,.30),p_branch=(20,0,170,.2),grave_a=(18,-26,200),grave_c=(18,24,200),statue=(15,-22,200),altar=(20,0,190,.36),bellframe=(16,0,190,.40),
+    tent=(14,-18,170),boat=(22,-22,170),pier=(24,0,150,.36),pillar=(14,-14,180),shrine=(14,-24,200),stump=(20,0,170),log=(18,-14,170),rocks_a=(18,0,200),rocks_b=(16,0,200),mirror_base=(18,-20,200))
+# big things that stand behind the road, drawn from the street like the houses: front plane, eye, picture (centre x, centre z, width, height), ppm
+STREET=dict(chapel=(-4.0,(6.5,3.0),(-1.6,9.3,14.6,20.6),110),mill=(-3.0,(8.0,3.0),(.6,6.2,12.0,13.6),120),arch_street=(-.55,(-4.6,2.0),(.25,3.55,7.6,8.0),150),gate=(-.47,(-5.0,2.0),(.2,2.5,6.0,6.0),170))
+import env2,env3
+def skew(k):
+    """depth becomes a slant to the side, so the front edge stays level under her feet"""
+    bpy.context.view_layer.update(); S_=Matrix(((1,k,0,0),(0,1,0,0),(0,0,1,0),(0,0,0,1))); L=[(o,o.matrix_world.copy()) for o in bpy.data.objects if o.type=='MESH' and o.name in bpy.context.scene.objects]
+    for o,mw in L: me=o.data.copy(); me.transform(S_@mw); o.data=me; o.parent=None
+    for o,mw in L: o.matrix_world=Matrix.Identity(4)
+    bpy.context.view_layer.update()
+def again(n):
+    el,yw,pp,*sk=AGAIN.get(n,(0,0,0)); F=env3.R3.get(n) or env2.R2.get(n) or env.REG[n]; done=[]
+    def cap(name,c,w,h,ppm,elev=9,yaw=0,samples=18,kuwa=True):
+        if name!=n or done: return
+        done.append(1); kp=float(os.environ.get('KP','1'))
+        if n in STREET: y0,ey,v,pq=STREET[n]; shot1p(n,(v[0],v[1]),v[2],v[3],int(pq*kp),ey,y0=y0,lit=True)
+        else:
+            if sk: skew(sk[0])
+            shotA(n,el,yw,int(pp*kp))
+    old=[(m,m.__dict__['shot']) for m in(env,env2,env3)]
+    for m in(env,env2,env3): m.shot=cap
+    try: F()
+    finally:
+        for m,o in old: m.shot=o
+# ------------------------------------------------------------------ the ground behind the road: seven metres of it, running back. It repeats every 12.8 m
+P_=12.8
+def ground3(name,mat,seed,amp,sc,deep=7.0,elev=12.0,ppm=150,rut=0.0):
+    nz=lambda x,b,k:noise.noise(V(math.cos(2*math.pi*x/P_)*2.0*k,math.sin(2*math.pi*x/P_)*2.0*k,b)); nx=170; ny=40; v=[];f=[]
+    hz=lambda x,y:(nz(x,y*.55+seed,1)*amp+nz(x,y*1.6+seed+9,3)*amp*.45+nz(x,y*4+seed+3,7)*amp*.12)*min(1,.35+y*.5)-rut*math.exp(-((y-1.3-.25*nz(x,3,1))/.16)**2)-rut*math.exp(-((y-2.7-.25*nz(x,3,1))/.16)**2)
+    for i in range(nx*3+1):
+        x=-1.5*P_+3*P_*i/(nx*3)
+        for j in range(ny+1): y=-.25+(deep+.25)*(j/ny)**1.15; v.append((x,y,hz(x,y)))
+    for i in range(nx*3):
+        for j in range(ny): a=i*(ny+1)+j; f.append((a,a+ny+1,a+ny+2,a+1))
+    mesh(name,v,f,mat,True); rnd=R0(seed); sc(rnd,hz)
+    for x in [x for x in bpy.data.objects if x.get('sc')]:
+        for dx in(-P_,P_): c=x.copy(); c.location.x+=dx; c['sc']=0; bpy.context.collection.objects.link(c)
+    e=math.radians(elev); shotA(name,elev,0,ppm,box_=(-P_/2,P_/2,-.10,deep*math.sin(e)+.55))
+def many(rnd,hz,L,n,y0,y1,s0,s1,sink=.04,tilt=0,pw=1.0):
+    for i in range(n): x=rnd.uniform(-P_/2,P_/2); y=y0+(y1-y0)*rnd.random()**pw; put(rnd.choice(L),(x,y,hz(x,y)-sink),s0+(s1-s0)*rnd.random()**1.7,rnd.random()*360,rnd.uniform(-tilt,tilt))
+def leaves(rnd,hz,n,y1,mat):
+    v=[];f=[]
+    for i in range(n):
+        x=rnd.uniform(-P_/2,P_/2); y=rnd.uniform(-.2,y1); s=rnd.uniform(.03,.07); a=rnd.random()*6.3; z=hz(x,y)+rnd.uniform(.01,.04); b=len(v)
+        for px,py in((-1,0),(-.2,.55),(1,0),(-.2,-.55)): v.append((x+(px*math.cos(a)-py*math.sin(a))*s,y+(px*math.sin(a)+py*math.cos(a))*s,z+rnd.uniform(-.01,.02)))
+        f.append((b,b+1,b+2,b+3))
+    for dx in(-P_,0,P_): mesh('lv',[(q[0]+dx,q[1],q[2]) for q in v],f,mat)
+@vol
+def g_yard():
+    def sc(r,hz):
+        g=lib('grass_medium_02')+lib('grass_medium_01'); k=lib('rock_moss_set_02')+lib('rock_moss_set_01'); fe=lib('fern_02'); br=lib('dry_branches_medium_01'); st=island(M('stone2'),.5,1.4); P=Pile(st,.03,2)
+        for i in range(70): x=r.uniform(-P_/2,P_/2); y=abs(r.gauss(0,.8)); P.box((x,y,hz(x,y)-.02),(r.uniform(.14,.42),r.uniform(.14,.34),r.uniform(.08,.2)),(r.uniform(-9,9),r.uniform(-9,9),r.random()*90))   # cobbles that wandered off the road
+        o=P.done('cob'); o['sc']=1
+        many(r,hz,k,34,.3,6.6,.08,.46,.08,30); many(r,hz,g,900,-.1,6.9,.9,2.4); many(r,hz,g,700,2.6,6.9,1.2,2.9); many(r,hz,fe,16,1.6,6.5,.6,1.3); many(r,hz,br,5,.6,5,.5,.9,.0); leaves(r,hz,900,6.5,island(flat('leaf',(.115,.060,.030),.8),.35,1.7))
+    ground3('g_yard',M('dirt'),21,.16,sc,rut=.05)
+@vol
+def g_wild():
+    def sc(r,hz):
+        g=lib('grass_medium_02')+lib('grass_medium_01'); k=lib('rock_moss_set_02')+lib('rock_moss_set_01'); fe=lib('fern_02'); br=lib('dry_branches_medium_01'); pr=[]
+        for q in range(7):
+            m=MB(); x=r.uniform(-6,6); y=r.uniform(.6,5.5); d=V(r.choice([-1,1]),r.uniform(-.4,.3),0); pts=[V(x,y,hz(x,y)+.10)]
+            for i in range(16): d=(d+V(r.uniform(-.1,.1),r.uniform(-.25,.25),0)).normalized(); z=pts[-1]+d*.17; pts.append(V(z.x,z.y,hz(z.x,z.y)+.05*math.sin(i*.9)+.02))
+            m.tube(pts,lambda t:.10*(1-t)**.7+.012,9); o=m.obj('rt',M('bark')); o['sc']=1
+        many(r,hz,k,42,.2,6.8,.08,.60,.10,30); many(r,hz,g,1700,-.1,6.9,1.0,3.0); many(r,hz,fe,46,.4,6.8,.7,1.6); many(r,hz,br,16,.3,6,.6,1.2,.0); leaves(r,hz,1500,6.8,island(flat('leaf',(.105,.062,.032),.8),.35,1.7))
+    ground3('g_wild',M('dirt'),33,.30,sc)
+@vol
+def g_snow():
+    def sc(r,hz):
+        k=lib('rock_moss_set_02')+lib('namaqualand_cliff_01')[:0]; g=lib('grass_medium_02'); br=lib('dry_branches_medium_01'); many(r,hz,k,34,.2,6.8,.12,.8,.10,30); many(r,hz,g,150,-.1,6.5,.6,1.4,.06); many(r,hz,br,12,.3,6,.6,1.1,.02)
+    ground3('g_snow',M('snow'),45,.26,sc)
+def icemat():
+    m=bpy.data.materials.new('icefield'); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; b=n['Principled BSDF']; tc=n.new('ShaderNodeTexCoord')
+    def N(t,**k):
+        x=n.new('ShaderNode'+t)
+        for q,v in k.items(): setattr(x,q,v)
+        return x
+    def mth(op,a,b_=None):
+        x=N('Math',operation=op); (l.new(a,x.inputs[0]) if hasattr(a,'links') else setattr(x.inputs[0],'default_value',a))
+        if b_ is not None: (l.new(b_,x.inputs[1]) if hasattr(b_,'links') else setattr(x.inputs[1],'default_value',b_))
+        return x.outputs[0]
+    # the pattern must come round after 12.8 m: it is read on a cylinder
+    sx=N('SeparateXYZ'); g=N('NewGeometry'); l.new(g.outputs['Position'],sx.inputs[0]); an=mth('MULTIPLY',sx.outputs[0],2*math.pi/P_); R=P_/(2*math.pi); cb=N('CombineXYZ'); l.new(mth('MULTIPLY',mth('COSINE',an),R),cb.inputs[0]); l.new(mth('MULTIPLY',mth('SINE',an),R),cb.inputs[1]); l.new(sx.outputs[1],cb.inputs[2]); P=cb.outputs[0]
+    def noi(sc,d=6,ds=0.): x=N('TexNoise'); l.new(P,x.inputs['Vector']); x.inputs['Scale'].default_value=sc; x.inputs['Detail'].default_value=d; x.inputs['Distortion'].default_value=ds; return x.outputs[0]
+    def crk(sc,w,seed):
+        mp=N('Mapping'); l.new(P,mp.inputs[0]); mp.inputs[1].default_value=(seed,0,0); mx=N('VectorMath',operation='ADD'); nz_=N('TexNoise'); l.new(P,nz_.inputs['Vector']); nz_.inputs['Scale'].default_value=1.3; sc_=N('VectorMath',operation='SCALE'); l.new(nz_.outputs[1],sc_.inputs[0]); sc_.inputs['Scale'].default_value=.7; l.new(mp.outputs[0],mx.inputs[0]); l.new(sc_.outputs[0],mx.inputs[1])
+        v=N('TexVoronoi',feature='DISTANCE_TO_EDGE'); l.new(mx.outputs[0],v.inputs['Vector']); v.inputs['Scale'].default_value=sc; r=N('MapRange'); l.new(v.outputs[0],r.inputs[0]); r.inputs[1].default_value=0; r.inputs[2].default_value=w; r.inputs[3].default_value=1; r.inputs[4].default_value=0; return r.outputs[0]
+    c=mth('MAXIMUM',mth('MULTIPLY',crk(.30,.022,0),.9),mth('MULTIPLY',crk(1.1,.035,5),.45)); sn=N('MapRange'); l.new(noi(.55,8,.6),sn.inputs[0]); sn.inputs[1].default_value=.50; sn.inputs[2].default_value=.62; f=N('Mix',data_type='RGBA'); l.new(noi(1.6,5),f.inputs[0]); f.inputs[6].default_value=(.010,.026,.048,1); f.inputs[7].default_value=(.045,.090,.135,1)
+    f2=N('Mix',data_type='RGBA'); l.new(c,f2.inputs[0]); l.new(f.outputs[2],f2.inputs[6]); f2.inputs[7].default_value=(.42,.55,.70,1); f3=N('Mix',data_type='RGBA'); l.new(sn.outputs[0],f3.inputs[0]); l.new(f2.outputs[2],f3.inputs[6]); f3.inputs[7].default_value=(.50,.58,.74,1); l.new(f3.outputs[2],b.inputs['Base Color'])
+    ro=mth('ADD',mth('MULTIPLY',sn.outputs[0],.75),.12); l.new(ro,b.inputs['Roughness']); bp=N('Bump'); l.new(mth('ADD',mth('MULTIPLY',sn.outputs[0],.6),mth('MULTIPLY',c,-.25)),bp.inputs['Height']); bp.inputs['Strength'].default_value=.8; bp.inputs['Distance'].default_value=.05; l.new(bp.outputs[0],b.inputs['Normal']); return m
+@vol
+def g_ice():
+    def sc(r,hz):
+        ic=island(flat('slab',(.20,.32,.44),.25,spec=.8),.7,1.4); P=Pile(ic,.02,2)
+        for i in range(34): x=r.uniform(-P_/2,P_/2); y=r.random()**1.3*13; P.box((x,y,hz(x,y)+.02),(r.uniform(.3,1.3),r.uniform(.3,1.0),r.uniform(.08,.2)),(r.uniform(-16,16),r.uniform(-16,16),r.random()*90),r.uniform(.7,1))
+        o=P.done('sl'); o['sc']=1; many(r,hz,lib('rock_moss_set_02'),7,2,13,.15,.5,.10,20); many(r,hz,lib('dry_branches_medium_01'),6,.5,10,.6,1.1,.02)
+    global DEEP; DEEP=15.0; ground3('g_ice',icemat(),61,.05,sc,deep=14.0,ppm=130)
+if __name__=='__main__':
+    for n in sys.argv[1:]:
+        DEEP=8.0
+        try: reset(); env._lib.clear(); (V3[n] if n in V3 else (lambda: again(n)))()
+        except Exception: import traceback; print('FAIL',n,traceback.format_exc()[-900:],flush=True)
