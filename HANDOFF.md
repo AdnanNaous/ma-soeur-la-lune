@@ -31,7 +31,16 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 - Lettering is quiet: pale, small, no shouting capitals.
 - Buttons and signs have no rings, outlines or strong colour. Under every word and sign lies a small piece of night (`UI.Aura`, `aura.gdshader`); touched, moonlight runs through it in thin threads. The menu is words on the world, which goes out of focus behind them (`Menu.gd`, `veil.gdshader`). Every control also has a soft light for keys and pads (`UI.keys`, `Btn.focused()`).
 - Psychological horror, no jump scares and no stingers (`Snd.SOFT` turns the old one into a slow swell). Fear comes from things that are a little wrong: `Dread.gd`.
-- Rooms need a second depth: `nook()` opens a wall onto another room that moves with parallax.
+- Rooms are real 3D models with rendered surfaces (see "Rooms in 3D"). Nothing flat may be hung into them without `pin()`.
+
+## Rooms in 3D (house, inn, attic, crypt, Red House)
+The rooms are built in Blender from code and shown by a real 3D camera; she walks on the plane z = 0 in front of the model. One metre is 100 pixels.
+1. `source/art/bl/sets.py` holds one function per room (`house`, `inn`, `attic`, `crypt`, `castle`). x runs along the street, y up, z towards the lens. Everything is an *item* (`with s.it('name')`); `part='gate1'` makes a piece the story can move on its own, `part='cloth'` moves in the draught, `shell=True` marks walls and floors. Lights with more blue than red (or `g='cold'`) are the moon, the others are fire; the game mixes the two. Look at a room with `python sets.py view house out.png 5.5 2.7`.
+2. `setkit.py render` photographs every layer of the room without perspective from the front and four tilted sides, denoised, with everything else invisible but still throwing light and shadow. On the build machines: put `{"sets":["house"],"spp":40,"ppm":160,"shards":14}` into `source/art/bl/job.json` and push.
+3. `setkit.py pack NAME IN OUT` throws away what no camera of the game ever sees, thins the rest, gives every face the photograph that sees it best and writes one mesh and three pictures (cold light, warm light, bare colour).
+4. `godot --headless --path project --script source/art/bl/set_res.gd -- NAME.bin res://set/NAME.res`, copy the `.webp` files to `project/set`, import, `python3 source/art/texset.py`, import again.
+5. `Set3.gd` shows it: `Set3.put(world,"house",x0,length)`, `light()` for the light on people, `pin(node,z)` for anything still drawn flat, `part()`, `shift()`, `turn()`, `gates`. The front view (the near stair rail) is only drawn while she is on the stairs.
+Furniture comes from Poly Haven (CC0) and is fetched when it is missing.
 
 ## How it works
 - **`project/scripts/*.gd` is the only copy of the game code.** The compact copy in `source/scripts_src` is gone: the two had drifted apart and the shipped one was the older. After an edit run `source/art/build.sh /path/to/godot`; it repairs type inference and prints parse errors.

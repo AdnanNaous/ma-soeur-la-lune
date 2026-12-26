@@ -93,9 +93,7 @@ func out_of_dark() -> void:
 	w.lock()
 	Snd.play("gate",-2)
 	await get_tree().create_timer(.05 if G.bot else .6).timeout
-	G.set_flag("white")
-	G.d.cp = "keep"
-	await G.main.wipe(func(): w.keep.enter(); w.pl.act.wear(2))
+	await G.main.wipe(func(): G.set_flag("white"); G.d.cp = "keep"; w.keep.enter(); w.pl.act.wear(2))
 	w.lock()
 	await G.main.dlg.play("castle_in")
 	w.lock(false)
@@ -188,33 +186,19 @@ class Wisp extends Node2D:
 			draw_texture_rect(FX.tex("dot"),Rect2(-Vector2(q[0],q[0]),Vector2(q[0],q[0])*2.0),false,Color(.84,.92,1.0,q[1]*(.7+.3*sin(t*3.0))))
 # ------------------------------------------------------------------ the Red House
 func build_castle() -> void:
-	w.ground("crypt",[Vector2(C0-60,0),Vector2(C0+1300,6),Vector2(C0+2620,0),Vector2(C0+3420,0)],false,false,1.0)
-	for i in 3:
-		w.prop("wallcrypt",C0+640+i*1278.0,-200,1.0,-20,i%2==1,0.0,1.05)
-		w.prop("wallcrypt",C0+640+i*1278.0,-838,1.0,-21,i%2==0,0.0,.85)
-		w.prop("wallcrypt",C0+640+i*1278.0,-1476,1.0,-22,i%2==1,0.0,.7)
-	for i in 3:
-		w.prop("wallcrypt",C0+3000,-838-i*612.0,1.0,-21,i%2==0,0.0,.8)
-	for x in [120,560,1000,1440,1880,2320,2640]:
-		w.prop("pillar",C0+x,-10,1.5,-11,false,0.0,1.15)
-	# windows of red glass, and what they throw on the floor
+	w.ground("crypt",[Vector2(C0-60,0),Vector2(C0+3420,0)],false,false,1.0,1500.0,true)
+	# the hall and the tower are one model (Set3): a gothic arcade, red glass with two sisters in it, black and pale marble
+	var H := Set3.put(w,"castle",C0,3440.0)
+	H.wall_z = -4.35
+	H.gates = [["gate1",func(): return gate.position.y]]
 	for x in [340,780,1220,1660,2100]:
-		var q = w.prop("iwindow",C0+x,-250,1.65,-16,false,0.0,1.1,true)
-		var e = w.emis("iwindow",q,.9,.08)
-		e.modulate = Color(1.0,.12,.10)
-		w.shaft(w,C0+x-150,-560,260,700,.30,.75,-4,Color(1.0,.20,.16))
 		w.lamp_light(C0+x,-330,520,.75,Color(1.0,.24,.20),false)
-	for x in [230,1110,1990]:
-		w.beam_(C0+x-112,-562,C0+x+112,-562,-9)
-		for k in [-1.0,1.0]:
-			w.chain(C0+x+k*96.0,-1300.0,-560.0,-10)
-			w.drape(C0+x+k*64.0-34,-560,68,430,Color(.40,.03,.05),-9)
-	for x in [560,1440,2320]:
-		w.prop("chandelier",C0+x,-470,1.35,-9,false,0.0,1.5)
-		w.chain(C0+x,-1500.0,-466.0,-10)
-		w.lamp_light(C0+x,-400,560,.55,Color(1,.58,.30),false)
-	for x in [900,1780,2500]:
-		w.prop("statue",C0+x,-6,1.1,-8,x>1500,0.0,1.3)
+		w.shaft(w,C0+x-110,-500,240,620,.28,.62,-7,Color(1.0,.20,.16))
+		H.pin(w.get_child(-1),-2.4)
+	for q in [[560,-425],[1440,-425],[2320,-425]]:
+		H.light(C0+q[0],q[1],520,.55,-1.5,Color(1,.58,.30))
+	for q in [[160,-2.6],[470,-3.5],[900,-2.9],[1330,-3.4],[1560,-2.6],[1780,-3.3],[2150,-2.9],[2560,-2.7],[2800,-3.3],[3330,-3.2]]:
+		H.light(C0+q[0],-50,300,.45,q[1],Color(1,.54,.24))
 	for x in [670,2210]:
 		var f := ColorRect.new()
 		f.position = Vector2(C0+x-46,-760)
@@ -224,12 +208,14 @@ func build_castle() -> void:
 		f.light_mask = 0
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		w.add_child(f)
+		H.pin(f,-4.25)
 		w.lamp_light(C0+x,-60,300,.5,Color(1,.10,.08),false)
+	for q in [[0,-700,260,1.0],[2685,-690,200,-1.0]]:
+		H.web(C0+q[0],q[1],q[2],q[3],-1.2)
 	w.wall(C0-24,-2600,200)
 	w.wall(C0+3440,-1420,200)
 	w.wall(C0+2700,-2600,-330,60)
 	w.shrine("castle",C0+240)
-	Land.redhouse(w,C0)
 	w.fogq(w,C0-100,C0+3500,60,230,.6,Color(.10,.045,.065),Color(.22,.06,.07),1.0,6)
 	# four candle stands: each one also wakes or kills its neighbours
 	for i in 4:
@@ -250,7 +236,6 @@ func build_castle() -> void:
 	gate.position = Vector2(C0+2440,0)
 	gate.z_index = -4
 	w.add_child(gate)
-	w.prop("gate_door",0,-4,1.05,0,false,0.0,1.3,false,gate)
 	gate_b = w.wall(C0+2440,-1400,30,36)
 	w.inter("cas_gate",Vector2(C0+2360,0),80,"Look",func(): await w.read_note("cas_gate"),func(): return not G.flag("candles"))
 	w.enemy(C0+800,C0+680,C0+1500,"shade")

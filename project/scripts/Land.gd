@@ -382,16 +382,6 @@ static func carpet(w: World, x0: float, x1: float, dy0 := -52.0, dy1 := 26.0, ti
 	mi.material = FX.mat("rag",{"tint":tint})
 	mi.z_index = -1
 	w.add_child(mi)
-static func crypt(w: World) -> void:
-	hall(w,"crypt",19960,21980,41)
-	hall(w,"crypt",22290,24600,42)
-	nets(w,[[23104,-306,62,1.0],[23536,-262,62,-1.0],[23874,-306,62,1.0]])
-	for q in [[20260,-300,120,1],[21130,-420,150,2],[22230,-360,110,3],[23420,-520,140,4],[24330,-430,120,5]]:
-		breach(w,q[0],q[1],q[2],q[3],w.gy(q[0]))
-	for q in [[20120,-6,5,11],[21560,-4,7,12],[22740,-4,4,13],[24170,-6,6,14],[24420,-6,5,15]]:
-		wax(w,q[0],q[2],q[3],.45)
-	for q in [[20900,-900,230,900,.10,.42],[21800,-900,300,900,.06,.38],[23250,-900,260,900,-.05,.40]]:
-		w.shaft(w,q[0],q[1],q[2],q[3],q[4],q[5],-4,Color(.55,.70,1.0))
 static func cistern(w: World) -> void:
 	hall(w,"cistern",34040,34700,51)
 	hall(w,"cistern",35710,38740,52)
@@ -408,26 +398,6 @@ static func under(w: World, R: float) -> void:
 		breach(w,R+q[0],q[1],q[2],q[3],w.gy(R+q[0]))
 	for q in [[760,-4,5,44],[3720,-4,5,45],[4180,-4,9,46],[5200,-4,6,47]]:
 		wax(w,R+q[0],q[2],q[3],.40)
-static func redhouse(w: World, C: float) -> void:
-	hall(w,"castle",C+40,C+2660,81,"g_crypt",INF,1.05,150)
-	hall(w,"castle",C+2740,C+3400,82)
-	for q in [[140,760],[860,1340],[1500,2060],[2180,2400]]:
-		carpet(w,C+q[0],C+q[1])
-	for q in [[560,-560,150,1],[1440,-640,170,2],[2560,-420,140,3],[2320,-680,120,4]]:
-		breach(w,C+q[0],q[1],q[2],q[3],w.gy(C+q[0]))
-	for x in [670,2210]:   # it runs out of the wall
-		breach(w,C+x,-770,95,int(x))
-	# the house keeps its candles burning for somebody. They stand wherever there was room
-	for q in [[160,6,11],[470,9,12],[905,12,13],[1330,7,14],[1560,5,15],[1780,12,16],[2150,8,17],[2560,9,18],[2800,6,19],[3330,7,20]]:
-		wax(w,C+q[0],q[1],q[2],.60)
-static func rooms(w: World) -> void:
-	for q in [[27020,28980,71],[30020,31980,72]]:
-		var x0: float = q[0]
-		var x1: float = q[1]
-		for k in 5:
-			web(w,[x0+16,x1-16,x0+16,x1-16,(x0+x1)*.5-300][k],[-930.0,-930.0,-458.0,-458.0,-458.0][k],[220,190,170,210,130][k],[1.0,-1.0,1.0,-1.0,1.0][k],1.0,-8,.9)
-	for q in [[27325,-714,3,1],[28098,-203,3,2],[31285,-714,3,5],[31388,-203,3,6]]:
-		Candles.at(w,q[0],q[1],q[2],q[3],.34,-7)
 static func roof(w: World, R: float) -> void:
 	## the terrace between the towers: battlements that lost some of their teeth, and behind them the slates and spires of the whole house
 	for i in 2:

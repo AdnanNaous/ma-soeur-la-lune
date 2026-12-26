@@ -77,8 +77,8 @@ class Bed(Shot):
         for sx in(-1,1): B.box((wx+sx*(ww/2+.035),yb-.02,wz),(.09,.10,wh+.16))
         B.box((wx,yb-.02,wz+wh/2+.05),(ww+.24,.12,.11)); B.box((wx,yb-.07,wz-wh/2-.03),(ww+.30,.24,.06)); B.box((wx,yb+.05,wz),(.036,.05,wh)); B.box((wx,yb+.05,wz+.14),(ww,.05,.036)); 
         # the bed
-        n=26; x=np.linspace(-1.06,1.06,n); top=.94+.25*np.cos(x/1.06*np.pi/2)**.8; F=np.stack([np.stack([x,0*x+1.22,0*x+.2],1),np.stack([x,0*x+1.22,top],1),np.stack([x,0*x+1.29,top],1),np.stack([x,0*x+1.29,0*x+.2],1)]); j,i=np.meshgrid(np.arange(3),np.arange(n-1),indexing='ij'); a=(j*n+i).ravel(); B.add(F.reshape(-1,3),np.stack([a,a+1,a+n+1,a+n],-1)); B.tube(np.stack([x,0*x+1.24,top+.01],1),.042,10); B.tube(np.stack([x*.86,0*x+1.215,top-.12],1),.014,8)
-        for sx in(-1,1): B.tube([(sx*1.09,1.25,0),(sx*1.09,1.25,1.05)],[.055,.05],10); q=core.ball((sx*1.09,1.25,1.11),(.065,.065,.075),None,14,10); B.add(q[0],np.concatenate([q[1],q[1][:,2:]],1)); B.box((sx*1.02,.1,.42),(.06,2.4,.26))
+        n=26; x=np.linspace(-1.06,1.06,n); top=.81+.24*np.cos(x/1.06*np.pi/2)**.8; F=np.stack([np.stack([x,0*x+1.22,0*x+.2],1),np.stack([x,0*x+1.22,top],1),np.stack([x,0*x+1.29,top],1),np.stack([x,0*x+1.29,0*x+.2],1)]); j,i=np.meshgrid(np.arange(3),np.arange(n-1),indexing='ij'); a=(j*n+i).ravel(); B.add(F.reshape(-1,3),np.stack([a,a+1,a+n+1,a+n],-1)); B.tube(np.stack([x,0*x+1.24,top+.01],1),.042,10); B.tube(np.stack([x*.86,0*x+1.215,top-.12],1),.014,8)
+        for sx in(-1,1): B.tube([(sx*1.09,1.25,0),(sx*1.09,1.25,.98)],[.055,.05],10); q=core.ball((sx*1.09,1.25,1.04),(.065,.065,.075),None,14,10); B.add(q[0],np.concatenate([q[1],q[1][:,2:]],1)); B.box((sx*1.02,.1,.42),(.06,2.4,.26))
         o=B.obj(wd,False); bevel(o,.006); mesh(*plane(-5,5,-4,2,0.),pl); s.lin_=lin_
         mt=MB(); mt.box((0,.05,.50),(2.0,2.4,.26)); bevel(mt.obj(lin_,True),.06,4)
         for sx in(-1,1): s.pillow((sx*.40,.98,.74),lin_,sx)

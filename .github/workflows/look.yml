@@ -1,0 +1,61 @@
+name: Look and play
+# runs the game on the build machines: takes pictures of places (software renderer) or lets the test player play. Starts when source/test/look.json changes.
+# look.json: {"n":1,"jobs":[{"tag":"house","pic":1,"args":"--bot --fast --at=27800:-4,28600:-4 --frames=5","res":"1200x540","q":3,"lim":900}, {"tag":"p8","args":"--pilot --bot --fast --skill=.8","lim":1800}]}
+on:
+  push:
+    paths: ["source/test/look.json"]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {m: "${{ steps.p.outputs.m }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: source/test}
+      - id: p
+        run: echo "m=$(jq -c '[range(.jobs|length)]' source/test/look.json)" >> $GITHUB_OUTPUT
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {k: "${{ fromJSON(needs.plan.outputs.m) }}"}
+    env: {V: 4.6.3}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unmerged work of a helper
+        run: if [ -s source/test/look.patch ]; then git apply --whitespace=nowarn source/test/look.patch && echo applied; fi
+      - run: echo "KEY=desk-${{ env.V }}-${{ hashFiles('project/tex/**', 'project/set/**', 'project/audio/**', 'project/fonts/**', 'project/project.godot') }}" >> $GITHUB_ENV
+      - uses: actions/cache/restore@v4
+        with:
+          path: project/.godot/imported
+          key: ${{ env.KEY }}
+          restore-keys: |
+            desk-${{ env.V }}-
+            godot-${{ env.V }}-
+      - name: Tools and import
+        run: |
+          curl -fsSL --retry 4 -o g.zip https://github.com/godotengine/godot/releases/download/$V-stable/Godot_v$V-stable_linux.x86_64.zip && unzip -q g.zip && mv Godot_v$V-stable_linux.x86_64 $RUNNER_TEMP/godot && rm g.zip
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libegl1 > /dev/null
+          sed -i 's#^textures/vram_compression/import_s3tc_bptc=.*#textures/vram_compression/import_s3tc_bptc=true#; s#^textures/vram_compression/import_etc2_astc=.*#textures/vram_compression/import_etc2_astc=false#' project/project.godot
+          $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i.log 2>&1 || true
+          $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i2.log 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" $RUNNER_TEMP/i2.log | head || true
+      - name: Go
+        run: |
+          J=$(jq -c ".jobs[${{ matrix.k }}]" source/test/look.json); T=$(jq -r .tag <<<"$J"); A=$(jq -r .args <<<"$J"); R=$(jq -r '.res // "1200x540"' <<<"$J"); Q=$(jq -r '.q // 3' <<<"$J"); L=$(jq -r '.lim // 900' <<<"$J"); P=$(jq -r '.pic // 0' <<<"$J")
+          export HOME=$RUNNER_TEMP/h; U="$HOME/.local/share/godot/app_userdata/Ma Sœur, la Lune"; mkdir -p "$U" $GITHUB_WORKSPACE/out; echo "{\"quality\":$Q,\"auto\":false}" > "$U/settings.json"
+          read -ra ARGS <<<"$A"
+          if [ "$P" = 1 ]; then timeout $L xvfb-run -a -s "-screen 0 ${R}x24" $RUNNER_TEMP/godot --fixed-fps 60 --path project --rendering-driver opengl3 --audio-driver Dummy --resolution $R -- "${ARGS[@]}" > out/$T.log 2>&1 || true; mkdir -p out/$T; cp "$U"/shots/* out/$T/ 2>/dev/null || true
+          else timeout $L $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- "${ARGS[@]}" > out/$T.log 2>&1 || true; fi
+          tail -5 out/$T.log; ls out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "look-${{ matrix.k }}", path: out, retention-days: 5, compression-level: 1}
+      - uses: actions/cache/save@v4
+        if: always() && matrix.k == 0
+        with:
+          path: project/.godot/imported
+          key: ${{ env.KEY }}

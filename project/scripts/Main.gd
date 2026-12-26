@@ -183,6 +183,9 @@ func resize() -> void:
 	if world:
 		world.view = lsize
 		world.quality()
+		if world.pl and world.zone != "":      # folded or turned: the lens stands right at once
+			world.cam_z = world.zoom_want()
+			world.z_v = 0.0
 	if title:
 		title.view = lsize
 		title.quality()
@@ -261,7 +264,7 @@ func boot() -> void:
 	if G.cfg.ended and not G.bot and not "--pilot" in OS.get_cmdline_user_args():
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":4.0})
 	else:
-		title = Stage.new()
+		title = TitleFilm.make()
 		vp.add_child(title)
 		Stream.lazy += 1
 		title.build_title()
@@ -295,15 +298,21 @@ func start(cont: bool) -> void:
 		G.d = G.fresh()
 	if tscreen:
 		tscreen.out()
-	await wipe_in()
-	cine.pics.close(.01)
-	if title and not cont:
-		pass
+	# from the title into the game there is no cut: the lens goes into the picture, fog comes up, and the first place stands in it
+	var fog: bool = not loader.quick() and (title != null or cine.pics.cur != null)
+	if fog:
+		loader.come = 1.5
+		if title and title.has_method("push"):
+			title.push()
+	else:
+		await wipe_in()
+		cine.pics.close(.01)
 	lscreen = Loading.new()
 	lscreen.full = true
 	lscreen.m = self
-	ui.add_child(lscreen)      # opens the loading scene, and the ink lets go of it
-	await get_tree().create_timer(.05 if G.bot else .6).timeout
+	ui.add_child(lscreen)      # opens the loading scene
+	await get_tree().create_timer(.05 if G.bot else (1.7 if fog else .6)).timeout
+	cine.pics.close(.01)
 	await load_world()
 	Snd.music("",1.2)
 	if not cont and not G.bot_skip_intro():
@@ -630,7 +639,7 @@ func to_title() -> void:
 	if G.cfg.ended:
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":2.0})
 	else:
-		title = Stage.new()
+		title = TitleFilm.make()
 		vp.add_child(title)
 		Stream.lazy += 1
 		title.build_title()
@@ -643,6 +652,7 @@ func to_title() -> void:
 	Snd.ambience("amb_wood")
 	black(0,.01)
 	await get_tree().process_frame
+	dlg.quit()
 	inkoff()
 	leaving = false
 	show_title()
@@ -1082,7 +1092,6 @@ func testing() -> bool:
 ## and what she has done is kept. When they come back the game stands in the menu, and no time has passed
 var away := false
 var was_scale := 1.0
-var was_paused := false
 var coming := 0
 func background(on: bool) -> void:
 	if on:
@@ -1096,7 +1105,6 @@ func background(on: bool) -> void:
 		hud.release_all()
 		if playing and not paused:
 			open_menu()
-		was_paused = get_tree().paused
 		get_tree().paused = true
 		was_scale = Engine.time_scale
 		Engine.time_scale = 0.0
@@ -1110,7 +1118,7 @@ func come_back() -> void:
 		Input.action_release(a)
 	hud.release_all()
 	Engine.time_scale = was_scale if was_scale > 0.0 else 1.0
-	get_tree().paused = was_paused or paused
+	get_tree().paused = paused      # the menu may have been closed in these few frames: then nothing else may hold the world
 	AudioServer.set_bus_mute(0,false)
 	wake(4)
 	pace()

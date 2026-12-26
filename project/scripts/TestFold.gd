@@ -52,6 +52,7 @@ func run() -> void:
 	for q in S:
 		if t.skip("words"):
 			break
+		t.w().lock()      # as every talk in the game does
 		m.dlg.run([["v","This is a long line that somebody says while the phone is being folded, and it has to stay inside the picture, all of it, to the last word."],["m","And this one is hers. It is just as long as the other, because she has a lot to say about the night and the moon."],{"c":[["Yes, I will do what you ask of me","a"],["No, not tonight, not for anything","a"]]},{"l":"a"}])
 		await t.secs(.3)
 		await t.screen(q[0],q[1])
@@ -76,14 +77,20 @@ func run() -> void:
 			inside(b.get_global_rect(),m.dlg.size,"choice",e,2.0)
 		if m.dlg.ch.is_empty():
 			e.append("no choice came")
-		else:
-			await t.click(m.dlg.ch[0].get_global_rect().get_center())
+		var at := Vector2.ZERO
+		if not m.dlg.ch.is_empty():
+			at = m.dlg.ch[0].get_global_rect().get_center()
+			await t.click(at)
 		if not await t.until(func(): return not m.dlg.live,3.0):
-			e.append("the choice cannot be touched")
+			e.append("the choice cannot be touched: at %s of %s, over it: %s, paused %s, answers %s" % [at,m.dlg.size,over(get_tree().root,at),get_tree().paused,m.dlg.ch.map(func(c): return [c.position,c.down,c.modulate.a])])
 			m.dlg.chosen.emit(0)
+		t.w().lock(false)
 		t.ok("words, "+q[2],e.is_empty(),", ".join(e))
 	for q in S:
 		if t.skip("menu"):
+			break
+		if not await t.calm(20.0):
+			t.ok("menu, "+q[2],false,t.stuck())
 			break
 		m.open_menu()
 		await t.secs(.4)
@@ -141,6 +148,14 @@ func run() -> void:
 	var z: String = t.seen()
 	t.ok("pictures",z == "",z)
 	await t.title()
+func over(n: Node, at: Vector2) -> Array:
+	## everything that would take a finger at this place
+	var L := []
+	for c in n.get_children():
+		if c is Control and c.is_visible_in_tree() and c.mouse_filter != Control.MOUSE_FILTER_IGNORE and c.get_global_rect().has_point(at):
+			L.append(c.get_script().resource_path.get_file()+":"+str(c.get("text")) if c.get_script() else c.get_class())
+		L.append_array(over(c,at))
+	return L
 func puzzle(z, e: Array) -> void:
 	## everything that is touched must lie on the glass, whatever shape it has
 	var s: Vector2 = z.size

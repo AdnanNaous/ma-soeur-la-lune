@@ -101,3 +101,30 @@ def picket(h,x0,x1,y,n,seed=0,hh=1.1):
         l=R.normal(0,.05); b.tube([V(x,q,z-.2),V(x+l*.5,q,z+hh*.6),V(x+l,q+l*.3,z+hh*R.uniform(.93,1.05)),V(x+l,q+l*.3,z+hh*1.13)],[.012,.012,.016,.001],5)
     for f in(.22,.86): b.tube([V(x,q,z+hh*f) for x,q,z in zip(X,yy,Z)],.012,5)
     return b.obj(MATS['iron'](),name='fence')
+
+# ------------------------------------------------------------------ stone angels, and how a stone sits in old snow
+_ang={}
+def angel(kind='weep',txt='AUBERT',snow=.8):
+    """data blocks of an angel of angel.py (repeat them freely), and where her neck is. Foot at z=0, looks to -y"""
+    import angel as A
+    k=(kind,txt,snow)
+    if k in _ang and _ang[k][0] in list(bpy.data.meshes): return _ang[k][0:2],_ang[k][2]
+    P,mo=A.parts(kind,scarf=True); L=[]; 
+    v,f,u=core.join([p['g'] for p in P if not p.get('red')]); me=mesh(v,f,A.stone('st_'+kind,snow),u,True,'angel',link=False); me.normals_split_custom_set_from_vertices(vnormals(np.asarray(v,float),f).astype(np.float32)); L.append(me); red=[p['g'] for p in P if p.get('red')]
+    z={'weep':.47,'pray':.38}[kind]; y={'weep':-.404,'pray':.05-.31-.028}[kind]; c=bpy.data.curves.new('t','FONT'); c.body=txt; c.size=.105 if kind=='weep' else .080; c.extrude=.004; c.align_x='CENTER'; c.align_y='CENTER'; c.materials.append(plain('letters',(.012,.013,.016),.9)); _ang[k]=(me,(c,V(0,y,z)),red); return _ang[k][0:2],red
+def setangel(h,x,y,rz=0.,s=1.,kind='weep',txt='AUBERT',sink=.12,tilt=0.):
+    """stands in the snow, a hand's breadth deep. Returns (matrix, scarf shapes)"""
+    (me,(c,at)),red=angel(kind,txt); z=float(h(np.array(float(x)),np.array(float(y))))-sink; M=M4((x,y,z),rz,s,0,tilt); o=bpy.data.objects.new('angel',me); o.matrix_world=M; bpy.context.scene.collection.objects.link(o); bpy.data.collections['cast'].objects.link(o)      # she gets the rim light of the living
+    if txt: o=bpy.data.objects.new('t',c); o.matrix_world=M@mathutils.Matrix.Translation(at)@mathutils.Euler((math.pi/2,0,0)).to_matrix().to_4x4(); bpy.context.scene.collection.objects.link(o)
+    return np.array(M),red
+def drift(h,spots):
+    """snow that the wind has pushed against stones. spots: (x, y, half width, height)"""
+    def f(x,y):
+        z=h(x,y)
+        for a,b,w,k in spots: d=np.maximum(np.maximum(np.abs(x-a),np.abs(y-b))-w*.86,0); z=z+k*np.exp(-(d/(.26+.55*w))**2)*(.75+.5*fbm(x*1.7+a,y*1.7+b,1.2,5,3))*(1+.45*np.clip((x-a)/(w+.3),-1,1))
+        return z
+    return f
+def column(seed=0,h=1.1):
+    """a broken pillar: life cut short"""
+    R=np.random.RandomState(seed); K=Kit(); K['rock'].box((0,0,.08),(.62,.62,.34),None,.02,seed); K['rock'].tube([(0,0,.24),(0,0,.34),(0,0,h)],[.25,.20,.18],16,.03,seed); a=np.linspace(0,2*np.pi,16,endpoint=False); r=np.concatenate([[[0,0,h+.10]],np.stack([np.cos(a)*.175,np.sin(a)*.175,h+.10*np.sin(a+seed)+R.uniform(-.03,.06,16)],1)]); i=np.arange(16); K['rock'].add(r,np.stack([np.zeros(16,int),i+1,(i+1)%16+1,(i+1)%16+1],1)); K['snow'].tube([(-.09,0,h+.06),(.02,.02,h+.13),(.10,0,h+.09)],[.03,.08,.03],8,.3,seed); return K.out(link=False)
+def oldstone(k,seed,link=False): return column(seed,1.0+.25*(seed%3)) if k%4==3 else stone(0 if k%2==0 else 2,seed)

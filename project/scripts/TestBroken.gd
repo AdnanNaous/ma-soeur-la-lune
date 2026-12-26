@@ -105,7 +105,7 @@ func settings() -> void:
 		for z in keep:
 			if typeof(G.cfg[z]) != typeof(keep[z]) and not (typeof(keep[z]) in [TYPE_INT,TYPE_FLOAT] and typeof(G.cfg[z]) in [TYPE_INT,TYPE_FLOAT]):
 				e.append("%s is %s" % [z,G.cfg[z]])
-		if int(G.cfg.quality) < 0 or int(G.cfg.quality) > 3:
+		if int(G.cfg.quality) < 0 or int(G.cfg.quality) > 5:
 			e.append("quality %s" % G.cfg.quality)
 		if float(G.cfg.scale) < .5 or float(G.cfg.scale) > 1.6:
 			e.append("buttons of size %s" % G.cfg.scale)

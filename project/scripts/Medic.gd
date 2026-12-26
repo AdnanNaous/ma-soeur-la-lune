@@ -28,6 +28,10 @@ func _process(dt: float) -> void:
 		return
 	var rd := minf(beat,1.0)
 	beat = 0.0
+	# the world stands still and no menu is there to explain it
+	if since("stopped world",get_tree().paused and not m.paused and not m.away,rd) > 1.4:
+		get_tree().paused = false
+		did("stopped world")
 	if not m.playing or m.world == null or m.world.pl == null or m.paused:
 		n.clear()
 		return
@@ -35,12 +39,30 @@ func _process(dt: float) -> void:
 	var p: Player = w.pl
 	var q: bool = m.qte_ui.live
 	var telling: bool = m.dlg.live or m.cine.on or m.arriving or m.loader.live or screens() or not m.hud.shown
+	# she stands somewhere that has not been put up: the loading scene comes, never an empty picture
+	if since("no room",Set3.ALL.has(w.zone) and not telling and not w.rooms.ready(w.zone),rd) > .3:
+		m.arrive()
+		did("no room")
+	# his song, the last blow and his death are told slowly and without her hands: that is meant
+	var k: Keeper = w.keeper if w.keeper != null and is_instance_valid(w.keeper) else null
+	var staged: bool = k != null and k.active and k.mode in ["song","open","blow","turn","dead"]
+	if since("frozen Keeper",staged and not telling and not q,rd) > 24.0:
+		w.focus = null
+		w.lock(false)
+		Engine.time_scale = 1.0
+		k.back(.8)
+		did("frozen Keeper")
+	telling = telling or staged
 	# time itself
-	if since("slow time",Engine.time_scale < .95 and not q and p.st != "dead" and FX.stop_t <= 0,rd) > 3.0:
+	if since("slow time",Engine.time_scale < .95 and not q and not staged and p.st != "dead" and FX.stop_t <= 0,rd) > 3.0:
 		Engine.time_scale = 1.0
 		did("slow time")
-	if since("endless moment",q,rd) > 14.0:
-		m.qte_ui.finish(false)
+	# a song may be long, and its first light waits until the hand has understood
+	if since("endless moment",q,rd) > (14.0 if not m.qte_ui.st.live else 90.0):
+		if m.qte_ui.st.live:
+			m.qte_ui.st.stop(false)
+		else:
+			m.qte_ui.finish(false)
 		did("endless moment")
 	# a scene that never gave the controls back
 	if since("held scene",m.busy and not telling and not q and p.st != "dead",rd) > 13.0:
@@ -87,8 +109,7 @@ func _process(dt: float) -> void:
 				if is_instance_valid(e) and e.temp and e.alive:
 					e.die()
 			did("empty fight")
-	var k: Keeper = w.keeper
-	if k and is_instance_valid(k) and k.active:
+	if k != null and k.active:
 		if since("stunned keeper",k.mode in ["held","stun"] and not q,rd) > 9.0:
 			w.focus = null
 			w.zoom_t = .96

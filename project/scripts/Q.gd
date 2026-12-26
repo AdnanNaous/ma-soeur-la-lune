@@ -52,12 +52,14 @@ static func dress(s: Shader) -> void:
 		s.code = c
 # ------------------------------------------------------------------ settings of older versions
 static func migrate(c: Dictionary, cfg: Dictionary) -> void:
-	var cv := int(c.get("cv",1))
+	var cv := int(c.get("cv",1)) if G.num(c.get("cv",1)) else 1
 	if cv >= 3:
 		return
+	var yes := func(k: String) -> bool: return c[k] if c.get(k) is bool else true      # a damaged file may hold anything
+	var old := int(c.quality) if G.num(c.get("quality")) else 3
 	# 1: the game lowered the picture by itself and saved that. 2: four levels, Low Medium High Best
-	cfg.quality = 4 if cv < 2 and bool(c.get("auto",true)) else [1,2,3,4][clampi(int(c.get("quality",3)),0,3)]
-	cfg.fps = 120 if bool(c.get("hz",true)) else 60
+	cfg.quality = 4 if cv < 2 and yes.call("auto") else [1,2,3,4][clampi(old,0,3)]
+	cfg.fps = 120 if yes.call("hz") else 60
 	cfg.auto = false
 	cfg.cv = 3
 ## the first evening: a level that should hold on this machine. From then on only the hand of the player changes it.

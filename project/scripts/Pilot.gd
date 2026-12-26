@@ -33,6 +33,7 @@ const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","in
 const PRE := {
 	"mill":["mill",5,["lantern","key","letter"],["-race","-race_in"]],
 	"crypt":["crypt",6,["lantern","key","letter"],[]],
+	"under":["under",6,["lantern","key","letter"],["crypt_in","crack","road_in"]],
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in"]],
 	"roof":["roof",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","siege_red"]],
@@ -516,10 +517,25 @@ func _physics_process(dt: float) -> void:
 		hold("up",upk > 0)
 	dropk -= dt
 	stuck += dt
+	var far := left(g)
+	if far < best-60.0:      # she is getting there, only slowly
+		best = far
+		stuck = 0
 	if stuck > 45.0 and w.fight == null:
 		say("STUCK %s at %s in %s" % [key,str(p.position.round()),w.zone])
 		stuck = 0
 		unstick(g)
+func left(g: Dictionary) -> float:
+	## how far it still is
+	if g.has("k"):
+		for i in w.inters:
+			if i.id == g.k:
+				return p.position.distance_to(i.p)
+	if g.has("x"):
+		return absf(p.position.x-float(g.x))
+	if g.has("hop"):
+		return p.position.distance_to(g.hop)
+	return 1e9
 func release() -> void:
 	for a in ["left","right","jump","down","strike","flare","dash"]:
 		hold(a,false)
@@ -876,6 +892,8 @@ func sing(st: Strophe) -> void:
 			n["plan"] = randfn(.006,lerpf(.030,.128,z/.6)) if randf() > z*.28 else 9.0
 			if n.has("fin"):
 				n["plan"] = randf_range(-.05,.3)
+			if n.has("wait"):      # the first light of all waits for her: she takes it when it is full
+				n["plan"] = -randf_range(.02,.20)
 		var e: float = st.beat.pos-float(n.t)
 		if e >= float(n.plan):
 			var q0: int = n.q

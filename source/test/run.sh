@@ -8,11 +8,12 @@ cd "$(dirname "$0")/../.." || exit 2
 GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ -x "$GODOT" ] || { echo "no godot: GODOT=/path/to/godot $0"; exit 2; }
 OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT"; SEED=${SEED:-1}; JOBS=${JOBS:-1}
 FAST=--fast; [ -n "$FULL" ] && FAST=
-BASE="touch medic title sound loads broken cuts fold edges moments keeper slow quickframes trail"
-LONG="pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner $(for z in crypt cistern wood chapel spirit keep castle cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done) leak"
+BASE="params rooms touch medic title sound loads broken cuts fold edges moments keeper slow quickframes trail"
+LONG="pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner $(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done) leak"
 L=${*:-$BASE}; [ "$L" = long ] && L="$BASE $LONG"; [ "$L" = onlylong ] && L=$LONG
 one() {
-	n=$1; f="$OUT/$n.log"; h="$OUT/home_$n"; rm -rf "$h"; mkdir -p "$h"; fps=60; lim=1500; a=()
+	n=$1; f="$OUT/$n.log"
+	if [ $n = params ]; then { python3 source/test/shader_params.py > "$f" && echo "OK   params: every shader parameter exists" || sed 's/^/FAIL params: /' "$f"; } | tee "$f.res"; return; fi; h="$OUT/home_$n"; rm -rf "$h"; mkdir -p "$h"; fps=60; lim=1500; a=()
 	case $n in
 		touch) a=(--bot --frames=4 --at=900 --do=touch);;
 		medic) a=(--bot --frames=4 --at=900 --do=medic);;
@@ -24,10 +25,16 @@ one() {
 		leak) lim=6000; a=(--test=leak --seed=$SEED);;
 		*) a=(--test=$n --seed=$SEED);;
 	esac
-	HOME=$h $SLOT timeout $lim "$GODOT" --headless --fixed-fps $fps --path project -- $FAST "${a[@]}" > "$f" 2>&1; r=$?
+	for try in 1 2; do
+		HOME=$h $SLOT timeout $lim "$GODOT" --headless --fixed-fps $fps --path project -- $FAST "${a[@]}" > "$f" 2>&1; r=$?
+		# the engine's sound thread can fall over when a test runs a thousand pictures a second (freed bus details); once is not the game's fault
+		grep -aq handle_crash "$f" && [ $try = 1 ] && { cp "$f" "$f.crash"; echo "NOTE $n: the engine crashed, tried again ($f.crash)"; continue; }
+		break
+	done
 	{
 		grep -a "^TEST \(OK\|FAIL\)" "$f" | sed 's/^TEST //'
 		grep -a "^TOUCH \(OK\|FAIL\)" "$f" | sed "s/^TOUCH \(OK\|FAIL\) */\1 $n: /"
+		grep -aq handle_crash "$f" && echo "FAIL $n: the engine crashed twice"
 		[ $r = 124 ] && echo "FAIL $n: did not end in $lim s"
 		case $n in
 			pilot-*) if grep -aq "CREDITS" "$f"; then echo "OK   $n: $(grep -a CREDITS "$f" | cut -d' ' -f3- | cut -c1-120)"; else echo "FAIL $n: never saw the credits"; fi

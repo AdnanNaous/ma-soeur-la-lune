@@ -111,7 +111,7 @@ func layout() -> void:
 	place()
 ## how every speaker stands in the picture: size, where the eyes are in the drawing (from the top), how high the eyes are on the
 ## screen (from below), how much room is kept free for the figure (all as shares of one common height), and where the body is gone
-const FIT := {"m":[1.0,.35,.635,.50,.90],"e":[1.0,.36,.635,.50,.90],"v":[1.10,.505,.545,.60,.90],"b":[1.16,.48,.590,.60,.90],"c":[1.02,.31,.655,.62,.93],"k":[1.34,.83,.230,.72,.97]}
+const FIT := {"m":[1.0,.35,.635,.50,.90],"e":[1.0,.36,.635,.50,.90],"v":[1.10,.505,.545,.60,.90],"b":[1.16,.48,.590,.60,.90],"c":[1.02,.31,.655,.62,.93],"k":[1.36,.83,.300,.72,1.03]}
 var ph := 900.0
 func place() -> void:
 	var left := sp in ["m","e"]
@@ -148,9 +148,23 @@ func adv() -> void:
 		next_.emit()
 func play(id: String) -> void:
 	await run(Story.get_(id))
+var turn := 0
+func quit() -> void:
+	## the game is left in the middle of a talk: the words go, and nobody waits for an answer any more
+	turn += 1
+	for b in ch:
+		b.queue_free()
+	ch = []
+	live = false
+	typing = false
+	sp = ""
+	expr.clear()
+	next_.emit()
+	chosen.emit(-1)
 func run(L: Array) -> void:
 	if not await G.main.unpaused():
 		return
+	var my := turn
 	live = true
 	for q in L:       # every face of this talk is fetched before its line comes
 		if q is Array and WHO.has(q[0]):
@@ -161,8 +175,12 @@ func run(L: Array) -> void:
 		var q = L[i]
 		if q is Array:
 			await say(q[0],q[1],q[2] if q.size() > 2 else "")
+			if my != turn:
+				return
 		elif q.has("c"):
 			var r: int = await choose(q.c)
+			if my != turn:
+				return
 			i = find(L,q.c[r][1])
 			continue
 		elif q.has("go"):

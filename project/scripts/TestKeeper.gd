@@ -61,8 +61,17 @@ func run() -> void:
 				# the fight goes on by itself: he walks again and she is free. A patient hand plays along
 				var good: bool = await t.until(func():
 					t.answer()
+					# after a death she walks back to him
+					var go: bool = k() != null and not k().active and t.p().ctl and not m.busy
+					if go != Input.is_action_pressed("right"):
+						if go:
+							Input.action_press("right")
+						else:
+							Input.action_release("right")
 					return k() != null and k().active and k().mode == "walk" and t.p().ctl and not m.busy and not m.paused and not m.qte_ui.live and t.p().st == "move" and not m.loader.live and not m.away,40.0)
+				Input.action_release("right")
 				var s := ""
+				await t.until(func(): return FX.stop_t <= 0.0,1.0)
 				if not good:
 					s = "he: %s %s; she: %s" % [k().mode if k() else "gone",k().active if k() else "",t.stuck()]
 				elif not m.hud.bosson:
