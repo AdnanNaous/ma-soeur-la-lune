@@ -334,6 +334,20 @@ func go(m) -> void:
 		if ex == "bench":
 			await bench(m,q)
 			continue
+		if ex == "waves":        # rings in the air: a flare, a listening ear, a blow, each a few pictures later
+			for z in ["flare","ear","blow"]:
+				Water.clear()
+				var p: Vector2 = m.world.pl.position+Vector2(150,-150)
+				match z:
+					"flare": m.world.flare_light(p,1.0); m.wave(p)
+					"ear": Water.drop(p,.55,330.0,1.9,20.0)
+					"blow": Blade.impact(m.world,p,"spirit",3.0,1.0,"three")
+				for i in 3:
+					await w(9)
+					await snap("at_%s_%s%d" % [q.replace(":","_"),z,i])
+				Water.clear()
+				await w(40)
+			continue
 		if ex == "strike":
 			m.world.pl.att_buf = .2
 			await w(3)
