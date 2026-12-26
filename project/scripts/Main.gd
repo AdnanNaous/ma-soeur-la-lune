@@ -9,6 +9,9 @@ var world: World
 var title: Stage
 var hud: Hud
 var dlg: Dlg
+var post_v: SubViewport      # for small phones: the lens is worked out here and only laid on the screen (Q "lens")
+var post_r: ColorRect
+var blit: ShaderMaterial
 var lens: Lens
 var qte_ui: QTE
 var cine: Cine
@@ -86,6 +89,13 @@ func _ready() -> void:
 	pm = FX.mat("post",{"world":vp.get_texture(),"b1":find_c("b1v").v.get_texture(),"b2":find_c("b2v").v.get_texture(),"rays":find_c("ray").v.get_texture()})
 	post.material = pm
 	c0.add_child(post)
+	post_v = SubViewport.new()
+	post_v.disable_3d = true
+	post_v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(post_v)
+	post_r = ColorRect.new()
+	post_v.add_child(post_r)
+	blit = FX.mat("blit",{"src":post_v.get_texture()})
 	lens = Lens.new()
 	cl(5).add_child(lens)
 	hud = Hud.new()
@@ -159,6 +169,11 @@ func resize() -> void:
 		c.r.size = Vector2(c.v.size)
 		var step = 1.0 if c.m.get_shader_parameter("dir") == null or c.m.get_shader_parameter("dir") == Vector2.ZERO else c.v.size.y/(270.0*4.0/c.d)
 		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*step)
+	var small: bool = win.y > float(Q.v("lens"))*1.05
+	post_v.size = Vector2i((Vector2(lsize.x/lsize.y,1.0)*float(Q.v("lens"))).max(Vector2(32,32))) if small else Vector2i(16,16)
+	post_r.size = Vector2(post_v.size)
+	post_r.material = pm if small else null
+	post.material = blit if small else pm
 	pace()
 	wake()
 	RenderingServer.global_shader_parameter_set("lq",float(Q.n()))
@@ -941,16 +956,12 @@ func _process(dt: float) -> void:
 	if world and world.visible and world.pl:
 		ps.set_shader_parameter("focus",world.to_uv(world.pl.position+Vector2(0,-90)))
 		lens.frost_on = world.zone == "lake" and playing and not busy
-		motion(dt)
 		if playing:
 			stream.at(world.cam_pos.x)
 			ahead -= rd
 			if ahead < 0:
 				ahead = .4
 				stream.doors(world)
-	elif shut != Vector2.ZERO:
-		shut = Vector2.ZERO
-		ps.set_shader_parameter("mb",shut)
 	if wish > 0.0:
 		wish -= rd
 		if wish > 0.0 and not paused:
@@ -963,18 +974,6 @@ func _process(dt: float) -> void:
 		auto_quality(rd)
 	passes()
 var ahead := 0.0
-var shut := Vector2.ZERO
-var eye := Vector3.ZERO
-func motion(dt: float) -> void:
-	## the shutter stays open for a moment: the picture runs a little at its edges when the lens moves. She stays sharp
-	var now := Vector3(world.cam.position.x,world.cam.position.y,world.cam_z)
-	var v := Vector2(now.x-eye.x,now.y-eye.y)*world.cam_z/lsize
-	eye = now
-	if dt <= 0.0 or v.length() > .25:   # a cut is not a movement
-		v = Vector2.ZERO
-	v = (v/maxf(dt,.001)*float(Q.v("mblur"))/60.0).limit_length(.035)
-	shut = shut.lerp(v,1.0-exp(-dt*24.0))
-	pm.set_shader_parameter("mb",shut if shut.length() > .0006 else Vector2.ZERO)
 func passes() -> void:
 	## switch off every render pass nobody is looking at
 	var under := under_menu()
@@ -991,6 +990,9 @@ func passes() -> void:
 	var wm := SubViewport.UPDATE_DISABLED if idle or still else SubViewport.UPDATE_ALWAYS
 	if vp.render_target_update_mode != wm:
 		vp.render_target_update_mode = wm
+	var pmd := SubViewport.UPDATE_ALWAYS if post.material == blit and not hid and not away else SubViewport.UPDATE_DISABLED
+	if post_v.render_target_update_mode != pmd:
+		post_v.render_target_update_mode = pmd
 	var glass: bool = (menu != null and is_instance_valid(menu)) or dlg.a > .001 or (tscreen != null and is_instance_valid(tscreen)) or (world != null and world.visible and world.zone == "lake")
 	var moonlit := ray_v > .01 and int(Q.v("rays")) > 0
 	var wide := int(Q.v("glow")) > 1

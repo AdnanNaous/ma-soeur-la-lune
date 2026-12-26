@@ -1871,7 +1871,7 @@ func hand(x: float, y := -480.0) -> void:
 	add_child(h)
 func run_shadow(x0: float, x1: float, y: float, t: float) -> void:
 	## the Keeper crossing behind the trees
-	var a := Actor.new("keeper",1.7)
+	var a := Actor.new("keeper~2",1.7)
 	a.position = Vector2(x0,y)
 	a.face = signf(x1-x0)
 	a.z_index = -53

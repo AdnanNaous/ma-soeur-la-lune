@@ -28,6 +28,9 @@ class Pic extends RefCounted:
 	var pr := 0.0                    # how urgent
 	var used := 0                    # msec
 	var goal := 0
+	var soft := 0                    # a figure far away: this many times halved on every level ("ch_keeper~2")
+	var lone := false                # so large that it is only fetched when it must be there
+	var void_ := false               # nobody wants it any more: forget it when it comes back from the other thread
 var P := {}                          # name -> Pic
 var byid := {}                       # instance id of the shell -> Pic
 var cells := {}                      # number of the cell -> {Pic: true}
@@ -47,6 +50,7 @@ var tick := 0.0
 var wide := false                    # behind a curtain there is time: read and send as fast as it goes
 var peak := 0
 var reads := 0
+var sync_ := 0                       # of those, read while a frame waited
 var gone := 0
 static var samplers := {}            # shader -> names of its pictures
 func _init() -> void:
@@ -71,7 +75,9 @@ func pic(n: String) -> Pic:
 		return P[n]
 	var c := ConfigFile.new()
 	var q: Pic = null
-	if c.load("res://tex/%s.png.import" % n) == OK:
+	var i := n.find("~")
+	var base := n if i < 0 else n.substr(0,i)+n.substr(i+2)
+	if c.load("res://tex/%s.png.import" % base) == OK:
 		var f := ""
 		for k in c.get_section_keys("remap"):
 			if k == "path" or k.begins_with("path.") and OS.has_feature(k.substr(5)) and f == "":
@@ -84,6 +90,8 @@ func pic(n: String) -> Pic:
 			if a.get_32() == 0:
 				q = Pic.new()
 				q.n = n
+				q.soft = 0 if i < 0 else int(n[i+1])
+				q.lone = n.begins_with("ch_keeper") and i < 0
 				q.path = f
 				q.size = s
 				q.real = Vector2i(a.get_16(),a.get_16())
@@ -120,7 +128,7 @@ static func read(q: Pic, cut: int) -> Image:
 	var d := f.get_buffer(f.get_length()-o)
 	return Image.create_from_data(w,h,q.mips > cut,q.fmt,d)
 func cut_of(q: Pic) -> int:
-	var k := int(Q.v("texn" if q.n.ends_with("_n") else "texd"))
+	var k := int(Q.v("texn" if q.n.ends_with("_n") else "texd"))+q.soft
 	while k > 0 and (mini(q.real.x,q.real.y) >> k < 64 or q.mips < k+2 or q.fmt < Image.FORMAT_DXT1):
 		k -= 1
 	return k
@@ -156,6 +164,7 @@ func tex(n: String) -> Texture2D:
 	if q.cut < 0 and lazy <= 0:
 		if q.full >> (2*cut_of(q)) < SMALL:
 			q.st = 0
+			sync_ += 1
 			put(q,read(q,cut_of(q)),cut_of(q))
 		else:
 			ask(q,9.0)
@@ -166,10 +175,31 @@ func ask(q: Pic, pr := 1.0) -> void:
 	if q.cut == c:
 		return
 	q.pr = maxf(q.pr,pr) if q.st == 1 else pr
+	q.void_ = false
 	if q.st == 0:
 		q.st = 1
 		q.goal = c
 		line.append(q)
+## nobody will need these for a long time: gone at once, whatever the memory says
+func let(L: Array) -> void:
+	for n in L:
+		var q = P.get(n)
+		if q == null:
+			continue
+		extra.erase(q)
+		if q.st == 1:
+			line.erase(q)
+			q.st = 0
+		q.void_ = q.st == 2
+		if q.cut >= 0 and q.bytes > 0:
+			drop(q)
+func sheets(w: String) -> Array:
+	## the pictures of one figure: colour and relief, and more pages of them when it is large
+	var L := ["ch_"+w,"ch_"+w+"_n"]
+	for i in range(1,4):
+		if ResourceLoader.exists("res://tex/ch_%s_p%d.png" % [w,i]):
+			L.append_array(["ch_%s_p%d" % [w,i],"ch_%s_p%d_n" % [w,i]])
+	return L
 ## pictures by name, some time before they are seen. Names that do not exist are left out
 func want(L: Array, pr := 4.0) -> void:
 	for n in L:
@@ -189,11 +219,7 @@ func ready_for(L: Array) -> bool:
 ## a figure: its sheet and its relief
 func cast(L: Array, pr := 4.0) -> void:
 	for n in L:
-		want(["ch_"+n,"ch_"+n+"_n"],pr)
-		for i in range(1,4):
-			if not ResourceLoader.exists("res://tex/ch_%s_p%d.png" % [n,i]):
-				break
-			want(["ch_%s_p%d" % [n,i],"ch_%s_p%d_n" % [n,i]],pr)
+		want(sheets(n),pr)
 # ------------------------------------------------------------------ which node needs what, and where
 func note(q: Pic, a: float, b: float) -> void:
 	for i in range(int(floorf(a/CELL)),int(floorf(b/CELL))+1):
@@ -221,6 +247,9 @@ func add(t, out: Dictionary) -> void:
 func pics_of(n: Node, out: Dictionary, deep := true) -> void:
 	if n is Sprite2D or n is Line2D or n is CPUParticles2D or n is GPUParticles2D or n is TextureRect or n is Polygon2D:
 		add(n.texture,out)
+	elif n is Actor:
+		for c in n.A.get("page",[]):   # every sheet of a figure, not only the one it shows now
+			add(c,out)
 	if n is CanvasItem and n.material is ShaderMaterial:
 		for k in names_in(n.material):
 			add(n.material.get_shader_parameter(k),out)
@@ -237,17 +266,25 @@ func reach(n: Node) -> float:
 func scan(w: World) -> void:
 	for c in w.get_children():
 		if not known.has(c.get_instance_id()):
-			if not c is Player and not c is Shade:
-				known[c.get_instance_id()] = true
-				dyn.erase(c.get_instance_id())
-				place(w,c)
-			else:
+			known[c.get_instance_id()] = true
+			dyn.erase(c.get_instance_id())
+			place(w,c)
+			if c is Player or c is Shade:     # these walk
 				dyn[c.get_instance_id()] = weakref(c)
 	if not w.child_entered_tree.is_connected(came):
 		w.child_entered_tree.connect(came)
 func came(n: Node) -> void:
 	if lazy <= 0 and not known.has(n.get_instance_id()):
 		dyn[n.get_instance_id()] = weakref(n)
+## a figure stands up: its sheets must be there, whoever has made it
+func figure(a: Actor) -> void:
+	if lazy > 0:
+		return
+	var o := {}
+	pics_of(a,o,false)
+	for q in o:
+		if q.cut < 0:
+			ask(q,9.0)
 const VIEW := 1500.0                 # half of the widest picture in world pixels
 func place(w: World, c: Node) -> void:
 	for L in w.layers:
@@ -285,6 +322,12 @@ func place(w: World, c: Node) -> void:
 	var r := reach(c)
 	var a: float = c.position.x-r
 	var b: float = c.position.x+r+(c.size.x if c is Control else 0.0)
+	if c is Shade:       # wherever it may walk
+		a = c.x0-500.0
+		b = c.x1+500.0
+	elif c is Keeper:    # he stands far away until she is on the ice, and he is larger than everything else together
+		a = 11300.0
+		b = 15800.0
 	if c is MeshInstance2D and c.mesh:
 		var bb: AABB = c.mesh.get_aabb()
 		a = bb.position.x
@@ -320,7 +363,7 @@ func at(x: float, now := false) -> void:
 	for q in need:
 		ask(q,6.0)
 	for q in around(x,FAR):
-		if not need.has(q) and (q.cut >= 0 or have+waiting() < limit()):
+		if not need.has(q) and not q.lone and (q.cut >= 0 or have+waiting() < limit()):
 			ask(q,2.0)
 ## the other side of a door she is walking up to
 func soon(x: float) -> void:
@@ -392,7 +435,9 @@ func _process(dt: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(jobs[q])
 		jobs.erase(q)
 		q.st = 0
-		if z[1] == null or z[2] == cut_of(q):
+		if q.void_:
+			q.void_ = false
+		elif z[1] == null or z[2] == cut_of(q):
 			put(q,z[1],z[2])
 			room -= q.bytes
 		else:
@@ -425,16 +470,25 @@ func look() -> void:
 	for q in extra.keys():
 		if now-int(extra[q]) > 25000:
 			extra.erase(q)
-	if have <= limit():
-		return
-	# too full: the ones nobody has used for the longest time go first. What can be seen, or soon will be, stays
+	# whoever walks is looked after where it is now
 	var held := {}
 	for k in dyn.keys():
 		var n = dyn[k].get_ref()
 		if n == null:
 			dyn.erase(k)
-		else:
+		elif n is Player or not n is Node2D or absf(n.global_position.x-cx) < 3000.0 or n.position == Vector2.ZERO:
 			pics_of(n,held)
+	for q in held:
+		if q.cut < 0 and q.st == 0 and q.full > 400000:
+			ask(q,6.0)
+	if Q.n() <= 1:      # the largest figure of all is not kept for later on a small phone
+		for n in P:
+			var q: Pic = P[n]
+			if q and q.lone and q.cut >= 0 and q.st == 0 and not need.has(q) and not held.has(q):
+				drop(q)
+	if have <= limit():
+		return
+	# too full: the ones nobody has used for the longest time go first. What can be seen, or soon will be, stays
 	for c in G.main.get_children():
 		if c is CanvasLayer:
 			pics_of(c,held)

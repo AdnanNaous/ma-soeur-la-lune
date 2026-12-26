@@ -9,6 +9,7 @@ const T := {
 	#              Battery Low    Medium High   Ultra  Extreme
 	"lines":      [500.0,  660.0, 840.0, 1080.0,1440.0,1800.0],   # the world is drawn with at most this many lines
 	"over":       [1.0,    1.0,   1.0,   1.0,   1.0,   1.25],     # and at most this many pixels for one pixel of the screen
+	"lens":       [640.0,  820.0, 1080.0,9999.0,9999.0,9999.0],   # the lens (bend, bloom, grain, colour) is worked out on at most this many lines, then laid on the screen
 	"lights":     [5,      8,     12,    18,    32,    64],       # 2D lamps burning at the same time, the nearest first
 	"parts":      [.30,    .50,   .75,   1.0,   1.25,  1.6],      # leaves, snow, dust, sparks, blood
 	"fog":        [.34,    .50,   .75,   1.0,   1.0,   1.0],      # share of the fog sheets
@@ -59,25 +60,32 @@ static func migrate(c: Dictionary, cfg: Dictionary) -> void:
 	cfg.fps = 120 if bool(c.get("hz",true)) else 60
 	cfg.auto = false
 	cfg.cv = 3
-## the first evening: a level that should hold on this machine. From then on only the hand of the player changes it
+## the first evening: a level that should hold on this machine. From then on only the hand of the player changes it.
+## The game never begins on Extreme: that is a wish, not a guess
 static func guess() -> int:
 	if not OS.has_feature("mobile"):
 		return 4
-	var g := RenderingServer.get_video_adapter_name().to_lower()
-	var ram := float(OS.get_memory_info().get("physical",0))/1073741824.0
+	return rate(RenderingServer.get_video_adapter_name(),float(OS.get_memory_info().get("physical",0))/1073741824.0)
+const ADRENO := [[830,4],[825,4],[820,3],[800,2],[740,4],[720,3],[710,2],[700,0],[650,3],[640,2],[630,2],[618,1],[610,0],[540,1],[0,0]]      # 750: Snapdragon 8 Gen 3, 830 and 840: 8 Elite
+const MALI := [[715,4],[710,3],[620,3],[610,2],[310,0],[77,3],[76,2],[71,1],[68,1],[57,1],[0,0]]
+static func rate(chip: String, ram := 0.0) -> int:
+	var g := chip.to_lower()
 	var r := RegEx.create_from_string("(\\d+)").search(g)
 	var num := int(r.get_string()) if r else 0
-	var l := 2
-	if "adreno" in g:
-		l = 5 if num >= 830 else (4 if num >= 740 else (3 if num >= 650 else (2 if num >= 618 else (1 if num >= 610 else 0))))
-	elif "mali-g" in g or "immortalis" in g:
-		l = 4 if num >= 715 else (3 if num in [710,615,610,78] else (2 if num in [77,76,68,57] else (1 if num in [72,71,52] else 0)))
-	elif "mali" in g or "powervr" in g:
+	var l := 2                    # a chip nobody has heard of
+	var L: Array = ADRENO if "adreno" in g else (MALI if "mali-g" in g or "immortalis" in g else [])
+	for q in L:
+		if num >= q[0]:
+			l = q[1]
+			break
+	if "xclipse" in g:            # Samsung
+		l = 4 if num >= 940 else (3 if num >= 920 else 2)
+	elif "powervr" in g:
+		l = 3 if "d-series" in g or "dxt" in g else 0
+	elif L.is_empty() and "mali" in g:
 		l = 0
-	elif "xclipse" in g:
-		l = 4 if num >= 940 else 3
-	if ram > 0.0:   # a strong chip with little memory cannot keep the pictures
-		l = mini(l,0 if ram < 2.6 else (1 if ram < 3.8 else (2 if ram < 5.6 else (4 if ram < 9.0 else 5))))
+	if ram > 0.0:                 # a strong chip with little memory cannot keep the pictures
+		l = mini(l,0 if ram < 2.6 else (1 if ram < 3.8 else (2 if ram < 5.6 else (3 if ram < 7.2 else 4))))
 	return l
 # ------------------------------------------------------------------ how many pictures a second
 static func pace() -> void:
