@@ -9,7 +9,8 @@ static func film(n: String) -> String:
 	return f if ResourceLoader.exists(f) else ""
 ## one quiet frame of a film, for menus. null when there is none
 static func still(n: String) -> Texture2D:
-	return FX.tex("still_"+n) if ResourceLoader.exists("res://tex/still_%s.webp" % n) else null
+	var f := "res://tex/still_%s.webp" % n
+	return load(f) if ResourceLoader.exists(f) else null
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -52,6 +53,7 @@ class Pic extends Control:
 	var scr: TextureRect
 	var len := 0.0
 	var late := 0.0
+	var ran := false                # its first picture has come
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -65,7 +67,7 @@ class Pic extends Control:
 		scr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		scr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		scr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		scr.material = FX.mat("pic",{"rv":0.0})
+		scr.material = FX.mat("pic",{"rv":0.0,"crt":1.0 if G.cfg.get("crt",true) else 0.0})
 		add_child(scr)
 		roll()
 		top = Control.new()
@@ -91,7 +93,8 @@ class Pic extends Control:
 		len = vid.get_stream_length()
 	## a film stops on its last frame and waits for the words. One that never starts gives way to its still
 	func hold() -> void:
-		if vid.stream_position <= 0.0 and not vid.paused and DisplayServer.get_name() != "headless":
+		ran = ran or vid.stream_position > 0.0
+		if not ran and DisplayServer.get_name() != "headless":
 			vid.queue_free()
 			vid = null
 			scr.texture = Pics.still(n)
@@ -105,13 +108,14 @@ class Pic extends Control:
 	func place() -> void:
 		# the camera moves inside the film; here it only fills the glass, and breathes a little while it waits
 		late += get_process_delta_time() if vid == null or vid.paused else 0.0
-		var f := maxf(size.x/1920.0,size.y/1080.0)*(1.01+.03*(1.0-exp(-late*.12)))
+		var f := maxf(size.x/1920.0,size.y/1080.0)*(1.03+.03*(1.0-exp(-late*.12)))
 		scr.size = Vector2(1920,1080)*f
 		scr.position = (size-scr.size)*.5
+		(scr.material as ShaderMaterial).set_shader_parameter("asp",size.x/maxf(1.0,size.y))
 	func _process(d: float) -> void:
 		if vid:
-			if a <= 0.0 and not dying and vid.stream_position <= 0.0 and t < 1.0 and DisplayServer.get_name() != "headless":
-				t += d      # the first picture is still on its way
+			if a <= 0.0 and not dying and not ran and vid.stream_position <= 0.0 and t < 1.0 and DisplayServer.get_name() != "headless":
+				t += minf(d,.1)      # the first picture is still on its way; one long hiccup is no reason to give up
 				return
 			hold()
 		t += d
