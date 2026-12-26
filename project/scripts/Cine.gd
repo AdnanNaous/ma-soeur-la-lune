@@ -184,7 +184,7 @@ func notes_draw(ci: Control, q) -> void:
 	var P := [1,2,3,4,6]
 	for i in notes.size():
 		var u: float = FX.t-notes[i][1]
-		var o: Vector2 = q.at(Vector2(1500-i*4+sin(u*1.3+i)*26.0,770-u*86.0-i*10.0))
+		var o: Vector2 = q.at((Vector2(1585,655) if q.vid else Vector2(1500,770))+Vector2(sin(u*1.3+i)*26.0-i*4,-u*86.0-i*10.0))
 		World.draw_moon(ci,o,19,P[notes[i][0]],Color(1,.90,.68,clampf(u*4.0,0,1)*clampf(3.4-u,0,1)))
 func memory2() -> void:
 	Snd.music("memory",1.0)
