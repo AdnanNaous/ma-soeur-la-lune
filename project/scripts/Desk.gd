@@ -81,6 +81,9 @@ func _ready() -> void:
 		get_window().min_size = Vector2i(960,540)
 		get_window().size_changed.connect(func(): skip_word.call_deferred())
 		go("key" if want == "" else want)
+	for a in args:
+		if a.begins_with("--desk-test") and ResourceLoader.exists("res://scripts/DeskTest.gd"):
+			add_child(load("res://scripts/DeskTest.gd").new())
 	# the first to hear every key, before the game does
 	get_tree().root.move_child.call_deferred(self,-1)
 func top_quality() -> int:
@@ -183,7 +186,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton:
 		if c == "point":
-			if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and glass is Epilogue.Sheet:
+			if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and is_instance_valid(glass) and glass is Epilogue.Sheet:
 				glass.drag += 110.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -110.0
 			return
 		if MOUSE.has(e.button_index):
@@ -506,7 +509,7 @@ func _process(dt: float) -> void:
 		G.main.lens.wipe(Vector2(.5,.5)+stick2*.5,9.0)
 	if c == "point":
 		scan_t -= rd
-		if scan_t <= 0.0:
+		if scan_t <= 0.0 or glass != null and not is_instance_valid(glass):
 			scan_t = .15
 			scan()
 		var s := stick if stick.length() > .22 else Vector2.ZERO
@@ -530,13 +533,16 @@ func _process(dt: float) -> void:
 			over.set("h",maxf(over.get("h"),.62))
 	cursor(c)
 	light.queue_redraw()
+func story_page() -> bool:
+	## the credits and her letter: nothing there needs a mouse
+	return is_instance_valid(glass) and (glass is Epilogue or glass is Epilogue.Sheet)
 func shows() -> bool:
 	## the light is only drawn where it can go anywhere
-	return mode != "touch" and not lock and virt and cx == "point" and free and not (glass is Epilogue or glass is Epilogue.Sheet)
+	return mode != "touch" and not lock and virt and cx == "point" and free and not story_page()
 func cursor(c: String) -> void:
 	if not pc:
 		return
-	var see = c == "point" and not virt and (quiet < 2.5 or not T.is_empty() and not G.main.cine.on or free and not (glass is Epilogue or glass is Epilogue.Sheet))
+	var see = c == "point" and not virt and (quiet < 2.5 or not T.is_empty() and not G.main.cine.on or free and not story_page())
 	var w := Input.MOUSE_MODE_VISIBLE if see else (Input.MOUSE_MODE_CONFINED_HIDDEN if full_on and get_window().has_focus() else Input.MOUSE_MODE_HIDDEN)
 	if Input.mouse_mode != w:
 		Input.mouse_mode = w
