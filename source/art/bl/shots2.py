@@ -7,7 +7,7 @@ def tint(o,name,e=None,c=None):
     n=[q for m in o.data.materials for q in m.node_tree.nodes if q.type=='EMISSION']
     for q in n:
         if c is not None: q.inputs['Color'].default_value=(*c,1)
-def redwhite(u,r=V(1.,.16,.09),w=V(.92,.97,1.06)): return r*(1-u)+w*u
+def redwhite(u,r=V(1.,.085,.040),w=V(.92,.97,1.06)): return r*(1-u)+w*u
 # ------------------------------------------------------------------ the fall
 @film('s_fall',16.)
 class Fall(Shot):
@@ -42,8 +42,8 @@ class Fall(Shot):
         for o in s.pane: tint(o,'',None,(1.,.50,.17) if k<.5 else tuple(np.array((.50,.74,1.05))*(1.1+2.4*d)))
     def lensonly(s,t): s.S.cam=s.camera(t); s.p=s.path(s.where(t)); s.k=smooth(s.hit-.02,s.hit+.05,t); s.d=math.exp(-max(0,t-s.hit)*2.6)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(-.25,.08,0)*t; sky=air.sky(cam,(.007,.011,.030),(.045,.055,.11),s.moon,V(1.,.16,.09),4.6,.26,.7,(.045,.055,.11),t,1.1,.35,drift=.003,moonk=1.9); on=3.6<t<s.hit; u=s.where(t); wc=V(1.,.48,.16)*.16*(1-s.k)+V(.45,.68,1.)*s.k*(.16+2.2*s.d)
-        L=[air.light_moon(s.moon,V(.75,.15,.10)*.30,.95,.90,-1),air.light_moon(unit(V(.30,1,.52)),V(.085,.13,.25),.70,.45,0),air.light_point(s.win+V(0,-.45,0),wc,.10)]+([air.light_point(s.p,V(.55,.75,1.)*(.10+.30*u),.03)] if on else [])
+        cam=s.S.cam; w=V(-.25,.08,0)*t; sky=air.sky(cam,(.007,.011,.030),(.045,.055,.11),s.moon,V(1.,.085,.040),4.6,.20,.7,(.040,.052,.11),t,1.1,.35,drift=.003,moonk=1.25); on=3.6<t<s.hit; u=s.where(t); wc=V(1.,.48,.16)*.16*(1-s.k)+V(.45,.68,1.)*s.k*(.16+2.2*s.d)
+        L=[air.light_moon(s.moon,V(.80,.10,.06)*.22,.95,.90,-1),air.light_moon(unit(V(.30,1,.52)),V(.085,.13,.25),.70,.45,0),air.light_point(s.win+V(0,-.45,0),wc,.10)]+([air.light_point(s.p,V(.55,.75,1.)*(.10+.30*u),.03)] if on else [])
         fog=[air.fog_row(.008,0,16,.35,10,12.),air.fog_row(.050,.0,1.0,.95,4.0,8.),air.fog_row(.018,0,4.0,.85,8,14.)]
         def smoke(im,cam_,dep,G):
             for q,(p,ph) in enumerate(s.smoke):
