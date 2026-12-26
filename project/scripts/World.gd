@@ -1216,7 +1216,14 @@ func stairs(foot: float, top: float) -> void:
 	b.add_child(c)
 	b.set_meta("thin",true)
 	add_child(b)
+	# real steps with a depth: the flight and the far rail behind her, the near rail in front of her while she climbs
 	prop("istairs",foot,0,1.0,-3,top<foot,0.0,2.4)
+	var r := Rail.new()
+	r.w = self
+	r.a = a
+	r.t = t
+	r.s = prop("istairs_f",foot,0,1.0,-2,top<foot,0.0,2.4)
+	add_child(r)
 	inter("up%d" % int(foot),Vector2((foot*2.0+top)/3.0,0),absf(foot-top)*.42,"Go up",func(): await take_stairs(foot,top,true),func(): return pl.position.y > -60)
 	inter("dn%d" % int(foot),Vector2(top,-470),96,"Go down",func(): await take_stairs(foot,top,false),func(): return pl.position.y < -400)
 func take_stairs(foot: float, top: float, up: bool) -> void:
@@ -1416,6 +1423,8 @@ func build_chapel() -> void:
 	for i in 12:
 		var x := 6700.0+i*118.0+rng.randf_range(-30,30)
 		gprop(["grave_a","grave_b","grave_c","grave_a"][rng.randi()%4],x,-14+rng.randf_range(-12,6),rng.randf_range(.72,.98),-9,rng.randf()<.5)
+	gprop("grave_d",6862,seat("grave_d",.92),.92,-9)         # stone angels keep the graves
+	gprop("grave_d",7545,seat("grave_d",1.0),1.0,-9,true)
 	gprop("statue",8010,-8,.95,-8)
 	gprop("statue",8560,-8,.9,-8,true)
 	gprop("tree_b",7180,-16,.86,-16,false,.009)
@@ -3212,6 +3221,19 @@ func ending() -> void:
 	await get_tree().create_timer(.8).timeout
 	await G.main.finale()
 # ================================================================== small node types
+class Rail extends Node2D:
+	## the near rail of a staircase. Whoever is on the steps walks behind it, whoever crosses the room walks in front of it
+	var w: World
+	var a := Vector2.ZERO
+	var t := Vector2.ZERO
+	var s: Sprite2D
+	func _process(_dt: float) -> void:
+		if w.pl == null or absf(w.pl.position.x-a.x) > 1600.0:
+			return
+		var p := w.pl.position
+		var u := (p.x-a.x)/(t.x-a.x)
+		var on := u > -.10 and u < 1.12 and p.y < -14.0 and absf(p.y-lerpf(a.y,t.y,clampf(u,0.0,1.0))) < 46.0
+		s.z_index = 3 if on else -2
 class Hand extends Node2D:
 	var w: World
 	var t := 0.0

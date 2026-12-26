@@ -305,7 +305,7 @@ static func get_(id: String) -> Array:
 		"boss_after":
 			return [["k","GO, THEN. LOOK DOWN."],["k","SHE COMES EVERY NIGHT. SHE BRINGS YOU A LIGHT."],{"do":func(): G.shard("shore")}]
 		"cross":
-			return [["s","A cross in the ice. A red scarf is tied to it."],["m","That is my scarf.","fear"],["s","MARGAUX AUBERT.  1877 – 1893."]]
+			return [["s","A stone angel in the ice. It hides its face. Somebody has wound a red scarf round its neck."],["m","That is my scarf.","fear"],["s","MARGAUX AUBERT.  1877 – 1893."]]
 		"spirit_in":
 			return [["m","The candles went out.","fear"],["s","There is no wall. There is no chapel. Somewhere below you, there may be a floor."],["m","Élodie hated the dark. I always said there was nothing in it.","sad"],["?","There is."]]
 		"sp_door":
@@ -351,7 +351,7 @@ static func get_(id: String) -> Array:
 		"book":
 			return [["s","A book as heavy as a child. The pages turn by themselves. They are looking for somebody."],["s","Names. Everyone the water ever took, in the same careful hand. The ink of the last line is still wet."],["m","Aubert.","fear"],["s","The page after it has been torn out."],["m","Then nobody has written it yet.","anger"],["s","It closes, and it lifts itself off the iron, and it waits beside your shoulder."]]
 		"salted":
-			return [["s","Three small white crosses in the dark. The earth lets out its breath and lies down."],["m","Now the bells.",""]]
+			return [["s","Three white lines in the dark. The earth lets out its breath and lies down."],["m","Now the bells.",""]]
 		"b_last":
 			var L := [["s","The last lamp is already burning. He lit it himself. Then he put everything else down beside it."],["s","A white sheet, pulled up as far as it goes. An orange scarf, folded the way you fold something for somebody who will need it."],["m","Bastien …","sad"],["s","There is a page under the scarf. The letters are very neat."],["?","\"I lit the last one. I can see the whole road now, and I can see who is not on it. It is nobody's fault. Please leave one on for me.\""]]
 			if G.flag("b_stay"):

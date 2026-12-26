@@ -349,8 +349,7 @@ class Cloth extends Node2D:
 		a = ac
 	func _ready() -> void:
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		material = FX.mat("lit", {"gain":1.0,"own":.16,"cel":1.0,"use_nrm":0.0})
-		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		material = FX.mat("ribbon",{})
 		for i in 2:
 			S.append({"n":12-i*0 if i == 1 else 9,"seg":9.6-i*1.0,"w0":10.5-i*1.5,"w1":13.5-i*2.0,"c":Color(.80,.055,.075),"c2":Color(.40,.020,.040),"k":"neck","off":Vector2(-3-i*4,2+i*3),"front":i==0,"drag":2.7,"g":.62})
 		for s in S:
@@ -385,6 +384,7 @@ class Cloth extends Node2D:
 			acc -= h
 			step(h)
 		inv = a.xf().affine_inverse()
+		(material as ShaderMaterial).set_shader_parameter("fade",fade)
 		queue_redraw()
 		if front:
 			front.queue_redraw()
@@ -427,56 +427,38 @@ class Cloth extends Node2D:
 			s.p = sp
 			s.q = sq
 	var inv := Transform2D()
+	const X := [0.0,.22,.5,.78,1.0]
 	func ribbon(ci: RID, s: Dictionary) -> void:
-		band(ci,s,true)
-		band(ci,s,false)
-	func band(ci: RID, s: Dictionary, line: bool) -> void:
+		# a soft curve through the joints, five threads wide. The colour carries how far it is turned, how far along, and which way is across
 		var n: int = s.n
+		var pts: PackedVector2Array = inv*(s.p as PackedVector2Array)
 		var v := PackedVector2Array()
 		var c := PackedColorArray()
 		var idx := PackedInt32Array()
 		var uv := PackedVector2Array()
-		var pts: PackedVector2Array = inv*(s.p as PackedVector2Array)
-		var hair: bool = s.k == "skull"
-		var len := 0.0
-		for j in n:
-			var d := (pts[mini(j+1,n-1)]-pts[maxi(j-1,0)]).normalized()
+		var m := (n-1)*3+1
+		for j in m:
+			var u := float(j)/(m-1)
+			var f := u*(n-1)
+			var k := mini(int(f),n-2)
+			var h := f-k
+			var p0 := pts[maxi(k-1,0)]
+			var p3 := pts[mini(k+2,n-1)]
+			var p := pts[k].cubic_interpolate(pts[k+1],p0,p3,h)
+			var q := pts[k].cubic_interpolate(pts[k+1],p0,p3,minf(h+.12,1.0))
+			var d := (q-p if h < .88 else p-pts[k].cubic_interpolate(pts[k+1],p0,p3,h-.12)).normalized()
 			var nr := Vector2(-d.y,d.x)
-			var u := float(j)/(n-1)
-			var tw := 1.0 if hair else 0.62+0.38*cos(u*7.0-FX.t*3.4+s.seg)
-			var w: float = lerpf(s.w0, s.w1, u)*0.5*tw
-			if hair:
-				w *= sin(minf(1.0,(1.0-u)*1.6+0.05)*PI*0.5)
-			if line:
-				w = w*signf(w+.001)+1.25
-			var sh := (0.70+0.45*absf(nr.y))*(1.0 if hair else 0.62+0.55*tw)
-			var c0: Color = s.c*sh
-			var c1: Color = s.c2*sh
-			var cm: Color = (c0+c1)*0.62
-			if line:
-				c0 = Color(.02,.022,.04)
-				c1 = c0
-				cm = c0
-			else:   # two flat tones and a hard step between them
-				cm = c0 if tw > .60 else c1
-				c1 = s.c2*(1.0 if tw > .60 else .8)
-			c0.a = fade
-			c1.a = fade
-			cm.a = fade
-			v.append(pts[j]+nr*w)
-			v.append(pts[j])
-			v.append(pts[j]-nr*w)
-			c.append(c0)
-			c.append(cm)
-			c.append(c1)
-			uv.append(Vector2(0.0,len))
-			uv.append(Vector2(0.11,len))
-			uv.append(Vector2(0.22,len))
-			len += s.seg/62.0
-			if j < n-1:
-				var b := j*3
-				idx.append_array([b,b+1,b+3,b+1,b+4,b+3,b+1,b+2,b+4,b+2,b+5,b+4])
-		RenderingServer.canvas_item_add_triangle_array(ci, idx, v, c, uv, PackedInt32Array(), PackedFloat32Array(), RID())
+			var tw := .60+.40*cos(u*7.0-FX.t*2.6+s.seg)
+			var w: float = lerpf(s.w0,s.w1,u)*.62*tw*(1.0+.10*sin(u*19.0+s.seg))
+			for x in X:
+				v.append(p+nr*w*(x*2.0-1.0))
+				c.append(Color(tw,u,nr.x*.5+.5,nr.y*.5+.5))
+				uv.append(Vector2(x,f*s.seg/62.0+s.seg))
+			if j < m-1:
+				for x in 4:
+					var b := j*5+x
+					idx.append_array([b,b+1,b+5,b+1,b+6,b+5])
+		RenderingServer.canvas_item_add_triangle_array(ci,idx,v,c,uv,PackedInt32Array(),PackedFloat32Array(),RID())
 	func _draw() -> void:
 		if not ready_ or fade <= 0.02:
 			return
@@ -488,8 +470,7 @@ class Cloth extends Node2D:
 		var c: Cloth
 		func _ready() -> void:
 			physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			material = FX.mat("lit", {"gain":1.0,"own":.16,"cel":1.0,"use_nrm":0.0})
-			texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			material = c.material
 		func _draw() -> void:
 			if c == null or not c.ready_ or c.fade <= 0.02:
 				return
