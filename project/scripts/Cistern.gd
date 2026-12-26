@@ -99,6 +99,7 @@ func build() -> void:
 	w.wall(39720,-2600,200)
 	w.wall(38800,-2600,-430,80)   # the shaft's west wall, open at the foot
 	w.shrine("cistern",34200)
+	Land.cistern(w)
 	w.lamp_light(36060,-300,720,.9,Color(.55,.72,1),false)
 	w.lamp_light(36620,-420,700,.8,Color(.55,.72,1),false)
 	w.lamp_light(37180,-300,720,.9,Color(.55,.72,1),false)

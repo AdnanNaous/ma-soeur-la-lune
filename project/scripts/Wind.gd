@@ -10,7 +10,6 @@ var i0 := 0
 var lo := N
 var hi := -1
 var tex: ImageTexture
-var land: ImageTexture
 var pc := Vector2.INF
 var mb := Vector2.ZERO
 var cur := {}
@@ -20,17 +19,17 @@ const MOOD := {
 	"wood":{"b":1.20,"p":.80,"l":Color(.010,.019,.028),"g":.036,"h":Color(.064,.098,.142,1.0)},
 	"chapel":{"b":1.25,"p":.80,"l":Color(.013,.017,.032),"g":.036,"h":Color(.088,.108,.172,.95)},
 	"lake":{"b":1.15,"p":.75,"l":Color(.016,.015,.026),"g":.038,"h":Color(.110,.098,.140,.80)},
-	"crypt":{"b":1.35,"p":.80,"l":Color(.008,.013,.022),"g":.036,"h":Color(.05,.07,.11,.0)},
-	"cistern":{"b":1.35,"p":.80,"l":Color(.007,.015,.025),"g":.036,"h":Color(.05,.07,.11,.0)},
-	"house":{"b":1.45,"p":.80,"l":Color(.014,.012,.016),"g":.034,"h":Color(.05,.07,.11,.0)},
-	"inn":{"b":1.45,"p":.80,"l":Color(.015,.012,.015),"g":.034,"h":Color(.05,.07,.11,.0)},
-	"attic":{"b":1.40,"p":.80,"l":Color(.010,.014,.026),"g":.034,"h":Color(.05,.07,.11,.0)},
+	"crypt":{"b":1.35,"p":.80,"l":Color(.008,.013,.022),"g":.036,"h":Color(.040,.060,.096,.75)},
+	"cistern":{"b":1.35,"p":.80,"l":Color(.007,.015,.025),"g":.036,"h":Color(.034,.062,.096,.85)},
+	"house":{"b":1.45,"p":.80,"l":Color(.014,.012,.016),"g":.034,"h":Color(.062,.046,.052,.35)},
+	"inn":{"b":1.45,"p":.80,"l":Color(.015,.012,.015),"g":.034,"h":Color(.062,.046,.048,.35)},
+	"attic":{"b":1.40,"p":.80,"l":Color(.010,.014,.026),"g":.034,"h":Color(.040,.050,.080,.45)},
 	"spirit":{"b":1.60,"p":.60,"l":Color(.002,.003,.007),"g":.040,"h":Color(.05,.07,.11,.0)},
-	"castle":{"b":1.90,"p":.85,"l":Color(.018,.009,.015),"g":.038,"h":Color(.05,.07,.11,.0)},
+	"castle":{"b":1.90,"p":.85,"l":Color(.018,.009,.015),"g":.038,"h":Color(.092,.038,.056,.80)},
 	"keep":{"b":2.00,"p":.85,"l":Color(.012,.012,.022),"g":.038,"h":Color(.05,.07,.11,.0)},
-	"under":{"b":1.50,"p":.85,"l":Color(.008,.015,.026),"g":.036,"h":Color(.05,.07,.11,.0)},
-	"roof":{"b":1.50,"p":.80,"l":Color(.017,.012,.024),"g":.038,"h":Color(.05,.07,.11,.0)},
-	"black":{"b":1.40,"p":.75,"l":Color(.014,.009,.016),"g":.040,"h":Color(.05,.07,.11,.0)}}
+	"under":{"b":1.50,"p":.85,"l":Color(.008,.015,.026),"g":.036,"h":Color(.036,.066,.108,.90)},
+	"roof":{"b":1.50,"p":.80,"l":Color(.017,.012,.024),"g":.038,"h":Color(.092,.050,.076,.90)},
+	"black":{"b":1.40,"p":.75,"l":Color(.014,.009,.016),"g":.040,"h":Color(.080,.040,.060,.80)}}
 static func q() -> float:
 	## 0.0 the smallest phone .. 1.0 everything on
 	return clampf(float(G.call("q")) if G.has_method("q") else float(G.cfg.quality)/3.0,0.0,1.0)
@@ -57,37 +56,43 @@ func shot() -> Image:
 		B[i] = int(clampf(b[i]*.5+.5,0,1)*255.0)
 	return Image.create_from_data(N,1,false,Image.FORMAT_R8,B)
 # ------------------------------------------------------------------ moonlight and ground
-const LX0 := -1200.0
-const LX1 := 9960.0
 const LC := 10.0
+const LANDS := {"out":[-1200.0,9960.0],"ice":[8640.0,17000.0],"crypt":[19800.0,24760.0],"cistern":[33950.0,39800.0],"castle":[51900.0,55480.0],"roof":[55440.0,57500.0],"house":[26950.0,29060.0],"inn":[29950.0,32060.0],"under":[69900.0,75660.0],"attic":[41900.0,43600.0]}
+const WHICH := {"village":"out","wood":"out","chapel":"out","lake":"ice","black":"ice"}
+var lands := {}
 func bake() -> void:
-	## walk the road once and note, every ten centimetres, how much of the sky the roofs and crowns leave open
-	var n := int((LX1-LX0)/LC)
-	var L := PackedFloat32Array()
-	L.resize(n)
-	L.fill(1.0)
-	for q in w.solids:
-		var x0: float = q[0]
-		var x1: float = q[1]
-		var k: float = q[2]
-		var sf: float = q[3]
-		for i in range(maxi(0,int((x0-sf-LX0)/LC)),mini(n,int((x1+sf-LX0)/LC)+1)):
-			var x := LX0+(i+.5)*LC
-			var e := smoothstep(x0-sf,x0+sf*.35,x)*(1.0-smoothstep(x1-sf*.35,x1+sf,x))
-			L[i] = minf(L[i],1.0-k*e)
-	var B := PackedByteArray()
-	B.resize(n*4)
-	for i in n:
-		var x := LX0+(i+.5)*LC
-		B.encode_half(i*4,L[i])
-		B.encode_half(i*4+2,w.gy(x))
-	land = ImageTexture.create_from_image(Image.create_from_data(n,1,false,Image.FORMAT_RGH,B))
-	RenderingServer.global_shader_parameter_set("land_tex",land.get_rid())
+	## walk every road once and note, every ten centimetres, how much of the sky the roofs and crowns leave open, and how high the ground is
+	for z in LANDS:
+		var x0_: float = LANDS[z][0]
+		var n := int((LANDS[z][1]-x0_)/LC)
+		var L := PackedFloat32Array()
+		L.resize(n)
+		L.fill(1.0)
+		if z in ["out","ice"]:
+			for q in w.solids:
+				var x0: float = q[0]
+				var x1: float = q[1]
+				var k: float = q[2]
+				var sf: float = q[3]
+				for i in range(maxi(0,int((x0-sf-x0_)/LC)),mini(n,int((x1+sf-x0_)/LC)+1)):
+					var x := x0_+(i+.5)*LC
+					var e := smoothstep(x0-sf,x0+sf*.35,x)*(1.0-smoothstep(x1-sf*.35,x1+sf,x))
+					L[i] = minf(L[i],1.0-k*e)
+		var B := PackedByteArray()
+		B.resize(n*4)
+		for i in n:
+			B.encode_half(i*4,L[i])
+			B.encode_half(i*4+2,w.gy(x0_+(i+.5)*LC))
+		lands[z] = ImageTexture.create_from_image(Image.create_from_data(n,1,false,Image.FORMAT_RGH,B))
 func mood(z: String) -> void:
 	var m: Dictionary = MOOD.get(z,MOOD.crypt)
 	cur = m
-	var out: bool = z in ["village","wood","chapel","lake"]
-	RenderingServer.global_shader_parameter_set("land_o",Vector3(LX0,1.0/(LX1-LX0),1.0) if out and land else Vector3.ZERO)
+	var k: String = WHICH.get(z,z)
+	if lands.has(k):
+		RenderingServer.global_shader_parameter_set("land_tex",lands[k].get_rid())
+		RenderingServer.global_shader_parameter_set("land_o",Vector3(LANDS[k][0],1.0/(LANDS[k][1]-LANDS[k][0]),1.0))
+	else:
+		RenderingServer.global_shader_parameter_set("land_o",Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set("hazec",m.h)
 	if w is Stage or G.main == null:
 		return

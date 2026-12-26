@@ -19,6 +19,7 @@ uniform float topf = 0.0;
 uniform float rimk = 0.0;
 uniform vec4 rimc : source_color = vec4(0.58,0.80,1.0,1.0);
 uniform float own = 0.0;
+uniform float aged = 1.0;   // 0 for things that move about
 uniform float bury = 0.0;   // how much of it is under the earth, as a part of its height
 uniform float haze = 0.0;   // how much air lies between it and the lens
 varying float fx;
@@ -44,6 +45,10 @@ void fragment(){
 	if (use_nrm > 0.5) { vec4 nm = texture(NORMAL_TEXTURE, uv); NORMAL_MAP = nm.rgb; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); n.x *= fx; }
 	else { NORMAL_MAP = vec3(0.5,0.5,1.0); }
 	vec4 vc = COLOR; alb = c.rgb*gain*vc.rgb;
+	if (sway <= 0.0 && aged > 0.0) { // water has run down it, damp and moss have eaten into it, and never twice in the same place
+		float a1 = texture(noise_tex,wpos*0.00093+0.21).r, a2 = texture(noise_tex,wpos*vec2(0.0068,0.00085)).g, a3 = airq > 0.3 ? texture(noise_tex,wpos*0.0052+0.4).b : 0.5;
+		alb *= mix(1.0,0.50+0.98*(a1*0.55+a2*0.45),aged); float ms_ = smoothstep(0.50,0.72,a1*0.30+a3*0.45+(1.0-a2)*0.25)*aged*0.55; alb = mix(alb,dot(alb,vec3(0.4))*vec3(0.62,0.80,0.52),ms_);
+	}
 	vec2 ld = land_at(wpos); float ms = mix(0.30,1.12,ld.x); float up_ = ld.y-wpos.y;
 	vec3 rn = normalize(vec3(n.xy*relief,n.z)); float nl = pow(max(0.0,dot(rn,normalize(vec3(moon_dir,0.42)))),1.25);
 	float cav = smoothstep(0.30,0.97,n.z); float up = rn.y*0.5+0.5;

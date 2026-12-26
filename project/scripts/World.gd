@@ -131,9 +131,9 @@ func prop(n: String, x: float, y: float, sc := 1.0, z := -10, flip := false, swa
 	s.position = Vector2(x,y)
 	s.z_index = z
 	var hz := 0.0
-	if parent == null and x < 17000 and x > -9000 and z <= -9 and not (self is Stage):
+	if parent == null and z <= -9 and not (self is Stage):
 		hz = [.03,.03,.04,.05,.06,.09,.14,.19,.25,.30][clampi(-9-z,0,9)]
-		if z <= -12:
+		if z <= -12 and x < 17000:
 			shades(n,x,sc)
 	s.material = FX.mat("env",{"sway":sway,"gain":gain,"wet":1.0,"haze":hz}) if own else litm(sway,gain,hz)
 	(parent if parent else self).add_child(s)
@@ -1341,6 +1341,7 @@ func build_houses() -> void:
 	inter("sheet", Vector2(31080,U), 80, "Look", func(): await sheet())
 	for q in [[27100,-1.0],[28700,1.0],[30300,1.0],[31900,-1.0]]:
 		prop("chains",q[0],-900,1.0,8,q[1]<0,.01,.3)
+	Land.rooms(self)
 	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.058,.076,.111),.6,6)
 	fogq(self,29900,32100,70,190,.45,Color(.050,.066,.095),Color(.062,.082,.119),.6,6)
 var watchers: Array = []
@@ -1469,6 +1470,7 @@ func build_crypt() -> void:
 	for x in [20560,21300,22700,23900]:
 		prop("rocks_a",x,2,.62,-9,x>21500,0.0,.9)
 	shrine("crypt",20350)
+	Land.crypt(self)
 	lamp("crypt",22860,-4)
 	enemy(21100,20480,21690,"crawler",true)
 	enemy(23350,22420,23960,"weeper")
@@ -1545,6 +1547,7 @@ func rng_(i: int, a: float, b: float) -> float:
 	return lerpf(a,b,fposmod(sin(i*12.9898)*43758.5453,1.0))
 func build_lake() -> void:
 	shrine("lake",8990)
+	Land.lake(self)
 	for q in [["fir_a",8900,.8],["tree_c",9180,.85],["tree_a",9480,.8],["fir_c",9700,.7]]:
 		prop(q[0],q[1],gy(q[1])-14,q[2],-16,false,.010,.95)
 	prop("rocks_b",9760,-470,.9,-8)
