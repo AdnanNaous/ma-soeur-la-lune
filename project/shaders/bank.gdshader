@@ -1,11 +1,11 @@
 shader_type canvas_item;
 render_mode unshaded;
+#include "res://shaders/air.gdshaderinc"
 // earth nearer to the lens than the street: same material, less light, slightly out of focus, a cold rim where the moon catches its edge
 global uniform vec4 amb : source_color;
 global uniform vec4 moon : source_color;
 global uniform vec2 moon_dir;
 global uniform vec3 lan;
-global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D nrm : repeat_enable, filter_linear_mipmap;
 uniform float dark = 0.4;

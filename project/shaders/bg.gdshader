@@ -4,7 +4,11 @@ render_mode unshaded;
 #ifndef LQ
 #define LQ 3
 #endif
-global uniform float wind;
+// things in the planes behind and in front of the street. The further away, the softer and the more air
+#include "res://shaders/air.gdshaderinc"
+global uniform float lq;
+global uniform vec2 moon_dir;
+global uniform vec4 moon : source_color;
 uniform vec4 fog_col : source_color = vec4(0.2,0.28,0.45,1.0);
 uniform float fog = 0.5;
 uniform float fog_low = 0.0;
@@ -15,15 +19,23 @@ uniform vec3 tint = vec3(0.6,0.75,1.15);
 uniform sampler2D nrm : hint_default_black, filter_linear_mipmap;
 uniform float rim = 0.0;
 uniform float blur = 0.0;
+uniform float seed = 0.0;
+varying flat vec4 inst;
+varying vec2 lpos;
+varying vec2 wpos;
+void vertex(){
+	lpos = VERTEX; float sc = max(0.001,length(MODEL_MATRIX[1].xy)); vec2 px = TEXTURE_PIXEL_SIZE; inst = vec4(sign(MODEL_MATRIX[0][0]+0.00001),sc,0.0,sc/max(px.y,1e-5));
+	if (sway > 0.0) { vec2 m = min(vec2(46.0/sc),0.16/px); vec2 s = sign(UV-0.5); VERTEX += s*m; UV += s*m*px; lpos = VERTEX; inst.z = wind*(0.42+1.15*gust_at(MODEL_MATRIX[3].x)); }
+	wpos = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
+}
 void fragment(){
-	vec2 uv = UV; float h = 1.0-uv.y;
-	uv.x -= sway*h*h*(wind*0.7+0.25*sin(TIME*1.1+h*3.0)) + sway*0.12*h*sin(TIME*2.7+uv.x*19.0+h*11.0)*(0.4+abs(wind));
-	vec4 c = textureLod(TEXTURE, uv, lod);
-	if (blur > 0.0) { vec2 b = TEXTURE_PIXEL_SIZE*blur; vec4 s = c*2.0; s += textureLod(TEXTURE,uv+b*vec2(1.0,0.2),lod)+textureLod(TEXTURE,uv+b*vec2(-0.9,0.5),lod)+textureLod(TEXTURE,uv+b*vec2(0.3,1.0),lod)+textureLod(TEXTURE,uv+b*vec2(-0.2,-1.0),lod)+textureLod(TEXTURE,uv+b*vec2(0.7,-0.7),lod)+textureLod(TEXTURE,uv+b*vec2(-0.7,-0.6),lod); c = s/8.0; }
-	vec3 col = c.rgb*tint*bright;
-#if LQ >= 2
-	if (rim > 0.0) { vec3 n = texture(nrm, uv).rgb*2.0-1.0; col += c.rgb*fog_col.rgb*rim*3.0*clamp(dot(n.xy, vec2(-0.55,0.75)),0.0,1.0); }
-#endif
-	float f = clamp(fog + fog_low*uv.y*uv.y, 0.0, 1.0);
-	COLOR = vec4(mix(col, fog_col.rgb, f), c.a)*vec4(1.0,1.0,1.0,COLOR.a);
+	vec2 uv = UV; float cut = 1.0;
+	if (sway > 0.0) { uv -= blown(uv,lpos,inst.y,inst.w,seed,inst.z,sway,inst.x)/inst.y*TEXTURE_PIXEL_SIZE; vec2 q = step(vec2(0.0),uv)*step(uv,vec2(1.0)); cut = q.x*q.y; }
+	float L = lod+fog*1.1; vec4 c = textureLod(TEXTURE, uv, L);
+	if (blur > 0.0 || (airq > 0.6 && fog > 0.35)) { vec2 b = TEXTURE_PIXEL_SIZE*max(blur,2.2); c = c*0.4+(textureLod(TEXTURE,uv+b*vec2(1.0,0.35),L)+textureLod(TEXTURE,uv+b*vec2(-0.35,1.0),L)+textureLod(TEXTURE,uv+b*vec2(-1.0,-0.35),L)+textureLod(TEXTURE,uv+b*vec2(0.35,-1.0),L))*0.15; } // the eye does not hold the edge of anything so far away
+	c.a *= cut; vec3 col = c.rgb*tint*bright;
+	if (rim > 0.0 && lq > 1.5) { vec3 n = textureLod(nrm, uv, L).rgb*2.0-1.0; n.x *= inst.x; col += c.rgb*(fog_col.rgb*2.2+moon.rgb*0.10)*rim*clamp(dot(n.xy, normalize(moon_dir)),0.0,1.0); }
+	float H = clamp(-lpos.y*inst.y/max(1.0,inst.w),0.0,1.0); float w = airq > 0.3 ? texture(noise_tex,wpos*vec2(0.0009,0.0021)+vec2(TIME*0.010,seed)).g : 0.5;
+	float f = clamp(fog + (fog_low+0.10*step(0.001,fog))*(1.0-H)*(1.0-H)*(0.45+1.1*w), 0.0, 1.0);
+	COLOR = vec4(mix(col, fog_col.rgb*(0.90+0.20*w), f), c.a*COLOR.a);
 }

@@ -76,6 +76,30 @@ noise_tex={
 "type": "sampler2D",
 "value": "res://tex/noise.png"
 }
+wake_tex={
+"type": "sampler2D",
+"value": ""
+}
+wake_o={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+land_tex={
+"type": "sampler2D",
+"value": ""
+}
+land_o={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+hazec={
+"type": "color",
+"value": Color(0.08, 0.1, 0.16, 0)
+}
+airq={
+"type": "float",
+"value": 1.0
+}
 gobo={
 "type": "float",
 "value": 0.0

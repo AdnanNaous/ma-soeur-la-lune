@@ -138,6 +138,7 @@ func road() -> void:
 	w.writing(R0+560,-250,"we did not look up",40,-.02)
 	w.writing(R0+4760,-430,"write it down   write it down   write it down",34,.015)
 	w.shrine("under",R0+260)
+	Land.under(w,R0)
 	var lc = w.prop("pr_lectern",R0+4020,-138,1.0,-2,false,0.0,1.3,true)
 	lc.material.set_shader_parameter("cel",1.0)
 	w.lk["lect"] = lc
