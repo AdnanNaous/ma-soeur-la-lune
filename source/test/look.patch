@@ -1,0 +1,1372 @@
+diff --git a/project/scripts/Finale.gd b/project/scripts/Finale.gd
+index 19f7923..833d38d 100644
+--- a/project/scripts/Finale.gd
++++ b/project/scripts/Finale.gd
+@@ -180,8 +180,11 @@ func _draw() -> void:
+ 			draw_texture_rect(h,Rect2(Vector2(-s,-s)*.47,Vector2(s,s)*.94),false,Color(.62,.74,1,hand_a*(.75*hold if ph == 1 else .6)))
+ 			draw_set_transform(Vector2.ZERO)
+ 		if ph == 1:
+-			draw_arc(p,250*k,-PI/2,-PI/2+TAU*hold,90,Color(1,.75,.5),6*k,true)
+-			draw_arc(p,(250+20*sin(t*3))*k,0,TAU,90,Color(1,1,1,.18),2,true)
++			# the ice melts round the two hands: warm water, a little wider with every breath she holds on
++			Liquid.ripple(self,p,(238.0+10.0*sin(t*1.6))*k,26.0*k,Color(.80,.88,1.0,.30),1.0,1.0)
++			Liquid.ripple(self,p,244.0*k,(18.0+16.0*hold)*k,Color(1,.76,.50,minf(1.0,hold*6.0)),1.4,0.0,-PI/2,-PI/2+TAU*hold,1.0,true)
++			var tip := p+Vector2.from_angle(-PI/2+TAU*hold)*244.0*k
++			Liquid.pool(self,tip,(15.0+9.0*hold)*k,Color(1,.90,.74,minf(1.0,hold*8.0)),1.3,1.6)
+ 	if ph == 4:
+ 		var m := minf(1,1.0)
+ 		draw_texture_rect(FX.tex("maskview"),Rect2(Vector2.ZERO,size),false,Color(1,1,1,m))
+diff --git a/project/scripts/Hud.gd b/project/scripts/Hud.gd
+index 5bc6a59..994914b 100644
+--- a/project/scripts/Hud.gd
++++ b/project/scripts/Hud.gd
+@@ -241,6 +241,7 @@ func goal_back() -> void:
+ 	quest_t = 7.0
+ func _input(e: InputEvent) -> void:
+ 	UI.sense(e)
++	Liquid.feel(e)
+ 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+ 		idle_t = 0.0
+ 		soft = 1.0
+@@ -255,9 +256,12 @@ func _input(e: InputEvent) -> void:
+ 				return
+ 			m.lens.wipe(e.position/size,6.0)
+ 			if not active():
++				if not m.playing and m.tscreen and is_instance_valid(m.tscreen):
++					Liquid.dip(e.position,.42,430.0)      # the title is water as well
+ 				return
+ 			for k in B:
+ 				if vis(k) and B[k].id < 0 and k == nearest(e.position):
++					Liquid.dip(e.position,.16,210.0)
+ 					B[k].id = e.index
+ 					B[k].h = 1.0
+ 					press(k,true)
+@@ -270,12 +274,14 @@ func _input(e: InputEvent) -> void:
+ 				return
+ 			if left:
+ 				stick_t = FX.t       # the thumb walks; only a short tap here means the thing under it
++				Liquid.dip(e.position,.13,190.0)
+ 				stick_id = e.index
+ 				so = e.position
+ 				sp = so
+ 				sv = Vector2.ZERO
+ 			else:
+ 				wipers[e.index] = e.position
++				Liquid.dip(e.position,.32,330.0)
+ 		else:
+ 			if m.qte_ui and m.qte_ui.live:
+ 				m.qte_ui.touch(e.position,false,e.index)
+@@ -529,9 +535,9 @@ func orb(o: Vector2, r: float, c: Color, al: float) -> void:
+ 	## a light with a body: dark behind it, a rim, a warm heart, one small shine
+ 	UI.dot(self,o,r*2.4,Color(.004,.006,.016,.72*al))
+ 	UI.dot(self,o,r*2.7,Color(c.r,c.g*.45,c.b*.45,.42*al))
+-	UI.icon(self,"full",o,r,Color(c.r*.80,c.g*.50,c.b*.52,al))
+-	UI.dot(self,o+Vector2(r*.10,r*.12),r*1.05,Color(c.r,c.g,c.b,.85*al))
+-	UI.dot(self,o-Vector2(r*.32,r*.38),r*.55,Color(1.0,.84,.78,.75*al))
++	Liquid.pool(self,o,r*.96,Color(c.r*.86,c.g*.56,c.b*.56,al),1.1,1.3,o.x)
++	UI.dot(self,o+Vector2(r*.10,r*.14),r*.95,Color(c.r,c.g,c.b,.62*al))
++	UI.dot(self,o+Vector2(r*.28,-r*.40),r*.50,Color(1.0,.86,.80,.80*al))      # the moon on it
+ func _draw() -> void:
+ 	if m.world == null or not is_instance_valid(m.world) or m.world.pl == null:
+ 		return
+@@ -561,12 +567,12 @@ func vitals(L: float, T: float) -> void:
+ 			orb(o,15.0*br,Color(1.0,.36,.30),a*(.86+.14*sin(FX.t*1.5-i*.7) if not last else .70+.30*thump()))
+ 		else:
+ 			UI.dot(self,o,30,Color(.004,.006,.016,a*.60))
+-			UI.icon(self,"full",o,13.0,Color(.42,.48,.66,a*.17))
++			Liquid.pool(self,o,12.0,Color(.42,.48,.66,a*.16),1.2,1.0,o.x)
+ 	for q in loss:       # what goes out does not vanish: it lifts off and cools
+ 		var u: float = q[1]
+ 		var o := Vector2(L+30+q[0]*48+sin(u*5.0+q[0])*8.0*u,T+34-46.0*UI.soft(u))
+ 		UI.dot(self,o,(20.0+60.0*u),Color(1.0,.24,.18,.55*a*(1.0-u)*(1.0-u)))
+-		UI.icon(self,"full",o,15.0*(1.0-.5*u),Color(1.0,lerpf(.40,.70,u),lerpf(.34,.80,u),a*(1.0-u)))
++		Liquid.pool(self,o,14.0*(1.0-.5*u),Color(1.0,lerpf(.40,.70,u),lerpf(.34,.80,u),a*(1.0-u)),1.2,2.0,q[0])
+ 	if not G.flag("flare"):
+ 		return
+ 	# moonlight in the lantern: a flame at the end of a thread. It burns lower as it is spent
+@@ -614,8 +620,9 @@ func stick() -> void:
+ 	elif sv.y < -.3:
+ 		UI.icon(self,"up",bc-Vector2(0,R*.90),17*g,Color(.90,.93,1.0,-ca*sv.y))
+ 	var kn := bc+sv*R*.62
+-	UI.dot(self,kn,lerpf(56.0,96.0,stick_a)*g,Color(.66,.78,1.0,ca*lerpf(.18,.58,stick_a)))
+-	UI.dot(self,kn,lerpf(28.0,38.0,stick_a)*g,Color(1,1,1,ca*lerpf(.36,.95,stick_a)))
++	Liquid.ripple(self,bc,R*(1.16+.05*sin(FX.t*.9)),R*lerpf(.10,.17,stick_a),Color(.70,.82,1.0,ca*lerpf(.13,.55,stick_a)),1.0+stick_a,2.0)
++	UI.dot(self,kn,lerpf(56.0,96.0,stick_a)*g,Color(.66,.78,1.0,ca*lerpf(.18,.46,stick_a)))
++	Liquid.pool(self,kn,lerpf(17.0,31.0,stick_a)*g,Color(.90,.95,1.0,ca*lerpf(.34,.88,stick_a)),1.3,1.0+2.0*sv.length(),1.0)
+ func signs() -> void:
+ 	var tone := lerpf(.40,1.0,float(G.cfg.get("btn_a",1.0)))
+ 	for k in B:
+@@ -640,6 +647,9 @@ func signs() -> void:
+ 		# the sign has a shadow under it: it hangs a little above the night it lies on
+ 		UI.icon(self,q.act,p+Vector2(0,5.0-4.0*q.h),ir*1.03,Color(0,0,.01,va*.55))
+ 		UI.icon(self,q.act,p-Vector2(0,1.5*(1.0-q.h)),ir,Color(.88,.92,1.0,ia*lerpf(.42,1.0,fill)))
++		if q.u < .95 and k != "menu":
++			var x: float = q.u/.95
++			Liquid.ripple(self,p,r*(.55+1.35*(1.0-pow(1.0-x,2.0))),r*(.10+.20*x),Color(.80,.89,1.0,.85*va*(1.0-x)*(1.0-x)),1.2,q.p.x*.01)
+ 		if q.h > .02:
+ 			UI.icon(self,q.act,p,ir*1.05,Color(1,1,1,q.h*va*.8))
+ 		if fill < .995 and fill > .02:
+@@ -778,7 +788,7 @@ func fight_signs(T: float) -> void:
+ 				orb(o,11.0,Color(1.0,.34,.28),a)
+ 			else:
+ 				UI.dot(self,o,26,Color(.004,.006,.016,a*.6))
+-				UI.icon(self,"full",o,10.0,Color(.50,.57,.76,a*.22))
++				Liquid.pool(self,o,9.0,Color(.50,.57,.76,a*.22),1.2,1.0,o.x)
+ 	if m.world.gaze and m.world.gaze.ph > 0 and a > .1:
+ 		var gz: Hunt.Gaze = m.world.gaze
+ 		if not gz.covered():
+@@ -798,7 +808,8 @@ func fight_signs(T: float) -> void:
+ 				UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.30),"to "+str(cv[0]),UI.z(44),Color(.80,.89,1.0,a),0)
+ 		else:
+ 			UI.dot(self,Vector2(size.x*.5,size.y*.30-14.0),330.0,Color(.004,.006,.016,.60*a),70.0)
+-			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",UI.z(46),Color(.75,.86,1.0,a*.95),0)
++			if area_s == "":
++				UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",UI.z(46),Color(.75,.86,1.0,a*.95),0)
+ func titles(cl: float) -> void:
+ 	if area_s != "" and cl > .02:
+ 		# it comes nearer out of the fog and the air between the letters settles
+diff --git a/project/scripts/Liquid.gd b/project/scripts/Liquid.gd
+new file mode 100644
+index 0000000..3f1a299
+--- /dev/null
++++ b/project/scripts/Liquid.gd
+@@ -0,0 +1,175 @@
++class_name Liquid extends RefCounted
++## Everything round in the interface is a little water with light in it. No line, no circle: an edge that never holds still, that swells toward
++## the finger, and that the moon glints on from one side only.
++##   Liquid.pool(ci, place, radius, colour, soft, restless)        a drop, full
++##   Liquid.ripple(ci, place, radius, width, colour, restless)     a soft wave that runs round a place
++##   Liquid.fill(ci, place, radius, colour, how_full)              a drop that fills from below, its surface rocks
++##   Liquid.moon(ci, place, radius, phase 0..8, colour)            a moon seen in water
++##   Liquid.feel(event)  tells the water where the finger is       Liquid.dip(screen place, strength) lets it fall into the world as well
++const MOON := -.95              # where the light comes from
++static var at := Vector2(-9999,-9999)
++static var vel := Vector2.ZERO
++static var since := -99.0       # when the finger moved last
++static var down := false
++static func feel(e: InputEvent) -> void:
++	if e is InputEventScreenTouch:
++		at = e.position
++		vel = Vector2.ZERO
++		since = FX.t
++		down = e.pressed
++	elif e is InputEventScreenDrag:
++		vel = vel.lerp(e.relative,.5)
++		at = e.position
++		since = FX.t
++	elif e is InputEventMouseMotion and e.relative.length() > .5:
++		at = e.position
++		since = FX.t
++static func wake() -> float:
++	## how much the water still remembers the finger
++	return 1.0 if down else exp(-(FX.t-since)*2.4)
++static func dip(p: Vector2, k := .22, reach := 260.0, warm := 0.0) -> void:
++	## the finger touches the glass, and the picture behind it is water
++	var m = G.main
++	if m == null or m.paused:
++		return
++	var w: World = m.world if m.world and is_instance_valid(m.world) and m.world.visible else (m.title if m.title and is_instance_valid(m.title) else null)
++	if w == null or w.cam == null:
++		return
++	var s: Vector2 = m.hud.size
++	Water.drop((p/s-Vector2(.5,.5))*w.view/w.cam_z+w.cam.position,k,reach/w.cam_z,.95,26.0/w.cam_z,warm)
++static func wob(an: float, seed_: float, k: float) -> float:
++	## three slow waves that never agree, -1..1
++	return (sin(an*2.0+FX.t*.9+seed_)*.50+sin(an*3.0-FX.t*1.35+seed_*2.1)*.32+sin(an*5.0+FX.t*2.1+seed_*.7)*.18)*k
++static var loc := Vector2(-9999,-9999)      # the finger, seen from the thing that is drawn now
++static func here(ci: CanvasItem) -> void:
++	loc = at-ci.get_global_transform().origin
++static func pull(p: Vector2, _o: Vector2, r: float) -> float:
++	## the edge swells toward the finger, and small waves run away from it. In pixels, along the ray from the middle
++	var w := wake()
++	if w < .01:
++		return 0.0
++	var d := p.distance_to(loc)
++	var k := w*exp(-pow(d/(70.0+r*.55),2.0))
++	return k*r*.16+w*sin(d*.060-(FX.t-since)*13.0)*exp(-d/230.0)*r*.035
++static func mesh(ci: CanvasItem, V: PackedVector2Array, C: PackedColorArray, n: int, rows: int) -> void:
++	## rows of n+1 points, each row a ring
++	var I := PackedInt32Array()
++	I.resize(n*(rows-1)*6)
++	var q := 0
++	for j in rows-1:
++		for i in n:
++			var a := j*(n+1)+i
++			I[q] = a
++			I[q+1] = a+1
++			I[q+2] = a+n+1
++			I[q+3] = a+1
++			I[q+4] = a+n+2
++			I[q+5] = a+n+1
++			q += 6
++	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(),I,V,C)
++static func many(r: float, part := 1.0) -> int:
++	return clampi(int((20.0+sqrt(maxf(r,1.0))*3.2)*part),14,88)
++const SKIN := [0.0,.55,.80,.93,1.0,1.08,1.20,1.38]     # a drop from its middle to where it is gone
++const DEEP := [1.0,1.0,.97,.86,.62,.33,.10,0.0]
++static func pool(ci: CanvasItem, o: Vector2, r: float, c: Color, soft := 1.0, k := 1.0, seed_ := 0.0) -> void:
++	if r < .5 or c.a <= .003:
++		return
++	here(ci)
++	var n := many(r)
++	var V := PackedVector2Array()
++	var C := PackedColorArray()
++	for j in SKIN.size():
++		var s: float = SKIN[j]
++		if s > .93:
++			s = lerpf(1.0,s,soft)
++		var w := s*s
++		for i in n+1:
++			var an := TAU*i/n
++			var d := Vector2(cos(an),sin(an))
++			var e := o+d*r
++			var p := o+d*(r*s*(1.0+wob(an,seed_+o.x*.01,.050*k)*w)+pull(e,o,r)*w)
++			# lighter where the moon comes in, and once more, fainter, where it leaves
++			var li := .72+.34*maxf(0.0,cos(an-MOON))*s+.10*maxf(0.0,cos(an-MOON-PI))*s
++			V.append(p)
++			C.append(Color(c.r*li,c.g*li,c.b*li,c.a*float(DEEP[j])))
++	mesh(ci,V,C,n,SKIN.size())
++const CREST := [-1.9,-1.25,-.75,-.35,0.0,.35,.75,1.25,1.9]
++static func ripple(ci: CanvasItem, o: Vector2, r: float, w: float, c: Color, k := 1.0, seed_ := 0.0, a0 := 0.0, a1 := TAU, sq := 1.0, even := false) -> void:
++	## w: half the width of the wave. a0, a1: only a part of it, with ends that thin out. even: no glint, the same light all round
++	if r < 1.0 or c.a <= .003 or a1-a0 < .01:
++		return
++	here(ci)
++	var whole := a1-a0 > TAU-.001
++	var n := many(r,clampf((a1-a0)/TAU+.12,.2,1.0))
++	for pass_ in 2:             # the trough first, dark, on the inner side. Then the crest
++		var V := PackedVector2Array()
++		var C := PackedColorArray()
++		for x in CREST:
++			var g := exp(-x*x*1.15)
++			for i in n+1:
++				var u := float(i)/n
++				var an := lerpf(a0,a1,u)
++				var d := Vector2(cos(an),sin(an)*sq)
++				var e := o+d*r
++				var off: float = wob(an,seed_+r*.013,w*.62*k)+pull(e,o,r)
++				var br := 1.0+.30*wob(an*1.0,seed_*3.1+4.0,1.0)*k            # it is not equally wide everywhere
++				var y: float = r+off+(x*w*br if pass_ == 1 else (x*w*1.25-w*1.35))
++				V.append(o+d*y)
++				var gl := 1.0 if even else .34+.66*pow(maxf(0.0,cos(an-MOON+.35*sin(FX.t*.6+seed_))),1.6)+.30*pow(maxf(0.0,cos(an-MOON-PI)),3.0)
++				var end := 1.0 if whole else smoothstep(0.0,.16,u)*smoothstep(1.0,.84,u)
++				if pass_ == 1:
++					C.append(Color(c.r,c.g,c.b,c.a*g*gl*end))
++				else:
++					C.append(Color(.004,.006,.016,c.a*g*.42*end))
++		mesh(ci,V,C,n,CREST.size())
++static func fill(ci: CanvasItem, o: Vector2, r: float, c: Color, u: float, k := 1.0, seed_ := 0.0) -> void:
++	## light that rises in a dark drop. Its surface rocks, more while it is being filled
++	pool(ci,o,r,Color(.012,.018,.040,.80*c.a),1.0,k,seed_)
++	if u > .004:
++		var n := 26
++		var V := PackedVector2Array()
++		var C := PackedColorArray()
++		var top := lerpf(1.02,-1.06,clampf(u,0.0,1.0))
++		var rows := [0.0,.05,.16,.40,1.0]
++		for q in rows:
++			for i in n+1:
++				var x := lerpf(-1.0,1.0,float(i)/n)
++				var sf := top+(sin(x*3.4+FX.t*3.6+seed_)*.050+sin(x*6.1-FX.t*5.2)*.022)*(1.0-absf(top)*.4)*k
++				var lo := sqrt(maxf(0.0,1.0-x*x))
++				var y0 := clampf(sf,-lo,lo)
++				var y := lerpf(y0,lo,q)
++				var edge := smoothstep(0.0,.24,lo)
++				var an := atan2(y,x)
++				var f := .965+wob(an,seed_+o.x*.01,.045*k)
++				V.append(o+Vector2(x,y)*r*f)
++				var li: float = [0.0,1.15,1.0,.80,.52][rows.find(q)]
++				C.append(Color(minf(1.0,c.r*li+.06),minf(1.0,c.g*li+.05),minf(1.0,c.b*li+.04),c.a*edge*(0.0 if q == 0.0 else .92)))
++		mesh(ci,V,C,n,rows.size())
++	ripple(ci,o,r*1.02,r*.075+2.0,Color(lerpf(.72,c.r,.4),lerpf(.84,c.g,.4),lerpf(1.0,c.b,.4),.80*c.a),k,seed_)
++static func moon(ci: CanvasItem, o: Vector2, r: float, ph: float, c: Color, k := .5) -> void:
++	## 0 dark, 4 full. The border between light and dark is a shore, not a cut
++	ph = fposmod(ph,8.0)
++	var full := 1.0-absf(ph-4.0)/4.0
++	UI.dot(ci,o,r*(2.0+.4*full),Color(c.r,c.g,c.b,c.a*(.05+.24*full)))
++	pool(ci,o,r,Color(.030,.036,.062,c.a),.8,k,o.y*.02)
++	var n := 34
++	var V := PackedVector2Array()
++	var C := PackedColorArray()
++	var kk := cos(ph/8.0*TAU)
++	var s := 1.0 if ph < 4.0 else -1.0
++	if full > .02:
++		var S := [-.14,-.05,.03,.12,.45,.86,.97,1.05,1.16]          # across the lit part, from the shore to the rim
++		var A := [0.0,.30,.74,.95,1.0,.98,.80,.34,0.0]
++		for j in S.size():
++			for i in n+1:
++				var an := -PI*.5+PI*float(i)/n
++				var lo := cos(an)
++				var x0 := kk*lo                                             # the shore
++				var x := lerpf(x0,lo,float(S[j]))
++				var f := 1.0+wob(atan2(sin(an),s*x),o.x*.013,.030*k)
++				var sea := .86+.14*sin(x*5.0+sin(an)*3.0+o.x)*sin(sin(an)*6.0-1.0)      # the old seas, faint
++				var wd := smoothstep(.0,.22,absf(lo-x0))*smoothstep(-.02,.20,lo+.04)
++				V.append(o+Vector2(s*x,sin(an))*r*f)
++				C.append(Color(c.r*sea,c.g*sea,c.b*sea,c.a*float(A[j])*wd))
++		mesh(ci,V,C,n,S.size())
++	ripple(ci,o,r*1.03,r*.10+1.0,Color(c.r,c.g,c.b,c.a*.34),k,o.x*.02)
+diff --git a/project/scripts/Liquid.gd.uid b/project/scripts/Liquid.gd.uid
+new file mode 100644
+index 0000000..84539b2
+--- /dev/null
++++ b/project/scripts/Liquid.gd.uid
+@@ -0,0 +1 @@
++uid://b8jawtnpeqxo8
+diff --git a/project/scripts/Loader.gd b/project/scripts/Loader.gd
+index 4981d56..b086864 100644
+--- a/project/scripts/Loader.gd
++++ b/project/scripts/Loader.gd
+@@ -27,6 +27,10 @@ const LINE := {
+ ## the hands: only on the very first evening, and after she has fallen
+ const HANDS := ["Left thumb: walk. Push further to run.","If it glows, you can touch it.","The lantern is a weapon. Tap to strike, hold to strike hard."]
+ const AGAIN := ["When their eyes flash, strike. The blow goes back to them.","Hold the lantern button for a heavy blow. It shakes the ground.","Push up and tap: they fly. In the air, pull down and tap: you fall on them.","When the world goes grey, touch the light: tap it, hold it, or swipe the way it points.","When the moon opens its eye, stand in the cold blue light.","The tall ones cannot see you. They hear you run. Walk.","A trap closes on anybody. Lead them over it.","The Weeping Woman only moves when you turn your back.","The Moon Flare lights cold lamps, opens flowers and burns the dead.","Shrines heal you and remember you.","Pull the stick down to drop through thin floors.","Wipe the glass with your finger."]
++## the rendered scenes (tex/load_*, by source/art/bl): who stands there and is gone when you look again [middle, feet, height, from which
++## share of the way on it is empty], and which flames move [x, y, reach, strength]. On the same stage of 2400x1000
++const WHO := {"village":[1080,304,74,.60],"start":[922,690,62,.62],"dark":[1230,706,205,.55],"crypt":[1206,664,120,.58],"road":[1206,622,96,.60],"stair":[1200,470,128,.55],"redhouse":[1206,742,250,.60],"cistern":[1206,612,120,.60],"wood":[1690,760,170,.62],"inn":[1990,905,330,.58],"attic":[1352,600,150,.55],"chapel":[2010,770,190,.62],"lake":[1130,610,80,.60]}
++const LIT := {"village":[[1080,262,130,.30]],"start":[[922,654,110,.30]],"attic":[[1300,548,120,.42]],"home":[[1272,628,130,.42]],"inn":[[880,690,120,.34],[712,630,90,.30],[1072,618,80,.26],[1730,664,90,.30],[1748,240,120,.30]],"crypt":[[2062,682,110,.40]],"cistern":[[1058,410,120,.32],[1346,450,110,.30]],"dark":[[1230,560,210,.26]],"redhouse":[[280,484,170,.34],[2120,484,170,.34],[668,500,90,.26],[1732,500,90,.26]],"road":[[1266,706,120,.42]],"lake":[[880,860,110,.36]],"chapel":[[988,860,120,.36],[1478,850,120,.36]],"stair":[[820,760,110,.24],[1580,760,110,.24]]}
+ const SW := 2400.0
+ const SH := 1000.0
+ var m: Node
+@@ -265,13 +269,15 @@ class Scene extends Node2D:
+ 			s.centered = false
+ 			var ts := s.texture.get_size()
+ 			s.scale = Vector2(SW,SH)/ts.max(Vector2(1,1))
+-			if float(q.get("sway",0.0)) > 0.0 or float(q.get("wet",0.0)) > 0.0:
++			if not own and (float(q.get("sway",0.0)) > 0.0 or float(q.get("wet",0.0)) > 0.0):
+ 				s.material = FX.mat("lslayer",{"sway":float(q.get("sway",0.0)),"wet":float(q.get("wet",0.0))})
+ 			node.add_child(s)
+-			var par: float = float(q.par) if not own else lerpf(.08,1.5,float(i)/maxf(1.0,n-1))
++			var par: float = float(q.par) if not own else lerpf(.10,.95,float(i)/maxf(1.0,n-1))
+ 			L.append({"n":node,"par":par})
+ 			if not own:
+ 				living(node,i)
++			elif i == 0:
++				haunt(node)
+ 			var mi: Array = q.get("mist",[])
+ 			if mi.size() == 3 or i < n-1:
+ 				var c := ColorRect.new()
+@@ -279,7 +285,7 @@ class Scene extends Node2D:
+ 					mi = [.16,820,170]
+ 				c.position = Vector2(-300,float(mi[1])-float(mi[2])*2.2)
+ 				c.size = Vector2(SW+600,float(mi[2])*4.4)
+-				c.material = FX.mat("lsmist",{"col":fogc,"k":float(mi[0]),"sp":1.0+i*.5+(1.4 if d.get("windy",0.0) else 0.0),"seed":i*1.7})
++				c.material = FX.mat("lsmist",{"col":fogc,"k":float(mi[0])*(.55 if own else 1.0),"sp":1.0+i*.5+(1.4 if d.get("windy",0.0) else 0.0),"seed":i*1.7})
+ 				node.add_child(c)
+ 		var air := Air.new()
+ 		air.kind = str(d.get("air","dust"))
+@@ -287,6 +293,26 @@ class Scene extends Node2D:
+ 		add_child(air)
+ 		if L.size() > 1:
+ 			move_child(air,get_child_count()-2)
++	func haunt(node: Node2D) -> void:
++		## the same life in a rendered scene: somebody who does not stay, and flames that breathe
++		var q: Array = Loader.WHO.get(pl,[])
++		var g: Array = D.get("gone",[])
++		if q.size() == 4 and not g.is_empty():
++			var s := Sprite2D.new()
++			s.texture = Scene.pic(g[0].tex)
++			var ts := s.texture.get_size()
++			var k: float = float(q[2])/maxf(1.0,ts.y)
++			s.scale = Vector2(k,k)
++			s.offset = Vector2(0,-ts.y*.5)
++			s.position = Vector2(q[0],q[1])
++			s.modulate = Color(.42,.42,.50) if pl != "wood" else Color(1,1,1)
++			node.add_child(s)
++			gone.append({"n":s,"at":float(q[3]),"sink":0.0,"y":float(q[1]),"a":1.0})
++		var gl := Glow.new()
++		gl.material = FX.add_mat()
++		for z in Loader.LIT.get(pl,[]):
++			gl.Q.append([z[0],z[1],z[2],[1.0,.60,.26],z[3],.34,0])
++		node.add_child(gl)
+ 	func living(node: Node2D, i: int) -> void:
+ 		for q in D.get("gone",[]):
+ 			if int(q.l) == i:
+@@ -479,11 +505,7 @@ class Air extends Node2D:
+ 					bit("dot",Vector2(o.x,o.y*v*v),3.0*k,0.0,Color(.80,.92,1.0,.75),.6)
+ 				else:
+ 					var v := (u-.34)/.66
+-					var pts := PackedVector2Array()
+-					for j in 33:
+-						var an := TAU*j/32.0
+-						pts.append(o+Vector2(cos(an)*120.0,sin(an)*16.0)*v*k)
+-					draw_polyline(pts,Color(.70,.86,1.0,.30*(1.0-v)*(1.0-v)),2.0*k,true)
++					Liquid.ripple(self,o,150.0*v*k,(5.0+15.0*v)*k,Color(.74,.88,1.0,.75*(1.0-v)*(1.0-v)),.6,i*1.0,0.0,TAU,.15)
+ 
+ class Face extends Control:
+ 	## the words and the thread
+@@ -513,12 +535,12 @@ class Face extends Control:
+ 		Face.thread(self,Vector2(x0,y),x1-x0,k,out*smoothstep(0.0,.4,l.gather),l.p,l.t,l.melt)
+ 		var yy := y-62.0*k-up
+ 		var nm: String = Loader.NAME.get(l.place,"")
+-		var z2 := UI.z(34.0*k)
++		var z2 := UI.z(40.0*k)
+ 		var w := minf(x1-x0,1180.0*k)
+ 		var tail: Array = Loader.HANDS if l.ctrl else ([l.tip] if l.tip != "" else [])
+ 		for i in range(tail.size()-1,-1,-1):
+ 			var e := smoothstep(.55+i*.18,1.25+i*.18,u)
+-			var zz := UI.z(29.0*k)
++			var zz := UI.read(37.0*k,2.7)
+ 			var hh := UI.fn.get_multiline_string_size(tail[i],0,w,zz).y
+ 			UI.dot(self,Vector2(x0+5.0*k,yy-9.0*k),9.0*k,Color(.80,.88,1.0,.75*a*e))
+ 			draw_multiline_string(UI.fn,Vector2(x0+26.0*k,yy-hh+UI.fn.get_height(zz)*.98+2.0),tail[i],0,w,zz,-1,Color(.74,.81,.96,a*e))
+@@ -528,7 +550,7 @@ class Face extends Control:
+ 		# the line comes up word after word, the way a thought does
+ 		var big: bool = nm == ""
+ 		var f: Font = UI.fi
+-		var z := UI.z((56.0 if big else 36.0)*k)
++		var z := UI.read((60.0 if big else 45.0)*k,3.2)
+ 		var rows: Array = rows_of(f,l.line,z,w)
+ 		var i0 := 0
+ 		var tot: int = l.line.split(" ").size()
+diff --git a/project/scripts/Main.gd b/project/scripts/Main.gd
+index a5bea24..8e4d0d8 100644
+--- a/project/scripts/Main.gd
++++ b/project/scripts/Main.gd
+@@ -960,7 +960,7 @@ func _process(dt: float) -> void:
+ 	blk.visible = blkv > .002
+ 	var ps := pm
+ 	ps.set_shader_parameter("mem",memv)
+-	Water.pass_(world if world and world.visible else null,ps,rd,int(Q.v("rings")))
++	Water.pass_(world if world and world.visible else (title if title and is_instance_valid(title) and title.visible else null),ps,rd,int(Q.v("rings")))
+ 	ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.6,0,1))
+ 	ps.set_shader_parameter("ab",hurtv*hurtv*.006+wv*.002)
+ 	ps.set_shader_parameter("black",darkv)
+@@ -1344,7 +1344,7 @@ class TitleUI extends Control:
+ 		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
+ 		var ke: String = b[0].get_meta("kept","")
+ 		if ke != "":
+-			draw_string(UI.fn,b[0].position+Vector2(40.0,124.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
++			draw_string(UI.fn,b[0].position+Vector2(40.0,136.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
+ 		var s := "18+   ·   blood and horror   ·   headphones"
+ 		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
+ 		if sa > .01:
+diff --git a/project/scripts/Menu.gd b/project/scripts/Menu.gd
+index 411453c..e2a7294 100644
+--- a/project/scripts/Menu.gd
++++ b/project/scripts/Menu.gd
+@@ -278,7 +278,7 @@ func settings() -> void:
+ 			y += lv.size.y+6.0
+ 			var br := slider("Brightness","Turn it up until you can only just see the third girl","bright",.6,1.6,y,true)
+ 			br.moved.connect(func(_v): UI.apply())
+-			y += 124.0
++			y = low
+ 			var cal := Calib.new()
+ 			put(cal,Vector2(w*.44,y),Vector2(w*.56-70.0,190.0))
+ 			y += 206.0
+@@ -287,7 +287,7 @@ func settings() -> void:
+ 			y += ch+4.0
+ 			var sh := slider("Sharpness","Less is softer, and easier for the phone","sharp",.5,1.0,y,false)
+ 			sh.let.connect(func(): UI.sharp(); look(sh,.9))
+-			y += 124.0
++			y = low
+ 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
+ 			y = toggle("Motion blur","The world runs a little when she rushes. She stays clear","blur",y)
+ 			y = toggle("Shaking picture","When something heavy lands","shake",y)
+@@ -300,11 +300,11 @@ func settings() -> void:
+ 				y = toggle("Tilt for depth","Move the phone to look around things","tilt",y)
+ 		"sound":
+ 			slider("Music","","music",0.0,1.0,y,false).moved.connect(func(_v): Snd.volumes())
+-			y += 130.0
++			y = low
+ 			var s2 := slider("Sounds and voices","","sfx",0.0,1.0,y,false)
+ 			s2.moved.connect(func(_v): Snd.volumes())
+ 			s2.let.connect(func(): Snd.play("bell_3",-4))
+-			y += 130.0
++			y = low
+ 			var tr := Row.new("Listen","A bell passes you from left to right. If it does not, turn the headphones around",42)
+ 			tr.right = "Play"
+ 			put(tr,Vector2(0,y),Vector2(w,Row.high(tr,w)))
+@@ -328,12 +328,12 @@ func settings() -> void:
+ 			mv.tapped.connect(edit)
+ 			y += mv.size.y+6.0
+ 			slider("Size","","ui_scale",.8,1.4,y,false).moved.connect(func(_v): UI.apply())
+-			y += 124.0
++			y = low
+ 			slider("Distance from the corner","For long thumbs, and for round corners","reach",0.0,1.0,y,false).moved.connect(func(_v): UI.apply())
+-			y += 124.0
++			y = low
+ 			y = toggle("Left-handed","The buttons change sides, and so does the stick","lefty",y)
+ 			slider("How easy to see","","btn_a",.25,1.0,y,false)
+-			y += 124.0
++			y = low
+ 			y = toggle("Vibration","It beats with your heart","haptics",y)
+ 			put(UI.para("The walking thumb can rest anywhere on its half of the screen. The stick comes to it.",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
+ 		"text":
+@@ -394,6 +394,10 @@ func edit() -> void:
+ 	editor = Editor.new()
+ 	editor.menu = self
+ 	add_child(editor)
++var low := 0.0                  # where the last row ended
++static func tall(sub: String, w: float) -> float:
++	## a row is as high as its words need, in the size the player reads them
++	return maxf(122.0,UI.read(48,3.1)*1.02+(UI.fn.get_multiline_string_size(sub,0,w,UI.read(37,2.5)).y if sub != "" else 0.0)+30.0)
+ func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, see: bool) -> Sld:
+ 	var s := Sld.new()
+ 	s.text = l
+@@ -401,7 +405,9 @@ func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, s
+ 	s.lo = lo
+ 	s.hi = hi
+ 	s.v = float(G.cfg[k])
+-	put(s,Vector2(0,y),Vector2(body.size.x,120))
++	var h := tall(sub,body.size.x*.40)
++	put(s,Vector2(0,y),Vector2(body.size.x,h))
++	low = y+h+4.0
+ 	s.moved.connect(func(v): G.cfg[k] = v; if see: look(s,.7))
+ 	s.let.connect(func(): G.save_cfg())
+ 	return s
+@@ -425,13 +431,16 @@ func choice(l: String, say: Dictionary, vals: Array, cur, y: float, cb: Callable
+ 	## a few words to choose from, and under them what the chosen one means
+ 	var w := body.size.x
+ 	var r := RowL.new(l,str(say.get(cur,"")))
+-	put(r,Vector2(0,y),Vector2(w*.44,120))
++	var h := 122.0
++	for k in say:
++		h = maxf(h,tall(str(say[k]),w*.40))
++	put(r,Vector2(0,y),Vector2(w*.40,h))
+ 	var bs: Array = []
+ 	var bw := (w*.56-30.0)/vals.size()
+ 	for i in vals.size():
+ 		var b := Word.new(str(vals[i]),44,1)
+ 		b.on = vals[i] == cur
+-		put(b,Vector2(w*.44+i*bw,y),Vector2(bw,120))
++		put(b,Vector2(w*.44+i*bw,y),Vector2(bw,h))
+ 		bs.append(b)
+ 		var ii := i
+ 		b.tapped.connect(func():
+@@ -440,7 +449,7 @@ func choice(l: String, say: Dictionary, vals: Array, cur, y: float, cb: Callable
+ 			r.queue_redraw()
+ 			for j in bs.size():
+ 				bs[j].on = j == ii)
+-	return 124.0
++	return h+4.0
+ func help(y: float) -> void:
+ 	## one line for each thing the hands can do, with the sign that is on the button
+ 	if Desk.mode != "touch":
+@@ -724,7 +733,7 @@ class Tog extends Row:
+ 		var o := Vector2(size.x-62,size.y*.5)
+ 		UI.dot(self,o,40,Color(.004,.006,.016,.8))
+ 		UI.dot(self,o,74,Color(.60,.74,1.0,.42*k))
+-		UI.icon(self,"full",o,18,Color(.50,.57,.76,.34).lerp(Color(1,1,1,1),k))
++		Liquid.pool(self,o,17.0+2.0*k,Color(.50,.57,.76,.34).lerp(Color(.96,.98,1,1),k),1.2,1.2,global_position.y)
+ 		var s := "On" if on else "Off"
+ 		var z := UI.read(44,2.9)
+ 		draw_string(UI.fi,Vector2(size.x-130-UI.fi.get_string_size(s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
+@@ -766,7 +775,7 @@ class Errand extends Control:
+ 			var o := Vector2(x+i*44.0,z*.66)
+ 			if i < k:
+ 				UI.dot(self,o,30,Color(.60,.74,1.0,.6*al))
+-			UI.icon(self,"full",o,9.5,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.30))
++			Liquid.pool(self,o,9.0,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.26),1.3,1.0,i*2.0)
+ 		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.read(39,2.6)*.92),t,0,size.x-110.0,UI.read(39,2.6),-1,Color(.74,.79,.92,al))
+ class HelpI extends Control:
+ 	var q: Array
+@@ -891,7 +900,9 @@ class Sld extends Control:
+ 		UI.line(self,Vector2(x0,y),Vector2(x,y),9.0+4.0*g,Color(.56,.70,1.0,.16+.12*g),.16,.0)
+ 		UI.line(self,Vector2(x0,y),Vector2(x,y),3.2+g,Color(.88,.94,1.0,.95),.16,.0)
+ 		UI.dot(self,Vector2(x,y),lerpf(54.0,96.0,g),Color(.62,.76,1.0,lerpf(.34,.70,g)))
+-		UI.icon(self,"full",Vector2(x,y),15.0+5.0*g,Color(1,1,1))
++		Liquid.pool(self,Vector2(x,y),15.0+6.0*g,Color(.96,.98,1),1.2,1.2+g,global_position.y)
++		if g > .02:
++			Liquid.ripple(self,Vector2(x,y),34.0+8.0*g,7.0,Color(.80,.89,1.0,.75*g),1.4,1.0)
+ class Level extends Control:
+ 	## six pictures of the same moon, from a thin one to a full one
+ 	signal moved(i)
+@@ -947,21 +958,7 @@ class Level extends Control:
+ 			UI.dot(self,o,(58.0+40.0*k)*(1.0+.03*sin(FX.t*1.8)),Color(.62,.76,1.0,.07+.34*k+.16*fo*k))
+ 			# the lit part of the moon grows with what is in the picture
+ 			var r := 21.0+7.0*k
+-			draw_circle(o,r,Color(.10,.125,.20,.9),true,-1,true)
+-			var f := (i+1.0)/n
+-			var V := PackedVector2Array()
+-			for j in 25:
+-				var an := -PI*.5+PI*j/24.0
+-				V.append(o+Vector2(cos(an),sin(an))*r)
+-			for j in 25:
+-				var an := PI*.5-PI*j/24.0
+-				V.append(o+Vector2(cos(an)*(1.0-2.0*f),sin(an))*r)
+-			var c := Color(.66,.73,.90,.62).lerp(Color(1,1,1,1),k)
+-			if i == n-1:
+-				draw_circle(o,r,c,true,-1,true)
+-			else:
+-				UI.poly(self,V,c)
+-			UI.dot(self,o,r*1.5,Color(c.r,c.g,c.b,.16+.10*k))
++			Liquid.moon(self,o,r,4.0*(i+1.0)/n,Color(.66,.73,.90,.62).lerp(Color(1,1,1,1),k),.6+.8*k)
+ 			var z := UI.read(38,2.6)
+ 			var nm := str(names[i][0])
+ 			while UI.fi.get_string_size(nm,0,-1,z).x > size.x/n-8.0 and z > 18:
+@@ -1010,20 +1007,24 @@ class Sample extends Control:
+ 		UI.txtc(self,UI.fi,Vector2(o.x,size.y-24.0),"Nine nights ago, the moon stopped moving.",UI.z(44),Color(.96,.96,1.0),0)
+ class Thumb extends Control:
+ 	## the buttons as they are now, small
++	var night: UI.Aura
+ 	func _init() -> void:
+ 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	func _process(_d: float) -> void:
++	func _ready() -> void:
++		# a small window on the night, without a frame
++		night = UI.Aura.new(54.0,.94)
++		add_child(night)
++	func _process(d: float) -> void:
++		var H: Hud = G.main.hud
++		var k := minf(size.y/H.size.y,size.x/H.size.x)
++		var s := H.size*k
++		night.hold(Rect2((size-s)*.5+Vector2(18,18),s-Vector2(36,36)))
++		night.step(d,.16)
+ 		queue_redraw()
+ 	func _draw() -> void:
+ 		var H: Hud = G.main.hud
+ 		var k := minf(size.y/H.size.y,size.x/H.size.x)
+ 		var o := Vector2((size.x-H.size.x*k)*.5,0)
+-		# a small window on the night, without a frame
+-		var c := size*.5
+-		UI.dot(self,c,H.size.x*k*.86,Color(.004,.006,.014,.80),size.y*.86)
+-		UI.dot(self,c+Vector2(H.size.x*k*.10,-size.y*.20),size.y*.62,Color(.34,.07,.07,.34))
+-		UI.dot(self,c+Vector2(H.size.x*k*.10,-size.y*.22),size.y*.15,Color(.86,.18,.13,.60))
+-		UI.dot(self,c+Vector2(0,size.y*.20),H.size.x*k*.62,Color(.20,.27,.46,.34),size.y*.30)
+ 		H.mini(self,o,k)
+ class Editor extends Control:
+ 	## the real buttons over the real game: take one and put it where the thumb is
+@@ -1179,7 +1180,11 @@ class Tapper extends Control:
+ 		var o := size*Vector2(.5,.40)
+ 		var b := pow(1.0-fposmod(now()/SPB,1.0),2.6) if done_ < 0.0 else .3
+ 		UI.dot(self,o,230.0+60.0*b,Color(.62,.76,1.0,.12+.30*b))
+-		UI.icon(self,"full",o,56.0+7.0*b,Color(.92,.95,1.0,.55+.45*b))
++		Liquid.pool(self,o,58.0+9.0*b,Color(.90,.94,1.0,.50+.45*b),1.1,1.0+b)
++		for i in 2:
++			var x := fposmod(fposmod(now()/SPB,1.0)*.9+i*.0,1.0)+i*.22
++			if x < 1.0 and done_ < 0.0:
++				Liquid.ripple(self,o,60.0+190.0*x,10.0+20.0*x,Color(.78,.88,1.0,.75*(1.0-x)*(1.0-x)),1.0,i*2.0)
+ 		UI.dot(self,o,120.0+200.0*(1.0-pulse),Color(.80,.88,1.0,.34*pulse))
+ 		for i in 8:
+ 			var q := o+Vector2((i-3.5)*46.0,190.0)
+diff --git a/project/scripts/Moonlock.gd b/project/scripts/Moonlock.gd
+index 004fcf7..3c22b26 100644
+--- a/project/scripts/Moonlock.gd
++++ b/project/scripts/Moonlock.gd
+@@ -167,34 +167,14 @@ func _process(dt: float) -> void:
+ 	queue_redraw()
+ static func disc(ci: CanvasItem, o: Vector2, r: float, ph: float, col: Color) -> void:
+ 	## a moon with any face between new (0) and full (4), lit from the right while it grows
+-	ph = fposmod(ph,8.0)
+-	UI.dot(ci,o,r*2.1,Color(col.r,col.g,col.b,col.a*.22*(1.0-absf(ph-4.0)/4.0)))
+-	ci.draw_circle(o,r,Color(.035,.040,.066,col.a),true,-1,true)
+-	ci.draw_arc(o,r,0,TAU,44,Color(col.r,col.g,col.b,col.a*.45),1.6,true)
+-	if ph < .06 or ph > 7.94:
+-		return
+-	var k := cos(ph/8.0*TAU)
+-	var s := 1.0 if ph < 4.0 else -1.0
+-	var P := PackedVector2Array()
+-	for i in 25:
+-		var q := -PI/2+PI*i/24.0
+-		P.append(o+Vector2(s*cos(q)*r,sin(q)*r))
+-	for i in range(1,24):
+-		var q := PI/2-PI*i/24.0
+-		P.append(o+Vector2(s*k*cos(q)*r,sin(q)*r))
+-	UI.poly(ci,P,col)
+-	for q in [[-.25,-.3,.18],[.3,.1,.13],[-.05,.42,.16],[.35,-.45,.09]]:   # the seas, only where there is light
+-		var p := Vector2(q[0],q[1])
+-		var edge: float = s*k*sqrt(maxf(0.0,1.0-p.y*p.y))
+-		if (p.x-edge)*s > q[2]*.6:
+-			ci.draw_circle(o+p*r,q[2]*r,Color(0,0,0,.16*col.a),true,-1,true)
++	Liquid.moon(ci,o,r,ph,col,.8)
+ func _draw() -> void:
+ 	draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.008,.018,.92*a))
+ 	var S := Color(.82,.85,.95,a)
+ 	var L := pt(vsun,LR)
+ 	# the dial, and the light that falls across it
+ 	UI.dot(self,c,LR*1.5,Color(.10,.13,.24,.55*a))
+-	draw_circle(c,R[0]+52*k_,Color(.040,.046,.074,a),true,-1,true)
++	Liquid.pool(self,c,R[0]+64*k_,Color(.044,.052,.086,a),.7,.35)
+ 	var ax := (c-L).normalized()
+ 	var sd := ax.orthogonal()
+ 	for q in [[.98,.10],[.62,.12],[.30,.12]]:
+@@ -204,12 +184,12 @@ func _draw() -> void:
+ 		var w := 86.0*k_
+ 		var sh: float = sin(FX.t*70.0)*.010*jam if i == 0 else 0.0
+ 		var hot := 1.0 if drag == i else 0.0
+-		draw_arc(c,R[i],0,TAU,120,Color(.13,.075,.075,a*.8) if i == 0 else Color(.10,.12,.19,a*.8).lerp(Color(.17,.21,.34,a),hot),w,true)
+-		draw_arc(c,R[i]+w/2,0,TAU,120,Color(S.r,S.g,S.b,a*.30),2,true)
+-		draw_arc(c,R[i]-w/2,0,TAU,120,Color(S.r,S.g,S.b,a*.18),1.4,true)
++		# every ring is a wave that stands still until a finger moves it
++		var stir := .30+.9*hot+(1.2*jam if i == 0 else 0.0)
++		Liquid.ripple(self,c,R[i],w*.40,Color(.15,.085,.085,a*.85) if i == 0 else Color(.11,.135,.22,a*.85).lerp(Color(.20,.25,.42,a),hot),stir,i*1.7,0.0,TAU,1.0,true)
++		Liquid.ripple(self,c,R[i]+w*.47,8.0*k_,Color(S.r,S.g,S.b,a*(.44+.30*hot)),stir,i*2.3+1.0)
+ 		for q in 8:
+-			var an: float = q*STEP
+-			draw_circle(pt(an,R[i]-w*.40),2.4*k_,Color(S.r,S.g,S.b,a*.35),true,-1,true)
++			UI.dot(self,pt(q*STEP,R[i]-w*.40),7.0*k_,Color(S.r,S.g,S.b,a*.42))
+ 		if i == 0:   # rust has grown over this ring
+ 			for q in 26:
+ 				var an := q*TAU/26.0+sin(q*5.3)*.1
+@@ -225,11 +205,12 @@ func _draw() -> void:
+ 			if on > .05:
+ 				UI.dot(self,p,92*k_,Color(.70,.85,1,on*a*.35))
+ 		else:
+-			draw_circle(p,36*k_,Color(.016,.018,.030,a),true,-1,true)
+-			draw_arc(p,36*k_,0,TAU,40,Color(.5,.52,.62,a*.35),1.5,true)
++			Liquid.pool(self,p,36*k_,Color(.016,.018,.030,a),.9,1.0,i*1.0)
++			Liquid.ripple(self,p,38*k_,6*k_,Color(.55,.60,.74,a*.40),1.0,i*1.0)
+ 	# whoever stands in the middle is looking out
+ 	var bl := clampf(absf(sin(FX.t*.45))*9.0,.12,1.0)
+-	draw_circle(c,58*k_,Color(.010,.012,.022,a),true,-1,true)
++	Liquid.pool(self,c,60*k_,Color(.010,.012,.022,a),1.0,.7)
++	Liquid.ripple(self,c,62*k_,9*k_,Color(S.r,S.g,S.b,a*.30),.7,3.0)
+ 	var eye := PackedVector2Array()
+ 	for i in 21:
+ 		var u := i/20.0
+@@ -238,7 +219,7 @@ func _draw() -> void:
+ 		var u := 1.0-i/20.0
+ 		eye.append(c+Vector2(lerpf(-34,34,u),17*sin(u*PI)*bl)*k_)
+ 	UI.poly(self,eye,Color(.80,.87,1.0,a*.85))
+-	draw_circle(c+(L-c).normalized()*6*k_,9*k_*bl,Color(.01,.012,.03,a),true,-1,true)
++	Liquid.pool(self,c+(L-c).normalized()*6*k_,8*k_*bl,Color(.01,.012,.03,a),1.4,.5)
+ 	# the lamp
+ 	var fl := 1.0+.05*sin(FX.t*11.0)+.03*sin(FX.t*23.0)
+ 	var pu := br*(.5+.5*sin(FX.t*3.4))
+diff --git a/project/scripts/QTE.gd b/project/scripts/QTE.gd
+index c991c94..57bd1c4 100644
+--- a/project/scripts/QTE.gd
++++ b/project/scripts/QTE.gd
+@@ -95,6 +95,7 @@ func hit() -> void:
+ 		return
+ 	good = 1.0
+ 	gp = o
++	Liquid.dip(gp,.75,560.0,.15)
+ 	Snd.play("qte_hit",-3,.92+i*.12)
+ 	FX.buzz(30,.8)
+ 	FX.shake(.22)
+@@ -191,8 +192,12 @@ func _draw() -> void:
+ 		draw_texture_rect(tx,Rect2(s.x*.5-fw*.5,s.y*.06+face*14.0,fw,fh),false,Color(.70,.82,1.0,fa))
+ 	if good > 0:
+ 		var u := 1.0-good
+-		UI.dot(self,gp,r*(1.4+3.4*u),Color(.80,.88,1.0,good*good*.8))
+-		UI.dot(self,gp,r*(.7+.9*u),Color(1,1,1,good*.9))
++		UI.dot(self,gp,r*(1.4+3.4*u),Color(.80,.88,1.0,good*good*.55))
++		for k in 3:          # the drop has fallen: waves run out from it
++			var v := clampf(u*1.25-k*.16,0.0,1.0)
++			if v > 0.0 and v < 1.0:
++				Liquid.ripple(self,gp,r*(.45+3.6*(1.0-pow(1.0-v,1.8))),r*(.13+.22*v),Color(.86,.93,1.0,(1.0-v)*(1.0-v)*(.95-.25*k)),1.0,k*2.0)
++		Liquid.pool(self,gp,r*.62*(1.0-u*u),Color(1,1,1,good*good),1.0,1.4)
+ 	if fail > 0:
+ 		UI.dot(self,s*.5,s.x*.9,Color(.35,.01,.01,fail*.45),s.y*.95)
+ 	if not live or st.live:
+@@ -203,10 +208,13 @@ func _draw() -> void:
+ 	# the light it stands in shrinks and warms as the moment runs out
+ 	UI.dot(self,o,r*2.6,Color(.004,.006,.016,.72*on))
+ 	var c := Color(.70,.82,1.0).lerp(Color(1.0,.50,.40),smoothstep(.45,.0,u))
+-	UI.dot(self,o,r*(1.5+2.2*u)*fl,Color(c.r,c.g,c.b,(.42+.30*(1.0-u))*on))
+-	UI.dot(self,o,r*1.5*fl,Color(c.r,c.g,c.b,.75*on))
+-	if held >= 0:
+-		UI.dot(self,o,r*(.8+1.2*held/HOLD),Color(1,1,1,.35+.6*held/HOLD))
++	UI.dot(self,o,r*(1.6+1.5*u)*fl,Color(c.r,c.g,c.b,(.26+.26*(1.0-u))*on))
++	# a wave closes in on it: when it arrives the moment is over
++	Liquid.ripple(self,o,r*lerpf(1.02,2.75,u),r*lerpf(.10,.26,u),Color(c.r,c.g,c.b,.95*on),1.0+.8*(1.0-u),1.0)
++	if kind == "hold":
++		Liquid.fill(self,o,r*.94*fl,Color(c.r,c.g,c.b,.95*on),clampf(maxf(held,0.0)/HOLD,0.0,1.0),1.0+(1.6 if held >= 0 else 0.0))
++	else:
++		Liquid.pool(self,o,r*.86*fl,Color(c.r*.80,c.g*.80,c.b*.86,.62*on),1.3,1.3)
+ 	var io := o
+ 	if kind == "swipe":
+ 		var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[dir]
+diff --git a/project/scripts/Strophe.gd b/project/scripts/Strophe.gd
+index 86a588b..7a0527e 100644
+--- a/project/scripts/Strophe.gd
++++ b/project/scripts/Strophe.gd
+@@ -230,6 +230,8 @@ func settle(n: Dictionary, q: int) -> void:
+ 	hit.emit(n,q)
+ func ring(n: Dictionary, q: int, v := 0.0) -> void:
+ 	## the answer of her blade is a note of the box she wound for her sister every night
++	if not n.is_empty():
++		Liquid.dip(place(n),.24+.16*q,430.0,.1)
+ 	var i: int = TUNE[ring_i%6]
+ 	ring_i += 1
+ 	Snd.play("mbox_%d" % (i+1),(3.0 if q == 3 else -2.0)+v,1.0,0.0)
+@@ -330,8 +332,11 @@ func _draw() -> void:
+ 			var c := WARM.lerp(COOL,smoothstep(0.0,.5,u))
+ 			var s := 1.0 if q[2] == 3 else .66
+ 			UI.dot(self,o,(150.0+330.0*sqrt(u))*k*s*big,Color(c.r,c.g,c.b,.55*v*v))
+-			UI.dot(self,o,(96.0*v+20.0)*k*s*big,Color(1,1,1,.95*v*v))
+-			UI.ray(self,o-Vector2(520.0*sqrt(u)+60.0,0)*k*s*big,o+Vector2(520.0*sqrt(u)+60.0,0)*k*s*big,(15.0*v+1.0)*k,Color(.86,.93,1.0,.55*v*v*v))
++			Liquid.pool(self,o,(64.0*v+6.0)*k*s*big,Color(1,1,1,.95*v*v),1.2,1.5)
++			for j in 2:          # it rings: waves on still water
++				var x := clampf(u*1.2-j*.18,0.0,1.0)
++				if x > 0.0:
++					Liquid.ripple(self,o,(40.0+400.0*(1.0-pow(1.0-x,1.9)))*k*s*big,(14.0+30.0*x)*k*s,Color(c.r,c.g,c.b,.95*(1.0-x)*(1.0-x)),1.0,j*2.4)
+ 		elif q[2] == 1:
+ 			UI.dot(self,o,(90.0+60.0*u)*k,Color(.55,.50,.52,.34*v*v))
+ 		else:
+@@ -361,15 +366,18 @@ func light(n: Dictionary, k: float) -> void:
+ 	if n.on:
+ 		# her finger rests on it: the light runs in and fills
+ 		var h := clampf((beat.pos-float(n.held))/maxf(.05,float(n.l)*beat.spb),0.0,1.0)
+-		UI.dot(self,o,r*(3.4-1.5*h)*flick,Color(COOL.r,COOL.g,COOL.b,.34+.20*h))
+-		UI.dot(self,o,r*(1.0+.9*h),Color(1,.97,.92,.55+.40*h))
++		UI.dot(self,o,r*(3.4-1.5*h)*flick,Color(COOL.r,COOL.g,COOL.b,.26+.20*h))
++		Liquid.fill(self,o,r*1.18*flick,Color(lerpf(.72,1.0,h),lerpf(.84,.96,h),lerpf(1.0,.90,h),.95),h,2.2)
+ 		for j in 7:
+ 			var ph := fposmod(t*.9+j/7.0,1.0)
+ 			var an := j*TAU/7.0+t*1.6+ph*2.0
+ 			UI.dot(self,o+Vector2.from_angle(an)*r*2.5*(1.0-ph),r*.26*(1.0-ph*.5),Color(1,1,1,.60*sin(ph*PI)))
+ 		return
+ 	UI.dot(self,o,r*lerpf(4.2,1.7,pow(u,.8))*flick,Color(c.r,c.g,c.b,(.08+.34*u*u)*on*(1.0-.5*late)))
+-	UI.dot(self,o,r*lerpf(.42,.95,pow(u,3.0)),Color(c.r,c.g,c.b,(.30+.65*pow(u,4.0))*on*(1.0-.6*late)))
++	if n.k == "hold":
++		Liquid.fill(self,o,r*lerpf(.50,1.10,pow(u,2.0)),Color(c.r,c.g,c.b,(.35+.60*pow(u,3.0))*on*(1.0-.6*late)),.10,1.0)
++	else:
++		Liquid.pool(self,o,r*lerpf(.36,.74,pow(u,3.0)),Color(c.r,c.g,c.b,(.30+.65*pow(u,4.0))*on*(1.0-.6*late)),1.3,1.2,float(n.i))
+ 	var m := 1.0-u
+ 	if n.k == "swipe":
+ 		# they all come from one side and mean to go on to the other
+@@ -387,10 +395,10 @@ func light(n: Dictionary, k: float) -> void:
+ 			var an := j*TAU/cnt+float(n.i)*1.3+m*.9
+ 			var p := o+Vector2.from_angle(an)*r*4.3*m
+ 			var w0 := r*(.34 if n.k == "tap" else .27)
+-			UI.dot(self,p,w0*1.9,Color(c.r,c.g,c.b,.30*on))
+-			UI.dot(self,p,w0,Color(1,1,1,.88*on*(1.0-late)))
+-		if n.k == "hold":
+-			UI.dot(self,o,r*(2.0+.14*sin(t*5.0)),Color(1,1,1,.13*on))
++			UI.dot(self,p,w0*1.9,Color(c.r,c.g,c.b,.26*on))
++			Liquid.pool(self,p,w0*.62,Color(1,1,1,.88*on*(1.0-late)),1.6,2.0,j*1.7)
++		# the wave they ride on. It closes on the beat
++		Liquid.ripple(self,o,r*(.95+3.35*m),r*lerpf(.12,.30,m),Color(c.r,c.g,c.b,.80*on*(1.0-late)),1.0+u,float(n.i)*1.9)
+ 	if n.has("wait") or (teach and int(n.i) < 3 and n.k == "tap"):
+ 		UI.icon(self,"hand",o+Vector2(0,r*(1.5+.35*(1.0-beat.pulse()))),r*.72,Color(1,1,1,.80*on))
+ 	elif n.k == "hold" and hints.has("hold"):
+diff --git a/project/scripts/UI.gd b/project/scripts/UI.gd
+index 0e7df4e..2ba7783 100644
+--- a/project/scripts/UI.gd
++++ b/project/scripts/UI.gd
+@@ -215,16 +215,6 @@ static func txt(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Color
+ 	ci.draw_string(f,p,t,0,-1,z,c)
+ static func txtc(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Color, ol := 8) -> void:
+ 	txt(ci,f,p-Vector2(f.get_string_size(t,0,-1,z).x/2,0),t,z,c,ol)
+-## engraved corner flourishes, like a printed plate
+-static func corners(ci: CanvasItem, r: Rect2, c: Color, s := 34.0) -> void:
+-	for q in [[r.position,Vector2(1,1)],[r.position+Vector2(r.size.x,0),Vector2(-1,1)],[r.end,Vector2(-1,-1)],[r.position+Vector2(0,r.size.y),Vector2(1,-1)]]:
+-		var o: Vector2 = q[0]
+-		var d: Vector2 = q[1]
+-		ci.draw_line(o+Vector2(0,s*d.y),o+Vector2(0,s*.35*d.y),c,1.5,true)
+-		ci.draw_line(o+Vector2(s*d.x,0),o+Vector2(s*.35*d.x,0),c,1.5,true)
+-		var st := 0.0 if d.x < 0 and d.y < 0 else (PI*.5 if d.x > 0 and d.y < 0 else (PI if d.x > 0 else PI*1.5))
+-		ci.draw_arc(o+d*s*.35,s*.35,st,st+PI*.5,14,c,1.5,true)
+-		ci.draw_circle(o+d*s*.44,2.2,c,true,-1,true)
+ static func para(t: String, f: Font, s: int, c := SIL) -> Label:
+ 	var l := label(t,f,s,c)
+ 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+@@ -236,12 +226,9 @@ static func glass(r := 26.0, tint := Color(.018,.022,.045,.86)) -> ColorRect:
+ 	c.resized.connect(func(): c.material.set_shader_parameter("size",c.size))
+ 	return c
+ static func orn(ci: CanvasItem, o: Vector2, w: float, c: Color) -> void:
+-	ci.draw_line(o-Vector2(w,0),o-Vector2(26,0),c,1.2,true)
+-	ci.draw_line(o+Vector2(26,0),o+Vector2(w,0),c,1.2,true)
+-	World.draw_moon(ci,o,8,2,c)
+-	ci.draw_arc(o,14,0,TAU,30,Color(c.r,c.g,c.b,c.a*.6),1.0,true)
+-	for s in [-1,1]:
+-		ci.draw_circle(o+Vector2(s*w,0),2.2,c,true,-1,true)
++	for x in [-1.0,1.0]:
++		line(ci,o+Vector2(x*24.0,0),o+Vector2(x*w,0),1.6,c,.0,.6)
++	Liquid.moon(ci,o,9.0,2.0,c)
+ const TINT := {"ribbon":Color(.55,.70,1.0),"brooch":Color(.78,.86,1.0),"crow":Color(.70,.62,1.0),"lantern":Color(1,.88,.72)}
+ static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, _w := 2.4) -> void:
+ 	## every sign is a small picture of light with no edge of its own (source/art/draw.py glyphs)
+diff --git a/project/scripts/UiShots.gd b/project/scripts/UiShots.gd
+index e2edc97..d9ff4b7 100644
+--- a/project/scripts/UiShots.gd
++++ b/project/scripts/UiShots.gd
+@@ -143,7 +143,10 @@ func at(x: float, y := 1e9) -> void:
+ 	W.zone = ""
+ 	W.set_zone(W.zone_at(x),true)
+ 	W.snap_cam()
+-	await m.arrive()          # a place is only photographed when it is there
++	await m.arrive()          # a place is only photographed when it is there, and when the dark before it has lifted
++	m.black(0.0,.01)
++	while m.blkv > .01 or m.ink.visible or m.loader.live:
++		await get_tree().process_frame
+ func rich() -> void:
+ 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather","letter","crow"]
+ 	for f in ["flare","woke","lan"]:
+@@ -487,3 +490,74 @@ func do_begin(_z) -> void:
+ 	while not m.playing or m.loader.live:
+ 		await get_tree().process_frame
+ 	await w(10)
++
++func do_water(z) -> void:
++	## water:tap water:hold water:swipe water:good water:lock water:song water:hand  : lights that ask for a finger, with a finger on them
++	while not m.playing:
++		await get_tree().process_frame
++	G.bot = false
++	rich()
++	await at(4400.0)
++	for t in m.world.trigs:
++		t.done = true
++	m.world.gaze.cd = 1e9
++	var q: QTE = m.qte_ui
++	match z[1]:
++		"tap","hold","swipe","good":
++			q.start(3,"Tear free",30.0,m.world.pl.position,{"tap":"","good":"","swipe":"left"}.get(z[1],z[1]))
++			q.t = 18.0
++			q.pop = 1.0
++			q.bar = 1.0
++			await w(4)
++			if z[1] == "hold":
++				q.held = .34
++			if z[1] == "good":
++				q.good = .62
++				q.gp = q.o
++				q.o = Vector2(q.size.x*.30,q.size.y*.5)
++				Liquid.dip(q.gp,.75,560.0,.15)
++			Liquid.at = q.o+Vector2(-120,70)
++			Liquid.since = FX.t
++			Liquid.down = true
++			await w(3)
++			q.held = .34 if z[1] == "hold" else -1.0
++			await snap("ui_water_"+z[1])
++			q.live = false
++			q.bar = 0.0
++			q.good = 0.0
++			Engine.time_scale = 1.0
++			m.pm.set_shader_parameter("drain",0.0)
++		"lock":
++			for r in Moonlock.READ:
++				G.d.flags["read_"+r] = true
++			m.moonlock()
++			await w(5)
++			var M: Moonlock = null
++			for c in m.ui.get_children():
++				if c is Moonlock:
++					M = c
++			M.a = 1.0
++			M.drag = 1
++			Liquid.at = M.c+Vector2(-M.R[1],-60)
++			Liquid.since = FX.t
++			Liquid.down = true
++			await w(12)
++			await snap("ui_water_lock")
++			M.done.emit(false)
++			await w(40)
++		"hand":
++			var F := Finale.new()
++			m.cl(3).add_child(F)
++			m.hud.shown = false
++			while F.ph < 1:
++				await w(1)
++			for i in 60:
++				F.hold = .62
++				F.hand_a = 1.0
++				await w(1)
++			F.hold = .62
++			await snap("ui_water_hand")
++			F.get_parent().queue_free()
++			m.hud.shown = true
++	Liquid.down = false
++	await w(3)
+diff --git a/project/scripts/World.gd b/project/scripts/World.gd
+index 3af9a04..4e6fdb0 100644
+--- a/project/scripts/World.gd
++++ b/project/scripts/World.gd
+@@ -3251,23 +3251,7 @@ class Glyph extends Node2D:
+ 		if p > 0:
+ 			UI.dot(self,Vector2.ZERO,r*(1.8+(1.0-p)*4.0),Color(c.r,c.g,c.b,p*.7))
+ static func draw_moon(ci: CanvasItem, o: Vector2, r: float, ph: int, c: Color) -> void:
+-	ph = posmod(ph,8)
+-	if ph == 0:
+-		ci.draw_arc(o,r,0,TAU,36,Color(c.r,c.g,c.b,c.a*.5),1.5,true)
+-		return
+-	if ph == 4:
+-		ci.draw_circle(o,r,c,true,-1,true)
+-		return
+-	var k := cos(ph/8.0*TAU)
+-	var s := 1.0 if ph < 4 else -1.0
+-	var P := PackedVector2Array()
+-	for i in 25:
+-		var a := -PI/2+PI*i/24.0
+-		P.append(o+Vector2(s*cos(a)*r, sin(a)*r))
+-	for i in range(1,24):
+-		var a := PI/2-PI*i/24.0
+-		P.append(o+Vector2(s*k*cos(a)*r, sin(a)*r))
+-	ci.draw_colored_polygon(P,c)
++	Liquid.moon(ci,o,r,float(posmod(ph,8)),c)
+ class WallShadow extends Sprite2D:
+ 	var src: Sprite2D
+ 	var w: World
+diff --git a/project/shaders/aura.gdshader b/project/shaders/aura.gdshader
+index d3dd465..3bbf5ed 100644
+--- a/project/shaders/aura.gdshader
++++ b/project/shaders/aura.gdshader
+@@ -1,6 +1,7 @@
+ shader_type canvas_item;
+ render_mode unshaded, blend_premul_alpha;
+-// a piece of night that lies under a word or a sign. Touched, moonlight runs through it in thin threads. It has no edge anywhere
++// a piece of night that lies under a word or a sign, and it is water: its edge never holds still, it swells toward the finger, soft waves run
++// out from the touch, and the moon glints on their backs. There is no line in it anywhere
+ global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+ uniform vec2 size = vec2(300.0,120.0);
+ uniform float m = 40.0;       // how far the dark thins out, in pixels
+@@ -13,26 +14,27 @@ uniform float seed = 0.0;
+ uniform vec3 tint = vec3(0.62,0.76,1.0);
+ varying vec4 vc;
+ void vertex(){ vc = COLOR; }
++float swell(vec2 p){ // the surface: two slow waves that cross. Large and soft, never a grain
++	float t = TIME*0.022; vec2 w = p*0.00105+seed;
++	return textureLod(noise_tex,w+vec2(t,-t*0.7),3.0).r*0.62+textureLod(noise_tex,w*1.7-vec2(t*1.3,t*0.5),3.2).g*0.38;
++}
+ void fragment(){
+-	vec2 p = (UV-0.5)*size; vec2 b = max(size*0.5-m,vec2(0.0)); float r = min(b.x,b.y); vec2 q = abs(p)-b+r;
+-	float d = (length(max(q,0.0))+min(max(q.x,q.y),0.0)-r)/m;                              // below 0 inside, 1 at the last trace
+-	vec2 w = p*0.0017+seed; float t = TIME*0.030;
+-	float n1 = textureLod(noise_tex,w*0.62+vec2(t,-t*0.7),2.6).r; float n2 = textureLod(noise_tex,w*1.35-vec2(t*1.4,t*0.4),2.8).g; n1 = clamp((n1-0.5)*1.5+0.5,0.0,1.0); n2 = clamp((n2-0.5)*1.5+0.5,0.0,1.0);
+-	float n = n1*0.62+n2*0.38;
+-	float body = smoothstep(1.0,-0.45,d+(n-0.5)*0.85);
+-	float a = body*body*night;
+-	vec3 c = vec3(0.008,0.012,0.028)*a+vec3(0.10,0.14,0.27)*body*(0.10+0.16*n2)*(1.0-0.4*h);
+-	if (h > 0.003 || u < 1.2) {
+-		float dt = length((UV-at)*size); float reach = smoothstep(0.0,1.0,u*2.6);
+-		// threads of light: the places where two slow noises agree
+-		float f1 = abs(n1-n2-0.02*sin(TIME*1.7)); float f2 = abs(textureLod(noise_tex,w*1.7+vec2(-t*2.6,t),2.2).b-0.5);
+-		float th = smoothstep(0.070,0.0,f1)*0.60+smoothstep(0.050,0.0,f2)*0.42;
+-		float near = exp(-pow(dt/(m*1.6+reach*max(size.x,size.y)*0.55),2.0)*1.6);
+-		float gl = h*(0.30+0.10*sin(TIME*3.1+seed))*body*mix(near,1.0,0.35);
+-		c += tint*gl+vec3(0.86,0.93,1.0)*th*body*h*near*0.55;
+-		// the touch itself: a soft front that runs out and is gone
+-		float x = dt/(30.0+u*size.x*0.9); float front = exp(-pow((x-0.92)*3.4,2.0))*exp(-u*4.2)+exp(-x*x*3.0)*exp(-u*7.0)*0.9;
+-		c += tint*front*smoothstep(1.05,0.2,d)*0.55;
+-	}
+-	COLOR = vec4(c*k*vc.a,clamp(a,0.0,1.0)*k*vc.a);
++	vec2 p = (UV-0.5)*size; vec2 f = (at-0.5)*size; vec2 to = p-f; float dt = length(to)+0.001; vec2 n = to/dt;
++	// the touch: waves that run out and grow long. ring: their height, sl: how steep they are here
++	float r = u*(210.0+m*3.0); float w = 15.0+m*0.22+u*34.0; float x = (dt-r)/w; float am = exp(-u*2.6)*smoothstep(1.5,1.1,u+0.4);
++	float env = exp(-x*x*0.40)*am; float ring = cos(x*2.4)*env; float sl = sin(x*2.4)*env;
++	vec2 b = max(size*0.5-m,vec2(0.0)); float br = min(b.x,b.y); vec2 q = abs(p+n*ring*m*0.16)-b+br;
++	float d = (length(max(q,0.0))+min(max(q.x,q.y),0.0)-br)/m;                             // below 0 inside, 1 at the last trace
++	float s0 = swell(p); float e = 9.0; vec2 g = vec2(swell(p+vec2(e,0.0))-s0,swell(p+vec2(0.0,e))-s0)*5.0*(0.55+1.1*h)+n*sl*0.62;
++	float near = h*exp(-pow(dt/(m*2.1),2.0));                                              // it is higher where the finger lies
++	d += (s0-0.5)*0.95-near*0.30;
++	float body = smoothstep(1.0,-0.55,d); float a = body*body*night;
++	vec2 l = normalize(vec2(0.55,-0.80));                                                  // where the moon stands
++	float gl = dot(g,l); float up = max(gl,0.0); float rim = smoothstep(0.95,0.35,d)*smoothstep(-0.30,0.45,d); // the skin of the drop
++	vec3 c = vec3(0.008,0.012,0.028)*a+vec3(0.10,0.14,0.27)*body*(0.07+0.22*s0)*(1.0-0.35*h);
++	c += tint*body*(h*(0.15+0.10*sin(TIME*2.1+seed)+0.55*near)+up*up*(0.35+3.4*h)+up*0.16*h);
++	c += tint*rim*body*h*(0.10+0.22*max(dot(normalize(p/size+0.0001),l),0.0));
++	c += mix(tint,vec3(0.92,0.96,1.0),0.5)*body*(max(ring,0.0)*0.20+pow(max(-sl,0.0),1.5)*0.62);
++	a = clamp(a-max(-ring,0.0)*0.10*body,0.0,1.0);
++	COLOR = vec4(c*k*vc.a,a*k*vc.a);
+ }
+diff --git a/project/tex/ls_girl.webp b/project/tex/ls_girl.webp
+index 8582a9717062394d2a710e1080eaab4a4730d7d2..e26ec52d8ef826d906eef916caa7e2bc15c1118a 100644
+GIT binary patch
+literal 7906
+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
+LkGp8`|IYsaq1g-D
+
+literal 7732
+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
+
+diff --git a/source/art/loadplaces.py b/source/art/loadplaces.py
+index 354877b..b4821fd 100644
+--- a/source/art/loadplaces.py
++++ b/source/art/loadplaces.py
+@@ -224,4 +224,4 @@ def start():
+     s.meta.update(air='snow'); return s
+ def girl():
+     """the dark girl of the brightness test"""
+-    s=Sc('x',(0,0,0)); im,_=s.fig('elodie','idle',0,0,0,360,rim=0); i=np.zeros(im.shape[:2]+(4,),np.uint8); i[...,:3]=(26,14,9); i[...,3]=(np.clip(im[...,3],0,1)*255).astype(np.uint8); cv2.imwrite(f'{T}/ls_girl.webp',i,[cv2.IMWRITE_WEBP_QUALITY,101])
++    s=Sc('x',(0,0,0)); im,_=s.fig('elodie','idle',0,0,0,360,rim=0); i=np.zeros(im.shape[:2]+(4,),np.uint8); i[...,:3]=(26,14,9); i[...,3]=(np.clip(im[...,3],0,1)*255).astype(np.uint8); cv2.imwrite(f'{T}/ls_girl.webp',i,[cv2.IMWRITE_WEBP_QUALITY,96])

@@ -175,9 +175,9 @@ func go(m) -> void:
 		await snap("at_keeper_2")
 		get_tree().quit()
 		return
-	if ex.begins_with("song"):
-		# --do=song:2:last:-.5,1.0,2.9  the rhythm moment of the second third; the numbers are beats of the phrase
-		await Strophe.shots(self,m,ex)
+	if ex.begins_with("song:") or ex.begins_with("moves"):
+		# --do=song:2:last:-.5,1.0,f1,f3  the rhythm moment of the second third, the numbers are beats of the phrase; --do=moves:sweep,slam
+		await load("res://scripts/BossShots.gd").new().go(self,m,ex)
 		get_tree().quit()
 		return
 	if ex == "last":
@@ -301,6 +301,7 @@ func go(m) -> void:
 		m.world.zone = ""
 		m.world.set_zone(m.world.zone_at(x),true)
 		m.world.snap_cam()
+		await m.arrive()          # the 3D room and its pictures
 		if ex == "clean":
 			m.hud.visible = false   # pictures for the front page
 		if ex == "traces":   # late in the story, and with a flare in the Dark
@@ -332,6 +333,20 @@ func go(m) -> void:
 		await w(N)
 		if ex == "bench":
 			await bench(m,q)
+			continue
+		if ex == "waves":        # rings in the air: a flare, a listening ear, a blow, each a few pictures later
+			for z in ["flare","ear","blow"]:
+				Water.clear()
+				var p: Vector2 = m.world.pl.position+Vector2(150,-150)
+				match z:
+					"flare": m.world.flare_light(p,1.0); m.wave(p)
+					"ear": Water.drop(p,.55,330.0,1.9,20.0)
+					"blow": Blade.impact(m.world,p,"spirit",3.0,1.0,"three")
+				for i in 3:
+					await w(9)
+					await snap("at_%s_%s%d" % [q.replace(":","_"),z,i])
+				Water.clear()
+				await w(40)
 			continue
 		if ex == "strike":
 			m.world.pl.att_buf = .2
@@ -534,6 +549,8 @@ func audit(W: World) -> void:
 			held = held or h[0] == c
 		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
 		var g = W.gy(c.position.x,y)
+		if c.position.x < 17000.0 and c.z_index <= -12:
+			g += W.yard_y(c.z_index)-24.0      # it stands on the ground that runs back behind the road
 		if not held and y < g-12.0:
 			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
 

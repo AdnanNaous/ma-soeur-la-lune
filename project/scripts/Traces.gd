@@ -44,10 +44,11 @@ func build() -> void:
 	var b := Sprite2D.new()
 	b.texture = w.ctex("pr_book_open")
 	b.scale = Vector2.ONE*.15
-	b.position = Vector2(31318,-470-196)
+	b.position = Vector2(31345,-470-212)
 	b.z_index = -9
 	b.material = FX.mat("lit",{"gain":1.2,"cel":1.0})
 	w.add_child(b)
+	Set3.ALL.inn.pin(b,-3.2)
 	# the ribbon in the Dark: only a flare shows how far it goes
 	for q in [[Vector2(47560,-118),Vector2(47735,-126)],[Vector2(47735,-126),Vector2(47900,-110)]]:
 		var l := Line2D.new()
@@ -94,15 +95,17 @@ class Marks extends Node2D:
 				if i < 6:
 					draw_line(Vector2(6066,h-17),Vector2(6080,h-18),c,2.0,true)
 		elif w.zone == "crypt":
-			for i in 3:
-				var r := Rect2(21064+i*46,-190,40,54)
-				draw_rect(r,Color(.07,.09,.13) if i == 0 else Color(.006,.008,.014))
-				draw_rect(r,Color(.30,.36,.48,.5),false,1.6)
+			for i in 2:       # the open ones breathe, very slowly, and not together
+				var u := .5+.5*sin(FX.t*(.52+.09*i)+i*2.0)
+				var o := Vector2(21130.0+i*93.0,-165.0)
+				UI.dot(self,o+Vector2(0,6.0+10.0*u),30.0+16.0*u,Color(.42,.56,.86,.10*(1.0-u*.6)),15.0+8.0*u)
 		elif w.zone == "lake":
 			for i in 9:
 				var x := 10000.0+i*15.0
 				var h := 5.0+(i*7)%6
-				draw_rect(Rect2(x,-486-h,6,h),Color(.62,.60,.58,.9))
+				draw_line(Vector2(x+3,-486),Vector2(x+3+sin(i*2.3)*.8,-486-h),Color(.56,.55,.55,.9),5.2,true)
+				UI.dot(self,Vector2(x+3,-486-h),4.4,Color(.86,.84,.80,.8),2.2)
+				UI.dot(self,Vector2(x+3,-485),8.0,Color(.60,.60,.62,.6),2.4)
 				if i == 8:
 					UI.dot(self,Vector2(x+3,-494-h),20.0+2.0*sin(FX.t*7.0),Color(1,.66,.34,.55))
 					UI.dot(self,Vector2(x+3,-493-h),4.0,Color(1,.88,.66,.95))

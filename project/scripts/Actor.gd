@@ -47,7 +47,7 @@ static func fab(n: String) -> CanvasTexture:
 	return _fab[n]
 static func data(w: String) -> Dictionary:
 	if not atlases.has(w):
-		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/ch_%s.json" % w))
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/ch_%s.json" % w.get_slice("~",0)))   # "keeper~2" is the same figure, far away: its sheet twice halved
 		var ct := CanvasTexture.new()
 		ct.diffuse_texture = FX.tex("ch_%s" % w)
 		ct.normal_texture = FX.tex("ch_%s_n" % w)
@@ -80,7 +80,7 @@ static func data(w: String) -> Dictionary:
 		atlases[w] = j
 	return atlases[w]
 func _init(w := "margaux", scale_k := 1.0) -> void:
-	who = w
+	who = w.get_slice("~",0)
 	A = data(w)
 	sk = scale_k
 	k = 100.0/float(A.ppm)*scale_k
@@ -113,6 +113,8 @@ func _ready() -> void:
 		add_child(drip)
 	prev_pos = global_position
 	play("idle")
+	if Stream.I:
+		Stream.I.figure(self)
 ## 0 the nightgown she wakes in, 1 the coat and the scarf, 2 the white dress they buried in an empty box
 func wear(n: int) -> void:
 	if who != "margaux":
@@ -122,6 +124,8 @@ func wear(n: int) -> void:
 	for q in ["margaux_g","margaux","margaux_w"]:   # one dress at a time in memory
 		if q != s and there:
 			atlases.erase(q)
+			if Stream.I:
+				Stream.I.let(Stream.I.sheets(q))
 	A = data(s if there else "margaux")
 	k = 100.0/float(A.ppm)*sk
 	spr.texture = A.tex

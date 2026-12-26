@@ -22,6 +22,7 @@ func build_dark() -> void:
 	w.ground("crypt",[Vector2(S0+2760,-300),Vector2(S0+3200,-292),Vector2(S0+3760,-300)],true,false,1.0)
 	for q in [[920,-46,92],[1120,-128,92],[1320,-60,92],[2180,-70,92],[2390,-176,92],[2600,-268,92]]:
 		w.plat("p_stone_s",S0+q[0],q[1],q[2],int(q[0])%40==0)
+		w.column(S0+q[0],q[1]+20.0,1.25,-7,.9)
 	w.wall(S0-24,-1600,200)
 	w.wall(S0+3790,-1600,200)
 	for x in [260,620,1560,1900,2900,3300,3640]:
@@ -92,9 +93,7 @@ func out_of_dark() -> void:
 	w.lock()
 	Snd.play("gate",-2)
 	await get_tree().create_timer(.05 if G.bot else .6).timeout
-	G.set_flag("white")
-	G.d.cp = "keep"
-	await G.main.wipe(func(): w.keep.enter(); w.pl.act.wear(2))
+	await G.main.wipe(func(): G.set_flag("white"); G.d.cp = "keep"; w.keep.enter(); w.pl.act.wear(2))
 	w.lock()
 	await G.main.dlg.play("castle_in")
 	w.lock(false)
@@ -187,33 +186,19 @@ class Wisp extends Node2D:
 			draw_texture_rect(FX.tex("dot"),Rect2(-Vector2(q[0],q[0]),Vector2(q[0],q[0])*2.0),false,Color(.84,.92,1.0,q[1]*(.7+.3*sin(t*3.0))))
 # ------------------------------------------------------------------ the Red House
 func build_castle() -> void:
-	w.ground("crypt",[Vector2(C0-60,0),Vector2(C0+1300,6),Vector2(C0+2620,0),Vector2(C0+3420,0)],false,false,1.0)
-	for i in 3:
-		w.prop("wallcrypt",C0+640+i*1278.0,-200,1.0,-20,i%2==1,0.0,1.05)
-		w.prop("wallcrypt",C0+640+i*1278.0,-838,1.0,-21,i%2==0,0.0,.85)
-		w.prop("wallcrypt",C0+640+i*1278.0,-1476,1.0,-22,i%2==1,0.0,.7)
-	for i in 3:
-		w.prop("wallcrypt",C0+3000,-838-i*612.0,1.0,-21,i%2==0,0.0,.8)
-	for x in [120,560,1000,1440,1880,2320,2640]:
-		w.prop("pillar",C0+x,-10,1.5,-11,false,0.0,1.15)
-	# windows of red glass, and what they throw on the floor
+	w.ground("crypt",[Vector2(C0-60,0),Vector2(C0+3420,0)],false,false,1.0,1500.0,true)
+	# the hall and the tower are one model (Set3): a gothic arcade, red glass with two sisters in it, black and pale marble
+	var H := Set3.put(w,"castle",C0,3440.0)
+	H.wall_z = -4.35
+	H.gates = [["gate1",func(): return gate.position.y]]
 	for x in [340,780,1220,1660,2100]:
-		var q = w.prop("iwindow",C0+x,-250,1.65,-16,false,0.0,1.1,true)
-		var e = w.emis("iwindow",q,.9,.08)
-		e.modulate = Color(1.0,.12,.10)
-		w.shaft(w,C0+x-150,-560,260,700,.30,.75,-4,Color(1.0,.20,.16))
 		w.lamp_light(C0+x,-330,520,.75,Color(1.0,.24,.20),false)
-	for x in [230,1110,1990]:
-		w.beam_(C0+x-112,-562,C0+x+112,-562,-9)
-		for k in [-1.0,1.0]:
-			w.chain(C0+x+k*96.0,-1300.0,-560.0,-10)
-			w.drape(C0+x+k*64.0-34,-560,68,430,Color(.40,.03,.05),-9)
-	for x in [560,1440,2320]:
-		w.prop("chandelier",C0+x,-470,1.35,-9,false,0.0,1.5)
-		w.chain(C0+x,-1500.0,-500.0,-10)
-		w.lamp_light(C0+x,-400,560,.55,Color(1,.58,.30),false)
-	for x in [900,1780,2500]:
-		w.prop("statue",C0+x,-6,1.1,-8,x>1500,0.0,1.3)
+		w.shaft(w,C0+x-110,-500,240,620,.28,.62,-7,Color(1.0,.20,.16))
+		H.pin(w.get_child(-1),-2.4)
+	for q in [[560,-425],[1440,-425],[2320,-425]]:
+		H.light(C0+q[0],q[1],520,.55,-1.5,Color(1,.58,.30))
+	for q in [[160,-2.6],[470,-3.5],[900,-2.9],[1330,-3.4],[1560,-2.6],[1780,-3.3],[2150,-2.9],[2560,-2.7],[2800,-3.3],[3330,-3.2]]:
+		H.light(C0+q[0],-50,300,.45,q[1],Color(1,.54,.24))
 	for x in [670,2210]:
 		var f := ColorRect.new()
 		f.position = Vector2(C0+x-46,-760)
@@ -223,12 +208,14 @@ func build_castle() -> void:
 		f.light_mask = 0
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		w.add_child(f)
+		H.pin(f,-4.25)
 		w.lamp_light(C0+x,-60,300,.5,Color(1,.10,.08),false)
+	for q in [[0,-700,260,1.0],[2685,-690,200,-1.0]]:
+		H.web(C0+q[0],q[1],q[2],q[3],-1.2)
 	w.wall(C0-24,-2600,200)
 	w.wall(C0+3440,-1420,200)
 	w.wall(C0+2700,-2600,-330,60)
 	w.shrine("castle",C0+240)
-	Land.redhouse(w,C0)
 	w.fogq(w,C0-100,C0+3500,60,230,.6,Color(.10,.045,.065),Color(.22,.06,.07),1.0,6)
 	# four candle stands: each one also wakes or kills its neighbours
 	for i in 4:
@@ -241,14 +228,14 @@ func build_castle() -> void:
 		var l := FX.light(Color(1,.62,.32),1.0,360)
 		l.position = Vector2(x,-134)
 		w.add_child(l)
-		cand.append({"x":x,"g":g,"l":l,"on":false})
+		var wx := Candles.at(w,x,8.0+float(w.meta("mirror_base").ft)*100.0/float(w.meta("mirror_base").ppm)*.95+5.0,5,40+i,0.0,0,46.0)
+		cand.append({"x":x,"g":g,"l":l,"on":false,"wax":wx})
 		var ii := i
 		w.inter("cand%d" % i,Vector2(x,0),92,"Touch",func(): touch(ii),func(): return not G.flag("candles"))
 	gate = Node2D.new()
 	gate.position = Vector2(C0+2440,0)
 	gate.z_index = -4
 	w.add_child(gate)
-	w.prop("gate_door",0,-4,1.05,0,false,0.0,1.3,false,gate)
 	gate_b = w.wall(C0+2440,-1400,30,36)
 	w.inter("cas_gate",Vector2(C0+2360,0),80,"Look",func(): await w.read_note("cas_gate"),func(): return not G.flag("candles"))
 	w.enemy(C0+800,C0+680,C0+1500,"shade")
@@ -258,7 +245,7 @@ func build_castle() -> void:
 		bird(Vector2(C0+x,-400))
 	w.trig("siege_red",C0+2520,C0+2700,func(): w.siege("red",C0+2130,C0+3360,[["crawler","shade"],["shade","shade"],["listener","crawler","crawler"]]),func(): return G.flag("candles") and not G.flag("siege_red") and w.fight == null)
 	# the tower
-	var P := [[3150,-150],[2860,-290],[3190,-430],[2880,-580],[3180,-730],[2860,-880],[3170,-1030],[2880,-1180],[3180,-1320]]
+	var P := [[3150,-150],[2860,-290],[3190,-430],[2856,-580],[3180,-730],[2860,-880],[3170,-1030],[2856,-1180],[3180,-1320]]
 	for i in P.size():
 		w.plat("p_brick" if i%2 else "p_stone_s",C0+P[i][0],P[i][1],118.0 if i%2 else 92.0,i%2==0)
 		for s in [-1.0,1.0]:
@@ -269,20 +256,14 @@ func build_castle() -> void:
 	# the roof, under the red moon
 	var R := C0+3470.0
 	w.ground("village",[Vector2(R-20,-1460),Vector2(R+500,-1466),Vector2(R+1100,-1452),Vector2(R+1900,-1460)],true,false,.9)
-	for x in [120,430,760,1080,1400,1720]:
-		w.prop("statue" if int(x)%200 == 0 else "pillar",R+x,-1466,.62,-8,x>900,0.0,1.1)
-	for x in [260,900,1560]:
-		w.prop("house_b" if x != 900 else "house_a",R+x,-1290,.8,-15,x>900,0.0,.8)
 	var hz := ColorRect.new()   # the valley below the wall is only haze
 	hz.position = Vector2(R-300,-1960)
 	hz.size = Vector2(2500,520)
 	hz.material = FX.mat("grad",{"dir":Vector2(0,1),"col":Color(.075,.034,.055,1.0)})
-	hz.z_index = -16
+	hz.z_index = -19
 	hz.light_mask = 0
 	hz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.add_child(hz)
-	for i in 26:
-		w.prop("p_brick",R+40+i*74.0,-1452,.20,-1,i%2==0,0.0,1.1)
 	w.wall(R+1930,-3000,0)
 	w.shrine("roof",R+180)
 	Land.roof(w,R)
@@ -310,6 +291,7 @@ func paint() -> void:
 		var o: bool = c.on or G.flag("candles")
 		c.g.visible = o
 		c.l.enabled = o
+		c.wax.lit = o
 	if G.flag("candles"):
 		gate.position.y = -340
 		gate_b.collision_layer = 0
@@ -465,23 +447,11 @@ class Bird extends Node2D:
 					queue_free()
 		queue_redraw()
 	func _draw() -> void:
-		var fl := st != "perch" or (position-home).length() > 40.0 or angry
-		var c := Color(.018,.014,.026)
-		var rim := Color(.13,.16,.27)
-		var a := vel.angle()*f*.6 if st == "dive" else 0.0
-		draw_set_transform(Vector2.ZERO,clampf(a,-.7,.7),Vector2(f*2.5,2.5))
-		var B := PackedVector2Array([Vector2(-22,4),Vector2(-9,-6),Vector2(4,-9),Vector2(10,-14),Vector2(15,-13),Vector2(25,-9),Vector2(15,-7),Vector2(11,-1),Vector2(0,6),Vector2(-10,6)])
-		var q := sin(flap)
-		if fl:
-			for s in [1.0,.7]:
-				var tip := Vector2(-18.0*s,-6.0-38.0*q*s)
-				UI.poly(self,PackedVector2Array([Vector2(6,-7),Vector2(0,-14.0-26.0*q*s),tip,Vector2(-16,-3.0-10.0*q*s),Vector2(-6,-3)]),c if s == 1.0 else Color(.035,.030,.050))
-				draw_line(Vector2(6,-8),Vector2(0,-15.0-26.0*q*s),Color(rim.r,rim.g,rim.b,.45*s),.7,true)
-				draw_line(Vector2(0,-15.0-26.0*q*s),tip,Color(rim.r,rim.g,rim.b,.35*s),.6,true)
-		draw_colored_polygon(B,c)
-		draw_polyline(PackedVector2Array([Vector2(-9,-6.4),Vector2(4,-9.4),Vector2(10,-14.4),Vector2(15,-13.4),Vector2(25,-9.2)]),Color(rim.r,rim.g,rim.b,.80),.8,true)
-		var e := 1.0 if st in ["tell","dive"] else .55
-		draw_circle(Vector2(13,-11.4),1.7,Color(1,.20,.14,e),true,-1,true)
-		if st == "tell":
-			draw_circle(Vector2(13,-11.4),5.0+3.0*sin(t*30.0),Color(1,.25,.18,.35),true,-1,true)
-		draw_set_transform(Vector2.ZERO)
+		var far := (position-home).length() > 40.0
+		var ro := atan2(vel.y,absf(vel.x))*.7 if st in ["dive","flee"] else (-.35 if st == "tell" else 0.0)
+		if st == "gone":
+			ro = 0.0
+		var rate := 2.6 if st in ["dive","tell","flee"] else 1.5
+		Birds.crow(self,Vector2.ZERO,.98,f,2 if st == "dive" and t > .16 else Birds.beat(flap*.13*rate),ro)
+		if far or st == "tell":
+			UI.dot(self,Vector2(f*28.0,-19.0).rotated(ro*f),9.0,Color(1,.25,.14,.55))

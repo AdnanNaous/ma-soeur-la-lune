@@ -23,7 +23,7 @@ func go(mm: Node) -> void:
 		if a.begins_with("--test="):
 			L = Array(a.substr(7).split(","))
 		if a.begins_with("--only="):
-			only = a.substr(7)
+			only = a.substr(7).replace("+"," ")
 		if a.begins_with("--seed="):
 			sd = int(a.substr(7))
 	seed(sd)
@@ -103,8 +103,11 @@ func title() -> void:
 	release()
 	if m.world == null or not is_instance_valid(m.world):
 		return
+	if m.playing and stuck() != "":
+		await calm(12.0)
 	if m.menu != null and is_instance_valid(m.menu):
 		m.menu.queue_free()
+		m.paused = false
 		await frames(1)
 	Engine.time_scale = 1.0
 	FX.stop_t = 0.0
@@ -118,7 +121,7 @@ func start(d: Dictionary, write := true) -> bool:
 		G.save()
 	m.start(true)
 	await loaded(func(): return m.playing)
-	return await until(func(): return m.playing and m.world != null and is_instance_valid(m.world) and not m.busy and p().ctl and m.ink.visible == false,40.0)
+	return await until(func(): return m.playing and m.world != null and is_instance_valid(m.world) and not m.busy and p().ctl and m.ink.visible == false and not m.loader.live,40.0)
 func state(from: String, more := {}) -> Dictionary:
 	## the save of one of the pilot's presets ("" is a new game), with changes on top
 	var d: Dictionary = G.fresh()
@@ -128,8 +131,8 @@ func state(from: String, more := {}) -> Dictionary:
 		d.cp = q[0]
 		d.q.main = q[1]
 		d["items"] = q[2].duplicate()
-		for k in P.BASE+q[3]+["woke","lan","attic"]:
-			d.flags[k] = true
+		for k in ["woke","lan","attic"]+P.BASE+q[3]:
+			d.flags[k.trim_prefix("-")] = not k.begins_with("-")
 	for k in more:
 		if k == "flags":
 			for f in more.flags:
@@ -165,6 +168,8 @@ func quiet_world() -> void:
 # ------------------------------------------------------------------ a patient player
 func answer() -> bool:
 	## one step through whatever waits for a finger. False when nothing waits
+	if m.away:       # nobody touches a phone that lies in a pocket
+		return true
 	if m.dlg.live:
 		if not m.dlg.ch.is_empty():
 			m.dlg.chosen.emit(randi()%m.dlg.ch.size())
@@ -172,7 +177,8 @@ func answer() -> bool:
 			m.dlg.adv()
 		return true
 	if m.qte_ui.live:
-		m.qte_ui.hit()
+		if not m.qte_ui.st.live:
+			m.qte_ui.hit()
 		return true
 	if m.menu != null and is_instance_valid(m.menu):
 		m.menu.close()
@@ -190,9 +196,7 @@ func solve(c: Node) -> bool:
 		return true
 	if c is Moonlock:
 		if not c.solved:
-			for i in 3:
-				c.ang[i] = -c.GOAL[i]*TAU/8
-			c.check()
+			c.solve()
 		return true
 	if is_instance_of(c,load("res://scripts/Main.gd").Ability):
 		c.end = true
@@ -206,7 +210,7 @@ func calm(lim := 60.0) -> bool:
 		answer()
 		if m.cine.on:
 			m.cine.skip = true
-		var idle: bool = m.playing and not m.busy and not m.paused and p() != null and p().ctl and not m.dlg.live and not m.qte_ui.live and not m.ink.visible and m.blkv < .05 and m.darkv < .05 and p().st == "move"
+		var idle: bool = m.playing and not m.busy and not m.paused and p() != null and p().ctl and not m.dlg.live and not m.qte_ui.live and not m.ink.visible and not m.loader.live and not m.away and m.blkv < .05 and m.darkv < .05 and p().st == "move"
 		free = free+get_process_delta_time() if idle else 0.0
 		if free > .35:
 			return true
@@ -218,7 +222,7 @@ func stuck() -> String:
 	var s := []
 	if m.world == null or not is_instance_valid(m.world):
 		return "no world"
-	for q in [["not playing",not m.playing],["busy",m.busy],["paused",m.paused or get_tree().paused],["no controls",not p().ctl],["words",m.dlg.live],["cutscene",m.cine.on],["slow moment",m.qte_ui.live],["black %.2f" % m.blkv,m.blkv > .05],["dark %.2f" % m.darkv,m.darkv > .05],["ink",m.ink.visible],["time %.2f" % Engine.time_scale,absf(Engine.time_scale-1.0) > .05],["state "+p().st,p().st != "move"],["no buttons",not m.hud.shown],["world asleep",m.world.process_mode == Node.PROCESS_MODE_DISABLED],["world hidden",not m.world.visible]]:
+	for q in [["not playing",not m.playing],["busy",m.busy],["paused",m.paused or get_tree().paused],["no controls",not p().ctl],["words",m.dlg.live],["cutscene",m.cine.on],["slow moment",m.qte_ui.live],["black %.2f" % m.blkv,m.blkv > .05],["dark %.2f" % m.darkv,m.darkv > .05],["ink",m.ink.visible],["a loading scene",m.loader.live],["asleep",m.away],["time %.2f" % Engine.time_scale,absf(Engine.time_scale-1.0) > .05],["state "+p().st,p().st != "move"],["no buttons",not m.hud.shown],["world asleep",m.world.process_mode == Node.PROCESS_MODE_DISABLED],["world hidden",not m.world.visible]]:
 		if q[1]:
 			s.append(q[0])
 	for a in ["left","right","up","down","jump","strike","dash","flare"]:
@@ -304,6 +308,15 @@ func phone(what: int) -> void:
 	get_tree().root.propagate_notification(what)
 func back() -> void:
 	phone(NOTIFICATION_WM_GO_BACK_REQUEST)
+func lost(i: int) -> void:
+	## the system takes a finger away (a call comes in, a gesture of the phone begins)
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*down.get(i,Vector2.ZERO)
+	e.pressed = false
+	e.canceled = true
+	Input.parse_input_event(e)
+	down.erase(i)
 func screen(x: int, y: int) -> void:
 	get_tree().root.size = Vector2i(x,y)
 	await frames(3)

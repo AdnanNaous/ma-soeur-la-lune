@@ -25,7 +25,7 @@ var on_plinth := 0.0
 func build() -> void:
 	stone = Hanger.new()
 	stone.w = w
-	stone.position = Vector2(PLATE,-452)
+	stone.position = Vector2(PLATE,-412)
 	w.add_child(stone)
 	w.inter("plate",Vector2(PLATE,0),90,"Look",func(): await Pz.note(w,"plate%d" % mini(load_,1)),func(): return not w.plate_on)
 	w.inter("plinth",Vector2(PLINTH,0),80,"Look",func(): await Pz.note(w,"plinth"),func(): return not held)

@@ -26,7 +26,12 @@ uniform float gaze = 0.0;
 uniform float burn = 0.0;
 uniform float hatch = 0.0;
 uniform vec2 focus = vec2(0.5,0.55);
-uniform vec2 wave_c = vec2(0.5); uniform float wave_r = 0.0; uniform float wave_a = 0.0; uniform float asp = 1.777;
+uniform float asp = 1.777;
+// rings on still water (Water.gd): place and radius of each, how strong it still is; width, seed, warmth
+uniform int rip_n = 0;
+uniform vec4 rip[6];
+uniform vec4 rip2[6];
+global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 // the hand of the painter
 uniform float paint = 0.7;            // strokes: 0 is a photograph
 uniform vec2 mblur = vec2(0.0);       // how far the picture moved since the last frame, in uv
@@ -47,19 +52,43 @@ void fragment(){
 	vec2 uv = UV; vec2 cc = uv-0.5;
 	float tube = 1.0; { float r2 = dot(cc*vec2(1.0,0.86),cc*vec2(1.0,0.86)); uv = 0.5+cc*(1.0+0.082*r2*crt)*(1.0-0.017*crt); cc = uv-0.5; vec2 q = (abs(cc)-0.5)*vec2(asp,1.0)+0.045; float sd = length(max(q,0.0))+min(max(q.x,q.y),0.0)-0.045; tube = smoothstep(0.004,-0.012,sd); } // the glass of an old screen, with round corners
 	uv += cc*fear*0.012*sin(TIME*5.0)*dot(cc,cc)*4.0;
-	if (wave_a > 0.001) { vec2 q=(uv-wave_c)*vec2(asp,1.0); float d=length(q); float w=smoothstep(0.10,0.0,abs(d-wave_r)); uv -= normalize(q+1e-5)/vec2(asp,1.0)*w*wave_a*0.035; }
+	// the picture is a surface: every ring bends what lies behind it and carries a little moonlight on its back
+	vec3 glint = vec3(0.0); float trough = 0.0;
+	for (int i = 0; i < rip_n; i++) {
+		vec2 q = (uv-rip[i].xy)*vec2(asp,1.0); float d = length(q)+0.00001; vec2 n = q/d; float w = rip2[i].x;
+		float wob = (textureLod(noise_tex,n*0.11+vec2(rip2[i].y,TIME*0.03),1.0).r-0.5)*w*2.6+(textureLod(noise_tex,q*0.35+vec2(TIME*0.05,rip2[i].y),2.0).g-0.5)*w*1.6; // no ring in water is a circle
+		float x = (d-rip[i].z-wob)/w;
+		if (abs(x) < 4.0) {
+			float e = exp(-x*x*0.42)*rip[i].w; float sl = cos(x*2.3)*e;               // slope of two or three soft waves
+			uv -= n/vec2(asp,1.0)*sl*min(w*0.34,0.016);
+			float li = dot(n,vec2(-0.45,-0.89))*sl; float sp = smoothstep(0.18,1.0,li);
+			glint += mix(vec3(0.55,0.74,1.0),vec3(1.0,0.70,0.40),rip2[i].z)*(sp*sp*0.34+max(sin(x*2.3),0.0)*e*0.035); trough += max(-li,0.0)*0.16;
+		}
+	}
+	cc = uv-0.5;
 	float edge = smoothstep(0.30,0.80,length(cc*vec2(1.25,1.0))*1.35); vec2 px = 1.0/vec2(textureSize(world,0)); float unit = 1.0/(1080.0*px.y); // one pixel of a full HD picture
 	float k = ab + fear*0.0035 + 0.0006 + 0.0008*edge; vec2 o = cc*k*2.0; vec3 c;
 	float mv = length(mblur*vec2(asp,1.0));
+#if LQ >= 2
 	if (mv > 0.0012) { // the camera runs: the world is drawn out along its way, she stays sharper than the rest
-		vec2 m = mblur*(0.45+0.75*edge)*smoothstep(0.02,0.20,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; c = vec3(0.0); int n = lod_q > 0.6 ? 7 : 4;
+		vec2 m = mblur*(0.45+0.75*edge)*smoothstep(0.02,0.20,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; c = vec3(0.0); int n = LQ >= 4 ? 7 : 5;
 		for (int i = 0; i < n; i++) { vec2 s = uv+m*((float(i)+0.5+j)/float(n)-0.5); c += texture(world,s).rgb; } c /= float(n);
-	} else if (paint > 0.01 && lod_q > 0.45) {
+	} else
+#endif
+#if LQ >= 3
+	if (paint > 0.01) {
 		vec3 p = stroke(uv,px*unit*(1.15+1.5*edge)); c = mix(texture(world,uv).rgb,p,paint); c.r = mix(c.r,texture(world,uv+o).r,0.55); c.b = mix(c.b,texture(world,uv-o).b,0.55);
-	} else { c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b); if (paint > 0.01) { vec2 d = px*unit*(0.6+0.9*edge); c = c*0.5+(texture(world,uv+d).rgb+texture(world,uv-d).rgb)*0.25; } }
+	} else
+#endif
+#if LQ >= 2
+	{ c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b); if (paint > 0.01) { vec2 d = px*unit*(0.6+0.9*edge); c = c*0.5+(texture(world,uv+d).rgb+texture(world,uv-d).rgb)*0.25; } }
+#else
+	c = texture(world,uv).rgb;
+#endif
 	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
 	vec3 g1 = texture(b1,uv).rgb, g2 = texture(b2,uv).rgb; vec3 bl = g1*vec3(0.58,0.53,0.52) + g2*vec3(0.98,0.88,0.90);
 	c = mix(c,1.0-(1.0-min(c,1.0))*(1.0-min(bl*bloom,1.0)),0.45)+bl*bloom*0.62; c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
+	c = c*(1.0-min(trough,0.35))+glint;
 	c *= expo;
 	{ float mx = max(c.r,max(c.g,c.b)); float k2 = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k2; }
 	{ vec3 x = max(c,0.0)*1.05; vec3 f = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); c = mix(c,f,0.45); } // filmic shoulder

@@ -35,6 +35,10 @@ var bl := -1.0
 var spr := 0.0
 var spv := 0.0
 var talk := 0.0
+var syl := 0.0             # the last syllable, dying away
+var gz := Vector2.ZERO    # where the thoughts are
+var gzv := Vector2.ZERO
+var gz_t := 1.0
 var br_ := 0.0
 var fearv := 0.0
 var tw := 0.0
@@ -75,25 +79,26 @@ func _ready() -> void:
 		c.modulate.a = 0
 func font_for(s: String) -> void:
 	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
-	tx.add_theme_font_size_override("normal_font_size",UI.z(56 if s == "k" else 44))
-	nm.add_theme_font_size_override("font_size",UI.z(50))
+	tx.add_theme_font_size_override("normal_font_size",UI.read(60 if s == "k" else 52,3.9 if s == "k" else 3.5))
+	nm.add_theme_font_size_override("font_size",UI.read(52,3.4))
 func layout() -> void:
 	var s := size
 	if s.x < 10:
 		return
 	var sf: Vector4 = G.main.hud.sf if G.main and G.main.hud else Vector4(28,22,28,22)
-	var w := minf(s.x-sf.x-sf.z-60,1500.0)
-	var ph := minf(s.y*.86,1040.0)
-	por.size = Vector2(ph*.82,ph)
+	var w := minf(s.x-sf.x-sf.z-60,1760.0)
+	ph = minf(minf(s.y*.90,1120.0),s.x*.58)
+	var q: Array = FIT.get(sp,FIT.m)
+	por.size = Vector2(1080.0/1320.0,1.0)*ph*float(q[0])
 	por.pivot_offset = Vector2(por.size.x*.5,por.size.y*.92)
 	cap.size = Vector2(minf(s.x*.82,1500),220)
 	cap.position = Vector2((s.x-cap.size.x)/2,s.y*.92-220)
 	var hasp := por.texture != null and WHO.has(sp)
-	var tw_ := w-100.0-(por.size.x*(.58 if sp in ["m","e"] else .66) if hasp else 0.0)   # a figure on the right holds its hands in front of it
+	var tw_ := w-100.0-(ph*float(q[3]) if hasp else 0.0)   # a figure on the right holds its hands in front of it
 	var f: Font = tx.get_theme_font("normal_font")
 	var fs: int = tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
-	bh = maxf(236.0,th+(68.0+UI.z(50) if nm.text != "" else 92.0))
+	bh = maxf(236.0,th+(68.0+UI.read(52,3.4) if nm.text != "" else 92.0))
 	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
 	# the dusk itself runs from edge to edge and has no border
 	box.size = Vector2(s.x,bh+sf.w+190.0)
@@ -104,15 +109,21 @@ func layout() -> void:
 	deco.size = bs
 	tw = tw_
 	place()
+## how every speaker stands in the picture: size, where the eyes are in the drawing (from the top), how high the eyes are on the
+## screen (from below), how much room is kept free for the figure (all as shares of one common height), and where the body is gone
+const FIT := {"m":[1.0,.35,.635,.50,.90],"e":[1.0,.36,.635,.50,.90],"v":[1.10,.505,.545,.60,.90],"b":[1.16,.48,.590,.60,.90],"c":[1.02,.31,.655,.62,.93],"k":[1.36,.83,.300,.72,1.03]}
+var ph := 900.0
 func place() -> void:
 	var left := sp in ["m","e"]
 	var hasp := por.texture != null and WHO.has(sp)
 	var d := -1.0 if left else 1.0
-	var pw := por.size.x*.58 if hasp else 0.0
-	por.position = Vector2((bx.x-por.size.x*.06 if left else bx.x+bs.x-por.size.x*.94)+px*d,size.y-por.size.y+10.0)
+	var q: Array = FIT.get(sp,FIT.m)
+	var pw := ph*float(q[3]) if hasp else 0.0
+	var cx := (bx.x+ph*.27 if left else bx.x+bs.x-ph*.30)+px*d       # the middle of the face
+	por.position = Vector2(cx-por.size.x*.52,size.y-ph*float(q[2])-por.size.y*float(q[1]))
 	var x := bx.x+50.0+(pw if left else 0.0)
 	nm.position = Vector2(x,bx.y+16)
-	tx.position = Vector2(x,bx.y+(34.0+UI.z(50) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
+	tx.position = Vector2(x,bx.y+(34.0+UI.read(52,3.4) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
 	tx.size = Vector2(tw,bh-70)
 	deco.tx = x-bx.x
 	deco.tw = tw
@@ -137,9 +148,23 @@ func adv() -> void:
 		next_.emit()
 func play(id: String) -> void:
 	await run(Story.get_(id))
+var turn := 0
+func quit() -> void:
+	## the game is left in the middle of a talk: the words go, and nobody waits for an answer any more
+	turn += 1
+	for b in ch:
+		b.queue_free()
+	ch = []
+	live = false
+	typing = false
+	sp = ""
+	expr.clear()
+	next_.emit()
+	chosen.emit(-1)
 func run(L: Array) -> void:
 	if not await G.main.unpaused():
 		return
+	var my := turn
 	live = true
 	for q in L:       # every face of this talk is fetched before its line comes
 		if q is Array and WHO.has(q[0]):
@@ -150,8 +175,12 @@ func run(L: Array) -> void:
 		var q = L[i]
 		if q is Array:
 			await say(q[0],q[1],q[2] if q.size() > 2 else "")
+			if my != turn:
+				return
 		elif q.has("c"):
 			var r: int = await choose(q.c)
+			if my != turn:
+				return
 			i = find(L,q.c[r][1])
 			continue
 		elif q.has("go"):
@@ -190,6 +219,7 @@ func set_face(s: String) -> void:
 	if pm:
 		pm.set_shader_parameter("mixv",0.0)
 		pm.set_shader_parameter("next_tex",por.texture)
+		pm.set_shader_parameter("sink",float(FIT.get(s,FIT.m)[4]))
 		pm.set_shader_parameter("seed",float(s.unicode_at(0)%7) if s != "" else 0.0)
 		var h := face_has(s,"h")
 		pm.set_shader_parameter("has_hair",1.0 if h else 0.0)
@@ -233,6 +263,15 @@ func animate_face(rd: float) -> void:
 	pm.set_shader_parameter("mixv",clampf(mixv,0,1))
 	pm.set_shader_parameter("gust",clampf(FX.wind*.45+spr,-1,1))
 	pm.set_shader_parameter("talk",talk)
+	syl = maxf(0.0,syl-rd*7.5)
+	pm.set_shader_parameter("syl",syl)
+	# nobody looks at one point for long
+	gz_t -= rd
+	if gz_t <= 0.0:
+		gz_t = randf_range(1.4,4.2)
+		gz = Vector2(randf_range(-1,1),randf_range(-.5,.6)) if randf() < .7 else Vector2.ZERO
+	gzv = gzv.lerp(gz,1.0-exp(-rd*2.2))
+	pm.set_shader_parameter("look",gzv)
 func pose_face() -> void:
 	var t := FX.t
 	var br := sin(t*1.25)
@@ -353,6 +392,7 @@ func _process(dt: float) -> void:
 					break
 		if n > tx.visible_characters and n%3 == 0 and VOX.has(sp):
 			Snd.play("voice_%d" % (randi()%4),-10,VOX[sp],.1)
+			syl = 1.0
 		tx.visible_characters = n
 		if n >= tx.text.length():
 			typing = false
@@ -388,7 +428,7 @@ class Cap extends Control:
 			queue_redraw()
 	func _draw() -> void:
 		var f: Font = UI.fi
-		var z := UI.z(58)
+		var z := UI.read(60,3.9)
 		var sp := f.get_string_size(" ",0,-1,z).x
 		var L: Array = [[]]
 		var W: Array = [0.0]
@@ -419,7 +459,7 @@ class Answer extends UI.Btn:
 	## something she could say
 	func _draw() -> void:
 		var e := maxf(h,fo)
-		var zz := UI.z(sz)
+		var zz := UI.read(sz+6,3.4)
 		var tw := f.get_string_size(text,0,-1,zz).x
 		if tw > size.x-60.0:
 			zz = int(zz*(size.x-60.0)/tw)

@@ -1,4 +1,8 @@
 shader_type canvas_item;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 // the people of the game. Soft bodies: light wraps round them and shines through the thin places; the outline is not a line but light, and it moves with the moon and the lamp
 global uniform float wind;
 global uniform vec4 amb : source_color;
@@ -51,8 +55,14 @@ void fragment(){
 	if (halo > 0.0 && c.a < 0.98) {
 		// a thin body of light outside the body. Bright toward the moon, warm toward the lamp, almost nothing in the dark
 		vec2 g = vec2(0.0); float m = 0.0;
+#if LQ >= 2
 		for (int i = 0; i < 8; i++) { float an = float(i)*0.7854; vec2 d = vec2(cos(an),sin(an)); float v = texture(TEXTURE,uv+d*px*3.0).a*0.62+texture(TEXTURE,uv+d*px*7.0).a*0.38; g -= d*v; m += v; }
-		m /= 8.0; vec2 o = normalize(g+vec2(0.0001)); o = vec2(o.x*fx,-o.y); float tm = max(0.0,dot(o,md)); float tl = max(0.0,dot(o,ln))*clamp(lf,0.0,1.0);
+		m /= 8.0;
+#else
+		for (int i = 0; i < 4; i++) { float an = float(i)*1.5708+0.7854; vec2 d = vec2(cos(an),sin(an)); float v = texture(TEXTURE,uv+d*px*5.0).a; g -= d*v; m += v; }
+		m /= 4.0;
+#endif
+		 vec2 o = normalize(g+vec2(0.0001)); o = vec2(o.x*fx,-o.y); float tm = max(0.0,dot(o,md)); float tl = max(0.0,dot(o,ln))*clamp(lf,0.0,1.0);
 		vec3 hc = moon.rgb*(0.10+0.95*tm*tm)+rimc.rgb*0.10+vec3(1.0,0.56,0.26)*tl*0.9; float ha = smoothstep(0.0,0.62,m)*(0.10+0.42*tm*tm+0.45*tl)*halo*rimk;
 		float k = ha*(1.0-c.a); col = (col*c.a+hc*k)/max(c.a+k,0.001); a = c.a+k;
 	}

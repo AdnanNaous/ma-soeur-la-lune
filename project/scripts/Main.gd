@@ -9,6 +9,9 @@ var world: World
 var title: Stage
 var hud: Hud
 var dlg: Dlg
+var post_v: SubViewport      # for small phones: the lens is worked out here and only laid on the screen (Q "lens")
+var post_r: ColorRect
+var blit: ShaderMaterial
 var lens: Lens
 var qte_ui: QTE
 var cine: Cine
@@ -23,8 +26,6 @@ var tilt := Vector2.ZERO
 var memv := 0.0
 var memt := 0.0
 var wv := 0.0
-var wr := 9.0
-var wc := Vector2(.5,.5)
 var hurtv := 0.0
 var darkv := 0.0
 var darkt := 0.0
@@ -86,6 +87,13 @@ func _ready() -> void:
 	pm = FX.mat("post",{"world":vp.get_texture(),"b1":find_c("b1v").v.get_texture(),"b2":find_c("b2v").v.get_texture(),"rays":find_c("ray").v.get_texture()})
 	post.material = pm
 	c0.add_child(post)
+	post_v = SubViewport.new()
+	post_v.disable_3d = true
+	post_v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(post_v)
+	post_r = ColorRect.new()
+	post_v.add_child(post_r)
+	blit = FX.mat("blit",{"src":post_v.get_texture()})
 	lens = Lens.new()
 	cl(5).add_child(lens)
 	hud = Hud.new()
@@ -129,7 +137,6 @@ func _ready() -> void:
 	loader.m = self
 	cl(55).add_child(loader)
 	get_viewport().size_changed.connect(resize)
-	ease_k = float(G.cfg.sharp)
 	resize()
 	UI.apply()
 	boot()
@@ -149,7 +156,7 @@ func resize() -> void:
 	lsize = get_viewport().get_visible_rect().size
 	var win := Vector2(DisplayServer.window_get_size())
 	var k: float = maxf(.4,win.y/lsize.y)
-	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*ease_k
+	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*float(G.cfg.sharp)*cool_k
 	vp.size_2d_override = Vector2i(lsize)
 	vp.size = Vector2i((lsize*s).max(Vector2(32,32)))
 	# the glow is worked out on small pictures of a fixed height, so it is equally wide at every level
@@ -159,6 +166,11 @@ func resize() -> void:
 		c.r.size = Vector2(c.v.size)
 		var step = 1.0 if c.m.get_shader_parameter("dir") == null or c.m.get_shader_parameter("dir") == Vector2.ZERO else c.v.size.y/(270.0*4.0/c.d)
 		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*step)
+	var small: bool = win.y > float(Q.v("lens"))*1.05
+	post_v.size = Vector2i((Vector2(lsize.x/lsize.y,1.0)*float(Q.v("lens"))).max(Vector2(32,32))) if small else Vector2i(16,16)
+	post_r.size = Vector2(post_v.size)
+	post_r.material = pm if small else null
+	post.material = blit if small else pm
 	pace()
 	wake()
 	RenderingServer.global_shader_parameter_set("lq",float(Q.n()))
@@ -168,6 +180,9 @@ func resize() -> void:
 	if world:
 		world.view = lsize
 		world.quality()
+		if world.pl and world.zone != "":      # folded or turned: the lens stands right at once
+			world.cam_z = world.zoom_want()
+			world.z_v = 0.0
 	if title:
 		title.view = lsize
 		title.quality()
@@ -180,7 +195,7 @@ func resize() -> void:
 func set_quality(i: int) -> void:
 	G.cfg.quality = clampi(i,0,Q.NAMES.size()-1)
 	G.cfg.auto = false
-	ease_k = 1.0
+	cool_k = 1.0
 	G.save_cfg()
 	level()
 func level() -> void:
@@ -205,6 +220,7 @@ func boot() -> void:
 	medic = Medic.new()
 	medic.m = self
 	add_child(medic)
+	Gauge.begin(self)      # only when somebody has switched measuring on
 	if OS.has_feature("editor"):
 		if "--pilot" in OS.get_cmdline_user_args():
 			var pi = load("res://scripts/Pilot.gd").new()
@@ -246,7 +262,7 @@ func boot() -> void:
 	if G.cfg.ended and not G.bot and not "--pilot" in OS.get_cmdline_user_args():
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":4.0})
 	else:
-		title = Stage.new()
+		title = TitleFilm.make()
 		vp.add_child(title)
 		Stream.lazy += 1
 		title.build_title()
@@ -280,15 +296,21 @@ func start(cont: bool) -> void:
 		G.d = G.fresh()
 	if tscreen:
 		tscreen.out()
-	await wipe_in()
-	cine.pics.close(.01)
-	if title and not cont:
-		pass
+	# from the title into the game there is no cut: the lens goes into the picture, fog comes up, and the first place stands in it
+	var fog: bool = not loader.quick() and (title != null or cine.pics.cur != null)
+	if fog:
+		loader.come = 1.5
+		if title and title.has_method("push"):
+			title.push()
+	else:
+		await wipe_in()
+		cine.pics.close(.01)
 	lscreen = Loading.new()
 	lscreen.full = true
 	lscreen.m = self
-	ui.add_child(lscreen)      # opens the loading scene, and the ink lets go of it
-	await get_tree().create_timer(.05 if G.bot else .6).timeout
+	ui.add_child(lscreen)      # opens the loading scene
+	await get_tree().create_timer(.05 if G.bot else (1.7 if fog else .6)).timeout
+	cine.pics.close(.01)
 	await load_world()
 	Snd.music("",1.2)
 	if not cont and not G.bot_skip_intro():
@@ -302,6 +324,7 @@ func start(cont: bool) -> void:
 		inkoff()
 		hide_world(true)
 		await cine.play("intro")
+		black(1.0,.01)       # under the name there is only the dark: the next thing anybody sees is her bed
 		hide_world(false)
 		await titlecard()
 		await opening()
@@ -561,7 +584,7 @@ func on_death() -> void:
 	pl.act.lantern_on = true
 	pl.act.play("idle",12)
 	pl.place(p)
-	pl.ctl = true
+	pl.ctl = false       # she stands still until somebody can see her
 	pl.inv = 1.5
 	pl.light = 1.0
 	lens.clear()
@@ -573,6 +596,8 @@ func on_death() -> void:
 	await settle()
 	await loader.close()
 	busy = false
+	pl.ctl = true
+	pl.inv = maxf(pl.inv,1.2)
 	inkoff(false)
 func pl_up() -> void:
 	var pl = world.pl
@@ -614,7 +639,7 @@ func to_title() -> void:
 	if G.cfg.ended:
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":2.0})
 	else:
-		title = Stage.new()
+		title = TitleFilm.make()
 		vp.add_child(title)
 		Stream.lazy += 1
 		title.build_title()
@@ -627,6 +652,7 @@ func to_title() -> void:
 	Snd.ambience("amb_wood")
 	black(0,.01)
 	await get_tree().process_frame
+	dlg.quit()
 	inkoff()
 	leaving = false
 	show_title()
@@ -736,6 +762,8 @@ func true_end() -> void:
 	await e.letter()
 	await e.last()
 	print("THE END")
+	if OS.has_feature("editor"):
+		print("STREAM ",stream.report(),"\nSTREAM doors (place, MB needed, MB missing when the curtain fell) ",stream.doors_)
 	black(1.0,.01)
 	await get_tree().create_timer(.05 if G.bot else .8).timeout
 	if "--stay" in OS.get_cmdline_user_args():
@@ -794,10 +822,8 @@ func hurt_fx() -> void:
 	hurtv = 1.0
 	lens.blood(.5)
 func wave(p: Vector2, k := 1.0) -> void:
-	if world:
-		wc = world.to_uv(p)
-		wr = 0.0
-		wv = k
+	wv = k
+	Water.drop(p,k,1250.0,1.5,78.0)
 ## the rooms and the pictures of the place she is in now. Short waits happen in the dark; a longer one gets its own scene
 func arrive() -> void:
 	if world == null or not world.visible or world.pl == null:
@@ -808,11 +834,13 @@ func arrive() -> void:
 		world.snap_cam()
 	stream.at(world.cam_pos.x,true)
 	var z := world.zone_at(world.pl.position.x)
+	stream.wide = true        # behind the curtain only whole pictures count
+	stream.arrived(z)
 	if world.rooms.ready(z) and stream.ready_now():
+		stream.wide = false
 		return
 	world.rooms.want(z)
 	arriving = true
-	stream.wide = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
 	while not (world.rooms.ready(z) and stream.ready_now()):
@@ -898,13 +926,19 @@ func nearly() -> float:
 	return s.share() if s else 1.0
 func blink(cb: Callable) -> void:
 	busy = true
-	world.pl.set_state("hold")
+	var pl = world.pl
+	var had: bool = pl.ctl
+	pl.ctl = false       # a thumb that still pushes must not walk her off the edge again in the dark
+	pl.set_state("hold")
 	black(1.0,.12)
 	await get_tree().create_timer(.2).timeout
 	cb.call()
 	await settle()
-	busy = false
 	black(0.0,.35)
+	await get_tree().create_timer(.14).timeout
+	busy = false
+	if is_instance_valid(pl) and pl.st != "dead":
+		pl.ctl = pl.ctl or had
 func _process(dt: float) -> void:
 	if away:
 		if coming > 0:
@@ -917,7 +951,6 @@ func _process(dt: float) -> void:
 	var g := Input.get_accelerometer() if G.cfg.tilt and OS.has_feature("mobile") else Vector3.ZERO
 	tilt = tilt.lerp(Vector2(clampf(g.x/6.0,-1,1),clampf((g.y+5.0)/7.0,-1,1)) if g != Vector3.ZERO else Vector2(sin(FX.t*.23),cos(FX.t*.31))*.25,1.0-exp(-rd*3.0))
 	memv = lerpf(memv,memt,1.0-exp(-rd*2.5))
-	wr += rd*1.5
 	wv = maxf(0,wv-rd*1.3)
 	hurtv = maxf(0,hurtv-rd*1.4)
 	FX.fear = maxf(0,FX.fear-rd*.55)
@@ -927,9 +960,7 @@ func _process(dt: float) -> void:
 	blk.visible = blkv > .002
 	var ps := pm
 	ps.set_shader_parameter("mem",memv)
-	ps.set_shader_parameter("wave_c",wc)
-	ps.set_shader_parameter("wave_r",wr)
-	ps.set_shader_parameter("wave_a",wv)
+	Water.pass_(world if world and world.visible else null,ps,rd,int(Q.v("rings")))
 	ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.6,0,1))
 	ps.set_shader_parameter("ab",hurtv*hurtv*.006+wv*.002)
 	ps.set_shader_parameter("black",darkv)
@@ -941,16 +972,12 @@ func _process(dt: float) -> void:
 	if world and world.visible and world.pl:
 		ps.set_shader_parameter("focus",world.to_uv(world.pl.position+Vector2(0,-90)))
 		lens.frost_on = world.zone == "lake" and playing and not busy
-		motion(dt)
 		if playing:
 			stream.at(world.cam_pos.x)
 			ahead -= rd
 			if ahead < 0:
 				ahead = .4
 				stream.doors(world)
-	elif shut != Vector2.ZERO:
-		shut = Vector2.ZERO
-		ps.set_shader_parameter("mb",shut)
 	if wish > 0.0:
 		wish -= rd
 		if wish > 0.0 and not paused:
@@ -963,18 +990,6 @@ func _process(dt: float) -> void:
 		auto_quality(rd)
 	passes()
 var ahead := 0.0
-var shut := Vector2.ZERO
-var eye := Vector3.ZERO
-func motion(dt: float) -> void:
-	## the shutter stays open for a moment: the picture runs a little at its edges when the lens moves. She stays sharp
-	var now := Vector3(world.cam.position.x,world.cam.position.y,world.cam_z)
-	var v := Vector2(now.x-eye.x,now.y-eye.y)*world.cam_z/lsize
-	eye = now
-	if dt <= 0.0 or v.length() > .25:   # a cut is not a movement
-		v = Vector2.ZERO
-	v = (v/maxf(dt,.001)*float(Q.v("mblur"))/60.0).limit_length(.035)
-	shut = shut.lerp(v,1.0-exp(-dt*24.0))
-	pm.set_shader_parameter("mb",shut if shut.length() > .0006 else Vector2.ZERO)
 func passes() -> void:
 	## switch off every render pass nobody is looking at
 	var under := under_menu()
@@ -985,12 +1000,23 @@ func passes() -> void:
 			wake(3)
 	fresh = maxi(0,fresh-1)
 	var idle := away or under and fresh <= 0
-	var hid: bool = under and fresh <= 0 and menu.get("opaque") == true
+	var hid: bool = under and fresh <= 0 and over().opaque
+	if idle != blind:       # the 3D rooms draw into pictures of their own (Keep, Set3): nobody sees those either
+		blind = idle
+		for v in get_tree().get_nodes_in_group("eye3"):
+			if idle:
+				v.set_meta("md",v.render_target_update_mode)
+				v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			elif v.has_meta("md"):
+				v.render_target_update_mode = v.get_meta("md")
 	post.visible = not hid
 	hud.visible = not hid and hud_on
 	var wm := SubViewport.UPDATE_DISABLED if idle or still else SubViewport.UPDATE_ALWAYS
 	if vp.render_target_update_mode != wm:
 		vp.render_target_update_mode = wm
+	var pmd := SubViewport.UPDATE_ALWAYS if post.material == blit and not hid and not away else SubViewport.UPDATE_DISABLED
+	if post_v.render_target_update_mode != pmd:
+		post_v.render_target_update_mode = pmd
 	var glass: bool = (menu != null and is_instance_valid(menu)) or dlg.a > .001 or (tscreen != null and is_instance_valid(tscreen)) or (world != null and world.visible and world.zone == "lake")
 	var moonlit := ray_v > .01 and int(Q.v("rays")) > 0
 	var wide := int(Q.v("glow")) > 1
@@ -1010,13 +1036,22 @@ func passes() -> void:
 var ray_v := 0.0
 var fresh := 0             # frames the world must still be drawn although a menu lies over it (new size, new level)
 var was_under := false
+var blind := false
 var still := false         # tests switch the world off
 var hud_on := true
+func over() -> Menu:
+	## the menu that lies over the game, or over the title
+	if menu != null and is_instance_valid(menu):
+		return menu if paused else null
+	if tscreen != null and is_instance_valid(tscreen) and tscreen.get("sub") and is_instance_valid(tscreen.sub):
+		return tscreen.sub
+	return null
 func under_menu() -> bool:
-	return paused and menu != null and is_instance_valid(menu) and menu.a >= 1.0 and not menu.closing
+	var o := over()
+	return o != null and o.a >= 1.0 and not o.closing
 func wake(n := 4) -> void:
 	fresh = maxi(fresh,n)
-var ease_k := 1.0          # lowered by the medic only, never saved
+var cool_k := 1.0          # lowered for a tired or hot phone (Medic, Cool), never saved
 var medic: Medic
 func auto_quality(rd: float) -> void:
 	## average frame time over three seconds: step down when a phone cannot hold 60, creep up only after a long calm stretch
@@ -1079,7 +1114,6 @@ func testing() -> bool:
 ## and what she has done is kept. When they come back the game stands in the menu, and no time has passed
 var away := false
 var was_scale := 1.0
-var was_paused := false
 var coming := 0
 func background(on: bool) -> void:
 	if on:
@@ -1093,7 +1127,6 @@ func background(on: bool) -> void:
 		hud.release_all()
 		if playing and not paused:
 			open_menu()
-		was_paused = get_tree().paused
 		get_tree().paused = true
 		was_scale = Engine.time_scale
 		Engine.time_scale = 0.0
@@ -1107,7 +1140,7 @@ func come_back() -> void:
 		Input.action_release(a)
 	hud.release_all()
 	Engine.time_scale = was_scale if was_scale > 0.0 else 1.0
-	get_tree().paused = was_paused or paused
+	get_tree().paused = paused      # the menu may have been closed in these few frames: then nothing else may hold the world
 	AudioServer.set_bus_mute(0,false)
 	wake(4)
 	pace()
@@ -1311,11 +1344,11 @@ class TitleUI extends Control:
 		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
 		var ke: String = b[0].get_meta("kept","")
 		if ke != "":
-			draw_string(UI.fn,b[0].position+Vector2(40.0,118.0),ke,0,-1,UI.z(28),Color(.76,.83,.98,.9*b[0].modulate.a))
+			draw_string(UI.fn,b[0].position+Vector2(40.0,124.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
 		var s := "18+   ·   blood and horror   ·   headphones"
 		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
 		if sa > .01:
-			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-26,sf.y+44.0),s,0,-1,25,Color(.80,.84,.94,.75*a*sa))
+			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,UI.z(30)).x-26,sf.y+48.0),s,0,-1,UI.z(30),Color(.80,.84,.94,.75*a*sa))
 class Ability extends Control:
 	signal done
 	var n := ""

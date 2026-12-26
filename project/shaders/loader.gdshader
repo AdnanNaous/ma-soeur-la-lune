@@ -21,7 +21,7 @@ void fragment(){
 	vec3 g = vec3(0.0); for (int i=0;i<10;i++){ float a = float(i)*2.4; float r = 0.006+0.0052*float(i); vec3 s = texture(TEXTURE,uv+vec2(cos(a)/asp,sin(a))*r).rgb; g += max(s-0.42,0.0); }
 	c += g*0.085;
 	float l = dot(c,vec3(0.25,0.6,0.15)); c += vec3(0.008,0.012,0.028)*(1.0-smoothstep(0.0,0.25,l));
-	float v = smoothstep(0.30,1.02,length(cc*vec2(1.12,1.0)*1.25)); c *= 1.0-v*0.62;
+	float v = smoothstep(0.30,1.02,length(cc*vec2(1.12,1.0)*1.25)); c *= 1.0-v*0.50;
 	c += (h(uv+fract(TIME*0.37))-0.5)*0.024;
 	c *= 1.0-crt*0.020*(0.5+0.5*sin(UV.y*1080.0*2.0944)); vec2 e = 0.5-abs(uv-0.5); c *= mix(1.0,smoothstep(0.0,0.006,min(e.x,e.y)),crt);
 	c *= bright;
@@ -30,6 +30,6 @@ void fragment(){
 	float f = smoothstep(0.0,0.62,melt*1.25+(n-0.5)*0.55*step(0.001,melt)); float a = 1.0-smoothstep(0.40,1.0,melt*1.02+(0.5-n)*0.55*smoothstep(0.0,0.2,melt));
 	c = mix(c,fog,f*0.92);
 	// coming: out of the dark, through the same fog
-	float b = smoothstep(0.0,1.0,gather*1.7-n*0.7); c = mix(fog*0.6*smoothstep(0.0,0.5,gather),c,b); a *= smoothstep(0.0,0.35,gather);
+	float b = smoothstep(0.0,1.0,gather*1.7-n*0.7); c = mix(fog*0.95*smoothstep(0.0,0.4,gather),c,b); a *= gather >= 1.0 ? 1.0 : smoothstep(0.0,1.0,gather*2.6-n*0.9*(1.0-gather));   // fog closes in patches before anything stands in it
 	COLOR = vec4(c,a*COLOR.a);
 }

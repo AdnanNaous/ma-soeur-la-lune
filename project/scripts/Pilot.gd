@@ -33,8 +33,9 @@ const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","in
 const PRE := {
 	"mill":["mill",5,["lantern","key","letter"],["-race","-race_in"]],
 	"crypt":["crypt",6,["lantern","key","letter"],[]],
+	"under":["under",6,["lantern","key","letter"],["crypt_in","crack","road_in"]],
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
-	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
+	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in"]],
 	"roof":["roof",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","siege_red"]],
 	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","siege_keep","kgate","keep_done","candles","siege_red","birds","see_light","castle_done"]],
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
@@ -60,13 +61,70 @@ static func preset() -> bool:
 	return false
 func say(s: String) -> void:
 	print("PILOT %5.1fs %s" % [T,s])
+## --fingers: the same player, but everything goes over the glass: a thumb on the stick, fingers on the buttons, as on a phone
+var glass := "--fingers" in OS.get_cmdline_user_args()
+var want := {"left":0.0,"right":0.0,"up":0.0,"down":0.0}
+var thumb := false
+var thumb_at := Vector2.ZERO
+var touches := 0
+func touch(i: int, q: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*q
+	e.pressed = on
+	Input.parse_input_event(e)
+	touches += 1 if on else 0
+func steer() -> void:
+	## where the thumb must lie for this
+	var s: Vector2 = m.hud.size
+	var o := Vector2(s.x*.22,s.y*.66)
+	var v := Vector2((want.right-want.left)/1.35,1.0 if want.down > 0.0 else (-1.0 if want.up > 0.0 else 0.0))
+	if want.right > .9 or want.left > .9:
+		v.x = signf(v.x)
+	if v == Vector2.ZERO:
+		if thumb:
+			thumb = false
+			touch(0,o,false)
+		return
+	if absf(v.y) > .5:
+		v.x *= .4
+	if not thumb:
+		if not m.hud.active() or not p.ctl:      # nobody can take hold of a stick that is not there
+			return
+		thumb = true
+		thumb_at = o
+		touch(0,o,true)
+	var to: Vector2 = o+v*92.0*float(G.cfg.scale)
+	if to.distance_to(thumb_at) > 2.0:
+		var e := InputEventScreenDrag.new()
+		e.index = 0
+		e.position = get_viewport().get_screen_transform()*to
+		e.relative = to-thumb_at
+		Input.parse_input_event(e)
+		thumb_at = to
+const FINGER := {"jump":1,"strike":2,"flare":3,"dash":4,"use":5}
 func hold(a: String, on: bool, v := 1.0) -> void:
+	if glass:
+		if want.has(a):
+			var x: float = v if on else 0.0
+			if absf(want[a]-x) > .01:
+				want[a] = x
+				steer()
+			elif x > 0.0 and not thumb:
+				steer()
+		elif on != held.get(a,false):
+			touch(FINGER[a],m.hud.B[a].p,on)
+		held[a] = on
+		return
 	if on:
 		Input.action_press(a,v)
 	elif held.get(a,false):
 		Input.action_release(a)
 	held[a] = on
 func tap(a: String) -> void:
+	if glass:
+		press_once(a)
+		return
 	var e := InputEventAction.new()
 	e.action = a
 	e.pressed = true
@@ -101,8 +159,39 @@ func _ready() -> void:
 var pk := 0.0
 var beat := 0.0
 var gl := ""
+var spent := {}              # seconds in every place
+var harm := {}               # hearts lost there
+var quiet := 0.0             # seconds without anything to do, to see or to read
+var qx := 0.0
+var qz := ""
+var lull := []
+func eventful() -> bool:
+	## a dialogue, a fight, a voice in the air, a hint, a toast, a puzzle on the screen, somebody hunting, the moon
+	if m.dlg.live or m.busy or m.qte_ui.live or w.fight != null or w.gaze.ph > 0 or p.st in ["hurt","dead"]:
+		return true
+	if not m.hud.says.is_empty() or m.hud.toasts.size() > 0 or m.hud.big_t > 0 or m.hud.hint_t > 3.5 or m.hud.area_t > 2.0:
+		return true
+	if w.march.on() or w.race.run_ >= 0 or w.cist.rising or w.cist.tank > 0 or w.seek.on():
+		return true
+	for e in w.enemies:
+		if is_instance_valid(e) and e.alive and not e.hang and e.st != "idle" and absf(e.position.x-p.position.x) < 700.0:
+			return true
+	return w.keeper != null and is_instance_valid(w.keeper) and w.keeper.active
+func measure(dt: float) -> void:
+	spent[w.zone] = float(spent.get(w.zone,0.0))+dt
+	if eventful():
+		if quiet > 14.0:
+			lull.append([quiet,qz,int(qx),int(p.position.x)])
+			say("QUIET %.0f s  %s x %d -> %d" % [quiet,qz,qx,p.position.x])
+		quiet = 0.0
+		qx = p.position.x
+		qz = w.zone
+	else:
+		quiet += dt
 func _process(dt: float) -> void:
 	beat += dt
+	if m and m.playing and w and is_instance_valid(w) and p and is_physics_processing():
+		measure(dt/maxf(.05,Engine.time_scale))
 	if m and m.playing and w and is_instance_valid(w) and G.goal() != gl:   # what the corner tells the player, and when
 		gl = G.goal()
 		say("GOAL [%s x %d] %s" % [w.zone,int(p.position.x) if p else 0,gl])
@@ -114,7 +203,7 @@ func _process(dt: float) -> void:
 				for z in l.get_children():
 					if z.get_script() and not z is Hud and not z is Dlg and not z is Lens and not z is QTE:
 						u.append(z.get_class()+":"+str(z.get("ph"))+":"+str(z.get("hold")))
-		say("   ... busy %s dlg %s ui %s" % [m.busy,m.dlg.live,u])
+		say("   ... busy %s dlg %s ui %s%s" % [m.busy,m.dlg.live,u," says: "+m.dlg.tx.text.left(60) if m.dlg.live else ""])
 	T += dt/maxf(.05,Engine.time_scale)
 func flat(x: float) -> float:
 	return w.gy(x,p.position.y)
@@ -374,6 +463,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if G.d.hp < php:
 		hits += php-G.d.hp
+		harm[w.zone] = int(harm.get(w.zone,0))+php-int(G.d.hp)
 	php = G.d.hp
 	sc -= dt
 	use_cd -= dt
@@ -484,14 +574,34 @@ func _physics_process(dt: float) -> void:
 		hold("up",upk > 0)
 	dropk -= dt
 	stuck += dt
+	var far := left(g)
+	if far < best-60.0:      # she is getting there, only slowly
+		best = far
+		stuck = 0
 	if stuck > 45.0 and w.fight == null:
 		say("STUCK %s at %s in %s" % [key,str(p.position.round()),w.zone])
 		stuck = 0
 		unstick(g)
+func left(g: Dictionary) -> float:
+	## how far it still is
+	if g.has("k"):
+		for i in w.inters:
+			if i.id == g.k:
+				return p.position.distance_to(i.p)
+	if g.has("x"):
+		return absf(p.position.x-float(g.x))
+	if g.has("hop"):
+		return p.position.distance_to(g.hop)
+	return 1e9
 func release() -> void:
 	for a in ["left","right","jump","down","strike","flare","dash"]:
 		hold(a,false)
 func press_once(a: String) -> void:
+	if glass:
+		if not held.get(a,false):
+			touch(FINGER[a],m.hud.B[a].p,true)
+			get_tree().create_timer(.05,true,true).timeout.connect(func(): touch(FINGER[a],m.hud.B[a].p,false))
+		return
 	Input.action_press(a)
 	get_tree().create_timer(.05,true,true).timeout.connect(func(): Input.action_release(a))
 func unstick(g: Dictionary) -> void:
@@ -844,6 +954,8 @@ func sing(st: Strophe) -> void:
 			n["plan"] = randfn(.006,lerpf(.030,.128,z/.6)) if randf() > z*.28 else 9.0
 			if n.has("fin"):
 				n["plan"] = randf_range(-.05,.3)
+			if n.has("wait"):      # the first light of all waits for her: she takes it when it is full
+				n["plan"] = -randf_range(.02,.20)
 		var e: float = st.beat.pos-float(n.t)
 		if e >= float(n.plan):
 			var q0: int = n.q
@@ -934,6 +1046,8 @@ var kmode := ""
 var react := .1
 var calm := 0.0
 func finish() -> void:
+	for z in spent:
+		say("AREA %-8s %4.1f min  hearts lost %d" % [z,spent[z]/60.0,harm.get(z,0)])
 	say("blows %s" % str(p.n_used))
 	say("song: missed %d, weak %d, good %d, clean %d" % sung)
 	say("CREDITS. total %.1f min, deaths %d, hearts lost %d, swings %d, siege time %.0fs, gazes %d, shards %d, lamps %d, feathers %d" % [T/60.0,deaths,hits,swings,fights,gazes,G.d.shards.size(),G.d.lamps.size(),int(G.d.crows)])

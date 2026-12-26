@@ -2,11 +2,15 @@ class_name Hud extends Control
 ## Touch controls, health, light, goal, whispers. Nothing here has an edge: signs lie on small pieces of night (UI.Aura) and take
 ## moonlight when they are touched. What is not needed goes to rest. Everything keeps to the safe area of any screen.
 const MOVES := ["jump","strike","dash","flare","use"]
-const SIZE := {"jump":92.0,"strike":88.0,"flare":74.0,"dash":74.0,"use":70.0}
+const HOME := {"jump":Vector2(116,112),"strike":Vector2(322,104),"dash":Vector2(104,304),"flare":Vector2(280,288),"use":Vector2(462,222)}
+const SIZE := {"jump":92.0,"strike":88.0,"flare":74.0,"dash":74.0,"use":74.0}
 var m: Node
 var a := 0.0
 var shown := false
 var sf := Vector4(0,0,0,0)     # safe margins l,t,r,b
+var cut := Vector4.ZERO        # what camera and corners take away
+var last_s := Vector2.ZERO
+var look_t := 0.0
 var stick_id := -1
 var stick_t := 0.0
 var so := Vector2.ZERO
@@ -61,7 +65,7 @@ var sense := Vector4.ZERO
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",70],["menu","menu",44]]:
+	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",74],["menu","menu",44]]:
 		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1],"u":9.0}
 	rim = ColorRect.new()
 	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -93,27 +97,33 @@ func on_toast(k: String, t: String, s: String) -> void:
 		news = true
 func layout() -> void:
 	var s := size
-	var win := DisplayServer.window_get_size()
-	var sa := DisplayServer.get_display_safe_area()
-	sf = Vector4(28,22,28,22)
-	if OS.has_feature("mobile") and win.x > 0 and sa.size.x > 0:
-		var k := s.x/win.x
-		sf = Vector4(maxf(28,sa.position.x*k+10),maxf(22,sa.position.y*k+8),maxf(28,(win.x-sa.end.x)*k+10),maxf(22,(win.y-sa.end.y)*k+8))
+	UI.fit = clampf(pow(s.y/1080.0,.45),1.0,1.28)
+	UI.glass_(s)
+	cut = UI.cutout()
+	# camera holes may lie on either side: the phone can be held both ways round
+	sf = Vector4(maxf(28.0,cut.x+10.0),maxf(22.0,cut.y+8.0),maxf(28.0,cut.z+10.0),maxf(22.0,cut.w+8.0))
+	if last_s != s:            # folded or turned under the thumb: nothing stays pressed
+		if last_s != Vector2.ZERO:
+			release_all()
+		last_s = s
 	var c: float = G.cfg.scale
 	var r := s.x-sf.z
 	var b := s.y-sf.w
 	# on a square screen (a phone that is folded open) the buttons stay where a thumb is, not in the corner of the table
-	B.jump.p = Vector2(r-116*c,b-112*c)
-	B.strike.p = Vector2(r-322*c,b-104*c)
-	B.dash.p = Vector2(r-104*c,b-304*c)
-	B.flare.p = Vector2(r-280*c,b-288*c)
-	B.use.p = Vector2(r-462*c,b-222*c)
+	# reach: how far the hand holds from the corner. The whole group moves in, but never under the other thumb
+	var most := maxf(0.0,(s.x-sf.x-sf.z)*.46-(462.0+70.0)*c)
+	var go := Vector2(minf(300.0*c,most),190.0*c)*float(G.cfg.get("reach",0.0))
+	var left: bool = G.cfg.get("lefty",false)
 	B.menu.p = Vector2(r-52,sf.y+52)
 	for k in MOVES:
 		B[k].r = SIZE[k]*c
+		var p: Vector2 = Vector2(r,b)-HOME[k]*c-go
 		var o = G.cfg.get("btn",{}).get(k)
 		if o is Array and o.size() == 2:
-			B[k].p = inside(B[k].p+Vector2(float(o[0]),float(o[1])),B[k].r)
+			p += Vector2(float(o[0]),float(o[1]))
+		if left:           # the same hand, seen in a mirror
+			p.x = sf.x+(r-p.x)
+		B[k].p = inside(p,B[k].r)
 	for k in au:
 		var q: float = B[k].r
 		var z: UI.Aura = au[k]
@@ -122,6 +132,13 @@ func layout() -> void:
 		z.hold(Rect2(B[k].p-Vector2(q,q)*.42,Vector2(q,q)*.84))
 	if rim:
 		rim.material.set_shader_parameter("asp",s.x/maxf(1.0,s.y))
+func rest(g: float) -> Vector2:
+	## where the stick waits for a thumb
+	var e := float(G.cfg.get("reach",0.0))*150.0*g
+	return Vector2(size.x-sf.z-190*g-e if G.cfg.get("lefty",false) else sf.x+190*g+e,size.y-sf.w-170*g-e*.8)
+func walks(x: float) -> bool:
+	## the half of the glass that belongs to the walking thumb
+	return x > size.x*.54 if G.cfg.get("lefty",false) else x < size.x*.46
 func inside(p: Vector2, r: float) -> Vector2:
 	return p.clamp(Vector2(sf.x+r*.8,sf.y+r*.8),Vector2(size.x-sf.z-r*.8,size.y-sf.w-r*.8))
 func shift(k: String, p: Vector2) -> void:
@@ -136,7 +153,8 @@ func shift(k: String, p: Vector2) -> void:
 					p = inside(B[o].p+(d.normalized() if d.length() > 1.0 else Vector2.UP)*least,B[k].r)
 	var now: Vector2 = B[k].p
 	var cur = G.cfg.btn.get(k,[0.0,0.0])
-	G.cfg.btn[k] = [float(cur[0])+p.x-now.x,float(cur[1])+p.y-now.y]
+	var dx := (p.x-now.x)*(-1.0 if G.cfg.get("lefty",false) else 1.0)
+	G.cfg.btn[k] = [float(cur[0])+dx,float(cur[1])+p.y-now.y]
 	layout()
 func mini(ci: CanvasItem, o: Vector2, k: float, who := "") -> void:
 	## all buttons, drawn somewhere else: in the settings, or while they are being moved
@@ -147,7 +165,7 @@ func mini(ci: CanvasItem, o: Vector2, k: float, who := "") -> void:
 		UI.aura_c(ci,p,r,Color(.72,.82,1.0),1.0,.7 if q == who else 0.0)
 		UI.icon(ci,B[q].act,p,r*.60,Color(.90,.94,1.0,1.0 if q == who else lerpf(.35,.9,va)))
 	var sc: float = G.cfg.scale
-	var bc := o+Vector2(sf.x+190*sc,size.y-sf.w-170*sc)*k
+	var bc := o+rest(sc)*k
 	UI.dot(ci,bc,150.0*sc*k,Color(.008,.012,.030,.6))
 	for d in [[-1.0,"left"],[1.0,"right"]]:
 		UI.icon(ci,d[1],bc+Vector2(d[0]*76.0*sc*k,0),17.0*sc*k,Color(.90,.93,1.0,.55*va))
@@ -185,12 +203,19 @@ func press(k: String, on: bool) -> void:
 		FX.buzz(8,.22)
 	else:
 		Input.action_release(q.act)
+var rest_id := -1
+var rest_so := Vector2.ZERO
+var rest_sp := Vector2.ZERO
 func release_all() -> void:
 	for k in B:
 		if B[k].id >= 0:
 			B[k].id = -1
 			if k in ["jump","strike","flare","dash"]:
 				Input.action_release(k)
+	if stick_id >= 0:      # the thumb still lies on the glass: it gets the stick back when the scene is over
+		rest_id = stick_id
+		rest_so = so
+		rest_sp = sp
 	stick_id = -1
 	sv = Vector2.ZERO
 	dn_ = false
@@ -219,6 +244,10 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		idle_t = 0.0
 		soft = 1.0
+	if e is InputEventScreenTouch and e.index == rest_id:
+		rest_id = -1
+	elif e is InputEventScreenDrag and e.index == rest_id:
+		rest_sp = e.position
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if m.qte_ui and m.qte_ui.live:
@@ -233,7 +262,7 @@ func _input(e: InputEvent) -> void:
 					B[k].h = 1.0
 					press(k,true)
 					return
-			var left: bool = stick_id < 0 and e.position.x < size.x*.46 and e.position.y > size.y*.26
+			var left: bool = stick_id < 0 and walks(e.position.x) and e.position.y > size.y*.26
 			if not left and m.world.touch_world(e.position/size):
 				return
 			if Rect2(0,0,sf.x+420.0,sf.y+150.0).has_point(e.position):
@@ -281,12 +310,24 @@ func _input(e: InputEvent) -> void:
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED:
 		release_all()
+		rest_id = -1
 const DASH_CD := .42
 var sdir := 0
 var dn_ := false
 var up_ := false
 func _process(dt: float) -> void:
 	var rdt := dt/maxf(.05,Engine.time_scale)
+	look_t += rdt
+	if look_t > .4:
+		look_t = 0.0
+		if UI.cutout().distance_to(cut) > 1.0:
+			layout()
+			for q in [m.menu,m.tscreen]:
+				if q != null and is_instance_valid(q):
+					q.lay()
+			m.dlg.layout()
+			if m.skip_btn:
+				m.skip_btn.position = Vector2(size.x-sf.z-20.0-m.skip_btn.size.x,sf.y+8)
 	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
 	var want_dn: bool = stick_id >= 0 and sv.y > .68 and sv.y > absf(sv.x)*1.15
 	if want_dn:
@@ -309,6 +350,13 @@ func _process(dt: float) -> void:
 		if nd != 0:
 			Input.action_press("left" if nd < 0 else "right", clampf(absf(x)*1.35,.3,1.0))
 		sdir = nd
+	if rest_id >= 0 and stick_id < 0 and active() and m.world.pl.ctl:
+		stick_id = rest_id
+		rest_id = -1
+		so = rest_so
+		sp = rest_sp
+		sv = ((sp-so)/(92.0*G.cfg.scale)).limit_length(1.0)
+		stick_t = -9.0
 	if not active() and (stick_id >= 0 or B.jump.id >= 0):
 		release_all()
 	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else 0.0,1.0-exp(-rdt*10))
@@ -542,15 +590,15 @@ func goal_line(L: float, T: float) -> void:
 	if quest_t <= 0:
 		return
 	var qa := a*minf(1,quest_t/1.2)*(1.0 if clear() > .5 else 0.0)
-	var z := UI.z(33)
-	var w := minf(580.0,size.x*.36)
+	var z := UI.read(42,2.9)
+	var w := minf(760.0,size.x*.40)
 	var qh := UI.fi.get_multiline_string_size(goal_s,0,w,z)
 	UI.dot(self,Vector2(L+qh.x*.42,y+qh.y*.55),qh.x*.86+150.0,Color(.005,.007,.017,.80*qa*UI.soft(goal_u*1.4)),qh.y*1.05+66.0)
 	UI.ink(self,UI.fi,goal_s,Vector2(L+16,y+z*.92),w,z,Color(.95,.96,1.0,qa),goal_u*44.0-6.0)
 func stick() -> void:
 	var g: float = G.cfg.scale
 	var va := float(G.cfg.get("btn_a",1.0))
-	var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
+	var bc := so if stick_id >= 0 else rest(g)
 	var R: float = 92*g
 	var ca := (a*soft*lerpf(.55,1.0,va) if stick_id < 0 else a)*Desk.hands   # keys and gamepads need no buttons on the glass
 	UI.dot(self,bc,R*2.05,Color(.008,.012,.030,.50*ca))
@@ -607,7 +655,7 @@ func signs() -> void:
 		if k == "use" and not m.world.near.is_empty():
 			# the word hangs over the thing it belongs to
 			var tx: String = m.world.near.l
-			var z := UI.z(44)
+			var z := UI.read(48,3.3)
 			var o: Vector2 = m.world.to_uv(m.world.near.p+Vector2(0,-208))*size
 			var hw: float = UI.fi.get_string_size(tx,0,-1,z).x/2
 			o = o.clamp(Vector2(hw+20,150),size-Vector2(hw+20,220))
@@ -640,7 +688,7 @@ func picked(cl: float) -> void:
 		UI.dot(self,o+Vector2(cos(an),sin(an))*sz*1.25,sz*1.5,Color(.62,.76,1.0,.10*bed))
 	UI.icon(self,q[0],o+Vector2(0,6),sz,Color(0,0,.01,.5*al))
 	UI.icon(self,q[0],o,sz,Color(1,1,1,al))
-	var z := UI.z(54)
+	var z := UI.z(60)
 	var w := UI.fi.get_string_size(q[1],0,-1,z).x
 	UI.ink(self,UI.fi,q[1],c+Vector2(-w*.5,z*2.75),w+40.0,z,Color(.97,.97,1.0,bed*smoothstep(1.0,.80,go)),pick_t*34.0-7.0)
 func whispers(T: float, cl: float) -> void:
@@ -652,8 +700,8 @@ func whispers(T: float, cl: float) -> void:
 		var sub: String = "" if q.k == "save" else q.s
 		var ic: String = {"quest":"letter","shard":"full","save":"lantern"}.get(q.k,"use")
 		var cw := minf(size.x*.46,860.0)
-		var z := UI.z(38)
-		var zs := UI.z(30)
+		var z := UI.read(44,3.0)
+		var zs := UI.read(39,2.7)
 		var hs := UI.fn.get_multiline_string_size(sub,HORIZONTAL_ALIGNMENT_CENTER,cw,zs).y if sub != "" else 0.0
 		var h := z*1.4+hs+14.0
 		var o := Vector2(size.x*.5,ty-(1.0-UI.soft(q.u/.5))*26.0)
@@ -668,7 +716,7 @@ func whispers(T: float, cl: float) -> void:
 		ty += (h+14.0)*u
 	if hint_t > 0 and cl > .02:
 		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*cl
-		var z := UI.z(42)
+		var z := UI.read(48,3.3)
 		var w := UI.fi.get_string_size(hint_s,0,-1,z).x
 		if w > size.x*.86:
 			z = int(z*size.x*.86/w)
@@ -693,7 +741,7 @@ func whispers(T: float, cl: float) -> void:
 			break
 		var u: float = smoothstep(0.0,.9,q.t)*smoothstep(q.l,q.l-1.3,q.t)
 		var tr: float = 1.0+q.t*.9
-		var z := UI.z(46)
+		var z := UI.read(52,3.6)
 		var w := 0.0
 		for ch in q.s:
 			w += UI.fi.get_string_size(ch,0,-1,z).x+tr

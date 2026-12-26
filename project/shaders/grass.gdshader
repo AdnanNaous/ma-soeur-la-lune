@@ -1,4 +1,8 @@
 shader_type canvas_item;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 #include "res://shaders/air.gdshaderinc"
 global uniform float camx;
 uniform float pk = 0.0;
@@ -11,6 +15,7 @@ uniform float near = 0.0;   // 1: the row between her and the lens, darker and a
 varying vec3 alb;
 varying float tip;
 varying vec2 wpos;
+varying float ms;
 void vertex(){
 	// UV.x = blade random, UV.y = 0 root .. 1 tip ; COLOR.a carries blade height/160
 	vec2 wp = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; float h = UV.y*UV.y; float H = COLOR.a*160.0;
@@ -24,12 +29,12 @@ void vertex(){
 	b = clamp(b,-1.45,1.45)/stiff;
 	VERTEX.x += sin(b)*H*h; VERTEX.y += (1.0-cos(b))*H*h*0.9;
 	VERTEX.x += (camx-wp.x)*pk;
-	tip = UV.y; wpos = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
+	tip = UV.y; wpos = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; ms = land_at(wpos).x;
 }
 void fragment(){
-	alb = COLOR.rgb*(0.25+0.95*tip); NORMAL_MAP = vec3(0.5,0.75,0.9); vec2 ld = land_at(wpos);
+	alb = COLOR.rgb*(0.25+0.95*tip); NORMAL_MAP = vec3(0.5,0.75,0.9);
 	// dark at the root and melting into the soil, moonlight shining through the thin tips
-	vec3 g = alb*amb.rgb*0.95 + COLOR.rgb*moon.rgb*pow(tip,2.0)*1.05*mix(0.35,1.15,ld.x);
+	vec3 g = alb*amb.rgb*0.95 + COLOR.rgb*moon.rgb*pow(tip,2.0)*1.05*mix(0.35,1.15,ms);
 	float d = distance(wpos,lan.xy); g += COLOR.rgb*vec3(1.0,0.46,0.18)*lan.z*exp(-d*d/21000.0)*tip*0.55; // the lantern shines through the blades in front of it
 	g *= mix(0.30,1.0,smoothstep(0.0,0.45,tip)); g = mix(g,g*vec3(0.42,0.46,0.56),near);
 	COLOR = vec4(g, smoothstep(0.02,0.30,tip)*mix(1.0,mix(0.72,0.45,near),smoothstep(0.55,1.0,tip)));

@@ -32,6 +32,13 @@ func _ready() -> void:
 	st = Strophe.new()
 	add_child(st)
 	st.over.connect(func(ok): sung(ok))
+	resized.connect(refit)
+var was_size := Vector2.ZERO
+func refit() -> void:
+	## the glass was folded while the light burned: it stays in reach
+	if was_size.x > 8.0 and size.x > 8.0:
+		o = (o/was_size*size).clamp(Vector2(190,230),(size-Vector2(190,230)).max(Vector2(191,231)))
+	was_size = size
 func sing(w: World, b: Beat, notes: Array, t0: float, o := {}) -> void:
 	## starts a phrase; the answer comes with the signal done, as for every other moment
 	live = true

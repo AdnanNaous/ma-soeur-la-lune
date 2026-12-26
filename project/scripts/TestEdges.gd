@@ -60,7 +60,10 @@ func one(f: String, id: String, late: bool, more: Dictionary) -> void:
 	# the blow falls whenever a blow can fall: not in the middle of a talk
 	var hit := false
 	for i in 240:
-		if p.ctl and not t.m.busy and p.st != "dead":
+		if p.st == "dead":       # the place itself did it
+			hit = true
+			break
+		if p.ctl and not t.m.busy:
 			G.d.hp = 1
 			p.inv = 0
 			p.hurt(p.position+Vector2(40,0))
@@ -84,7 +87,8 @@ func one(f: String, id: String, late: bool, more: Dictionary) -> void:
 	if s == "":
 		s = await t.sound_()
 	t.ok("%s, %s" % [id,"inside" if late else "edge"],s == "",s)
-	var e: String = t.seen(["long dark"])
+	# the hands come out of the holes in the ice: put down there she falls, that is the place and not the game
+	var e: String = t.seen(["long dark"]+(["in the air","wrong pose"] if id.substr(1).is_valid_int() else []))
 	if e != "":
 		t.ok("%s, %s: pictures" % [id,"inside" if late else "edge"],false,e)
 	if s != "":

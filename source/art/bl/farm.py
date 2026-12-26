@@ -17,3 +17,10 @@ def figs():
 if 'figs' in J: figs()
 if 'shots' in J: import shots; shots.farm(J,k,n,OUT)
 if 'ports' in J: import port; port.farm(J,k,n,OUT)
+if 'sets' in J:                  # rooms: {"sets":["house"],"spp":48,"ppm":160}
+    os.environ.setdefault('PH',os.path.abspath('ph')); os.environ.setdefault('TEX3',os.path.abspath('project/tex3')); os.environ.setdefault('TEX',os.path.abspath('project/tex')); os.environ['SPP']=str(J.get('spp',48)); os.environ['PPM']=str(J.get('ppm',160)); os.environ['LAYERS']=','.join(str(v) for v in J.get('layers',[])); import setkit
+    for q in J['sets']: setkit.render(q,k,n,OUT)
+if 'vol' in J:      # the outdoors (source/art/vol.py): every machine fetches the CC0 models and draws its share
+    import subprocess; V=os.path.join(HERE,'..','vol.py'); E=dict(os.environ,WORK=os.environ.get('WORK',os.path.abspath('work')),OUT=os.path.abspath(OUT),PPM=str(J.get('ppm',192)),KP=str(J.get('kp',1)),SPP=str(J.get('spp',32)),TH=str(os.cpu_count() or 4))
+    me=J['vol'][k::n]
+    if me: subprocess.run([sys.executable,V,'fetch'],env=E); subprocess.run([sys.executable,V]+me,env=E)

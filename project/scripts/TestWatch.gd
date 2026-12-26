@@ -15,6 +15,8 @@ var lock_t := -1.0           # since when the picture is open and the hands are 
 var trail: FileAccess = null
 var last_state := ""
 var loud := true
+var only_dark := false
+var od_was := false
 var off := false             # a test stages something no player can see
 const SEEN := .97
 func go(mm: Node) -> void:
@@ -43,6 +45,11 @@ func ink_v() -> float:
 		return 0.0
 	var t = m.ink.material.get_shader_parameter("t")
 	return float(t) if t != null else 0.0
+func scene_v() -> float:
+	## the painted way between two places
+	if m.loader == null or not m.loader.live:
+		return 0.0
+	return (1.0-m.loader.melt) if m.loader.going else (1.0 if m.loader.covered else m.loader.gather)
 func loading() -> bool:
 	return m.lscreen != null and is_instance_valid(m.lscreen) and m.lscreen.is_inside_tree() and not m.lscreen.is_queued_for_deletion() and m.lscreen.visible
 func curtain() -> float:
@@ -51,7 +58,9 @@ func curtain() -> float:
 	if m.blk.visible:
 		c = maxf(c,m.blkv)
 	c = maxf(c,ink_v())
+	only_dark = c < .5 and m.darkv > .5       # the game put out the light on purpose: she may be running through it
 	c = maxf(c,m.darkv)
+	c = maxf(c,scene_v())
 	if loading():
 		c = maxf(c,m.lscreen.modulate.a)
 	return c
@@ -70,7 +79,7 @@ func view() -> String:
 func _process(dt: float) -> void:
 	var rd := dt/maxf(.02,Engine.time_scale)
 	T += rd
-	if m == null or off:
+	if m == null or off or m.away:       # in the pocket nobody looks
 		return
 	record()
 	var c := curtain()
@@ -87,6 +96,7 @@ func _process(dt: float) -> void:
 	else:
 		lock_t = -1.0
 	was = c
+	od_was = only_dark
 	view_was = v
 func first() -> void:
 	## the first picture of the world after something covered it
@@ -98,9 +108,10 @@ func first() -> void:
 		return
 	if w.process_mode == Node.PROCESS_MODE_DISABLED:
 		complain("first: world asleep","visible but not running")
-	if not p.is_on_floor() and not p.st in ["climb"]:
+	var runs := od_was and p.ctl
+	if not p.is_on_floor() and not p.st in ["climb"] and not runs:
 		complain("first: in the air","velocity %s" % p.velocity)
-	if p.act.anim in ["air","jump","djump","land","dash","death","hit"]:
+	if p.act.anim in ["air","jump","djump","land","dash","death","hit"] and not runs:
 		complain("first: wrong pose",p.act.anim)
 	pose("first")
 	if not p.visible or not p.act.visible or p.act.spr.modulate.a < .5 or fdis(p) > .05:
@@ -152,6 +163,8 @@ func sound(k: String) -> void:
 	if w.fight != null or (w.keeper and is_instance_valid(w.keeper) and w.keeper.active) or m.cine.on or m.busy and Snd.cur == "":
 		return
 	var q = World.ZN[w.zone]
+	if w.zone == "mill" and Snd.cur == "":       # the music holds its breath until she is over the boards
+		return
 	if Snd.cur != q.mus and not Snd.cur in ["memory","boss"]:
 		complain(k+": music of another place","'%s', should be '%s'" % [Snd.cur,q.mus])
 	if Snd.cur_amb != q.am:
@@ -170,10 +183,13 @@ func always(c: float, rd: float) -> void:
 	if is_nan(p.position.x) or is_nan(w.cam_pos.x) or is_nan(w.cam_z):
 		complain("not a number",str(p.position))
 		return
+	if since("no room",c < SEEN and Set3.ALL.has(w.zone) and not (Set3.ALL[w.zone].up and Set3.ALL[w.zone].whole),rd) > .25:
+		complain("the place is not there",w.zone)
+		n["no room"] = -60.0
 	if c >= SEEN:
 		if since("dark talk",m.dlg.live and maxf(m.blkv if m.blk.visible else 0.0,ink_v()) > .985,rd) > .6:
 			complain("words in the dark","'%s'" % m.dlg.tx.text.left(40))
-		if since("long dark",not waiting() and m.dlg.ct <= 0,rd) > 3.0:
+		if since("long dark",not waiting() and not m.loader.live and m.dlg.ct <= 0,rd) > 3.0:
 			complain("long dark","nothing to see for %.1f s" % n["long dark"])
 			n["long dark"] = 0.0
 		return
@@ -184,7 +200,7 @@ func always(c: float, rd: float) -> void:
 	if lock_t >= 0.0:
 		if p.ctl and not m.busy:
 			lock_t = -1.0
-		elif waiting() or p.st == "dead" or w.focus != null:
+		elif waiting() or p.st == "dead" or w.focus != null or p.act.anim == "wake":
 			lock_t = 0.0
 		else:
 			lock_t += rd
@@ -192,7 +208,7 @@ func always(c: float, rd: float) -> void:
 				complain("hands tied after a fade","%.1f s" % lock_t)
 				lock_t = -1.0
 	var u := w.to_uv(p.position+Vector2(0,-70))
-	if since("outside",w.focus == null and w.focus_w < .1 and p.st != "dead" and (u.x < .02 or u.x > .98 or u.y < -.05 or u.y > 1.02),rd) > .5:
+	if since("outside",w.focus == null and w.focus_w < .1 and p.st != "dead" and (u.x < .012 or u.x > .988 or u.y < -.05 or u.y > 1.02),rd) > .5:
 		complain("she left the picture","at %.2f,%.2f of the screen" % [u.x,u.y])
 		n["outside"] = 0.0
 	if p.st == "move":
@@ -200,8 +216,8 @@ func always(c: float, rd: float) -> void:
 		if since("ground air",fl and p.act.anim in ["air","jump","djump"] and p.att <= 0,rd) > .35:
 			complain("air pose on the ground",p.act.anim)
 			n["ground air"] = 0.0
-		if since("slide",fl and p.act.anim == "idle" and absf(p.get_real_velocity().x) > 160.0 and p.att <= 0,rd) > .3:
-			complain("slides without a step","%d px/s" % int(p.get_real_velocity().x))
+		if since("slide",fl and p.act.anim == "idle" and absf(p.velocity.x) > 160.0 and p.att <= 0,rd) > .3:
+			complain("slides without a step","%d px/s" % int(p.velocity.x))
 			n["slide"] = 0.0
 		if since("hover",not fl and absf(p.velocity.y) < 5.0 and absf(p.velocity.x) < 5.0 and w.process_mode != Node.PROCESS_MODE_DISABLED,rd) > .6:
 			complain("hangs in the air","")

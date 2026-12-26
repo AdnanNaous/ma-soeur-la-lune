@@ -5,13 +5,17 @@ extends Node
 ## --ui=game:hud,game:pause          with the world loaded (add --bot --fast)
 ## --ui=stress                       opens the menu in every kind of moment and prints UI OK or UI FAIL
 var out := "user://shots/"
+var shape_n := ""          # the shape of the glass, in front of every name
 var m
 func snap(n: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out+n.replace(":","_")+".png")
+	RenderingServer.render_loop_enabled = true      # only what is photographed is drawn: seven frames fill every buffer of the lens
+	for i in 7:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out+shape_n+n.replace(":","_")+".png")
 	print("SHOT ",n)
+	RenderingServer.render_loop_enabled = false
 func w(f: int) -> void:
 	for i in f:
 		await get_tree().process_frame
@@ -19,10 +23,18 @@ func go(main) -> void:
 	m = main
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DirAccess.make_dir_recursive_absolute(out)
+	RenderingServer.render_loop_enabled = false
 	var L: Array = []
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--ui="):
 			L = Array(x.substr(5).split(","))
+	if L[0] == "save":       # somebody has played already: the title offers to go on
+		G.d = G.fresh()
+		for f in ["woke","lan","flare"]:
+			G.d.flags[f] = true
+		G.d.cp = "crypt"
+		G.d.time = 1520.0
+		G.save()
 	if L[0] == "boot":
 		await w(12)
 		await snap("ui_boot")
@@ -66,6 +78,8 @@ func until(s: float) -> void:
 	if m.tscreen and m.tscreen.logo:
 		m.tscreen.logo.u = 1.0
 	m.tscreen.a = 1.0
+	if m.title is TitleFilm:
+		m.title.show_v = 1.0
 	await w(4)
 func do_confirm(_z) -> void:
 	m.tscreen.ask = Menu.Ask.new("Begin again? The night you are in will be lost.","Begin again","Keep it",func(): pass)
@@ -125,10 +139,11 @@ func at(x: float, y := 1e9) -> void:
 	m.busy = false
 	W.pl.ctl = true
 	W.pl.inv = 9999
-	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x)-4.0))
+	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x,-400.0 if x > 8700.0 and x < 17000.0 else 1e9)-4.0))
 	W.zone = ""
 	W.set_zone(W.zone_at(x),true)
 	W.snap_cam()
+	await m.arrive()          # a place is only photographed when it is there
 func rich() -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather","letter","crow"]
 	for f in ["flare","woke","lan"]:
@@ -147,7 +162,7 @@ func do_game(z) -> void:
 	rich()
 	var x := float(z[2]) if z.size() > 2 and z[2].is_valid_float() else 900.0
 	if z[1] != "pause":
-		at(x)
+		await at(x)
 	for t in m.world.trigs:
 		t.done = true
 	await w(4)
@@ -221,7 +236,7 @@ func do_game(z) -> void:
 				m.dlg.ch[0].down = true
 				await w(6)
 		"pause":
-			at(900.0)
+			await at(900.0)
 			await w(6)
 			m.open_menu()
 			await w(2)
@@ -246,6 +261,8 @@ func calm(n: String) -> void:
 	while t < 14.0:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		if m.menu and is_instance_valid(m.menu) and not m.menu.closing and t > 1.0:
+			m.menu.back()       # a wish for the menu that came true after the moment
 		if m.world and m.world.pl.ctl and not m.busy and not m.paused and not m.loader.live and not m.dlg.live and not m.qte_ui.live and absf(Engine.time_scale-1.0) < .02 and m.blkv < .2 and not get_tree().paused:
 			break
 	say(n,t < 14.0,"%.1f s  busy=%s ctl=%s paused=%s loader=%s dlg=%s" % [t,m.busy,m.world.pl.ctl if m.world else "-",m.paused,m.loader.live,m.dlg.live])
@@ -267,6 +284,19 @@ func press_menu() -> bool:
 			await get_tree().process_frame
 	return ok
 func do_stress(_z) -> void:
+	if m.tscreen and not G.bot:      # with the real loading scenes: a saved evening is opened from the title
+		await w(20)
+		G.d = G.fresh()
+		for f in ["woke","lan","flare"]:
+			G.d.flags[f] = true
+		G.d.items = ["lantern","key"]
+		G.d.cp = "village"
+		G.save()
+		m.start(true)
+		for i in 8:
+			await w(12)
+			m.open_menu()
+		say("the menu waits while the world is loaded",not m.paused or m.playing)
 	while not m.playing:
 		await get_tree().process_frame
 	G.bot = false
@@ -275,7 +305,7 @@ func do_stress(_z) -> void:
 	var W: World = m.world
 	for t in W.trigs:
 		t.done = true
-	at(700.0)
+	await at(700.0)
 	await w(40)
 	say("walking",await press_menu())
 	await calm("walking, after")
@@ -328,7 +358,7 @@ func do_stress(_z) -> void:
 	await calm("slow moment, after")
 	# through a door, in every phase of it
 	for d in [2,20,50,90,140]:
-		at(700.0)
+		await at(700.0)
 		await w(10)
 		W.door_to(Vector2(27900,-4),1.0)
 		await w(d)
@@ -342,7 +372,7 @@ func do_stress(_z) -> void:
 			m.menu.back()
 			await w(60)
 	# death
-	at(700.0)
+	await at(700.0)
 	await w(20)
 	W.pl.inv = 0
 	G.d.hp = 1
@@ -387,3 +417,73 @@ func key(k: int) -> void:
 		e.physical_keycode = k
 		e.pressed = on
 		Input.parse_input_event(e)
+func do_face(z) -> void:
+	## face:v  face:m:fear  : one speaker with a long line, over the title scene
+	const T := {"m":"I tied the ribbon in her hair that morning. I remember it. So who is wearing it now, out there on the ice?","e":"You always said there was nothing in the dark. You never once came in to look.","v":"You carried her up those steps when she was small. You dropped her once. Nobody else knows that, and I am sorry that I do.","b":"But his lamp went out, and when a lamp goes out they come closer. You have to be ready, Mademoiselle. Hit my straw man. He does not mind.","c":"Three graves by the chapel are standing open. The song will wake what is in them. Take this salt, one hand of it for each grave.","k":"IF SHE HOLDS ON, SHE FALLS IN. EVERY ONE OF US WAS HELD BY SOMEBODY."}
+	while m.title == null and not m.playing:
+		await get_tree().process_frame
+	if m.tscreen:
+		m.tscreen.visible = false
+	m.dlg.live = true
+	m.dlg.sp = ""
+	m.dlg.expr.clear()
+	m.dlg.say(z[1],T[z[1]],z[2] if z.size() > 2 else "")
+	for i in 26:
+		m.dlg.a = 1.0
+		m.dlg.pa = 1.0
+		m.dlg.px = 0.0
+		m.dlg.vt = minf(m.dlg.vt,40.0)
+		m.dlg.syl = 1.0
+		await w(1)
+		if i > 12 and Stream.I and Stream.I.ready_now():
+			break
+	m.dlg.tx.visible_characters = -1
+	await w(3)
+	await snap("ui_face_"+"_".join(z.slice(1)))
+	m.dlg.live = false
+	m.dlg.typing = false
+	m.dlg.next_.emit()
+	if m.tscreen:
+		m.tscreen.visible = true
+	await w(2)
+func do_push(_z) -> void:
+	## the way from the title into the first loading scene
+	await until(5.0)
+	if m.title is TitleFilm:
+		m.title.show_v = 1.0
+	m.start(false)
+	var i := 0
+	for s in [.35,.8,1.25,1.7,2.4]:
+		var t0: float = m.loader.t
+		while (m.loader.t if m.loader.live else 0.0) < s:
+			await get_tree().process_frame
+		await snap("ui_push_%d" % i)
+		i += 1
+
+func do_shape(z) -> void:
+	## shape:1260:540[:left:top:right:bottom]  the window is folded into this shape, with a cutout if one is given. Everything after it is
+	## photographed in it. The X server must be at least as large
+	RenderingServer.render_loop_enabled = true
+	UI.notch = Rect2(float(z[3]),float(z[4]),float(z[5]),float(z[6])) if z.size() > 6 else Rect2()
+	get_window().size = Vector2i(int(z[1]),int(z[2]))
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	m.hud.layout()
+	RenderingServer.render_loop_enabled = false
+	shape_n = "%sx%s_" % [z[1],z[2]]
+	print("SHAPE ",z[1],"x",z[2]," canvas ",m.lsize," one mm = %.1f px" % UI.mm)
+func do_cfg(z) -> void:
+	## cfg:lefty:1  cfg:reach:.6
+	G.cfg[z[1]] = (float(z[2]) if z[2].contains(".") else (int(z[2]) == 1 if typeof(G.cfg[z[1]]) == TYPE_BOOL else int(z[2])))
+	UI.apply()
+	shape_n += z[1]+z[2]+"_"
+func do_begin(_z) -> void:
+	## from the title into the world, without the waiting
+	for f in ["woke","lan","flare"]:
+		G.d.flags[f] = true
+	G.d.cp = "village"
+	G.save()
+	m.start(true)
+	while not m.playing or m.loader.live:
+		await get_tree().process_frame
+	await w(10)

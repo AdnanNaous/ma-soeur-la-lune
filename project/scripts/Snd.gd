@@ -147,6 +147,9 @@ func put(p: AudioStreamPlayer3D) -> void:
 	p.bus = "Far" if dist > 1000.0 or absf(r.y) > 900.0 else "World"
 func at(n: String, pos: Vector2, vol := 0.0, pitch := 1.0, z := 0.0) -> void:
 	## z > 0: in the depth of the picture, z < 0: behind the player's back
+	if not pos.is_finite() or not is_finite(vol) or not FX.cam.is_finite():
+		push_error("a sound without a place: %s at %s, %s dB, lens %s" % [n,pos,vol,FX.cam])
+		return
 	if absf(pos.x-FX.cam.x) > 1900:
 		return
 	var s := st(n)

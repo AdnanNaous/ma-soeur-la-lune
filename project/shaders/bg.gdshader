@@ -6,7 +6,6 @@ render_mode unshaded;
 #endif
 // things in the planes behind and in front of the street. The further away, the softer and the more air
 #include "res://shaders/air.gdshaderinc"
-global uniform float lq;
 global uniform vec2 moon_dir;
 global uniform vec4 moon : source_color;
 uniform vec4 fog_col : source_color = vec4(0.2,0.28,0.45,1.0);
@@ -32,10 +31,19 @@ void fragment(){
 	vec2 uv = UV; float cut = 1.0;
 	if (sway > 0.0) { uv -= blown(uv,lpos,inst.y,inst.w,seed,inst.z,sway,inst.x)/inst.y*TEXTURE_PIXEL_SIZE; vec2 q = step(vec2(0.0),uv)*step(uv,vec2(1.0)); cut = q.x*q.y; }
 	float L = lod+fog*1.1; vec4 c = textureLod(TEXTURE, uv, L);
-	if (blur > 0.0 || (airq > 0.6 && fog > 0.35)) { vec2 b = TEXTURE_PIXEL_SIZE*max(blur,2.2); c = c*0.4+(textureLod(TEXTURE,uv+b*vec2(1.0,0.35),L)+textureLod(TEXTURE,uv+b*vec2(-0.35,1.0),L)+textureLod(TEXTURE,uv+b*vec2(-1.0,-0.35),L)+textureLod(TEXTURE,uv+b*vec2(0.35,-1.0),L))*0.15; } // the eye does not hold the edge of anything so far away
+#if LQ >= 3
+	if (blur > 0.0 || (LQ >= 4 && fog > 0.35)) { vec2 b = TEXTURE_PIXEL_SIZE*max(blur,2.2); c = c*0.4+(textureLod(TEXTURE,uv+b*vec2(1.0,0.35),L)+textureLod(TEXTURE,uv+b*vec2(-0.35,1.0),L)+textureLod(TEXTURE,uv+b*vec2(-1.0,-0.35),L)+textureLod(TEXTURE,uv+b*vec2(0.35,-1.0),L))*0.15; } // the eye does not hold the edge of anything so far away
+#endif
 	c.a *= cut; vec3 col = c.rgb*tint*bright;
-	if (rim > 0.0 && lq > 1.5) { vec3 n = textureLod(nrm, uv, L).rgb*2.0-1.0; n.x *= inst.x; col += c.rgb*(fog_col.rgb*2.2+moon.rgb*0.10)*rim*clamp(dot(n.xy, normalize(moon_dir)),0.0,1.0); }
-	float H = clamp(-lpos.y*inst.y/max(1.0,inst.w),0.0,1.0); float w = airq > 0.3 ? texture(noise_tex,wpos*vec2(0.0009,0.0021)+vec2(TIME*0.010,seed)).g : 0.5;
+#if LQ >= 2
+	if (rim > 0.0) { vec3 n = textureLod(nrm, uv, L).rgb*2.0-1.0; n.x *= inst.x; col += c.rgb*(fog_col.rgb*2.2+moon.rgb*0.10)*rim*clamp(dot(n.xy, normalize(moon_dir)),0.0,1.0); }
+#endif
+	float H = clamp(-lpos.y*inst.y/max(1.0,inst.w),0.0,1.0); 
+#if LQ >= 3
+	float w = texture(noise_tex,wpos*vec2(0.0009,0.0021)+vec2(TIME*0.010,seed)).g;
+#else
+	float w = 0.5;
+#endif
 	float f = clamp(fog + (fog_low+0.10*step(0.001,fog))*(1.0-H)*(1.0-H)*(0.45+1.1*w), 0.0, 1.0);
 	COLOR = vec4(mix(col, fog_col.rgb*(0.90+0.20*w), f), c.a*COLOR.a);
 }

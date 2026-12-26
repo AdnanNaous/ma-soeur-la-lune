@@ -107,17 +107,18 @@ func _process(dt: float) -> void:
 		if try_ <= 0:
 			Snd.at("flare_empty",Vector2(R+LAMP,-1700),-2,1.2)
 			show_()
-	t += dt
 	var q := lee(p.position.x) if absf(p.position.y+1460.0) < 170.0 else -1
+	# out in the open the next breath of wind comes sooner
+	t += dt*(1.7 if ph == 0 and q < 0 else 1.0)
 	match ph:
 		0:
-			if t > 3.0:
+			if t > 2.1:
 				ph = 1
 				t = 0
 				Snd.play("riser",-12,.8)
 		1:
 			FX.gust = maxf(FX.gust,.7)
-			if t > 1.0:
+			if t > .8:
 				ph = 2
 				t = 0
 				Snd.play("gaze_warn",-6,.6)
@@ -138,7 +139,7 @@ func _process(dt: float) -> void:
 	# out here nothing gives the light back; behind the stone it comes back from the candle
 	if open_:
 		var turned := p.face < 0.0
-		p.light = maxf(0.0,p.light-dt*((.30 if turned else .46) if ph == 2 else .03))
+		p.light = maxf(0.0,p.light-dt*((.34 if turned else .56) if ph == 2 else .03))
 		if ph == 2 and randf() < dt*16.0:
 			FX.burst("ember",w.fxroot,p.act.lan.global_position if p.act.lan else p.position+Vector2(0,-90),20,3)
 	else:

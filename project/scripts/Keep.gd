@@ -250,6 +250,8 @@ func raise() -> void:
 	vf.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vf)
 	vf.world_3d = vb.world_3d
+	vb.add_to_group("eye3")
+	vf.add_to_group("eye3")
 	cf = Camera3D.new()
 	cf.fov = FOV
 	cf.near = .3
@@ -635,16 +637,6 @@ func ruin() -> void:
 	for q in [[4.6,1.3,9,.5],[18.4,1.6,10,.6],[31.2,1.3,9,.5],[49.4,1.5,10,.55],[66.0,1.2,8,.5]]:
 		rubble_at(Vector3(X+q[0],fr.call(X+q[0])-.35,3.5),q[1],q[2],q[3],mat("medieval_blocks_05",.55,Color(.16,.17,.23)),true)
 	pour()
-	# webs in the corners, big ones where nobody reaches
-	for i in 17:
-		var kx := X+i*4.8
-		var gc: float = fr.call(kx)
-		if rf(0,1) < .8:
-			web(Vector3(kx+.28,gc+rf(5.4,6.2),-4.65),rf(1.2,2.4),Vector3(0,rf(-.4,.3),0))
-		if rf(0,1) < .7:
-			web(Vector3(kx-.28,gc+rf(4.6,6.0),-4.68),rf(1.0,2.0),Vector3(0,PI+rf(-.3,.4),0))
-		if rf(0,1) < .7:
-			web(Vector3(kx+2.4+rf(-1.2,-.9),gc+rf(3.8,5.6),BACK+.3),rf(.7,1.3),Vector3(0,rf(-.2,.5),0))
 	# mist on the floor, sheet behind sheet, down every stair
 	for i in GL.size()-1:
 		var a: Array = GL[i]

@@ -194,4 +194,4 @@ func lens(dt: float) -> void:
 	var l := u.length()
 	var to := u*(minf(.030,maxf(0.0,l-.0036)*1.9)/maxf(l,1e-5))
 	mb = mb.lerp(to,1.0-exp(-dt*16.0))
-	G.main.pm.set_shader_parameter("mblur",mb if mb.length() > .0008 and q() > .3 else Vector2.ZERO)
+	G.main.pm.set_shader_parameter("mblur",mb*float(Q.v("mblur")) if G.cfg.blur and Q.v("mblur") > 0.0 and mb.length() > .0008 else Vector2.ZERO)

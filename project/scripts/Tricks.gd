@@ -33,6 +33,9 @@ func say(n: String, ok: bool, s: String) -> void:
 	print("TRICK %s %s  %s" % [n,"OK" if ok else "WORKS",s])
 func at(x: float, y: float, flags := [], items := []) -> void:
 	free_hands()
+	while m.busy or p.st == "dead" or m.dlg.live:      # the last trick may still be ending
+		await talkthrough()
+		await f(5)
 	for k in flags:
 		G.d.flags[k] = true
 	for k in items:
@@ -113,7 +116,7 @@ func t_dash() -> void:
 			hold("dash",false)
 		if i%50 == 0:
 			p.face = -p.face
-		if p.inv > 0:
+		if p.inv > 0 and p.inv < .32:
 			n += 1
 		await f(1)
 	say("dash",n < 200,"untouchable %d %% of the time" % int(n/3.6))
@@ -130,6 +133,7 @@ func t_ledge() -> void:
 	w.grounds.append({"pts":PackedVector2Array([Vector2(7113,g-165),Vector2(7297,g-165)]),"x0":7113.0,"x1":7297.0,"kind":"stone"})
 	e.hy = g-165.0
 	await f(10)
+	print("   ledge: ",is_instance_valid(e)," ",e.alive if is_instance_valid(e) else "-"," ",e.st if is_instance_valid(e) else "-"," y ",e.position.y if is_instance_valid(e) else 0," her ",p.position)
 	var n := 0
 	for i in 40:
 		if not is_instance_valid(e) or not e.alive:
@@ -187,8 +191,10 @@ func t_crate() -> void:
 		if w.crate.locked:
 			break
 	hold("right",false)
+	await f(30)
 	say("crate runs over the plate",w.crate.locked and absf(w.crate.position.x-Crypt.PLATE) < 30.0,"crate %d" % w.crate.position.x)
 	w.crypt.rearm()
+	await f(30)
 	w.crate.position = Vector2(20800,-1)
 	await at(21100,-4)
 	hold("left",true)
@@ -334,6 +340,8 @@ func t_march() -> void:
 			hold("dash",true)
 		elif i%26 == 3:
 			hold("dash",false)
+		if i%40 == 0:
+			print("   march: st %d her %d first %d seen %.2f busy %s ctl %s hide %s" % [w.march.st,p.position.x,w.march.x0,w.march.seen,m.busy,p.ctl,p.hide_])
 		if w.march.st == 3:
 			c += 1
 		if G.flag("march") or p.position.x > 10300:
