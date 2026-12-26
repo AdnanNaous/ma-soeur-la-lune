@@ -41,7 +41,7 @@ class Set:
     def slab(s,x0,x1,y0,y1,z0,z1,m,grp=None):       # big plain faces, few triangles
         P=np.array([[x,y,z] for x in(x0,x1) for y in(y0,y1) for z in(z0,z1)],float); F=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]; me=bpy.data.meshes.new('s'); me.from_pydata(G(P).tolist(),[],F); me.uv_layers.new(name='UVMap'); me.materials.append(m); return s.link(bpy.data.objects.new('s',me),grp)
     def lamp(s,p,e,col,size=.12,kind='POINT',rot=None,sy=None):
-        cold=col[2]>col[0]; e*=(7. if cold else 2.6); l=bpy.data.lights.new('cold' if cold else 'warm',kind); l.energy=e; l.color=col
+        cold=col[2]>col[0]; e*=(7. if cold else 2.6); e=max(e,1e-4); l=bpy.data.lights.new('cold' if cold else 'warm',kind); l.energy=e; l.color=col
         if kind=='AREA': l.size=size; l.shape='RECTANGLE'; l.size_y=sy or size
         else: l.shadow_soft_size=size
         o=bpy.data.objects.new('l',l); o.location=G([p])[0]
@@ -364,11 +364,148 @@ def attic(s):
         s.box(9.75,10.95,0,.46,-3.42,-2.86,wX,.012,.003,3); s.box(9.72,10.98,.46,.58,-3.45,-2.83,wY,.03,.003,4)
         for x in(9.95,10.75): s.box(x-.03,x+.03,.02,.58,-2.85,-2.82,ir,.004)
     s.lamp((10.6,3.4,.6),9,(.45,.56,.95),1.0); s.lamp((3.5,3.5,.5),7,(.45,.56,.95),1.2); s.lamp((6.55,1.05,-1.0),5,(1.,.60,.30),.05)
-SETS_={'house':house,'inn':inn,'attic':attic}
+# ------------------------------------------------------------------ pieces of a vault
+def rotY(a): c,s_=math.cos(a),math.sin(a); return np.array([[c,0,s_],[0,1,0],[-s_,0,c]])
+def rotZ(a): c,s_=math.cos(a),math.sin(a); return np.array([[c,-s_,0],[s_,c,0],[0,0,1]])
+def rotX(a): c,s_=math.cos(a),math.sin(a); return np.array([[1,0,0],[0,c,-s_],[0,s_,c]])
+def put(g,p,R=None): return ((g[0] if R is None else g[0]@R.T)+A3(*p),g[1],g[2])
+def statue(s,kind,x,y,z,k=1.,ry=0.,mat=None,name='statue'):
+    P,_=angel.parts(kind); R=rotY(math.radians(ry)); L=[]
+    for q in P: v,f,u=q['g']; v=np.asarray(v,float); L.append((np.stack([v[:,0],v[:,2],-v[:,1]],1)*k@R.T+A3(x,y,z),f,u))
+    with s.it(name):
+        for g in L: s.mesh(g,mat)
+def skull(p,k=1.,ry=0.,tilt=0.,seed=0):
+    """cranium, brow, cheeks, jaw; the holes are a mesh of their own (dark)"""
+    R=rotY(ry)@rotZ(tilt); B=[ball((0,.085,-.01),(.074,.080,.092),None,18,14),ball((0,.040,.045),(.050,.044,.044),None,14,10),ball((.040,.052,.048),(.022,.016,.026),None,10,8),ball((-.040,.052,.048),(.022,.016,.026),None,10,8),box((0,.008,.046),(.062,.022,.052),.008,2),box((0,.075,.070),(.094,.016,.026),.007,2)]
+    D=[ball((.027,.058,.076),(.017,.018,.014),None,10,8),ball((-.027,.058,.076),(.017,.018,.014),None,10,8),ball((0,.034,.090),(.008,.013,.008),None,8,6)]; f=lambda L: put((lambda j:(j[0]*k,j[1],j[2]))(join(L)),p,R); return f(B),f(D)
+def bone(a,b,r=.014): a,b=A3(*a),A3(*b); d=(b-a)/np.linalg.norm(b-a); return join([tube([a,(a+b)/2,b],[r*1.05,r*.8,r*1.05],8,6),ball(a-d*.006,(r*1.7,)*3,None,8,6),ball(b+d*.006,(r*1.7,)*3,None,8,6)])
+def sarcophagus(s,x,y,z,st,ry=0.,open_=.0,w_=2.15,d=.95,h=.92,seed=0,dark=None):
+    R=rotY(ry); b=lambda c,q,bv=.02,wb=.004: put(box(c,q,bv,3,wb,seed),(x,y,z),R); L=[b((0,.06,0),(w_+.16,.12,d+.16)),b((0,h*.5,0),(w_,h-.10,d)),b((0,h-.03,0),(w_+.08,.09,d+.08))]
+    for i in range(5): L.append(b((-w_/2+.2+i*(w_-.4)/4,h*.5,d/2+.012),(.05,h-.30,.03),.008))
+    for i in range(4): L.append(b((-w_/2+.2+(i+.5)*(w_-.4)/4,h*.72,d/2+.012),((w_-.4)/4-.02,.05,.03),.008))
+    with s.it('tomb'):
+        s.mesh(join(L),st,None,False); q=put(box((0,0,0),(w_+.14,.13,d+.14),.035,4,.006,seed+3),(open_*.34,h+.075+open_*.05,open_*.30),rotY(open_*.42)@rotZ(-open_*.05)); s.mesh(put(q,(x,y,z),R),st,None,False)
+        if not open_: s.mesh(put(join([ball((-.72,h+.22,0),(.12,.10,.13),None,14,10),ball((-.30,h+.19,0),(.34,.10,.24),None,18,12),ball((.35,h+.17,0),(.55,.07,.20),None,18,12)]),(x,y,z),R),st)
+        elif dark: s.mesh(put(box((-w_*.24,h+.012,-.02),(w_*.4,.01,d*.7),.002,1),(x,y,z),R),dark,None,False)
+def arch_(s,x0,x1,ys,rise,z0,z1,st,vs,n=28,deep=.5):
+    """a barrel between two piers that runs into the depth, a ring of cut stones at its mouth, and the wall above"""
+    cx,r=(x0+x1)/2,(x1-x0)/2; a=np.linspace(math.pi,0,n+1); X,Y=cx+r*np.cos(a),ys+rise*np.sin(a)**.92; Zs=np.linspace(z1,z0,7); P=np.stack([np.stack([X,Y,np.full(n+1,z)],1) for z in Zs]); o=s.mesh(sheet(P),st,None,True)
+    if o.data.polygons[len(o.data.polygons)//2].normal.z>0: o.data.flip_normals()
+    # the wall above the mouth
+    T=np.full(n+1,9.2); P=np.stack([np.stack([X,T,np.full(n+1,z1)],1),np.stack([X,Y+.0,np.full(n+1,z1)],1)]); q=s.mesh(sheet(P),st,None,False)
+    if q.data.polygons[0].normal.y>0: q.data.flip_normals()
+    m=15
+    for i in range(m):
+        t=math.pi*(i+.5)/m; px,py=cx+(r+.10)*math.cos(t),ys+(rise+.10)*math.sin(t)**.92; nx,ny=math.cos(t)/r,math.sin(t)/rise; an=math.atan2(ny,nx); wd=math.pi*(r+rise)/2/m*1.02; s.mesh(put(box((0,0,0),(.46 if i!=m//2 else .60,wd,.42),.022,3,.008,i),(px,py,z1-.02),rotZ(an)),vs,None,False)
+def rubble_(s,x,y,z,w_,n,big,mat,seed=0):
+    R=np.random.RandomState(seed); L=[]
+    for i in range(n):
+        u=R.normal(0,.38); q=big*R.uniform(.25,1.)*(1.-.5*abs(u)); e=box((0,0,0),(q,q*R.uniform(.45,.8),q*R.uniform(.6,1.)),q*.08,3,q*.05,int(R.randint(999))); L.append(put(e,(x+u*w_,y+q*.22+max(0,(1-abs(u)*1.6))*big*.45*R.rand(),z+R.uniform(-.35,.35)*w_*.6),rotY(R.uniform(0,3))@rotZ(R.uniform(-.5,.5))@rotX(R.uniform(-.5,.5))))
+    with s.it('rubble'): s.mesh(join(L),mat,None,False)
+def roots(s,x,y,z,n,ln,mat,seed=0,spread=.8):
+    R=np.random.RandomState(seed)
+    with s.it('roots'):
+        for i in range(n):
+            p=A3(x+R.normal(0,spread),y,z+R.uniform(-.3,.3)); d=A3(R.normal(0,.25),-1,R.normal(0,.15)); P=[p]; l=ln*R.uniform(.45,1.)
+            for k in range(14): d=d+A3(R.normal(0,.22),-.10,R.normal(0,.12)); d/=np.linalg.norm(d); p=p+d*l/14; P.append(p)
+            r0=R.uniform(.012,.034); s.mesh(tube(spline(np.array(P),40),np.linspace(r0,.003,40),40,7),mat)
+def puddle(s,cx,cy,cz,r,sd,flat=.62):
+    if 'wet' not in s.M: t=newmat('wet'); t.n('ShaderNodeOutputMaterial',{'Surface':t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.004,.005,.008,1),'Roughness':.08,'Specular IOR Level':.6}).outputs[0]}); s.M['wet']=t.m
+    q=np.random.RandomState(sd).uniform(0,6.28,4); a=np.linspace(0,2*np.pi,48,endpoint=False); rr=r*(1+.22*np.sin(2*a+q[0])+.14*np.sin(3*a+q[1])+.08*np.sin(5*a+q[2])); V=np.concatenate([[[cx,cy,cz]],np.stack([cx+rr*np.cos(a),np.full(48,cy),cz-rr*flat*np.sin(a)],1)]); me=bpy.data.meshes.new('w'); me.from_pydata(G(V).tolist(),[],[(0,i+1,(i+1)%48+1) for i in range(48)]); me.uv_layers.new(name='UVMap'); me.materials.append(s.M['wet']); o=s.link(bpy.data.objects.new('w',me))
+    if o.data.polygons[0].normal.z<0: o.data.flip_normals()
+def flagstones(s,x0,x1,z0,z1,h,mat,seed=0,size=.85,deep=1.2):
+    """a floor of worn slabs that follows the height h(x). The model of the game has one smooth sheet instead"""
+    R=np.random.RandomState(seed); L=[]; z=z0
+    while z<z1-.05:
+        d=min(R.uniform(.55,.95)*size,z1-z); x=x0-R.uniform(0,.5)
+        while x<x1:
+            l=R.uniform(.7,1.7)*size; a,b=max(x,x0),min(x+l,x1)
+            if b-a>.08: c=(a+b)/2; sl=(h(b)-h(a))/(b-a); q=box((0,-.06,0),(b-a-.022,.12,d-.022),.020,3,.007,int(R.randint(9999))); L.append(put(q,(c,h(c)+R.uniform(-.014,.010),z+d/2),rotZ(math.atan(sl)+R.normal(0,.006))@rotX(R.normal(0,.008))))
+            x+=l
+        z+=d
+    o=s.mesh(join(L),mat,None,False); o['pic']=1; X=np.arange(x0,x1+.01,.5); X[-1]=x1; q=s.mesh(sheet(np.stack([np.stack([X,[h(v) for v in X],np.full(len(X),z)],1) for z in(z0,(z0+z1)/2,z1)])),mat,None,True); q['game']=1
+    if q.data.polygons[0].normal.z<0: q.data.flip_normals()
+    for a,b in zip(X[:-1],X[1:]): s.box(a,b+.004,-.66,min(h(a),h(b))-.095,z1-.5,z1-.03,mat,.004)
+# ------------------------------------------------------------------ the crypt. x 0..50 is 19800..24800 in the world
+def crypt(s):
+    ZB=-5.4; ZA=-1.0; ZF=1.5; st=s.tile('medieval_blocks_05',.42,(.62,.66,.76),name='cst',grime=.72); s2=s.tile('castle_wall_slates',.42,(.60,.64,.74),name='cs2',grime=.7); fl_=s.tile('monastery_stone_floor',.45,(.66,.69,.78),name='cfl',grime=.7); vs=s.tile('medieval_blocks_05',.9,(.74,.77,.86),name='cvs',grime=.6); dk=s.tile('medieval_blocks_05',.42,(.26,.28,.34),name='cdk'); old=angel.stone('oldst',0.,.5); bn=s.cloth('bone',(108,98,78),(176,166,138)); bd=s.cloth('hole',(6,6,8),(12,11,12)); rt=s.cloth('root',(20,15,13),(56,42,34)); wd=s.wood('cw',(18,14,13),(58,42,34),(2.,24,24)); red=s.cloth('red',(44,7,12),(104,20,28)); ir=s.tile('castle_wall_slates',2,(.2,.2,.22),name='iron')
+    PX=[.2,6.7,13.3,19.8,25.9,32.2,38.4,44.2,49.8]; pw=.46
+    def h(x): return float(np.interp(x,[0,5.5,7.6,9.6,11.6,50],[0,0,-.34,-.34,0,0]))
+    with s.it('shell',shell=True):
+        # piers with half columns, vaults that run into the dark, a wall behind
+        for i,x in enumerate(PX):
+            s.slab(x-pw-.012,x+pw+.012,-.7,9.2,ZB,ZA-.02,st); s.box(x-pw-.07,x+pw+.07,-.02,.34,ZA-.3,ZA+.14,vs,.03,.008,i); s.box(x-pw-.05,x+pw+.05,2.62,2.90,ZA-.3,ZA+.12,vs,.03,.008,i+9); a=[[x,y,ZA+.02] for y in(.30,1.4,2.66)]; s.mesh(tube(a,[.27,.25,.27],14,18),vs)
+        for i,(a,b) in enumerate(zip(PX[:-1],PX[1:])): arch_(s,a+pw,b-pw,2.86,2.35 if i!=5 else 2.9,ZB,ZA,st,vs)
+        s.slab(-.4,50.2,-.7,3.6,ZB-.3,ZB,s2); s.slab(-.4,18.,3.6,9.2,ZB-.3,ZB,s2); s.slab(-.4,-.0,-.7,9.2,ZB,ZF,s2); s.slab(50.,50.4,-.7,9.2,ZB,ZF,s2)
+        for a,b in((18.,50.2),): s.slab(a,b,3.6,9.2,ZB-.3,ZB,s2)
+        flagstones(s,0,22.0,ZB,ZF,h,fl_,3); flagstones(s,24.7,50.,ZB,ZF,h,fl_,4)
+        s.slab(-.4,22.0,-4.2,-.62,ZB,ZF-.03,dk); s.slab(24.7,50.4,-4.2,-.62,ZB,ZF-.03,dk); s.slab(22.,24.7,-6.,-4.,ZB,ZF,dk); s.slab(22.,24.7,-4.,-.7,ZB-.3,ZB,dk)
+        # niches for the dead: three rows cut into the back wall of the third bay
+    def niche(x,y,w_,h_,z,dp=.7):
+        s.slab(x,x+w_,y,y+h_,z-dp-.02,z-dp,bd)
+    with s.it('wall of the dead'):
+        for r in range(3):
+            y=.45+r*.92; s.box(14.0,19.1,y-.16,y,ZB,ZB+.85,s2,.02,.005,r)
+            for c in range(5): s.box(14.0+c*1.22,14.18+c*1.22,y,y+.76,ZB,ZB+.80,s2,.02,.005,r*5+c)
+        s.box(14.0,19.1,3.05,3.24,ZB,ZB+.92,vs,.02,.005,5)
+    R=np.random.RandomState(8); A=[];B=[]
+    for r in range(3):
+        for c in range(4):
+            y=.45+r*.92; x=14.18+c*1.22
+            for k in range(R.randint(2,5)): a,b=skull((x+.16+R.uniform(0,.72),y+(.0 if R.rand()<.75 else .11),ZB+R.uniform(.35,.68)),1.15,R.uniform(-.8,.8),R.uniform(-.35,.35)); A.append(a); B.append(b)
+            for k in range(R.randint(3,7)): q=R.uniform(.05,.25); A.append(bone((x+R.uniform(.08,.3),y+.03+.03*k,ZB+q+.25),(x+R.uniform(.6,.95),y+.03+R.uniform(0,.12),ZB+q+.30)))
+    with s.it('bones'): s.mesh(join(A),bn); s.mesh(join(B),bd)
+    # first bay: the stair she came down, going up into the dark
+    with s.it('steps up'):
+        for i in range(13): s.box(1.5+i*.02,4.7,i*.235,(i+1)*.235,ZB+.0,ZA-1.0-i*.27,fl_,.018,.006,i)
+    s.lamp((3.1,4.3,ZB+.6),60,(.42,.58,1.),.8,'AREA',(0,-.5,1),1.)
+    # second: a tomb somebody has pushed open, and the heap of what was in it
+    sarcophagus(s,10.0,h(10.),-3.3,old,.10,1.,seed=2,dark=bd); rubble_(s,8.0,h(8.),-2.9,.8,26,.36,vs,5); A=[];B=[]
+    for k in range(9): a,b=skull((11.6+R.uniform(-.5,.7),.0+R.uniform(0,.05),-2.4+R.uniform(-.5,.4)),1.15,R.uniform(-1.2,1.2),R.uniform(-1.,1.)); A.append(a);B.append(b)
+    for k in range(16): x=11.5+R.uniform(-.8,.8); a=R.uniform(0,3.1); A.append(bone((x,.03+.02*R.rand(),-2.5+R.uniform(-.5,.4)),(x+.36*math.cos(a),.03+.05*R.rand(),-2.5+.36*math.sin(a)+R.uniform(-.2,.2))))
+    with s.it('bones'): s.mesh(join(A),bn); s.mesh(join(B),bd)
+    puddle(s,8.6,-.325,.1,1.35,1,.55); puddle(s,29.8,.012,-.4,.8,2,.5); puddle(s,41.,.012,.5,.7,3,.4)
+    # third: drawers in the pier between second and third bay, under one name
+    with s.it('drawers'):
+        for k in range(3): x=13.3+(k-1)*.93*.0+(k-1)*.29; s.box(x-.135,x+.135,1.58,1.92,ZA+.0,ZA+.30,vs,.012,.004,k); s.mesh(ball((x,1.75,ZA+.32),(.020,.020,.020),None,10,8),ir)
+    # fourth: the floor is gone, water runs down out of the wall
+    rubble_(s,21.0,0,-3.2,.8,22,.44,vs,6); rubble_(s,25.5,0,-2.6,.7,18,.40,vs,7); roots(s,23.2,6.0,-2.2,16,3.4,rt,3,1.3)
+    with s.it('broken edge'):
+        for i in range(9): z=ZB+.4+i*.72; s.box(21.75+R.uniform(-.1,.25),22.25+R.uniform(0,.3),-.30-R.uniform(0,.1),-.04,z-.3,z+.3,fl_,.03,.02,i); s.box(24.4+R.uniform(-.25,.1),24.95,-.30-R.uniform(0,.1),-.04,z-.3,z+.3,fl_,.03,.02,i+20)
+    # fifth: a stone child that prays for all of them
+    statue(s,'pray',29.0,0,-3.6,1.35,8,old); sarcophagus(s,27.0,0,-4.2,old,-.06,0.,w_=1.7,d=.8,h=.7,seed=4); sarcophagus(s,31.0,0,-4.2,old,.05,0.,w_=1.7,d=.8,h=.7,seed=5)
+    # sixth: the roof has fallen in, the night looks down
+    s.lamp((35.3,5.45,-2.7),210,(.45,.62,1.),1.3,'AREA',(0,-1,.02),1.2)
+    with s.it('grate'):
+        s.slab(34.5,36.1,5.62,5.66,-3.4,-1.9,s.glow('night',(.10,.17,.38),.55))
+        for k in range(6): s.box(34.6+k*.28,34.64+k*.28,5.50,5.54,-3.4,-1.9,ir,.006)
+        for z in(-3.0,-2.3): s.box(34.45,36.15,5.52,5.56,z-.02,z+.02,ir,.006)
+    rubble_(s,35.3,0,-3.4,1.5,46,.55,vs,9); roots(s,35.3,5.7,-2.6,18,3.0,rt,5,1.2)
+    # seventh: coffins that stand
+    with s.it('coffins'):
+        for k,(x,a) in enumerate(((39.9,.05),(41.2,-.04),(42.5,.07))):
+            P=np.array([[-.24,0],[-.40,1.42],[-.22,2.02],[.22,2.02],[.40,1.42],[.24,0]]); n=6; V=np.array([[p[0],p[1],z] for z in(0,.36) for p in P]); F=[(6,7,8),(6,8,9),(6,9,11),(9,10,11)]+[(i,(i+1)%6,6+(i+1)%6) for i in range(6)]+[(i,6+(i+1)%6,6+i) for i in range(6)]; g=(V,np.array(F),np.zeros((12,2))); o=s.mesh(put(g,(x,.02,ZB+.35),rotZ(a)@rotX(-.13)),wd,None,False); m=o.modifiers.new('b','BEVEL'); m.width=.012; m.segments=2
+            s.mesh(put(join([box((0,1.35,.375),(.05,.8,.02),.006,2),box((0,1.50,.375),(.34,.05,.02),.006,2)]),(x,.02,ZB+.35),rotZ(a)@rotX(-.13)),ir,None,False)
+    # the last bay: where the brooch lies
+    with s.it('cloth of the altar',part='cloth'): s.curtain(45.0,3.9,.7,.9,ZB+.2,red,3,.0); s.curtain(48.9,3.9,.7,.9,ZB+.2,red,4,.0)
+    with s.it('rods'):
+        for x in(45.0,48.9): s.mesh(tube([[x-.62,3.92,ZB+.2],[x+.62,3.92,ZB+.2]],[.022,.022],10,6),ir)
+    statue(s,'weep',46.95,0,-4.2,1.15,0,old,'mother'); s.lamp((45.0,2.0,-1.9),40,(1.,.58,.28),.25)
+    # wax: a few flames at the foot of the piers, always for somebody
+    for i,(x,z,n) in enumerate(((3.2,-.55,5),(17.4,-3.2,7),(29.0,-2.7,6),(27.0,-3.6,2),(43.6,-.5,5),(46.2,-3.2,6),(12.6,-2.0,3),(39.0,-3.5,3))):
+        q=np.random.RandomState(i)
+        with s.it('wax'):
+            for k in range(n): s.candle(x+q.uniform(-.28,.28),0,z+q.uniform(-.2,.2),q.uniform(.06,.24),0.)
+        s.lamp((x,.45,z+.05),4.2*n**.7,(1.,.56,.24),.10)
+    for x in(3.5,10.,23.3,41.3): s.lamp((x,4.4,-2.2),10,(.42,.56,1.),1.0)
+    for x in(6.,16.,29.,46.): s.lamp((x,5.5,2.5),16,(.42,.56,1.),1.6)
+SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt}
+
 
 
 def cam(s,cx,cy,hm=9.0,asp=2.22,fov=32.): c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); s.sc.collection.objects.link(o); s.sc.camera=o; c.sensor_fit='VERTICAL'; c.angle_y=math.radians(fov); o.location=G([[cx,cy,hm*.5/math.tan(math.radians(fov/2))]])[0]; o.rotation_euler=(math.pi/2,0,0); return o
 CAMS={k:[(x,y,11.) for y in(2.4,4.2,7.2) for x in(1.5,5.,8.5,12.,15.5,18.5)] for k in('house','inn')}
+CAMS['crypt']=[(x,y,12.) for y in(2.4,5.2) for x in np.arange(3.,49.,4.5)]
 CAMS['attic']=[(x,y,10.) for y in(1.6,2.6) for x in(1.5,4.5,7.5,10.5,13.5)]
 if __name__=='__main__':
     if sys.argv[1]=='view':
