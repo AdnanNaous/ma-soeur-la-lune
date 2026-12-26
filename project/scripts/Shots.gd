@@ -175,9 +175,9 @@ func go(m) -> void:
 		await snap("at_keeper_2")
 		get_tree().quit()
 		return
-	if ex.begins_with("song"):
-		# --do=song:2:last:-.5,1.0,2.9  the rhythm moment of the second third; the numbers are beats of the phrase
-		await Strophe.shots(self,m,ex)
+	if ex.begins_with("song:") or ex.begins_with("moves"):
+		# --do=song:2:last:-.5,1.0,f1,f3  the rhythm moment of the second third, the numbers are beats of the phrase; --do=moves:sweep,slam
+		await load("res://scripts/BossShots.gd").new().go(self,m,ex)
 		get_tree().quit()
 		return
 	if ex == "last":
