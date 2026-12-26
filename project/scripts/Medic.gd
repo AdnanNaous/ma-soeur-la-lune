@@ -53,8 +53,12 @@ func _process(dt: float) -> void:
 	if since("slow time",Engine.time_scale < .95 and not q and not staged and p.st != "dead" and FX.stop_t <= 0,rd) > 3.0:
 		Engine.time_scale = 1.0
 		did("slow time")
-	if since("endless moment",q,rd) > 14.0:
-		m.qte_ui.finish(false)
+	# a song may be long, and its first light waits until the hand has understood
+	if since("endless moment",q,rd) > (14.0 if not m.qte_ui.st.live else 90.0):
+		if m.qte_ui.st.live:
+			m.qte_ui.st.stop(false)
+		else:
+			m.qte_ui.finish(false)
 		did("endless moment")
 	# a scene that never gave the controls back
 	if since("held scene",m.busy and not telling and not q and p.st != "dead",rd) > 13.0:

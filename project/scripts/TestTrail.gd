@@ -23,6 +23,7 @@ func run() -> void:
 		await one(k,q)
 	await t.title()
 func one(k: String, q: Dictionary) -> void:
+	await t.title()
 	t.look()
 	G.wipe_save()
 	G.d = q.d
