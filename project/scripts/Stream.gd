@@ -190,6 +190,10 @@ func ready_for(L: Array) -> bool:
 func cast(L: Array, pr := 4.0) -> void:
 	for n in L:
 		want(["ch_"+n,"ch_"+n+"_n"],pr)
+		for i in range(1,4):
+			if not ResourceLoader.exists("res://tex/ch_%s_p%d.png" % [n,i]):
+				break
+			want(["ch_%s_p%d" % [n,i],"ch_%s_p%d_n" % [n,i]],pr)
 # ------------------------------------------------------------------ which node needs what, and where
 func note(q: Pic, a: float, b: float) -> void:
 	for i in range(int(floorf(a/CELL)),int(floorf(b/CELL))+1):

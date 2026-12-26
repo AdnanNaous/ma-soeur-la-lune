@@ -3460,6 +3460,7 @@ class FoeShadow extends Sprite2D:
 		if k <= .02:
 			visible = false
 			return
+		texture = a.spr.texture.diffuse_texture
 		region_rect = a.spr.region_rect
 		offset = a.spr.offset
 		var g := 1.12+.42*k
@@ -3531,6 +3532,7 @@ class Cast extends Sprite2D:
 		dot.modulate.a = .72*clampf(1.0-h/260.0,0,1)
 		if not visible:
 			return
+		texture = a.spr.texture.diffuse_texture
 		region_rect = a.spr.region_rect
 		offset = a.spr.offset
 		var s := a.spr.scale
@@ -3549,6 +3551,7 @@ class Cast extends Sprite2D:
 			get_parent().add_child(rf)
 		rf.visible = w.casts > 1 and w.zone in ["village","crypt","cistern"]
 		if rf.visible:
+			rf.texture = texture
 			rf.region_rect = region_rect
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))

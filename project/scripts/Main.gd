@@ -45,7 +45,6 @@ var slow_n := 0
 var fps_t := 0.0
 var stream: Stream
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
-var loader = null
 func _ready() -> void:
 	G.main = self
 	stream = Stream.new()
@@ -818,7 +817,7 @@ func arrive() -> void:
 	var shown := false
 	while not (world.rooms.ready(z) and stream.ready_now()):
 		var ms := Time.get_ticks_msec()-t0
-		if ms > 350 and loader and not shown:
+		if ms > 350 and not loader.live and not shown:
 			shown = true
 			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share()*.5+world.rooms.share(z)*.5)
 		if ms > 25000:
@@ -1205,12 +1204,15 @@ class TitleUI extends Control:
 		sub.closed.connect(func(): if UI.keys: b[0].grab_focus())
 	func back() -> void:
 		## the back gesture on the title
-		if ask and is_instance_valid(ask):
+		if reading:
+			if letter and is_instance_valid(letter) and letter.sheet and is_instance_valid(letter.sheet):
+				letter.sheet.closing = true
+		elif ask and is_instance_valid(ask):
 			ask.no()
 		elif sub and is_instance_valid(sub):
 			sub.back()
 		elif not gone and not reading:
-			ask = Menu.Ask.new("Leave the game?","Leave","Stay",func(): get_tree().quit())
+			ask = Menu.Ask.new("Leave the game?","Leave","Stay",func(): G.save_cfg(); get_tree().quit())
 			add_child(ask)
 	func lay() -> void:
 		var sf: Vector4 = m.hud.sf
@@ -1246,26 +1248,14 @@ class TitleUI extends Control:
 			get_viewport().set_input_as_handled()
 	func out() -> void:
 		gone = true
-	func back() -> void:
-		## the back button: out of the page, out of the settings, out of the game
-		if reading:
-			if page and is_instance_valid(page) and page.sheet and is_instance_valid(page.sheet):
-				page.sheet.closing = true
-			return
-		for c in get_children():
-			if c is Menu:
-				c.close()
-				return
-		G.save_cfg()
-		get_tree().quit()
-	var page: Epilogue
+	var letter: Epilogue
 	func read() -> void:
-		## the page stays on the menu for whoever finished the story
+		## the letter stays on the menu for whoever finished the story
 		if reading:
 			return
 		reading = true
 		var e := Epilogue.new()
-		page = e
+		letter = e
 		var l: CanvasLayer = m.cl(70)
 		l.add_child(e)
 		await e.letter(true)
@@ -1283,7 +1273,7 @@ class TitleUI extends Control:
 		t += d
 		a = move_toward(a,0.0 if gone else 1.0,d*(2.5 if gone else 1.0))
 		modulate.a = a
-		if "--poster" in OS.get_cmdline_user_args():   # the picture for the front page of the project
+		if "--poster" in OS.get_cmdline_user_args():   # the picture for the front letter of the project
 			for q in b:
 				q.visible = false
 			queue_redraw()
