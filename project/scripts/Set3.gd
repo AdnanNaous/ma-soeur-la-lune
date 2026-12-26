@@ -28,6 +28,7 @@ var whole := false               # model and pictures belong together and are al
 var ql_ := -1
 var t := 0.0
 var held: Array = []
+var pics: Array = []
 var wall_z := WALL
 var gates: Array = []            # [piece, how high it hangs (a callable)]
 var rail := Vector4.ZERO         # foot x, top x, foot y, top y of the stairs
@@ -175,8 +176,11 @@ func raise() -> void:
 		M = bare()
 		whole = false
 	failed = 0
+	# the three pictures come through Stream.gd: counted in the memory, halved on the two lowest levels, read again when a reading goes wrong
+	pics = ["c","w","a"].map(func(k): return M.get_meta("pics",{}).get(k,""))
+	var T: Array = await Stream.I.fetch(pics) if M.has_meta("pics") else [null,null,null]
 	for k in ["c","w","a"]:
-		var q: Texture2D = await read(M.get_meta("pics",{}).get(k,"")) if M.has_meta("pics") else null
+		var q: Texture2D = T[held.size()]
 		if q == null or (k == "c" and q.get_width() != int(M.get_meta("size",0))):
 			if M.has_meta("pics"):
 				push_error("the room %s has no picture %s" % [id,k])
@@ -225,9 +229,8 @@ func raise() -> void:
 		mat.set_shader_parameter("alb_tex",held[2])
 	mat.set_shader_parameter("back",wall_z)
 	var names: Array = M.get_meta("parts")
-	for i in M.get_surface_count():
-		var one := ArrayMesh.new()
-		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,M.surface_get_arrays(i))
+	for i in names.size():
+		var one: ArrayMesh = M.get_meta("pieces")[i] if M.has_meta("pieces") else M
 		var m := MeshInstance3D.new()
 		m.mesh = one
 		m.material_override = mat
@@ -240,7 +243,8 @@ func raise() -> void:
 		if names[i] == "front":
 			m.layers = 2
 		root.add_child(m)
-		parts[names[i]] = m
+		if not parts.has(names[i]):      # the room itself comes in several pieces, all called "room"
+			parts[names[i]] = m
 		await w.rooms.breath(id)
 	mats.append(mat)
 	# she throws a shadow on the walls too: nobody sees the shape itself, only what it takes from the light
@@ -291,6 +295,7 @@ func raze() -> void:
 	parts.clear()
 	mats.clear()
 	mat = null
+	Stream.I.let(pics)
 	ql_ = -1
 func climbing() -> bool:
 	if rail == Vector4.ZERO or w.pl == null:
@@ -337,7 +342,7 @@ func _process(dt: float) -> void:
 		vb.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
 		vf.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
 		vb.positional_shadow_atlas_size = int(Q.v("k3sh"))
-		lamp.shadow_enabled = ql >= 2
+		lamp.shadow_enabled = int(Q.v("k3sh")) > 0
 		lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID if ql < 4 else OmniLight3D.SHADOW_CUBE
 	var z: float = w.cam.zoom.x
 	var s := w.view/z

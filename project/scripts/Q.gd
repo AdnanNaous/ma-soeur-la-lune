@@ -26,13 +26,16 @@ const T := {
 	"mblur":      [0.0,    0.0,   .55,   .80,   1.0,   1.15],     # how long the shutter stays open when the camera moves
 	"k3":         [.55,    .70,   .85,   1.0,   1.0,   1.0],      # the 3D castle: its picture against the picture of the world
 	"k3f":        [.45,    .50,   .60,   .80,   1.0,   1.0],      # the pillars in front of the lens
-	"k3aa":       [0,      0,     1,     1,     2,     3],        # MSAA of the castle: off, 2, 4, 8
-	"k3sh":       [512,    1024,  2048,  2048,  4096,  8192],     # its shadow picture
+	"k3aa":       [0,      0,     1,     1,     2,     2],        # MSAA of the castle and the rooms: off, 2, 4
+	"k3sh":       [0,      0,     2048,  2048,  4096,  4096],     # the picture of the shadows her lantern throws in them; 0: none
 	"k3l":        [.0,     .34,   1.0,   1.0,   1.0,   1.0],      # share of its small lights (candles, windows)
 	"texd":       [1,      1,     0,     0,     0,     0],        # colour pictures: how many times halved
 	"texn":       [2,      2,     1,     0,     0,     0],        # relief pictures: how many times halved
 	"mem":        [130,    210,   380,   620,   900,   1500]}     # megabytes of pictures kept at the same time
+static var ease := 0                 # levels lower than the setting, for a tired phone (Cool.gd). Never saved
 static func n() -> int:
+	return maxi(0,set_n()-ease)
+static func set_n() -> int:
 	return clampi(int(G.cfg.quality),0,5)
 static func v(k: String):
 	return T[k][n()]
@@ -91,9 +94,8 @@ static func rate(chip: String, ram := 0.0) -> int:
 		l = mini(l,0 if ram < 2.6 else (1 if ram < 3.8 else (2 if ram < 5.6 else (3 if ram < 7.2 else 4))))
 	return l
 # ------------------------------------------------------------------ how many pictures a second
-static func pace() -> void:
+static func pace(want: int) -> void:
 	## the setting is a promise about the most, never the least. When the screen itself runs at that speed the screen sets the beat
-	var want := int(G.cfg.fps)
 	var hz := DisplayServer.screen_get_refresh_rate()
 	Engine.max_fps = 0 if hz > 1.0 and absf(hz-want) < 3.0 else want
 static func screen(want: int) -> void:

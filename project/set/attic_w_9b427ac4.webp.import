@@ -2,12 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
+<<<<<<<< HEAD:project/set/attic_w_9b427ac4.webp.import
 uid="uid://fv51md05bfap"
 valid=false
 
 [deps]
 
 source_file="res://set/attic_w_9b427ac4.webp"
+========
+uid="uid://dnjsq18el86x5"
+path.bptc="res://.godot/imported/crypt_w_e51f05ba.webp-07ed5202f9713db9da3e3cb79d42311e.bptc.ctex"
+path.astc="res://.godot/imported/crypt_w_e51f05ba.webp-07ed5202f9713db9da3e3cb79d42311e.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://set/crypt_w_e51f05ba.webp"
+dest_files=["res://.godot/imported/crypt_w_e51f05ba.webp-07ed5202f9713db9da3e3cb79d42311e.bptc.ctex", "res://.godot/imported/crypt_w_e51f05ba.webp-07ed5202f9713db9da3e3cb79d42311e.astc.ctex"]
+>>>>>>>> wt/engine:project/set/crypt_w_e51f05ba.webp.import
 
 [params]
 

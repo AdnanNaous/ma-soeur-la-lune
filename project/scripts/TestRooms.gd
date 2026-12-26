@@ -20,7 +20,7 @@ func run() -> void:
 			continue
 		t.ok(id+" has its pictures",s.whole)
 		var M: ArrayMesh = load("res://set/%s.res" % id)
-		var box := M.get_aabb()
+		var box: AABB = M.get_meta("box",M.get_aabb())
 		t.ok(id+" is as long as its floor",box.position.x < .6 and box.end.x > s.len_/100.0-.6,box)
 		for k in 3:
 			var c: String = ["c","w","a"][k]

@@ -274,7 +274,7 @@ func settings() -> void:
 			lv.best = UI.advise()
 			lv.v = clampi(int(G.cfg.quality),0,lv.names.size()-1)
 			put(lv,Vector2(0,y),Vector2(w,Level.high(w)))
-			lv.moved.connect(func(i): UI.set_level(i); look(lv,1.1))
+			lv.moved.connect(func(i): UI.set_level(i); cool_off(); look(lv,1.1))
 			y += lv.size.y+6.0
 			var br := slider("Brightness","Turn it up until you can only just see the third girl","bright",.6,1.6,y,true)
 			br.moved.connect(func(_v): UI.apply())
@@ -282,14 +282,15 @@ func settings() -> void:
 			var cal := Calib.new()
 			put(cal,Vector2(w*.44,y),Vector2(w*.56-70.0,190.0))
 			y += 206.0
-			var fp: Array = [30,60,120]
-			var ch := choice("Pictures a second",{30:"Cool phone, long evening",60:"Smooth",120:"Very smooth, if your screen can do it. Warmer phone"},fp,int(G.cfg.get("fps",60)),y,func(v): UI.set_fps(v))
+			var fp: Array = [30,60,120] if Cool.can() else [30,60]      # 120 only after this phone has shown that it holds them (Cool.gd)
+			var ch := choice("Pictures a second",{30:"Cool phone, long evening",60:"Smooth",120:"Very smooth, if your screen can do it. Warmer phone"},fp,mini(int(G.cfg.get("fps",60)),fp[-1]),y,func(v): UI.set_fps(v))
 			y += ch+4.0
 			var sh := slider("Sharpness","Less is softer, and easier for the phone","sharp",.5,1.0,y,false)
 			sh.let.connect(func(): UI.sharp(); look(sh,.9))
 			y = low
+			if not Desk.pc:
+				y = toggle("Keep it cool","When the phone is hot or tired the picture gets a little softer, and comes back when it has rested","cool",y)
 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
-			y = toggle("Motion blur","The world runs a little when she rushes. She stays clear","blur",y)
 			y = toggle("Shaking picture","When something heavy lands","shake",y)
 			for k in ["blur","mblur","motion"]:      # Main knows which: what the picture does while it moves
 				if typeof(G.cfg.get(k)) == TYPE_BOOL:
@@ -411,9 +412,15 @@ func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, s
 	s.moved.connect(func(v): G.cfg[k] = v; if see: look(s,.7))
 	s.let.connect(func(): G.save_cfg())
 	return s
+func cool_off() -> void:
+	## a level chosen by hand is kept exactly: the switch below says so at once
+	for c in body.find_children("*","",true,false):
+		if c is Tog and c.get_meta("k","") == "cool":
+			c.on = G.cfg.cool
 func toggle(l: String, sub: String, k: String, y: float, see := false) -> float:
 	var s := Tog.new(l,sub,42)
 	s.on = G.cfg[k]
+	s.set_meta("k",k)
 	put(s,Vector2(0,y),Vector2(body.size.x,Row.high(s,body.size.x)))
 	s.tapped.connect(func():
 		G.cfg[k] = not G.cfg[k]

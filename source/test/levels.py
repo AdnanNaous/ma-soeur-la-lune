@@ -16,7 +16,7 @@ for k,v in rows.items():
     if k!='far' and v!=sorted(v) and v!=sorted(v,reverse=True): no('row',k,'jumps up and down',v)
 used=set()
 # where the level may be read once: file.function -> why that is right
-ONCE={'Gauge.text':'a report of the moment','FX.parts':'each burst is new','World.grass':'blades are planted when the world is built','Land.grass':'the same','Land.blades':'the same','G.load_cfg':'the setting itself','Desk._ready':'the setting itself','UI.set_level':'the setting itself','UI.advise':'the setting itself','Menu.settings':'shows the setting','Loader.fit':'each loading scene is new','G.q':'asked every time','Drip.q':'asked every time','Wind.q':'asked every time','Main.set_quality':'the setting itself','Main.auto_quality':'the setting itself'}
+ONCE={'FX.parts':'each burst is new','World.grass':'blades are planted when the world is built','Land.grass':'the same','Land.blades':'the same','G.load_cfg':'the setting itself','Desk._ready':'the setting itself','UI.set_level':'the setting itself','UI.advise':'the setting itself','Menu.settings':'shows the setting','Loader.fit':'each loading scene is new','G.q':'asked every time','Drip.q':'asked every time','Wind.q':'asked every time','Main.set_quality':'the setting itself','Gauge.text':'writes it down','G.stamp':'the setting itself'}
 # and where it is asked again whenever it changes
 LIVE={'Main._process','Main.resize','Main.passes','World.quality','World._process','Stream.cut_of','Stream.limit','Stream.weigh','Stream.look','Wind.lens','Wind._process','Keep._process','Set3._process','Set3.level','Keep.level','Cool','Main.level','Cloth3.level'}
 for f,s in src.items():
