@@ -1,1 +1,1 @@
-{"shots":[],"test":{"key":[0]},"shards":1,"res":[3840,1520],"spp":40}
+{"sets":["mill"],"spp":40,"ppm":120,"shards":14}

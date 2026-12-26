@@ -609,7 +609,219 @@ def castle(s):
     s.lamp((30.6,17.6,-1.6),170,(1.,.10,.07),2.4,'AREA',(0,-1,0),2.0,g='cold')
     for y in(7.2,11.6): s.lamp((30.6,y,.8),30,(.50,.44,.95),1.4)
     for x in(4.,13.,22.): s.lamp((x,6.2,2.6),15,(.52,.42,.95),1.6)
-SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt,'castle':castle}
+# ------------------------------------------------------------------ the old mill race. x 0..57 is 78000..83700 in the world
+def wetline(t,y0,hi=1.3,green=(.030,.042,.030)):
+    """where the water stood: dark, green and shining below, a pale ring of lime where it stopped"""
+    if t.get('wl'): return t
+    t['wl']=1; T=t.node_tree; N=T.nodes; L=T.links; b=next(n for n in N if n.type=='BSDF_PRINCIPLED'); src=b.inputs['Base Color'].links[0].from_socket; new=lambda k: N.new(k)
+    tc=new('ShaderNodeTexCoord'); X=new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'],X.inputs[0]); nz=new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=1.7; nz.inputs['Detail'].default_value=7; L.new(tc.outputs['Object'],nz.inputs['Vector'])
+    def m(op,a,b_): q=new('ShaderNodeMath'); q.operation=op; [L.new(v,q.inputs[i]) if hasattr(v,'is_output') else setattr(q.inputs[i],'default_value',v) for i,v in enumerate((a,b_))]; return q.outputs[0]
+    h=m('SUBTRACT',m('SUBTRACT',X.outputs[2],y0),m('MULTIPLY',m('SUBTRACT',nz.outputs[0],.5),1.5)); mr=new('ShaderNodeMapRange'); L.new(h,mr.inputs['Value']); mr.inputs['From Min'].default_value=hi*.25; mr.inputs['From Max'].default_value=hi; mr.inputs['To Min'].default_value=.86; mr.inputs['To Max'].default_value=0.
+    mx=new('ShaderNodeMix'); mx.data_type='RGBA'; L.new(mr.outputs[0],mx.inputs[0]); L.new(src,mx.inputs[6]); mx.inputs[7].default_value=(*green,1); L.new(mx.outputs[2],b.inputs['Base Color']); r=new('ShaderNodeMapRange'); L.new(mr.outputs[0],r.inputs['Value']); r.inputs['To Min'].default_value=b.inputs['Roughness'].default_value; r.inputs['To Max'].default_value=.30; L.new(r.outputs[0],b.inputs['Roughness']); return t
+def pool(s,x0,x1,y,z0,z1):
+    """black water. It takes and gives light in the picture; in the game it is a real mirror (Set3.pool)"""
+    if 'pool' not in s.M: t=newmat('pool'); n=t.n('ShaderNodeTexNoise',{'Vector':t.n('ShaderNodeTexCoord').outputs['Object'],'Scale':1.6,'Detail':3}).outputs[0]; t.n('ShaderNodeOutputMaterial',{'Surface':t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.003,.005,.007,1),'Roughness':.05,'Specular IOR Level':.6,'Normal':t.n('ShaderNodeBump',{'Strength':.12,'Distance':.05,'Height':n}).outputs[0]}).outputs[0]}); s.M['pool']=t.m
+    o=s.mesh(sheet(np.array([[[x0,y,z0],[x1,y,z0]],[[x0,y,z1],[x1,y,z1]]],float)),s.M['pool'],None,False); o['lit']=1
+    if o.data.polygons[0].normal.z<0: o.data.flip_normals()
+def barrel_vault(s,x0,x1,zb,zf,ys,crown,m,holes=(),step=.5,n=22):
+    """a tunnel that runs along the street: springs from the back wall, open towards us. holes: (x0,x1,z0,z1) where the light comes in"""
+    zc=-1.2; r=zc-zb; a1=math.acos(min(1,(zf-zc)/r)); A=np.linspace(math.pi,a1,n+1); prof=[(zc+r*math.cos(a),ys+(crown-ys)*math.sin(a)**.94) for a in A]; X=np.linspace(x0,x1,int(round((x1-x0)/step))+1); V=[];F=[]
+    for x in X: V+=[[x,y,z] for z,y in prof]
+    k=n+1
+    for i in range(len(X)-1):
+        for j in range(n):
+            cx,cz=(X[i]+X[i+1])/2,(prof[j][0]+prof[j+1][0])/2
+            if any(h[0]<cx<h[1] and h[2]<cz<h[3] for h in holes): continue
+            F.append((i*k+j,i*k+j+1,(i+1)*k+j+1,(i+1)*k+j))
+    me=bpy.data.meshes.new('v'); me.from_pydata(G(np.array(V)).tolist(),[],F); me.uv_layers.new(name='UVMap'); me.polygons.foreach_set('use_smooth',np.full(len(F),True)); me.materials.append(m); o=s.link(bpy.data.objects.new('v',me)); q=me.polygons[len(F)//2]
+    if q.normal.z>0: me.flip_normals()
+    return lambda z: ys+(crown-ys)*math.sin(math.acos(max(-1,min(1,(z-zc)/r))))**.94, (zc,r,a1)
+def rib_(s,x,zb,zf,ys,crown,m,w_=.62,d=.42,n=17):
+    zc=-1.2; r=zc-zb; a1=math.acos(min(1,(zf-zc)/r)); L=[]
+    for i in range(n):
+        a=lerp(math.pi,a1,(i+.5)/n); z,y=zc+r*math.cos(a),ys+(crown-ys)*math.sin(a)**.94; nz,ny=math.cos(a)/r,math.sin(a)/(crown-ys); q=math.hypot(nz,ny); nz/=q; ny/=q; ln=(math.pi-a1)*(r+crown-ys)/2/n*1.12; an=math.atan2(ny,-nz); L.append(put(box((0,0,0),(w_,ln,d),.03,3,.008,i),(x,y-ny*d*.30,z-nz*d*.30),rotX(-(math.pi/2-an)+math.pi/2)))
+    s.mesh(join(L),m,None,False)
+def wheel_(s,cx,cy,z0,z1,R,wd,ir,n=28):
+    """an undershot wheel: two rims, eight arms on each side, paddles between them"""
+    L=[];I=[]
+    for z in(z0+.09,z1-.09):
+        for rr,h in((R-.16,.30),(R*.56,.16)):
+            for i in range(n): a=2*math.pi*(i+.5)/n; ln=2*math.pi*rr/n*1.03; L.append(put(box((0,0,0),(h,ln,.13),.012,2,.004,i),(cx+rr*math.cos(a),cy+rr*math.sin(a),z),rotZ(a)))
+        for i in range(8): a=2*math.pi*i/8+.11; L.append(put(box((0,0,0),(R-.28,.17,.11),.012,2,.004,i+50),(cx+(R*.5)*math.cos(a),cy+(R*.5)*math.sin(a),z),rotZ(a))); I.append(put(box((0,0,0),(.05,.22,.15),.006,1),(cx+(R-.38)*math.cos(a),cy+(R-.38)*math.sin(a),z),rotZ(a)))
+        I.append(tube([[cx,cy,z-.10],[cx,cy,z+.10]],[.42,.42],20,4)); 
+    for i in range(n):
+        if i in(5,6,17): continue                       # some paddles are gone
+        a=2*math.pi*i/n+.02; L.append(put(box((0,0,0),(.62,.055,z1-z0-.04),.010,2,.006,i+90),(cx+(R-.20)*math.cos(a),cy+(R-.20)*math.sin(a),(z0+z1)/2),rotZ(a+.10)))
+    L.append(tube([[cx,cy,z0-.02],[cx,cy,z1+.02]],[.25,.25],16,6)); s.mesh(join(L),wd,None,False); s.mesh(join(I),ir,None,False)
+def millstone(s,x,y,z,st,r=.62,lean=.22,ry=0.):
+    a=np.linspace(0,2*np.pi,45); P=[]
+    for rr,zz in((.10,.13),(r-.03,.13),(r,.10),(r,-.10),(r-.03,-.13),(.10,-.13),(.10,.13)): P.append(np.stack([rr*np.cos(a),r+rr*np.sin(a),np.full(45,zz)],1))
+    g=sheet(np.stack(P)); L=[g]
+    for i in range(10): t=2*math.pi*i/10; L.append(put(box((0,0,0),(r-.20,.030,.02),.004,1),(math.cos(t)*(r*.5+.06),r+math.sin(t)*(r*.5+.06),.135),rotZ(t+.22)))
+    with s.it('millstone'):
+        o=s.mesh(put(join(L),(x,y,z),rotY(ry)@rotX(-lean)),st,None,False); b=bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b,faces=b.faces); b.to_mesh(o.data); b.free()
+def barrel_(s,x,y,z,wd,ir,h=.92,r=.30,ry=0.,lie=False):
+    """twelve staves, four hoops, a lid that sits a little deeper"""
+    L=[];I=[]; n=14; v=np.linspace(0,1,9); rr=r*(1+.20*np.sin(np.pi*v)); R=rotY(ry) if not lie else rotY(ry)@rotZ(math.pi/2)
+    for i in range(n):
+        a=2*math.pi*i/n; b=np.linspace(a+.012,a+2*math.pi/n-.012,5); P=np.stack([np.stack([rr*math.cos(t),v*h,rr*math.sin(t)],1) for t in b],1); L.append(sheet(P[::-1])); Q=P[::-1]*A3(.90,1,.90); L.append(sheet(np.stack([P[-1],Q[0]],0)))
+    a=np.linspace(0,2*np.pi,29)
+    for y in(.06,h-.06): L.append(sheet(np.stack([np.stack([q*np.cos(a),np.full(29,y),q*np.sin(a)],1) for q in(.001,r*.97)][::-1 if y<.1 else 1])))
+    for y in(.05,.27,.73,.95): q=r*(1+.20*math.sin(math.pi*y))+.006; I.append(tube(np.stack([q*np.cos(a),np.full(29,y*h),q*np.sin(a)],1),[.017]*29,6))
+    o=A3(x,y+(r*1.2+.012 if lie else 0),z)
+    with s.it('barrel'):
+        g=join(L); c=s.mesh(put(g,o,R),wd,None,False); b=bmesh.new(); b.from_mesh(c.data); bmesh.ops.remove_doubles(b,verts=b.verts,dist=.0005); bmesh.ops.recalc_face_normals(b,faces=b.faces); b.to_mesh(c.data); b.free(); s.mesh(put(join(I),o,R),ir)
+def boat_(s,x,y,z,ln,m,ry=0.,roll=0.,pitch=0.):
+    """a flat rowing boat"""
+    n,k=26,13; t=np.linspace(0,1,n); U=np.linspace(-1,1,k); P=np.zeros((n,k,3)); B=ln*.17*np.sin(np.pi*np.clip(t*.90+.08,0,1))**.62
+    for i in range(n): sh=.10*(2*t[i]-1)**2; P[i,:,0]=(t[i]-.5)*ln; P[i,:,2]=np.sign(U)*np.abs(U)**.75*B[i]; P[i,:,1]=np.abs(U)**2.6*(.44+sh)+sh*.6
+    R=rotY(ry)@rotX(roll)@rotZ(pitch)
+    with s.it('boat'):
+        o=s.mesh(put(sheet(P),(x,y,z),R),m); q=o.modifiers.new('t','SOLIDIFY'); q.thickness=.045; q.offset=0
+        for a in(.28,.55,.78): i=int(a*n); s.mesh(put(box(((t[i]-.5)*ln,.30,0),(.24,.035,B[i]*1.75),.006,2),(x,y,z),R),m,None,False)
+        for sg in(-1,1): s.mesh(put(tube(P[:,0 if sg<0 else k-1]+A3(0,.02,0),[.035]*n,8,30),(x,y,z),R),m)
+def lantern_(s,x,y,z,ir,e=26,h=.0,top=None):
+    """an iron lantern that hangs on something, and burns"""
+    with s.it('lantern'):
+        L=[box((x,y+.34,z),(.20,.03,.20),.006,1),box((x,y,z),(.20,.03,.20),.006,1),tube([[x,y+.355,z],[x,y+.44,z]],[.10,.03],4,4)]
+        for a in(-1,1):
+            for b in(-1,1): L.append(box((x+a*.085,y+.17,z+b*.085),(.018,.34,.018),.003,1))
+        t=np.linspace(0,2*np.pi,20); L.append(tube(np.stack([x+.05*np.cos(t),y+.48+.05*np.sin(t),np.full(20,z)],1),[.008]*20,6))
+        if top: L.append(tube([[x,y+.52,z],[x,top,z]],[.010,.010],5,6))
+        s.mesh(join(L),ir,None,False); s.mesh(tube([[x,y+.02,z],[x,y+.13,z]],[.03,.028],10,4),s.cloth('wax',(150,140,116),(196,186,160))); s.mesh(ball((x,y+.18,z),(.018,.045,.018),None,10,8),s.glow('fl',(1.,.55,.18),26.))
+    s.lamp((x,y+.20,z),e,(1.,.56,.24),.08)
+def chain_(x,y0,y1,z,r=.012,k=.075):
+    L=[]; y=y1; i=0
+    while y>y0:
+        a=np.linspace(0,2*np.pi,11); u=.028*np.cos(a); v=(k*.62)*np.sin(a); L.append(tube(np.stack([np.full(11,x)+(u if i%2 else 0*u),y-k*.5+v,np.full(11,z)+(0*u if i%2 else u)],1),[r]*11,5)); y-=k; i+=1
+    return join(L)
+def mill(s):
+    s.low=-2.7; W=57.; ZB=-8.; ZF=1.5; WY=-2.5; YS=2.9; CR=7.3
+    st=wetline(s.tile('medieval_blocks_05',.42,(.56,.58,.62),name='mst',grime=.75),WY); s2=wetline(s.tile('castle_wall_slates',.42,(.54,.56,.60),name='ms2',grime=.75),WY); va=s.tile('castle_wall_slates',.40,(.40,.42,.47),name='mva',grime=.8); vs=wetline(s.tile('medieval_blocks_05',.85,(.68,.69,.72),name='mvs',grime=.65),WY); fl_=s.tile('monastery_stone_floor',.45,(.60,.62,.68),name='mfl',grime=.7); dk=s.tile('medieval_blocks_05',.42,(.20,.22,.26),name='mdk'); old=angel.stone('oldst',0.,.7)
+    wd=wetline(s.wood('mw',(20,16,14),(66,50,38),(2.,24,24)),WY,.9,(.016,.022,.014)); wv=wetline(s.wood('mwv',(20,16,14),(62,47,36),(24,2.,24)),WY,.9,(.016,.022,.014)); ir=s.tile('castle_wall_slates',2,(.2,.2,.22),name='iron'); rt=s.cloth('root',(20,15,13),(56,42,34)); sk=s.cloth('sack',(66,54,38),(120,100,72)); bd=s.cloth('hole',(6,6,8),(12,11,12))
+    Q=((0.,5.6),(21.5,24.7),(50.6,57.))
+    def h(x):
+        for a,b in Q:
+            if a-.1<=x<=b+.1: c=(a+b)/2; u=np.clip((x-a)/(c-a) if x<c else (b-x)/(b-c),0,1); return float(-.05*u*u*(3-2*u))
+        return 0.
+    # the wall behind: an arcade that drinks the water, thirteen mouths, no two of the same width
+    PX=[3.9,8.2,12.0,17.2,21.0,25.4,29.6,33.6,40.4,44.4,48.6,53.2]; pw=.48; H=((13.0,14.7,-5.7,-3.7),(35.2,38.9,-5.9,-3.3),(27.0,28.2,-5.3,-3.9),(45.8,47.4,-5.6,-3.8))
+    with s.it('shell',shell=True):
+        up,_=barrel_vault(s,-.4,W+.4,ZB,ZF,YS,CR,va,H)
+        for i,x in enumerate(PX): s.slab(x-pw-.012,x+pw+.012,-2.95,3.6,ZB-3.2,ZB-.02,st)
+        for i,(a,b) in enumerate(zip(PX[:-1],PX[1:])):
+            r_=min(1.9,(b-a-2*pw)*.44); ys=.35 if i!=7 else .45; arch_(s,a+pw,b-pw,ys,r_ if i!=7 else 1.75,ZB-3.2,ZB,st,vs)
+            s.slab(a,b,-2.95,3.6,ZB-3.5,ZB-3.2,dk)
+        s.slab(-.4,PX[0],-2.95,4.,ZB-.3,ZB,st); s.slab(PX[-1],W+.4,-2.95,4.,ZB-.3,ZB,st)
+        # both ends
+        s.slab(-.8,-.0,-2.95,CR+.6,ZB,ZF,s2); s.slab(W,W+.8,-2.95,CR+.6,ZB,ZF,s2)
+        for a,b in Q: flagstones(s,a+.02,b-.02,-2.42 if a!=21.5 else -3.1,ZF,h,fl_,int(a)+3,size=.95)
+        pool(s,-.4,W+.4,WY,ZB-3.2,ZF+6.)
+        # the towers in which the stairs run: one comes down from the cellar, the other goes on down
+        for a,b,c,w_,in_ in((-.4,3.55,1.35,.72,1),(53.45,W+.4,55.6,.82,-1)):
+            arch_(s,c-w_,c+w_,1.55,.72,-6.2,-2.42,st,vs); s.slab(a,c-w_+.012,-.6,9.2,-6.2,-2.42,st); s.slab(c+w_-.012,b,-.6,9.2,-6.2,-2.42,st); s.slab(a,b,-2.95,-.02,-6.2,-2.46,st); s.slab(c-w_,c+w_,-4.2 if in_<0 else -.6,4.2,-6.5,-6.2,dk)
+    # the ribs of the vault, and what they stand on
+    for i,x in enumerate(PX[1:-1]):
+        with s.it('rib'): rib_(s,x,ZB+.0,ZF-.4,YS,CR,vs)
+        with s.it('buttress'): s.box(x-.40,x+.40,-2.95,-1.25,ZB,ZB+.72,vs,.04,.010,i); s.box(x-.31,x+.31,-1.25,2.52,ZB,ZB+.44,s2,.03,.008,i+20); s.box(x-.42,x+.42,2.50,2.86,ZB,ZB+.62,vs,.035,.008,i+40)
+    with s.it('cornice'):
+        for i,(a,b) in enumerate(zip([-.0]+PX[1:-1],PX[1:-1]+[W])): s.box(a+.42 if a else 3.6,b-.42 if b!=W else 53.4,2.58,2.78,ZB,ZB+.22,vs,.03,.006,i+3)
+    # the piers she stands on: courses of big stones that go down into the water
+    R=np.random.RandomState(4)
+    for k,(a,b) in enumerate(Q):
+        with s.it('pier'):
+            zb=-2.42 if k!=1 else -3.1
+            for j in range(5):
+                y1=-.10-j*.56; g=.02+.045*j; x=a-g
+                while x<b+g-.05:
+                    l=min(R.uniform(.7,1.35),b+g-x)
+                    if b+g-x-l<.35: l=b+g-x
+                    s.box(x+.008,x+l-.008,y1-.548,y1,ZF-.52,ZF+.02+g*.6,vs if j%2 else st,.035,.012,int(R.randint(999))); x+=l
+                for e in((a-g,1),(b+g-.5,-1)):
+                    if (k==0 and e[1]==1) or (k==2 and e[1]==-1): continue
+                    z=zb
+                    while z<ZF-.55: l=min(R.uniform(.7,1.3),ZF-.52-z); s.box(e[0],e[0]+.5,y1-.548,y1,z+.008,z+l-.008,vs if j%2 else st,.035,.012,int(R.randint(999))); z+=l
+                if k==1: s.box(a+.1,b-.1,y1-.548,y1,zb-.02,zb+.4,st,.035,.012,j)
+    # iron rings and a ladder down into the water. Nobody has come up on it for a long time
+    with s.it('iron'):
+        for x in(5.70,21.38,24.82,50.48):
+            t=np.linspace(0,2*np.pi,22); sg=1 if x in(5.70,24.82) else -1; s.mesh(tube(np.stack([np.full(22,x+sg*.02)+sg*.03*np.sin(t),-.62+.10*np.cos(t),.30+.10*np.sin(t)],1),[.014]*22,7),ir)
+    with s.it('ladder'):
+        L=[]
+        for z in(-1.50,-1.02): L.append(tube([[5.84,.55,z],[5.80,.62,z],[5.74,.60,z],[5.86,-.3,z],[5.98,-2.9,z]],[.022]*5,8,30))
+        for i in range(8): y=-.25-i*.32; L.append(tube([[5.86+(-.3-y)*.046,y,-1.50],[5.86+(-.3-y)*.046,y,-1.02]],[.015,.015],7,4))
+        s.mesh(join(L),ir)
+    # under the gangway: a trestle at every joint
+    SP=((5.56,4,.03),(15.81,2,.03),(24.66,4,.03),(34.90,2,.58),(40.58,2,1.08),(46.26,2,.40))
+    for q in SP:
+        for i in range(q[1]+1):
+            x=q[0]+i*2.28+(.16 if i==0 else -.16 if i==q[1] else 0.); y=q[2]-.20
+            if any(a-.1<x<b+.1 for a,b in Q): continue
+            with s.it('trestle'):
+                R=np.random.RandomState(int(x*10)); 
+                for z in(-.46,.40): t=R.uniform(-.05,.05); s.mesh(put(box((0,0,0),(.15,y+2.95,.15),.016,3,.008,i),(x+t,(y-2.95)/2-.06,z),rotZ(R.uniform(-.025,.025))),wv,None,False)
+                s.box(x-.085,x+.085,y-.15,y,-.66,.58,wd,.014,.006,i); a=math.atan2(1.25,.86); s.mesh(put(box((0,0,0),(.06,1.45,.12),.010,2,.004,i),(x-.09,-1.30,-.03),rotX(a-math.pi/2+.9)),wv,None,False)
+    # the wheel, and the opening above it through which the moon looks at it
+    cx,cy=37.0,.75
+    with s.it('wheel',part='wheel'): wheel_(s,cx,cy,-5.35,-3.75,3.35,wd,ir)
+    with s.it('axle'): s.mesh(tube([[cx,cy,ZB-.6],[cx,cy,-2.55]],[.19,.19],16,14),wd); s.mesh(join([tube([[cx,cy,z-.05],[cx,cy,z+.05]],[.215,.215],16,3) for z in(-7.2,-6.2,-3.3,-2.7)]),ir)
+    with s.it('bearing'):
+        for j in range(5): g=.05*j; s.box(cx-.52-g,cx+.52+g,.42-j*.70-.69,.42-j*.70,-3.36-g*.4,-2.62+g*.4,vs if j%2 else st,.035,.012,j+3)
+        s.box(cx-.40,cx+.40,.42,.60,-3.24,-2.74,wd,.02,.006,3); s.mesh(join([box((cx-.27,.74,-2.99),(.10,.34,.22),.012,2),box((cx+.27,.74,-2.99),(.10,.34,.22),.012,2)]),ir,None,False)
+    def well(a,b,z0,z1,e,bars=True):
+        y=min(up(z0),up(z1)); T=y+3.4
+        with s.it('well'):
+            s.slab(a-.3,a,y-.3,T,z0,z1,dk); s.slab(b,b+.3,y-.3,T,z0,z1,dk); s.slab(a-.3,b+.3,up(z0)-.02,T,z0-.3,z0,dk); s.slab(a-.3,b+.3,up(z1)-.02,T,z1,z1+.3,dk); s.slab(a,b,T-.02,T,z0,z1,s.glow('night',(.10,.17,.38),.55))
+            if bars: s.mesh(join([box((x,y+.55,(z0+z1)/2),(.04,.04,z1-z0),.006,1) for x in np.arange(a+.14,b,.22)]+[box(((a+b)/2,y+.55,z),(b-a,.05,.04),.006,1) for z in np.linspace(z0,z1,4)[1:-1]]),ir,None,False)
+        s.lamp(((a+b)/2,y+.12,(z0+z1)/2),e,(.45,.62,1.),(b-a)*.5,'AREA',(0,-1,.0),(z1-z0)*.5)
+    well(*H[0],380); well(*H[1],900,False); well(*H[2],150); well(*H[3],300)
+    # behind the middle pier the sluice: a gate in a frame, a hand wheel, a lamp somebody has lit again
+    with s.it('sluice'):
+        for x in(21.95,24.25): s.box(x-.13,x+.13,-2.95,3.35,-3.62,-3.34,wv,.02,.008,int(x*4))
+        s.box(21.60,24.60,3.02,3.30,-3.66,-3.30,wd,.02,.008,3); s.box(21.95,24.25,1.92,2.12,-3.60,-3.36,wd,.02,.008,5)
+        for i in range(7): x=22.10+i*.29; s.box(x,x+.28,-1.35+.02*(i%3),1.45,-3.54,-3.44,wv,.010,.006,i+7)
+        for y in(-.60,.45,1.20): s.box(22.06,24.14,y,y+.13,-3.44,-3.38,wd,.010,.004,int(y*9)+9)
+    with s.it('gear'):
+        L=[box((22.62,2.15,-3.40),(.09,2.2,.07),.008,1),box((23.58,2.15,-3.40),(.09,2.2,.07),.008,1),tube([[21.8,2.62,-3.22],[24.4,2.62,-3.22]],[.045,.045],10,6)]
+        for x in(22.62,23.58): L.append(tube([[x-.06,2.62,-3.22],[x+.06,2.62,-3.22]],[.13,.13],14,3)); L+=[box((x,1.2+k*.10,-3.36),(.09,.045,.05),.004,1) for k in range(19)]
+        t=np.linspace(0,2*np.pi,30); L.append(tube(np.stack([23.10+.40*np.cos(t),2.62+.40*np.sin(t),np.full(30,-2.98)],1),[.030]*30,8)); L+=[tube([[23.10,2.62,-2.98],[23.10+.40*math.cos(a),2.62+.40*math.sin(a),-2.98]],[.020,.018],7,4) for a in np.arange(5)*2*math.pi/5+.3]; L.append(tube([[23.10,2.62,-3.25],[23.10,2.62,-2.92]],[.05,.05],10,4)); s.mesh(join(L),ir)
+    lantern_(s,24.02,1.70,-2.72,ir,95,top=3.05); 
+    with s.it('arm'): s.box(23.98,24.06,3.02,3.10,-3.36,-2.62,wd,.01)
+    # the stairs in the towers
+    with s.it('steps up'):
+        for i in range(11): s.box(.66,2.04,-.02+i*.225,-.02+(i+1)*.225,-6.2,-2.75-i*.29,fl_,.018,.006,i)
+    s.lamp((1.35,3.0,-5.6),44,(.42,.58,1.),.7,'AREA',(0,-.6,1),.7)
+    with s.it('steps down'):
+        for i in range(9): s.box(54.80,56.40,-.24-(i+1)*.225,-.02-(i+.0)*.225 if i==0 else -.02-i*.225,-6.2 if i==8 else -2.8-(i+1)*.36,-2.46-i*.36,fl_,.018,.006,i)
+    s.lamp((55.6,.2,-5.6),20,(.40,.60,1.),.9,'AREA',(0,.25,1),1.2)
+    with s.it('door'):                                         # it stands open. It was locked for eighty years
+        q=[]
+        for i in range(5): q.append(box((-.12-i*.30,1.08,0),(.29,2.06,.07),.010,3,.004,i))
+        s.mesh(put(join(q),(54.80,.02,-2.36),rotY(.16)),wv,None,False); s.mesh(put(join([box((-.72,y,.045),(1.40,.09,.02),.006,2) for y in(.42,1.70)]+[ball((-1.30,1.05,.06),(.05,.05,.03),None,10,8)]),(54.80,.02,-2.36),rotY(.16)),ir,None,False)
+    with s.it('moons'):                                        # three moons, one inside the other: the sign of the lock above
+        t=np.linspace(0,2*np.pi,40)
+        for r in(.20,.31,.42): s.mesh(tube(np.stack([55.6+r*np.cos(t),3.05+r*np.sin(t),np.full(40,-2.40)],1),[.026]*40,8),vs)
+    # what millers leave behind
+    barrel_(s,4.15,h(4.2),-1.95,wv,ir,.98,.31,.3); barrel_(s,4.92,h(4.9),-1.75,wv,ir,.86,.27,1.); barrel_(s,51.95,h(52.),-1.95,wv,ir,.98,.31,.6); barrel_(s,53.30,h(53.),-1.90,wv,ir,.86,.27,.12,True); s.ph('wooden_bucket_01',3.45,h(3.4),-1.75,.34,40,dark=.7)
+    millstone(s,2.75,0,-2.16,vs,.62,.20); millstone(s,51.3,-.02,-1.95,vs,.66,.95,.3); millstone(s,57.0-.75,0,-2.14,vs,.40,.20)
+    with s.it('sacks'):
+        for i,(x,z,k) in enumerate(((22.02,-2.62,1.),(22.55,-2.72,.9),(50.98,-1.0,.95))):
+            a=np.linspace(0,2*np.pi,29); P=[]; o=np.random.RandomState(i).uniform(0,6,3)
+            for v,r in((0,.17),(.02,.235),(.10,.27),(.26,.275),(.42,.245),(.54,.17),(.60,.075),(.66,.105),(.71,.135),(.70,.02)): w=1+.06*np.sin(3*a+o[0]+v*3)+.035*np.sin(7*a+o[1]+v*9); P.append(np.stack([x+k*r*w*np.cos(a)*1.12+.05*k*v*math.sin(o[2]),np.full(29,h(x)+k*v)+.012*np.sin(5*a+o[2])*(v>.05),z-k*r*w*np.sin(a)*.86],1))
+            s.mesh(sheet(np.stack(P)[::-1]),sk)
+    # what the water has: a boat that went down at its rope, two angels that nobody carried any further, a tree
+    boat_(s,8.9,-2.62,-3.4,3.8,wd,.25,.26,.16); statue(s,'weep',30.6,-3.75,-5.6,1.25,-12,old,'angel'); statue(s,'kneel',46.4,-3.05,-5.2,1.3,14,old,'angel'); statue(s,'pray',14.6,-3.0,-6.2,1.5,10,old,'child')
+    s.ph('dead_tree_trunk_02',18.9,-2.75,-5.4,1.1,25,dark=.6); rubble_(s,27.3,-2.75,-6.9,.9,18,.62,vs,6); rubble_(s,42.4,-2.75,-6.6,1.1,22,.70,vs,9); rubble_(s,10.4,-2.75,-7.0,.7,14,.5,vs,12)
+    for i,(x,z,n) in enumerate(((13.8,-5.8,14),(27.6,-5.4,9),(35.6,-6.0,12),(38.7,-3.2,10),(46.6,-5.7,12),(7.0,-3.0,8),(19.3,-4.4,9),(43.2,-3.2,9))): roots(s,x,up(z)+.1,z,n,2.6 if n<12 else 3.4,rt,i+3,.8)
+    with s.it('chains'):
+        for x,z,y in((9.9,-2.6,2.9),(18.4,-3.3,2.2),(27.4,-2.9,3.1),(33.4,-2.6,2.5),(41.8,-2.8,3.2),(49.4,-3.1,2.7)): s.mesh(chain_(x,y,up(z)+.05,z,.014,.10),ir); s.mesh(tube(spline(A3([x,y,z],[x,y-.14,z],[x+.10,y-.24,z],[x+.17,y-.12,z],[x+.15,y-.02,z]),16),[.018]*16,7),ir)
+    # light in the mouths of the arcade: the other side of the hill
+    for a,b in((8.2,12.0),(25.4,29.6),(33.6,40.4),(44.4,48.6)): s.lamp(((a+b)/2,.9,ZB-2.9),15,(.36,.54,1.),1.6,'AREA',(0,-.1,1),1.2)
+    lantern_(s,2.62,1.95,-1.95,ir,34,top=2.36)
+    with s.it('hook'): s.mesh(tube([[2.62,2.36,-2.44],[2.62,2.44,-2.2],[2.62,2.38,-1.95]],[.018]*3,8,12),ir)
+    for x in np.arange(3.,57.,6.): s.lamp((x,5.2,2.6),20,(.42,.56,1.),1.8)
+# ------------------------------------------------------------------ all of them
+SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt,'castle':castle,'mill':mill}
 
 
 
@@ -618,6 +830,7 @@ def cam(s,cx,cy,hm=9.0,asp=2.22,fov=32.): c=bpy.data.cameras.new('c'); o=bpy.dat
 CAMS={k:[(x,y,11.) for y in(2.4,4.2,7.2) for x in(1.5,5.,8.5,12.,15.5,18.5)] for k in('house','inn')}
 CAMS['crypt']=[(x,y,12.) for y in(2.4,5.2) for x in np.arange(3.,49.,4.5)]
 CAMS['castle']=[(x,2.8,12.) for x in np.arange(2.,34.,4.)]+[(x,y,12.) for y in(6.,10.,14.) for x in(28.5,32.5)]
+CAMS['mill']=[(x,y,13.) for y in(2.4,3.6) for x in np.arange(2.,57.,4.2)]
 CAMS['attic']=[(x,y,10.) for y in(1.6,2.6) for x in(1.5,4.5,7.5,10.5,13.5)]
 if __name__=='__main__':
     if sys.argv[1]=='view':
