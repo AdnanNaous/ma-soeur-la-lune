@@ -244,7 +244,7 @@ func say(s: String, t: String, e := "") -> void:
 		expr[s] = e
 	font_for(s)
 	nm.text = Story.N.get(s,"")
-	tx.text = t
+	tx.text = Desk.words(t)
 	tx.visible_characters = 0
 	typing = true
 	vt = 0

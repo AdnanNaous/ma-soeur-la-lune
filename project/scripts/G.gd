@@ -65,8 +65,6 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot"):
 			bot = true
-	_inputs()
-
 func load_cfg() -> void:
 	if not FileAccess.file_exists(CFG):
 		cfg.quality = Q.guess()
@@ -86,24 +84,6 @@ func load_cfg() -> void:
 	for k in ["music","sfx"]:
 		cfg[k] = clampf(float(cfg[k]),0.0,1.0)
 	cfg.scale = clampf(float(cfg.scale),.7,1.35)
-func _inputs() -> void:
-	var m := {"left":[KEY_A,KEY_LEFT],"right":[KEY_D,KEY_RIGHT],"up":[KEY_W,KEY_UP],"down":[KEY_S,KEY_DOWN],"jump":[KEY_SPACE],"flare":[KEY_L,KEY_F],"dash":[KEY_K,KEY_SHIFT],"use":[KEY_E,KEY_ENTER],"strike":[KEY_X,KEY_J],"menu":[KEY_ESCAPE,KEY_TAB]}
-	var j := {"jump":JOY_BUTTON_A,"flare":JOY_BUTTON_RIGHT_SHOULDER,"strike":JOY_BUTTON_X,"dash":JOY_BUTTON_B,"use":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"left":JOY_BUTTON_DPAD_LEFT,"right":JOY_BUTTON_DPAD_RIGHT,"up":JOY_BUTTON_DPAD_UP,"down":JOY_BUTTON_DPAD_DOWN}
-	for a in m:
-		if not InputMap.has_action(a):
-			InputMap.add_action(a, 0.3)
-		for k in m[a]:
-			var e := InputEventKey.new()
-			e.physical_keycode = k
-			InputMap.action_add_event(a, e)
-		var b := InputEventJoypadButton.new()
-		b.button_index = j[a]
-		InputMap.action_add_event(a, b)
-	for ax in [["left",JOY_AXIS_LEFT_X,-1.0],["right",JOY_AXIS_LEFT_X,1.0],["up",JOY_AXIS_LEFT_Y,-1.0],["down",JOY_AXIS_LEFT_Y,1.0]]:
-		var e := InputEventJoypadMotion.new()
-		e.axis = ax[1]
-		e.axis_value = ax[2]
-		InputMap.action_add_event(ax[0], e)
 
 const LATER := {"book":"The page after mine is still empty. I look every time.","lantern":"There was only ever one lantern in our house. This one gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
 func item_text(i: String) -> String:
