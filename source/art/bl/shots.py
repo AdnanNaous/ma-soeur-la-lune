@@ -216,7 +216,7 @@ def knot(p,t,r=.105,turns=2.2):
 def save(p,x,q=95): cv2.imwrite(p,(x[...,::-1]*255+.5).clip(0,255).astype(np.uint8),[cv2.IMWRITE_JPEG_QUALITY,q])
 def farm(J,k,n,OUT):
     """J: shots, res, fps, spp; or test: {"name":[t,...]}"""
-    import shots2
+    import shots3
     W,H=J.get('res',[1280,720]); fps=J.get('fps',24); todo=[]
     if 'test' in J: todo=[(a,t,None) for a,T in J['test'].items() for t in T]
     else:
@@ -251,4 +251,4 @@ def reel(J,k,n,OUT):
 def main():
     A=[a for a in sys.argv[1:] if '=' not in a]; K=dict(a.split('=') for a in sys.argv[1:] if '=' in a); w=int(K.get('w',640)); out=K.get('out','/tmp'); t0=time.time(); sh=SHOTS[A[0]](Scene(w,int(w*9/16),int(K.get('spp',16)),threads=int(K.get('th',2)))); print('set',round(time.time()-t0,1),flush=True)
     for t in A[1:] or ['0']: t0=time.time(); x=sh.still(float(t),out+'/tmp'); p=f'{out}/{A[0]}_{float(t):05.2f}.jpg'; save(p,x); print(p,round(time.time()-t0,1),'s',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576,2),'GB',flush=True)
-if __name__=='__main__': import shots,shots2; shots.main()
+if __name__=='__main__': import shots,shots3; shots.main()
