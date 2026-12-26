@@ -11,9 +11,9 @@ void fragment() {
 	float m = texture(noise_tex,vec2(UV.x*0.71-seed,UV.y*0.40+t*0.38)).g;
 	float w = n*0.62+m*0.38-0.5;
 	x += w*0.55*y;
-	float f = 0.92-abs(x)*0.95-y*(1.15-0.45*sin(t*1.7+seed*6.0)*0.4)+w*(1.1+y*1.4);
-	f = smoothstep(0.02,0.62,f)*smoothstep(0.0,0.08,y)*smoothstep(1.0,0.72,y);
+	float f = 1.02-abs(x)*(0.80+0.5*y)-y*(0.86-0.18*sin(t*1.7+seed*6.0))+w*(1.0+y*1.9);
+	f = smoothstep(0.02,0.62,f)*smoothstep(0.0,0.08,y)*smoothstep(1.0,0.80,y);
 	vec3 c = mix(vec3(0.62,0.07,0.01),vec3(1.0,0.46,0.12),smoothstep(0.10,0.70,f));
 	c = mix(c,vec3(1.0,0.86,0.52),smoothstep(0.66,1.0,f)*0.8);
-	COLOR = vec4(c*f*1.05,1.0);
+	COLOR = vec4(c*f*1.35,1.0);
 }
