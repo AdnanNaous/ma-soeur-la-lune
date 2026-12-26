@@ -10,7 +10,7 @@ static func add(M: Array, arr: Array, name_: String, names: Array) -> void:
 	for v in V:
 		lo = minf(lo,v.x)
 		hi = maxf(hi,v.x)
-	if name_ != "room" or hi-lo < WIDE*1.6 or I.size() < 3000:       # pieces that the story moves stay whole
+	if not name_ in ["room","back"] or hi-lo < WIDE*1.6 or I.size() < 3000:       # pieces that the story moves stay whole
 		one(M,arr)
 		names.append(name_)
 		return
