@@ -30,6 +30,6 @@ void fragment(){
 	float f = smoothstep(0.0,0.62,melt*1.25+(n-0.5)*0.55*step(0.001,melt)); float a = 1.0-smoothstep(0.40,1.0,melt*1.02+(0.5-n)*0.55*smoothstep(0.0,0.2,melt));
 	c = mix(c,fog,f*0.92);
 	// coming: out of the dark, through the same fog
-	float b = smoothstep(0.0,1.0,gather*1.7-n*0.7); c = mix(fog*0.6*smoothstep(0.0,0.5,gather),c,b); a *= smoothstep(0.0,0.35,gather);
+	float b = smoothstep(0.0,1.0,gather*1.7-n*0.7); c = mix(fog*0.95*smoothstep(0.0,0.4,gather),c,b); a *= gather >= 1.0 ? 1.0 : smoothstep(0.0,1.0,gather*2.6-n*0.9*(1.0-gather));   // fog closes in patches before anything stands in it
 	COLOR = vec4(c,a*COLOR.a);
 }

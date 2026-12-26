@@ -8,7 +8,7 @@ import numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__)); PRJ=os.path.join(HERE,'..','..','project',''); OUT=os.environ.get('OUT','/tmp/vol/')+'/'
 DEEP=8.0        # metres of depth in the blue channel, the front plane at .125
 TEX='bark_willow_02 jolcham_oak_bark_01 medieval_blocks_02 castle_wall_slates worn_mossy_plasterwall medieval_wood weathered_planks roof_slates_02 roof_slates_03 mossy_rock forrest_ground_01 cobblestone_floor_08 mossy_brick snow_field_aerial rock_boulder_cracked stone_wall_04 quatrefoil_jacquard_fabric dark_wood dark_paneled_wood rough_linen'.split()
-MOD='fir_sapling_medium grass_medium_01 grass_medium_02 rock_moss_set_01 rock_moss_set_02 fern_02 dry_branches_medium_01 wooden_barrels_01 wooden_bucket_01 modular_wooden_pier wooden_lantern_01 gothic_statue tree_stump_01 dead_tree_trunk_02 street_lamp_01'.split()
+MOD='fir_sapling_medium grass_medium_01 grass_medium_02 rock_moss_set_01 rock_moss_set_02 fern_02 dry_branches_medium_01 wooden_barrels_01 wooden_bucket_01 modular_wooden_pier wooden_lantern_01 gothic_statue tree_stump_01 dead_tree_trunk_02 street_lamp_01 large_iron_gate namaqualand_cliff_01 brass_candleholders'.split()
 if __name__=='__main__' and sys.argv[1]=='fetch':
     # everything is CC0 from Poly Haven
     import concurrent.futures as cf,urllib.request; W=os.environ['WORK'].rstrip('/'); os.makedirs(W+'/tex',exist_ok=True); os.makedirs(W+'/ph',exist_ok=True); sys.path.insert(0,HERE); os.chdir(W); from ph import get,dl
@@ -35,6 +35,8 @@ if __name__=='__main__' and sys.argv[1]=='pack':
             im=im.copy(); q=al.copy()
             for _ in range(N): b=cv2.blur((im[...,:3]*q[...,None]).astype(np.float32),(3,3)); w=cv2.blur(q.astype(np.float32),(3,3))[...,None]; d=cv2.dilate(q,k); f=(d==1)&(q==0); im[f,:3]=(b/np.maximum(w,1e-4))[f].clip(0,255).astype(np.uint8); q=d
             return im
+        if n in('p_stone','p_stone_s','log','p_branch'):      # nothing may hang in the air under a slab
+            _,L_,S_,_c=cv2.connectedComponentsWithStats((c[...,3]>24).astype(np.uint8)); c[...,3][L_!=1+S_[1:,4].argmax()]=0; al=(c[...,3]>8).astype(np.uint8)
         c=bleed(c); f=c[...,:3].astype(np.float32); g=cv2.GaussianBlur(f,(0,0),1.4,borderType=cv2.BORDER_REFLECT); c[...,:3]=np.clip(f+(f-g)*.40,0,255).astype(np.uint8)
         nn[...,:3]=cv2.bilateralFilter(nn[...,:3],5,26,2.0); nb=bleed(nn,10)[...,:3]; far=int(m.get('dmin',.125)*255); _,lb=cv2.distanceTransformWithLabels((1-al).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); yy,xx=np.where(al>0); idx=np.zeros(lb.max()+1,np.int64); idx[lb[yy,xx]]=yy*al.shape[1]+xx; dp=nn[...,0].reshape(-1)[idx[lb]]; dp=np.where(al>0,dp,cv2.GaussianBlur(dp,(0,0),6)); nb[cv2.dilate(al,np.ones((21,21),np.uint8))==0]=(0,128,128); nb[...,0]=cv2.medianBlur(dp.astype(np.uint8),5)
         cv2.imwrite(PRJ+f'tex/{n}.png',c); cv2.imwrite(PRJ+f'tex/{n}_n.png',nb)
@@ -58,9 +60,9 @@ if __name__=='__main__' and sys.argv[1]=='far':
             for q in('house_a','house_b','house_c'): T.append((cv2.imread(PRJ+f'tex/{q}.png',-1).astype('f4'),cv2.imread(PRJ+f'tex/{q}_e.png').astype('f4'),json.load(open(PRJ+'data/env.json'))[q]))
             ch=(cv2.imread(PRJ+'tex/chapel.png',-1).astype('f4'),None,json.load(open(PRJ+'data/env.json'))['chapel'])
             for lay in range(3):
-                n_=[13,10,8][lay]
+                n_=[21,16,12][lay]
                 for i in range(n_):
-                    t=ch if lay==1 and i==5 else T[R.randint(3)]; im,em,m=t; sc=[.185,.225,.27][lay]*160./m['ppm']*R.uniform(.85,1.12); k=cv2.resize(im,None,fx=sc,fy=sc,interpolation=cv2.INTER_AREA); k[...,:3]=k[...,:3]*1.25; e=cv2.resize(em,(k.shape[1],k.shape[0]),interpolation=cv2.INTER_AREA) if em is not None else 0*k[...,:3]
+                    t=ch if lay==1 and i==5 else T[R.randint(3)]; im,em,m=t; sc=[.110,.138,.165][lay]*160./m['ppm']*R.uniform(.85,1.12); k=cv2.resize(im,None,fx=sc,fy=sc,interpolation=cv2.INTER_AREA); k[...,:3]=k[...,:3]*1.25; e=cv2.resize(em,(k.shape[1],k.shape[0]),interpolation=cv2.INTER_AREA) if em is not None else 0*k[...,:3]
                     if R.rand()<.6: e=e*0
                     k[...,:3]=np.clip(k[...,:3]+e*1.2,0,255)
                     if R.rand()<.5: k=k[:,::-1]
@@ -146,17 +148,21 @@ def slates(x0,z0,x1,z1,y0,y1,mat,rnd,nr=None,miss=.02,th=.028):
     for i in range(n): t=(i+.5)/n; B.box((x0+ux*t*L-nx*.02,(y0+y1)/2,z0+uz*t*L-nz*.02+sagf(t,.5)*.95-.02),(L/n*1.06,y1-y0-.02,.07),(0,a,0))
     B.done('under')
 def ivy(rnd,x0,x1,z1,y,n=1500,side=None,mat=None):
-    """it starts at the ground, climbs, and takes the corners first"""
-    mt=mat or island(flat('ivy',(.030,.052,.026),.55,spec=.35),.45,1.7); v=[];f=[]; ws=[]
-    for k in range(9):
-        x=rnd.uniform(x0,x1); z=.0; d=rnd.uniform(-.15,.15); H=z1*rnd.uniform(.45,1.0)
-        while z<H: ws.append((x,z)); d=max(-.7,min(.7,d+rnd.uniform(-.25,.25))); x=max(x0,min(x1,x+d*.10)); z+=.07
-    for i in range(n):
-        x,z=rnd.choice(ws); s=rnd.uniform(.045,.095)*(1.2-.5*z/z1); x+=rnd.gauss(0,.13); z+=rnd.gauss(0,.11); a=rnd.uniform(-.7,.7); o=rnd.uniform(.03,.14); b=len(v)
-        for px,pz in((0,-.9),(.75,-.25),(.55,.45),(0,.95),(-.55,.45),(-.75,-.25)):
-            qx=px*math.cos(a)-pz*math.sin(a); qz=px*math.sin(a)+pz*math.cos(a); dp=.35*abs(px)*s
-            p=(x+qx*s,y-o-dp+qz*s*.35,z+qz*s) if side is None else (side-math.copysign(o+dp-qz*s*.35,1) if side<0 else side+o+dp-qz*s*.35,x+qx*s,z+qz*s); v.append(p)
-        f.append(tuple(range(b,b+6)))
+    """it starts at the ground, climbs, branches, and every leaf sits on a stem"""
+    mt=mat or island(flat('ivy',(.020,.036,.018),.50,spec=.40),.40,1.9); ws=[]; m=MB(); at=lambda x,z,o: V(x,y-o,z) if side is None else V(side+math.copysign(o,side),x,z)
+    def climb(x,z,H,d,r,dep):
+        pts=[(x,z)]
+        while z<H: d=max(-.8,min(.8,d+rnd.uniform(-.28,.28))); x=max(x0,min(x1,x+d*.09)); z+=.065; pts.append((x,z)); 
+        if len(pts)<3: return
+        ws.extend(pts); m.tube([at(a,b_,.02) for a,b_ in pts],lambda u:r*(1-.8*u)+.002,5)
+        if dep:
+            for k in range(3): i=rnd.randrange(1,len(pts)-1); climb(pts[i][0],pts[i][1],min(H,pts[i][1]+rnd.uniform(.3,.9)),rnd.choice([-.8,.8]),r*.6,dep-1)
+    for k in range(max(3,int((x1-x0)*5))): climb(rnd.uniform(x0,x1),.0,z1*rnd.uniform(.4,1.0),rnd.uniform(-.2,.2),.016,1)
+    m.obj('vine',M('bark')); v=[];f=[]; L=((0,-.70),(.40,-.92),(.55,-.45),(1.0,-.30),(.72,.08),(.80,.55),(.36,.50),(0,1.10),(-.36,.50),(-.80,.55),(-.72,.08),(-1.0,-.30),(-.55,-.45),(-.40,-.92))
+    for i in range(int(n*1.7)):
+        x,z=rnd.choice(ws); s=rnd.uniform(.026,.060)*(1.15-.4*z/z1); x+=rnd.gauss(0,.055); z=max(.03,z+rnd.gauss(0,.05)); a=math.pi+rnd.uniform(-.9,.9); o=rnd.uniform(.03,.10); tx,tz=rnd.uniform(-.5,.5),rnd.uniform(-.2,.6); b=len(v)
+        for px,pz in ((0,0),)+L: qx=px*math.cos(a)-pz*math.sin(a); qz=px*math.sin(a)+pz*math.cos(a); v.append(at(x+qx*s,z+qz*s,o+s*(tx*qx-tz*qz*.8-.22*abs(px)**1.5)))
+        q=len(L); f+=[(b,b+1+k,b+1+(k+1)%q) for k in range(q)]
     mesh('ivy',v,f,mt)
 def shot1p(name,c,w,h,ppm,eye,D=13.0,y0=0.0,spp=None,lit=False,tone=1.45):
     """c: (x,z) middle of the picture on the front plane y0. eye: (x,z) where we stand, D metres before the front plane"""
@@ -329,9 +335,9 @@ def firs(name,W_,H_,ppm,n,deep,s0,s1,seed):
         for dx in(-P0,P0): c=x.copy(); c.location.x+=dx; c['sc']=0; bpy.context.collection.objects.link(c)
     global DEEP; DEEP=deep*1.15; shotA(name,5,0,ppm,box_=(-P0/2,P0/2,-.4,H_/ppm-.4),tone=2.2)
 @vol
-def conif_a(): firs('conif_a',2048,700,52,30,15,2.2,3.1,4)
+def conif_a(): firs('conif_a',2048,700,52,24,14,1.35,2.75,4)
 @vol
-def conif_b(): firs('conif_b',2048,460,38,48,26,2.0,3.0,8)
+def conif_b(): firs('conif_b',2048,460,38,40,24,1.1,2.30,8)
 @vol
 def mount():
     P0=20.48; n1,n2=560,150; v=[];f=[]
@@ -378,7 +384,7 @@ def again(n):
         for m,o in old: m.shot=o
 # ------------------------------------------------------------------ the ground behind the road: seven metres of it, running back. It repeats every 12.8 m
 P_=12.8
-def ground3(name,mat,seed,amp,sc,deep=7.0,elev=12.0,ppm=150,rut=0.0):
+def ground3(name,mat,seed,amp,sc,deep=7.0,elev=12.0,ppm=150,rut=0.0,tone=1.45):
     nz=lambda x,b,k:noise.noise(V(math.cos(2*math.pi*x/P_)*2.0*k,math.sin(2*math.pi*x/P_)*2.0*k,b)); nx=170; ny=40; v=[];f=[]
     hz=lambda x,y:(nz(x,y*.55+seed,1)*amp+nz(x,y*1.6+seed+9,3)*amp*.45+nz(x,y*4+seed+3,7)*amp*.12)*min(1,.35+y*.5)-rut*math.exp(-((y-1.3-.25*nz(x,3,1))/.16)**2)-rut*math.exp(-((y-2.7-.25*nz(x,3,1))/.16)**2)
     for i in range(nx*3+1):
@@ -389,7 +395,7 @@ def ground3(name,mat,seed,amp,sc,deep=7.0,elev=12.0,ppm=150,rut=0.0):
     mesh(name,v,f,mat,True); rnd=R0(seed); sc(rnd,hz)
     for x in [x for x in bpy.data.objects if x.get('sc')]:
         for dx in(-P_,P_): c=x.copy(); c.location.x+=dx; c['sc']=0; bpy.context.collection.objects.link(c)
-    e=math.radians(elev); shotA(name,elev,0,ppm,box_=(-P_/2,P_/2,-.10,deep*math.sin(e)+.55))
+    e=math.radians(elev); shotA(name,elev,0,ppm,box_=(-P_/2,P_/2,-.10,deep*math.sin(e)+.55),tone=tone)
 def many(rnd,hz,L,n,y0,y1,s0,s1,sink=.04,tilt=0,pw=1.0):
     for i in range(n): x=rnd.uniform(-P_/2,P_/2); y=y0+(y1-y0)*rnd.random()**pw; put(rnd.choice(L),(x,y,hz(x,y)-sink),s0+(s1-s0)*rnd.random()**1.7,rnd.random()*360,rnd.uniform(-tilt,tilt))
 def leaves(rnd,hz,n,y1,mat):
@@ -420,7 +426,7 @@ def g_wild():
 @vol
 def g_snow():
     def sc(r,hz):
-        k=lib('rock_moss_set_02')+lib('namaqualand_cliff_01')[:0]; g=lib('grass_medium_02'); br=lib('dry_branches_medium_01'); many(r,hz,k,34,.2,6.8,.12,.8,.10,30); many(r,hz,g,150,-.1,6.5,.6,1.4,.06); many(r,hz,br,12,.3,6,.6,1.1,.02)
+        k=lib('rock_moss_set_02'); g=lib('grass_medium_02'); br=lib('dry_branches_medium_01'); many(r,hz,k,34,.2,6.8,.12,.8,.10,30); many(r,hz,g,150,-.1,6.5,.6,1.4,.06); many(r,hz,br,12,.3,6,.6,1.1,.02)
     ground3('g_snow',M('snow'),45,.26,sc)
 # ------------------------------------------------------------------ churchyard, yards and the roof of the Red House
 def course(P,x0,x1,z0,z1,y0,y1,rnd,h=(.18,.30),w=(.24,.66),miss=0.,wob=.03,per=None):
@@ -548,6 +554,175 @@ def spire_b():
         C.box((hx,2.6,ht+.03),(1.2,1.2,.14))
         for q in(-.22,.22): lathe2([(.12,0),(.14,.05),(.11,.5),(.14,.55),(.11,.55),(.1,.1)],flat('pot2',(.16,.075,.05),.8),14,(hx+q,2.6,ht+.1))
     C.done(); shot1p('spire_b',(.2,2.9),9.8,10.6,120,(5.5,1.6),lit=True)
+def laid(P,x0,x1,z0,z1,y,th,rnd,skip=lambda x,z:False,h=(.24,.36),w=(.34,.78),wob=.014,side=None,inn=None):
+    """like course(), but stones that would lie in an opening (or outside a gable) are cut or left out. side: a wall that runs back, x is fixed"""
+    z=z0
+    while z<z1-.04:
+        hh=min(rnd.uniform(*h),z1-z); x=x0
+        while x<x1-.02:
+            ww=min(rnd.uniform(*w),x1-x); n=4; L=[not skip(x+ww*(i+.5)/n,z+hh/2) for i in range(n)]; i=0
+            while i<n:
+                if L[i]:
+                    j=i
+                    while j<n and L[j]: j+=1
+                    a,b=x+ww*i/n,x+ww*j/n; o=rnd.uniform(-wob,wob)
+                    if side is None: P.box(((a+b)/2,y+th/2+o,z+hh/2),(b-a-.016,th,hh-.015),(rnd.uniform(-.8,.8),rnd.uniform(-.7,.7),rnd.uniform(-.8,.8)))
+                    else: P.box((side+(inn or -math.copysign(1,side))*th/2+o,y+(a+b)/2,z+hh/2),(th,b-a-.016,hh-.015),(rnd.uniform(-.8,.8),rnd.uniform(-.7,.7),rnd.uniform(-.8,.8)))
+                    i=j
+                else: i+=1
+            x+=ww
+        z+=hh
+def inarch(x,z,cx,w,h,z0):
+    """inside a pointed arch: w wide, h to the spring of the curve"""
+    x=abs(x-cx); z-=z0
+    if z<0 or x>w/2: return False
+    return z<h or math.hypot(x+w/2,z-h)<w
+@vol
+def chapel():
+    r=R0(31); st=island(M('stone'),.55,1.32); s2=island(M('stone2'),.6,1.3); sm=island(M('slate'),.5,1.45); W_,D,H,GH=7.0,8.0,6.4,4.6; gl=M('glowc'); dk=M('dark')
+    hole=lambda x,z: inarch(x,z,0,2.0,2.1,-.3) or math.hypot(x,z-7.0)<1.22 or inarch(x,z,-2.3,.62,1.5,3.3) or inarch(x,z,2.3,.62,1.5,3.3) or (z>H and abs(x)>(W_/2+.12)*(1-(z-H)/GH))
+    P=Pile(st,.018,2); laid(P,-W_/2,W_/2,-.3,H+GH,0,.5,r,hole); laid(P,.5,D,-.3,H,0,.5,r,lambda y,z:any(inarch(y,z,c,.8,1.7,2.0) for c in(2.2,4.6,6.9)),side=W_/2)
+    for sx in(-1,1):
+        for y0,top,ww in((-1.05,3.1,1.05),(-.62,5.4,.85)): laid(P,sx*(W_/2-.05)-ww/2,sx*(W_/2-.05)+ww/2,-.3,top,y0,-y0+.05,r); P.box((sx*(W_/2-.05),y0/2-.05,top+.05),(ww+.14,-y0+.24,.14),(24,0,0))
+        P.box((sx*(W_/2-.05),-.05,6.25),(.72,.72,1.7)); P.box((sx*(W_/2-.05),-.05,7.15),(.9,.9,.16)); mesh('pin',[(sx*(W_/2-.05)+a*.34,-.05+b*.34,7.22) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]+[(sx*(W_/2-.05),-.05,9.1)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],st)
+    for c in(3.4,5.8): laid(P,-.4,.4,-.3,4.6,0,.9,r) if False else P.box((W_/2+.35,c,2.0),(.8,.7,4.6)); 
+    # coping on the gable, broken on one side
+    for sx in(-1,1):
+        n=13
+        for i in range(n):
+            if sx>0 and i in(9,10): continue
+            t=(i+.5)/n; P.box((sx*(W_/2+.10)*(1-t),.12,H+GH*t+.12),(math.hypot(W_/2,GH)/n*.98,.86,.18),(0,sx*math.degrees(math.atan2(GH,W_/2))+r.uniform(-1.5,1.5),0))
+    P.box((0,.12,H+GH+.35),(.16,.16,1.0)); P.box((0,.12,H+GH+.55),(.62,.15,.15),(0,6,0)); P.done('front')
+    for i in range(5): arch_frame(2.0+i*.30,2.1+i*.05,.42-i*.13,-.3,st if i%2 else s2,.10)
+    arch_frame(1.98,2.1,.12,-.3,s2,.17); box((0,3.3,2.0),(W_-1.1,3.4,4.6),dk,bevel=0); box((0,.62,7.0),(2.7,.04,2.7),gl,bevel=0)
+    for sx in(-1,1): box((sx*2.3,.36,4.5),(.8,.04,2.6),gl,bevel=0); arch_frame(.66,1.5,-.03,3.3,s2,.075,x=sx*2.3); I=Pile(M('iron'),0); [I.box((sx*2.3,.32,3.4+.3*k),(.62,.02,.022)) for k in range(8)]; I.box((sx*2.3,.32,4.4),(.022,.02,2.2)); I.done()
+    for R_,t,y in((1.30,.13,-.05),(1.12,.06,.10),(.36,.06,.14)): m=MB(); m.tube([V(math.cos(a)*R_,y,7.0+math.sin(a)*R_) for a in [2*math.pi*i/44 for i in range(45)]],lambda u:t,9); m.obj('ro',s2)
+    for i in range(8):
+        a=2*math.pi*(i+.5)/8; m=MB(); m.tube([V(math.cos(a)*.36,.14,7+math.sin(a)*.36),V(math.cos(a)*1.12,.14,7+math.sin(a)*1.12)],lambda u:.045,7); m.obj('sp',s2); b=2*math.pi*i/8; m=MB(); m.tube([V(math.cos(b)*.82+math.cos(q)*.24,.16,7+math.sin(b)*.82+math.sin(q)*.24) for q in [2*math.pi*k/16 for k in range(17)]],lambda u:.028,6); m.obj('fo',s2)
+    # two leaves of oak, one of them not quite shut
+    d_=Pile(island(M('planks'),.5,1.2),.008); I=Pile(M('iron'),.0)
+    for sx,an in((-1,0),(1,34)):
+        for i in range(5):
+            q=(i+.5)*.19; x=sx*(.98-q*math.cos(math.radians(an))); y=.52+q*math.sin(math.radians(an)); h=2.35+.75*(1-(1-abs(.98-q)/1.0)**0)*0+(math.sqrt(max(0,4-(abs(.98-q)+1)**2))-0)*.98; d_.box((x,y,-.3+h/2),(.183,.07,h),(0,0,sx*an))
+        for z in(.4,1.9): I.box((sx*(.98-.44*math.cos(math.radians(an))),.47+.44*math.sin(math.radians(an))*.9,z),(.80,.02,.08),(0,0,sx*an))
+    d_.done(); I.done(); Q=Pile(s2,.025,2)
+    for i in range(4): Q.box((r.uniform(-.04,.04),-.55-.34*i,-.28-.14*i+.05),(3.0+.5*i,.66,.17),(0,r.uniform(-.4,.4),r.uniform(-.6,.6)))
+    Q.done(); slates(W_/2+.35,H-.38,.03,H+GH,.35,D+.3,sm,r); slates(-W_/2-.35,H-.38,-.03,H+GH,.35,D+.3,sm,r)
+    # the tower stands a little behind and has lost a corner
+    tx,ty,T_,TH_=-W_/2-1.45,1.7,3.0,12.6; T=Pile(st,.018,2); top=lambda x,z: z>11.2 and (x-(tx+T_/2))>-1.1-(12.6-z)*-.0 and r.random()<.75 and z>11.2+max(0,(tx+T_/2-x))*.9
+    laid(T,tx-T_/2,tx+T_/2,-.3,TH_,ty,.45,r,lambda x,z: inarch(x,z,tx,1.25,1.5,8.9) or inarch(x,z,tx,.5,1.2,5.0) or top(x,z)); laid(T,.45,T_,-.3,TH_-.6,ty,.45,r,lambda y,z:inarch(y,z,T_/2+.2,1.1,1.5,8.9),side=tx+T_/2,inn=-1)
+    for q in T.v[-0:]: pass
+    for z in(4.1,8.2,11.0): T.box((tx,ty+T_/2-.1,z),(T_+.34,T_+.4,.22))
+    T.done('tower'); box((tx,ty+T_/2+.1,4.2),(T_-.95,T_-.9,8.6),dk,bevel=0); box((tx,ty+T_+.0,9.8),(T_-.3,.2,3.4),dk,bevel=0); arch_frame(1.28,1.5,ty-.05,8.9,s2,.11,x=tx); arch_frame(.52,1.2,ty-.03,5.0,s2,.07,x=tx); b=lathe2([(0,.62),(.12,.6),(.2,.5),(.24,.25),(.34,.05),(.42,0)],M('bronze')); b.location=(tx,ty+.9,9.35); b.scale=(1.3,1.3,1.5); W2=Pile(island(M('wood')),.01); W2.box((tx,ty+.9,10.45),(2.4,.2,.2)); W2.done()
+    c=[(tx-1.75,ty-.3),(tx+1.75,ty-.3),(tx+1.75,ty+T_+.2),(tx-1.75,ty+T_+.2)]; ap=(tx+.18,ty+T_/2,18.4); K=Pile(sm,0)
+    for f in range(4):
+        (ax,ay),(bx,by)=c[f],c[(f+1)%4]; nr=30; nm_=V(by-ay,-(bx-ax),0).normalized()
+        for k in range(nr):
+            t=(k+.3)/nr; L=math.hypot(bx-ax,by-ay)*(1-t); nc=max(1,int(L/.27)); 
+            for i in range(nc):
+                if r.random()<.03: continue
+                u=(i+.5)/nc; px=(ax+(bx-ax)*u)*(1-t)+ap[0]*t; py=(ay+(by-ay)*u)*(1-t)+ap[1]*t; pz=TH_+(ap[2]-TH_)*t; sl=math.degrees(math.atan2(ap[2]-TH_,1.85)); K.box((px+nm_.x*.03,py+nm_.y*.03,pz),(L/nc-.012,.03,(ap[2]-TH_)/nr*1.6),(-(90-sl)*1.0+r.uniform(-1.5,1.5),0,math.degrees(math.atan2(by-ay,bx-ax))))
+    K.done('spire'); mesh('sp',[(x,y,TH_-.02) for x,y in c]+[ap],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],flat('under',(.03,.026,.028),.9)); m=MB(); m.tube([V(*ap),V(ap[0]+.05,ap[1],ap[2]+1.2)],lambda u:.045,7); m.tube([V(ap[0]-.32,ap[1],ap[2]+.85),V(ap[0]+.38,ap[1],ap[2]+.92)],lambda u:.04,7); m.obj('cr',M('iron'))
+    ivy(R0(3),2.5,3.6,5.6,-1.0,900); ivy(R0(4),tx-1.4,tx+.4,8.0,ty,1500); ivy(R0(5),-3.4,-2.6,3.6,-1.05,420); rk=lib('rock_moss_set_02'); g=lib('grass_medium_02')+lib('grass_medium_01')
+    for i in range(26): x=r.uniform(-6.6,4.4); (put(r.choice(rk),(x,-1.25-r.random()*.6 if x>-3.8 else ty-.5-r.random()*.6,-.42),r.uniform(.12,.42),r.random()*360) if abs(x)>1.8 else None)
+    for i in range(150): x=r.uniform(-6.8,4.6); (put(r.choice(g),(x,-1.35-r.random()*.5 if x>-3.8 else ty-.4-r.random()*1.2,-.40),r.uniform(.8,2.0),r.random()*360) if abs(x)>1.7 else None)
+    shot1p('chapel',(-1.75,9.35),14.9,20.9,110,(6.5,3.0),lit=True)
+@vol
+def gate():
+    r=R0(9); st=island(M('stone'),.55,1.35); P=Pile(st,.022,2)
+    for sx in(-1,1):
+        z=-.1
+        while z<3.95:
+            h=min(r.uniform(.24,.36),3.95-z); k=int(r.random()*2)
+            for a,b in(((-.5,.0),(.0,.5)) if k else ((-.5,-.16),(-.16,.5))): P.box((sx*2.0+(a+b)/2,.02+r.uniform(-.012,.012),z+h/2),(b-a-.016,.98,h-.015),(r.uniform(-.6,.6),r.uniform(-.6,.6),r.uniform(-1.2,1.2)))
+            z+=h
+        P.box((sx*2.0,.02,.12),(1.24,1.24,.42)); P.box((sx*2.0,.02,4.02),(1.16,1.16,.14)); P.box((sx*2.0,.02,4.14),(1.32,1.32,.13)); P.box((sx*2.0,.02,4.30),(1.0,1.0,.22),(0,0,0),.72)
+        # the wall it once belonged to
+        z=-.1
+        while z<2.3:
+            h=r.uniform(.22,.32); x=.5; e=.5+max(.25,1.15-.34*z+r.uniform(-.2,.2))
+            while x<e: w=min(r.uniform(.26,.6),e-x+.1); P.box((sx*(2.0+x+w/2),.05,z+h/2),(w-.016,.62,h-.015),(r.uniform(-1,1),r.uniform(-1,1),r.uniform(-1.5,1.5))); x+=w
+            z+=h
+        m=MB(); m.tube([V(sx*2.0+math.cos(a)*.30,.02,4.86+math.sin(a)*.30) for a in [math.radians(-230+i*280/22) for i in range(23)]],lambda u:.085*math.sin(max(.05,min(.95,u))*math.pi)+.008,10); m.obj('mo',flat('E_moon',(.62,.68,.80),.45,(.5,.7,1),.9)); m=MB(); m.tube([V(sx*2.0,.02,4.36),V(sx*2.0,.02,4.62)],lambda u:.05,8); m.obj('sm',M('iron'))
+    P.done(); m=MB(); ir=M('iron')
+    for dz,t in((0,.035),(.26,.024)): m.tube([V(x,.02,3.72+dz+.72*math.cos(x/1.52*math.pi/2)) for x in [-1.52+3.04*i/24 for i in range(25)]],lambda u:t,7)
+    for i in range(7): x=-1.2+.4*i; z=3.72+.72*math.cos(x/1.52*math.pi/2); m.tube([V(x+math.cos(a)*.11,.02,z+.13+math.sin(a)*.11) for a in [2*math.pi*k/14 for k in range(15)]],lambda u:.014,6)
+    m.obj('ov',ir); ivy(R0(2),-3.3,-1.6,3.4,-.5,900); ivy(R0(12),2.2,3.3,2.2,-.34,380); g=lib('grass_medium_02')+lib('grass_medium_01'); rk=lib('rock_moss_set_02')
+    for i in range(60): x=r.choice([-1,1])*r.uniform(1.4,3.6); put(r.choice(g),(x,r.uniform(-.95,-.6),-.06),r.uniform(.8,1.8),r.random()*360)
+    for i in range(9): put(r.choice(rk),(r.choice([-1,1])*r.uniform(1.7,3.6),r.uniform(-.9,-.6),-.06),r.uniform(.12,.3),r.random()*360)
+    shot1p('gate',(.05,2.55),8.0,5.9,170,(-5.0,2.0),y0=-.5,lit=True)
+@vol
+def tent():
+    r=R0(4); fa=pbr('quatrefoil_jacquard_fabric',.8,(.20,.13,.27),.62,.75,1.2); inn=flat('E_in',(.40,.20,.10),.8,(1.0,.42,.14),1.1); wd=island(M('wood')); H=3.5; nr,na=26,96
+    op=lambda z: .62*max(0.,1-(z/2.05))**.8 if z<2.05 else 0.
+    def R_(t): return 2.25*(1-t)**.82+.10
+    v=[];f=[]
+    for i in range(nr+1):
+        t=i/nr; z=t*H; a0=-math.pi/2+op(z); a1=1.5*math.pi-op(z)
+        for k in range(na+1):
+            a=a0+(a1-a0)*k/na; fold=math.sin(a*11+.6*math.sin(z*1.5))*.055*(1-t)+math.sin(a*23+z)*.018*(1-t); sg=-.16*math.sin(t*math.pi)*(1-.3*math.sin(a*3)); q=R_(t)+fold+sg*.8; v.append((math.cos(a)*q,math.sin(a)*q*.82,z-.05*math.sin(t*3.1)))
+    for i in range(nr):
+        for k in range(na): b=i*(na+1)+k; f.append((b,b+1,b+na+2,b+na+1))
+    o=mesh('t',v,f,fa,True); m=o.modifiers.new('s','SOLIDIFY'); m.thickness=.035; m.offset=-1
+    # the flaps are tied back
+    for s in(-1,1):
+        v=[];f=[]
+        for i in range(17):
+            z=2.05*i/16; t=z/H; a=-math.pi/2+s*op(z); q=R_(t)+.02; w=.46*(1-i/16)**.7*(1-.55*math.exp(-((z-.95)/.35)**2))+.02
+            for k in range(7): u=k/6; an=a+s*u*w*.55; v.append((math.cos(an)*(q+.07+.05*math.sin(u*9+z*2)),math.sin(an)*(q+.07+.05*math.sin(u*9+z*2))*.82-.03,z))
+        for i in range(16):
+            for k in range(6): b=i*7+k; f.append((b,b+1,b+8,b+7))
+        o=mesh('fl',v,f,fa,True); m=o.modifiers.new('s','SOLIDIFY'); m.thickness=.03
+    # inside: rugs, a chest, a lamp that you see only as light on the cloth
+    v=[];f=[]
+    for i in range(15):
+        t=.55*i/14
+        for k in range(25): a=.05*math.pi+k/24*.9*math.pi; v.append((math.cos(a)*R_(t)*.93,math.sin(a)*R_(t)*.76,t*H))
+    for i in range(14):
+        for k in range(24): b=i*25+k; f.append((b,b+25,b+26,b+1))
+    mesh('in',v,f,inn,True); box((0,.1,.02),(2.6,2.4,.05),pbr('quatrefoil_jacquard_fabric',.5,(.42,.12,.10),.8,.8,1.0,name='rug'),bevel=0); c=Pile(wd,.012); c.box((-.35,.55,.30),(.8,.5,.5)); c.box((-.35,.55,.57),(.86,.56,.08)); c.done(); lathe2([(.07,0),(.09,.05),(.05,.16),(.055,.20)],M('brass'),14,(-.35,.45,.61)); blobm((-.35,.45,.86),.055,flat('E_t',(1,.6,.25),.5,(1,.5,.2),9))
+    # poles, ropes, pegs
+    m=MB()
+    for a in range(5): q=2*math.pi*a/5+.3; m.tube([V(math.cos(q)*.05,math.sin(q)*.05,H-.35),V(math.cos(q)*-.30,math.sin(q)*-.26,H+.75+.1*a%.3)],lambda u:.035,8)
+    m.obj('p',wd); m=MB()
+    for a in(.15,.85,2.3,3.0,-2.55,-.55): x,y=math.cos(a)*2.95,math.sin(a)*2.5; q=R_(.42); m.tube([V(math.cos(a)*q,math.sin(a)*q*.82,.42*H),V((math.cos(a)*q+x)/2,(math.sin(a)*q*.82+y)/2,.42*H/2-.10),V(x,y,.10)],lambda u:.012,5); m.tube([V(x-.05*math.cos(a),y,.26),V(x+.06*math.cos(a),y,-.1)],lambda u:.03,6)
+    m.obj('rp',flat('rope',(.16,.13,.09),.9))
+    # small lamps on a line, and silver moons sewn to the cloth
+    A_,B_=V(-1.95,-2.35,2.05),V(1.95,-2.35,2.05); m=MB()
+    for q in(A_,B_): m.tube([V(q.x,q.y,-.1),V(q.x,q.y,2.12)],lambda u:.035,8)
+    m.obj('po',wd); m=MB(); ct=lambda t: A_.lerp(B_,t)+V(0,0,-.42*math.sin(t*math.pi)); m.tube([ct(i/20) for i in range(21)],lambda u:.010,5); m.obj('ln',flat('rope',(.16,.13,.09),.9)); I=Pile(M('iron'),0); lw=flat('E_c',(.55,.68,.85),.5,(.5,.75,1),3.2)
+    for i in range(5): q=ct((i+.7)/5.4); I.box((q.x,q.y,q.z-.05),(.008,.008,.10)); I.box((q.x,q.y,q.z-.11),(.13,.13,.025)); I.box((q.x,q.y,q.z-.30),(.13,.13,.02)); [I.box((q.x+a*.055,q.y+b*.055,q.z-.205),(.010,.010,.18)) for a in(-1,1) for b in(-1,1)]; blobm((q.x,q.y,q.z-.21),.042,lw)
+    I.done(); g=lib('grass_medium_02')
+    for i in range(60): a=r.uniform(math.pi,2*math.pi); (put(r.choice(g),(math.cos(a)*2.4,math.sin(a)*2.0,-.04),r.uniform(.7,1.6),r.random()*360) if abs(a-1.5*math.pi)>.5 else None)
+    shotA('tent',11,-12,170)
+def moonrelief(x,y,z,R,mat): m=MB(); m.tube([V(x+math.cos(a)*R,y,z+math.sin(a)*R) for a in [math.radians(-215+i*250/20) for i in range(21)]],lambda u:R*.20*math.sin(max(.05,min(.95,u))*math.pi)+.003,8); m.obj('mr',mat)
+@vol
+def grave_a():
+    r=R0(1); st=M('stone'); s2=M('stone2'); W_,H=.92,1.55; T=.20; A=arch_pts(W_,H-.80); n=len(A)
+    for off,ins,dy in((0,1.0,0),(-.035,.82,-.012)):
+        B=[(x*ins,(z-.75)*ins+.75) for x,z in A]; v=[(x,-T/2+dy,z) for x,z in B]+[(x,T/2+dy,z) for x,z in B]
+        if ins==1.0: f=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i+1,i,n+i,n+i+1) for i in range(n-1)]; o=mesh('g',v,f,st); m=o.modifiers.new('b','BEVEL'); m.width=.022; m.segments=2; m.limit_method='ANGLE'
+    m=MB(); m.tube([V(x*.84,-T/2-.004,(z-.75)*.84+.76) for x,z in A if z>.2]+[V(W_*.42,-T/2-.004,.22),V(-W_*.42,-T/2-.004,.22)],lambda u:.020,7); m.obj('fr',st); moonrelief(0,-T/2-.004,1.08,.155,st); I=Pile(M('dark'),0)
+    for k in range(5): 
+        x=-.26
+        while x<.26: w=r.uniform(.03,.12); (I.box((x+w/2,-T/2+.0005,.78-.095*k),(w,.006,.024)) if r.random()<.86 else None); x+=w+.022
+    I.done(); P=Pile(s2,.03,2); P.box((0,0,.08),(1.16,.52,.24),(0,1.5,0)); P.box((0,-.72,-.02),(.98,.10,.16)); P.box((-.46,-.45,-.02),(.10,.6,.15)); P.box((.46,-.45,-.02),(.10,.6,.15)); P.done(); mesh('md',[(-.42+.84*i/8,-.72+.55*j/5,.02+.10*math.sin(math.pi*i/8)*math.sin(math.pi*j/5)+.02*r.random()) for j in range(6) for i in range(9)],[(j*9+i,j*9+i+1,j*9+i+10,j*9+i+9) for j in range(5) for i in range(8)],M('dirt'),True)
+    for o in list(bpy.context.scene.objects):
+        if o.name.startswith(('g','fr','mr','pile')) and o.name not in('md',): o.rotation_euler=(math.radians(-3.5),math.radians(2.5),0)
+    g=lib('grass_medium_02')+lib('grass_medium_01'); ivy(R0(7),-.55,-.25,1.2,-T/2,150)
+    for i in range(34): put(r.choice(g),(r.uniform(-.7,.7),r.choice([r.uniform(-.9,-.75),r.uniform(-.65,-.2)]),-.03),r.uniform(.5,1.2),r.random()*360)
+    skew(.30); shotA('grave_a',17,0,220)
+@vol
+def grave_c():
+    r=R0(3); st=M('stone'); s2=island(M('stone2'),.7,1.25); P=Pile(s2,.03,2)      # a stone chest with a sleeping lid, one corner broken off
+    P.box((0,0,.06),(2.3,1.15,.22)); P.box((0,0,.22),(2.1,.98,.14)); P.done(); B=Pile(st,.02,2); B.box((0,0,.62),(1.80,.74,.70)); 
+    for x in(-.88,-.30,.30,.88): B.box((x,-.38,.62),(.12,.08,.70)); B.box((x,-.38,.94),(.18,.12,.06)); B.box((x,-.38,.31),(.18,.12,.06))
+    B.box((-.06,0,1.03),(2.0,.92,.13)); B.box((-.10,0,1.13),(1.8,.74,.10),(0,0,0),.9); B.done(); 
+    for x in(-.59,0,.59): moonrelief(x,-.375,.63,.12,st)
+    m=MB(); m.tube([V(.75,-.05,1.19),V(-.6,-.02,1.22),V(-.72,-.02,1.24)],lambda u:.10+.05*math.sin(u*3.1),12); m.obj('sl',st); blobm((-.82,-.02,1.29),.105,st); ivy(R0(8),.2,1.05,1.1,-.42,260); rk=lib('rock_moss_set_02'); g=lib('grass_medium_02')+lib('grass_medium_01')
+    for i in range(5): put(r.choice(rk),(r.uniform(.8,1.4),r.uniform(-.8,-.4),-.02),r.uniform(.06,.15),r.random()*360)
+    for i in range(46): put(r.choice(g),(r.uniform(-1.3,1.3),r.uniform(-.85,-.6),-.04),r.uniform(.6,1.4),r.random()*360)
+    skew(.34); shotA('grave_c',19,0,200)
 def icemat():
     m=bpy.data.materials.new('icefield'); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; b=n['Principled BSDF']; tc=n.new('ShaderNodeTexCoord')
     def N(t,**k):
@@ -565,15 +740,15 @@ def icemat():
         mp=N('Mapping'); l.new(P,mp.inputs[0]); mp.inputs[1].default_value=(seed,0,0); mx=N('VectorMath',operation='ADD'); nz_=N('TexNoise'); l.new(P,nz_.inputs['Vector']); nz_.inputs['Scale'].default_value=1.3; sc_=N('VectorMath',operation='SCALE'); l.new(nz_.outputs[1],sc_.inputs[0]); sc_.inputs['Scale'].default_value=.7; l.new(mp.outputs[0],mx.inputs[0]); l.new(sc_.outputs[0],mx.inputs[1])
         v=N('TexVoronoi',feature='DISTANCE_TO_EDGE'); l.new(mx.outputs[0],v.inputs['Vector']); v.inputs['Scale'].default_value=sc; r=N('MapRange'); l.new(v.outputs[0],r.inputs[0]); r.inputs[1].default_value=0; r.inputs[2].default_value=w; r.inputs[3].default_value=1; r.inputs[4].default_value=0; return r.outputs[0]
     c=mth('MAXIMUM',mth('MULTIPLY',crk(.30,.022,0),.9),mth('MULTIPLY',crk(1.1,.035,5),.45)); sn=N('MapRange'); l.new(noi(.55,8,.6),sn.inputs[0]); sn.inputs[1].default_value=.50; sn.inputs[2].default_value=.62; f=N('Mix',data_type='RGBA'); l.new(noi(1.6,5),f.inputs[0]); f.inputs[6].default_value=(.010,.026,.048,1); f.inputs[7].default_value=(.045,.090,.135,1)
-    f2=N('Mix',data_type='RGBA'); l.new(c,f2.inputs[0]); l.new(f.outputs[2],f2.inputs[6]); f2.inputs[7].default_value=(.42,.55,.70,1); f3=N('Mix',data_type='RGBA'); l.new(sn.outputs[0],f3.inputs[0]); l.new(f2.outputs[2],f3.inputs[6]); f3.inputs[7].default_value=(.50,.58,.74,1); l.new(f3.outputs[2],b.inputs['Base Color'])
+    f2=N('Mix',data_type='RGBA'); l.new(c,f2.inputs[0]); l.new(f.outputs[2],f2.inputs[6]); f2.inputs[7].default_value=(.16,.23,.31,1); f3=N('Mix',data_type='RGBA'); l.new(sn.outputs[0],f3.inputs[0]); l.new(f2.outputs[2],f3.inputs[6]); f3.inputs[7].default_value=(.26,.31,.40,1); l.new(f3.outputs[2],b.inputs['Base Color'])
     ro=mth('ADD',mth('MULTIPLY',sn.outputs[0],.75),.12); l.new(ro,b.inputs['Roughness']); bp=N('Bump'); l.new(mth('ADD',mth('MULTIPLY',sn.outputs[0],.6),mth('MULTIPLY',c,-.25)),bp.inputs['Height']); bp.inputs['Strength'].default_value=.8; bp.inputs['Distance'].default_value=.05; l.new(bp.outputs[0],b.inputs['Normal']); return m
 @vol
 def g_ice():
     def sc(r,hz):
-        ic=island(flat('slab',(.20,.32,.44),.25,spec=.8),.7,1.4); P=Pile(ic,.02,2)
+        ic=island(flat('slab',(.055,.095,.14),.35,spec=.5),.7,1.5); P=Pile(ic,.02,2)
         for i in range(34): x=r.uniform(-P_/2,P_/2); y=r.random()**1.3*13; P.box((x,y,hz(x,y)+.02),(r.uniform(.3,1.3),r.uniform(.3,1.0),r.uniform(.08,.2)),(r.uniform(-16,16),r.uniform(-16,16),r.random()*90),r.uniform(.7,1))
         o=P.done('sl'); o['sc']=1; many(r,hz,lib('rock_moss_set_02'),7,2,13,.15,.5,.10,20); many(r,hz,lib('dry_branches_medium_01'),6,.5,10,.6,1.1,.02)
-    global DEEP; DEEP=15.0; ground3('g_ice',icemat(),61,.05,sc,deep=14.0,ppm=130)
+    global DEEP; DEEP=15.0; ground3('g_ice',icemat(),61,.05,sc,deep=14.0,ppm=130,tone=1.0)
 if __name__=='__main__':
     for n in sys.argv[1:]:
         DEEP=8.0

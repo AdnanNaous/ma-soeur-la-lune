@@ -78,20 +78,18 @@ func overhead() -> void:
 func below() -> void:
 	silence(24.0)
 	Snd.play("drag",-3)
-	var t = w.prop("table_set",27235,-2,1.0,-8,true,0.0,1.6)
-	t.modulate = Color(.8,.8,.9)
-	for c in w.get_children():
-		if c is Sprite2D and c.position == Vector2(27880,-250):
-			# the thin moon hangs the other way up now
-			var h: float = w.meta("portrait_moon_1").h*absf(c.scale.y)
-			c.rotation = PI
-			c.position.y -= h
+	var h := Set3.here(w)
+	if h:
+		h.shift("table",Vector3(-5.4,0,.35))      # the table stands in front of the door now
+		h.turn("pic1",Vector3(8.95,2.35,0),PI)    # and the thin moon hangs the other way up
 	await get_tree().create_timer(.05 if G.bot else 2.4).timeout
 	if w.zone == "house":
 		Snd.play("knock",-8,.8)
 func bed() -> void:
 	## her bed is made. Somebody is in it, the way children hide
 	var s = w.prop("corpse_sheet",28040,-516,.72,-8,true,0.0,1.6)
+	if Set3.here(w):
+		Set3.here(w).pin(s,-1.7)
 	Snd.at("creak",Vector2(28040,-480),-6,.7)
 	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
 	G.main.hud.say("I was only sleeping.",Vector2(28040,-640),4.2)

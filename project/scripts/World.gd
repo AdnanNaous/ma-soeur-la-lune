@@ -749,9 +749,8 @@ func falling(x: float, y: float, t: String, sc: float, top: float) -> Hunt.Fall:
 	falls.append(r)
 	return r
 func drop_chandelier() -> void:
-	for c in get_children():
-		if c is Sprite2D and c.position == Vector2(27760,-440):
-			c.queue_free()
+	if Set3.here(self):
+		Set3.here(self).part("chand",false)
 	var r = falling(27760,0,"chandelier",1.0,300)
 	r.again = false
 	r.st = 1
@@ -1124,70 +1123,17 @@ func drape(x: float, y: float, w: float, h: float, c: Color, z: int, par_: Node 
 	(par_ if par_ else self).add_child(d)
 	drapes.append(d)
 	return d
-func foundation(x: float) -> void:
-	## under every house there is stone, not nothing
-	prop("wallcrypt",x,660,1.0,-21,false,0.0,.85)
-	ao(Vector2(x-640,40),Vector2(1280,420),Vector2(0,1),.6,-20)
-	ao(Vector2(x-640,20),Vector2(1280,90),Vector2(0,-1),.7,-20)
-func room(x0: float, x1: float, up0: float, up1: float) -> void:
-	## two storeys in cross-section. Walls, beams, floors; everything outside is darkness
-	var n := int(ceil((x1-x0)/1280.0))
-	for f in 2:
-		for i in n:
-			prop("iwall",x0+640+i*1280.0,-470.0*f-26.0,1.0,-20,false,0.0,2.3)
-	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0,-938,1.0,-6,false,0.0,1.7)
-		foundation(x0+640+i*1278.0)
-	var u := up0
+func bare(x0: float, x1: float, up0: float, up1: float) -> void:
+	## two storeys to walk on. What they look like is a matter of the 3D set
 	ground("crypt",[Vector2(x0-60,0),Vector2(x1+60,0)],false,false,.8,1500.0,true)
-	for i in n+1:
-		prop("ifloor",x0+640+i*1280.0,2,1.0,-19,false,0.0,.85)
 	var fl := Plat.new()
 	fl.position = Vector2((up0+up1)/2,-470)
 	fl.hw = (up1-up0)/2
 	fl.still = true
 	add_child(fl)
 	grounds.append({"pts":PackedVector2Array([Vector2(up0,-470),Vector2(up1,-470)]),"x0":up0,"x1":up1,"kind":"wood"})
-	var clip := Control.new()
-	clip.clip_contents = true
-	clip.position = Vector2(up0,-560)
-	clip.size = Vector2(up1-up0,300)
-	clip.z_index = -1
-	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(clip)
-	for i in n+1:
-		prop("ibeam",x0+640+i*1280.0-up0,90,1.0,0,false,0.0,1.7,false,clip)
-		prop("ifloor",x0+640+i*1280.0-up0,92,1.0,-19,false,0.0,.85,false,clip)
-	# occlusion: under each ceiling, along each skirting board, into each corner
-	for f in 2:
-		var b := -470.0*f
-		ao(Vector2(x0,b-470),Vector2(x1-x0,150),Vector2(0,-1),.78,-19)
-		ao(Vector2(x0,b-120),Vector2(x1-x0,96),Vector2(0,1),.72,-19)
-		ao(Vector2(x0,b-470),Vector2(210,470),Vector2(-1,0),.86,-19)
-		ao(Vector2(x1-210,b-470),Vector2(210,470),Vector2(1,0),.86,-19)
-	room_shadows(x0,x1)
-	for q in [[x0-900.0,x0],[x1,x1+900.0]]:
-		var r := ColorRect.new()
-		r.color = Color(.004,.005,.009)
-		r.position = Vector2(q[0],-2200)
-		r.size = Vector2(900,3400)
-		r.z_index = 25
-		r.material = CanvasItemMaterial.new()
-		r.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-		add_child(r)
-		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := ColorRect.new()
-	top.color = Color(.004,.005,.009)
-	top.position = Vector2(x0-50,-2200)
-	top.size = Vector2(x1-x0+100,1262)
-	top.z_index = -7
-	top.material = CanvasItemMaterial.new()
-	top.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
 	wall(x0-24,-1500,60,60)
 	wall(x1+24,-1500,60,60)
-	u += 0
 var shadows: Array = []
 func room_shadows(x0: float, x1: float) -> void:
 	shadows.append(Vector2(x0,x1))
@@ -1204,7 +1150,7 @@ func cast_shadows() -> void:
 			w.src = c
 			w.w = self
 			add_child(w)
-func stairs(foot: float, top: float) -> void:
+func steps(foot: float, top: float) -> void:
 	## one-way flight: walk under it freely, climb it from its foot, hold down to drop
 	var b := StaticBody2D.new()
 	b.collision_layer = 1
@@ -1223,14 +1169,8 @@ func stairs(foot: float, top: float) -> void:
 	b.add_child(c)
 	b.set_meta("thin",true)
 	add_child(b)
-	# real steps with a depth: the flight and the far rail behind her, the near rail in front of her while she climbs
-	prop("istairs",foot,0,1.0,-3,top<foot,0.0,2.4)
-	var r := Rail.new()
-	r.w = self
-	r.a = a
-	r.t = t
-	r.s = prop("istairs_f",foot,0,1.0,-2,top<foot,0.0,2.4)
-	add_child(r)
+	stair_doors(foot,top)
+func stair_doors(foot: float, top: float) -> void:
 	inter("up%d" % int(foot),Vector2((foot*2.0+top)/3.0,0),absf(foot-top)*.42,"Go up",func(): await take_stairs(foot,top,true),func(): return pl.position.y > -60)
 	inter("dn%d" % int(foot),Vector2(top,-470),96,"Go down",func(): await take_stairs(foot,top,false),func(): return pl.position.y < -400)
 func take_stairs(foot: float, top: float, up: bool) -> void:
@@ -1255,118 +1195,33 @@ func take_stairs(foot: float, top: float, up: bool) -> void:
 			t += get_physics_process_delta_time()
 	pl.auto_x = 0.0
 	lock(false)
-func nook(x: float, y: float, wd: float, hh: float, who := "", col := Color(.30,.05,.07)) -> void:
-	## a second room behind the first, seen through curtains. It slides behind the wall as she walks, so the wall is a wall
-	var c := Nook.new()
-	c.w = self
-	c.position = Vector2(x-wd*.5,y-hh)
-	c.size = Vector2(wd,hh)
-	c.who = who
-	c.z_index = -19
-	add_child(c)
-	c.fill()
-	ao(Vector2(x-wd*.5,y-hh),Vector2(wd,90),Vector2(0,-1),.95,-18)
-	ao(Vector2(x-wd*.5,y-hh),Vector2(110,hh),Vector2(-1,0),.95,-18)
-	ao(Vector2(x+wd*.5-110,y-hh),Vector2(110,hh),Vector2(1,0),.95,-18)
-	beam_(x-wd*.5-70,y-hh-20,x+wd*.5+70,y-hh-20,-16)
-	drape(x-wd*.5-46,y-hh-18,92,hh+16,col,-17)
-	drape(x+wd*.5-46,y-hh-18,92,hh+16,col,-17)
-class Nook extends Control:
-	var w: World
-	var who := ""
-	var I: Node2D
-	var a: Actor
-	var seen := 0.0
-	func _init() -> void:
-		clip_contents = true
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func fill() -> void:
-		var bk := ColorRect.new()
-		bk.color = Color(.006,.008,.016)
-		bk.size = size
-		bk.light_mask = 0
-		bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(bk)
-		I = Node2D.new()
-		I.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(I)
-		var m := size*Vector2(.5,1.0)
-		w.prop("iwall",m.x,m.y-34.0,.62,0,false,0.0,1.05,false,I)
-		w.prop("ifloor",m.x,m.y-36.0,.62,0,false,0.0,.42,false,I)
-		w.prop("iwindow",m.x+size.x*.16,m.y-120.0,.60,1,false,0.0,1.0,false,I)
-		w.emis("iwindow",I.get_child(-1),.62,.05)
-		w.prop("cabinet",m.x-size.x*.30,m.y-36.0,.60,1,false,0.0,.8,false,I)
-		w.prop("table_set",m.x+size.x*.20,m.y-30.0,.62,2,false,0.0,.7,false,I)
-		if who != "":
-			a = Actor.new(who,.62)
-			a.position = Vector2(m.x+size.x*.04,m.y-34.0)
-			a.z_index = 2
-			I.add_child(a)
-			a.play("idle",0.001)
-			a.mat.set_shader_parameter("gain",.16)
-			a.mat.set_shader_parameter("rimk",.9)
-			a.visible = false
-	func _process(d: float) -> void:
-		var o := position.x+size.x*.5
-		var dx := w.cam_pos.x-o
-		if absf(dx) > 1500.0:
-			# whoever stands in there comes and goes while nobody looks
-			if a:
-				a.visible = G.flag("letter_done") and seen < 1.0 and int(o+G.d.time*.05)%2 == 0
-			return
-		I.position.x = dx*.20
-		if a and a.visible:
-			a.face = signf(w.pl.position.x-o)
-			seen += d*(1.0 if absf(dx) < 420.0 else 0.0)
-			if seen > 2.6 and absf(dx) > 700.0:
-				a.visible = false
 func build_houses() -> void:
-	# ---------------- Maison Aubert
-	room(27000,29000,27000,28400)
-	stairs(28850,28400)
-	prop("iwindow",27400,-120,1.0,-18,false,0.0,1.75)
-	emis("iwindow",get_child(-1),.34,.05)
-	shaft(self,27320,-330,210,460,.35,.8,-4,Color(.55,.68,1.0))
-	drape(27300,-391,66,319,Color(.42,.06,.08),-9)
-	drape(27440,-391,66,319,Color(.42,.06,.08),-9)
-	prop("bookshelf",27230,-4,1.0,-10,false,0.0,1.75)
-	prop("clock",27590,-4,1.0,-10,false,0.0,1.75)
-	prop("table_set",27700+60,-2,1.0,-8,false,0.0,1.75)
-	emis("table_set",get_child(-1),1.0,.3)
-	prop("chandelier",27760,-440,1.0,-9,false,0.0,1.75)
-	emis("chandelier",get_child(-1),1.0,.2)
-	lamp_light(27760,-330,520,.95)
-	prop("fireplace",28040,-4,1.0,-11,false,0.0,1.75)
-	emis("fireplace",get_child(-1),1.3,.35)
-	lamp_light(28040,-70,430,1.25,Color(1,.42,.16))
-	prop("portrait_moon_1",27900-20,-250,1.0,-12,false,0.0,1.75)
-	emis("portrait_moon_1",get_child(-1),1.0,.05)
-	Land.cord(self,27880,-350,70)
-	prop("cellar_door",28290,-4,1.0,-9,false,0.0,1.75)
-	emis("cellar_door",get_child(-1),1.0,.05)
-	lk["door_glow"] = FX.glow(Color(.6,.75,1,0),200)
-	lk.door_glow.position = Vector2(28290,-150)
-	lk.door_glow.z_index = 4
-	add_child(lk.door_glow)
+	# ---------------- Maison Aubert. What there is to see is a model (Set3); here is what can be touched, and the light that falls on people
 	var U := -470.0
-	prop("cabinet",27340,U-4,1.0,-10,false,0.0,1.75)
-	prop("portrait_moon_2",27560,U-190,1.0,-12,false,0.0,1.75)
-	emis("portrait_moon_2",get_child(-1),1.0,.05)
-	Land.cord(self,27560,U-290,70)
-	prop("iwindow",27740,U-120,1.0,-18,false,0.0,1.75)
-	emis("iwindow",get_child(-1),.34,.05)
-	shaft(self,27670,U-300,150,400,.35,.55,-4)
-	drape(27640,U-391,70,339,Color(.55,.58,.70),-9)
-	drape(27790,U-391,70,339,Color(.55,.58,.70),-9)
-	prop("bed",28040,U-4,1.0,-9,false,0.0,.95)
-	prop("desk",28310,U-4,.95,-8,false,0.0,1.75)
-	emis("desk",get_child(-1),1.1,.3)
-	lamp_light(28310,U-130,330,.9)
-	prop("bigdoor",27110,U-4,.62,-12,false,0.0,1.75)
-	nook(28690,-470,330,350,"elodie")
+	var H := Set3.put(self,"house",27000.0)
+	H.rail = Vector4(28850,28400,0,-470)
+	bare(27000,29000,27000,28400)
+	steps(28850,28400)
+	H.light(27760,-295,520,.95,-1.6)
+	H.light(27775,-130,300,.55,-1.7)
+	H.light(28040,-45,430,1.25,-3.1,Color(1,.42,.16))
+	H.light(28325,U-118,330,.9,-2.65)
+	H.fire(28040,0,112,98,-3.2)
+	H.cold_shaft(27400,-335,110,-3.4,.8)
+	H.cold_shaft(27740,U-310,100,-3.4,.55)
+	lk["door_glow"] = FX.glow(Color(.6,.75,1,0),200)
+	lk.door_glow.position = Vector2(28290,-142)
+	lk.door_glow.z_index = -6
+	add_child(lk.door_glow)
+	H.pin(lk.door_glow)
+	H.pin(Candles.at(self,27325,U-211,3,1,.34,-7),-3.2)
+	H.web(27000,-440,200,1.0)
+	H.web(29000,-440,180,-1.0)
+	H.web(27000,-906,230,1.0)
+	H.web(29000,-906,200,-1.0)
+	H.guest(28690,-520,"elodie")
 	inter("home_out", Vector2(27110,0), 80, "Leave", func(): await door_to(Vector2(905,gy(905)-2),1))
 	inter("bal_out", Vector2(27110,U), 80, "Balcony", func(): await door_to(Vector2(1120,-334),1))
-	prop("bigdoor",27110,-4,.68,-12,false,0.0,1.75)
 	inter("hearth", Vector2(28040,0), 90, "Kneel", func(): await kneel("house"))
 	shr["house"] = 28040.0
 	inter("p1", Vector2(27880,0), 62, "Look", func(): await painting(1))
@@ -1376,24 +1231,23 @@ func build_houses() -> void:
 	inter("cellar", Vector2(28290,0), 85, "Examine", func(): await mill_door())
 	inter("clock", Vector2(27590,0), 60, "Look", func(): await read_note("clock"))
 	# ---------------- L'Auberge du Croissant
-	room(30000,32000,30600,32000)
-	stairs(30150,30600)
-	prop("bigdoor",31000,-4,.68,-12,false,0.0,1.75)
-	nook(30320,-470,330,350,"watchman",Color(.10,.13,.20))
-	inter("inn_out", Vector2(31000,0), 80, "Leave", func(): await door_to(Vector2(2765,gy(2765)-2),1))
-	prop("fireplace",31330,-4,1.0,-11,false,0.0,1.75)
-	emis("fireplace",get_child(-1),.8,.35)
-	lamp_light(31330,-70,380,.8,Color(1,.35,.14))
-	for q in [[31640,false],[30760,true]]:
-		prop("table_set",q[0],-2,1.0,-8,q[1])
-		emis("table_set",get_child(-1),1.0,.3)
-		lamp_light(q[0],-150,360,.75)
-	prop("chandelier",31640,-440,1.0,-9,false,0.0,1.75)
-	emis("chandelier",get_child(-1),1.0,.2)
-	prop("bookshelf",31870,-4,1.0,-10,false,0.0,1.75)
-	prop("iwindow",31130+330,-120,1.0,-18,false,0.0,1.75)
-	emis("iwindow",get_child(-1),.34,.05)
-	for q in [["watchman",31560,1],["corbeau",31730,-1],["bastien",30690,1],["watchman",30850,-1]]:
+	var N := Set3.put(self,"inn",30000.0)
+	N.rail = Vector4(30150,30600,0,-470)
+	bare(30000,32000,30600,32000)
+	steps(30150,30600)
+	N.light(31330,-45,380,.9,-3.1,Color(1,.38,.15))
+	N.light(31640,-122,360,.75,-1.75)
+	N.light(30760,-122,360,.75,-1.75)
+	N.light(31220,-305,440,.7,-1.6)
+	N.light(31305,U-232,300,.5,-3.2)
+	N.fire(31330,0,104,90,-3.2)
+	N.cold_shaft(31545,-320,100,-3.4,.6)
+	N.cold_shaft(31720,U-300,100,-3.4,.5)
+	N.web(30000,-906,230,1.0)
+	N.web(32000,-906,210,-1.0)
+	N.web(32000,-440,190,-1.0)
+	N.guest(30320,-520,"watchman")
+	for q in [["watchman",31545,1],["corbeau",31735,-1],["bastien",30668,1],["watchman",30862,-1]]:
 		var a := Actor.new(q[0],1.04)
 		a.position = Vector2(q[1],-2)
 		a.face = q[2]
@@ -1401,28 +1255,19 @@ func build_houses() -> void:
 		add_child(a)
 		a.play("idle",0.001)
 		watchers.append(a)
+		N.pin(a,-1.0)
+	inter("inn_out", Vector2(31000,0), 80, "Leave", func(): await door_to(Vector2(2765,gy(2765)-2),1))
 	inter("patrons", Vector2(31640,0), 80, "Speak", func(): await read_note("patrons"))
-	prop("bed",31080,U-4,1.0,-9,false,0.0,.95)
-	prop("corpse_sheet",31080,U-46,.9,-8,false,0.0,1.75)
-	prop("cabinet",31300,U-4,1.0,-10,false,0.0,1.75)
-	prop("portrait_moon_3",31560,U-190,1.0,-12,false,0.0,1.75)
-	emis("portrait_moon_3",get_child(-1),1.0,.05)
-	Land.cord(self,31560,U-290,70)
-	prop("iwindow",31720,U-120,1.0,-18,false,0.0,1.75)
-	emis("iwindow",get_child(-1),.34,.05)
-	shaft(self,31650,U-300,150,400,.35,.5,-4)
-	drape(31620,U-391,64,329,Color(.42,.06,.08),-9)
-	prop("bigdoor",31880,U-4,.62,-12,false,0.0,1.75)
-	lamp_light(31300,U-160,300,.5)
 	inter("p3", Vector2(31560,U), 80, "Look", func(): await painting(3))
 	inter("inn_bal", Vector2(31880,U), 80, "Balcony", func(): await door_to(Vector2(2590,-438),-1))
 	inter("sheet", Vector2(31080,U), 80, "Look", func(): await sheet())
-	for q in [[27100,-1.0],[28700,1.0],[30300,1.0],[31900,-1.0]]:
-		prop("chains",q[0],-900,1.0,8,q[1]<0,.01,.3)
-	Land.rooms(self)
+	prop("corpse_sheet",31080,U-54,.9,-8,false,0.0,1.75)
+	bed_sheet = get_child(-1)
+	N.pin(bed_sheet,-1.75)
 	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.058,.076,.111),.6,6)
 	fogq(self,29900,32100,70,190,.45,Color(.050,.066,.095),Color(.062,.082,.119),.6,6)
 var watchers: Array = []
+var bed_sheet: Sprite2D
 var shr := {}
 func build_chapel() -> void:
 	gprop("chapel",8290,-12,.94,-15)
@@ -1808,8 +1653,6 @@ func build_front() -> void:
 	# crypt: chains only, hung from above the frame
 	for i in 6:
 		hang(fg(L,1.22,"chains",20500+i*720.0,-560,1.1,i%2==0,.02,1.0,.10,false),L,-560)
-	for q in [28560,31200]:
-		hang(fg(L,1.22,"chains",q,-620,1.2,false,0.0,1.0,.08),L,-620)
 	var F := layer(1.10,30,1.0)
 	fogq(F,-900,9800,250,330,.40,Color(.075,.085,.12),Color(.12,.13,.18),2.0)
 	fogq(F,19000*1.10,27400,240,300,.45,Color(.045,.055,.08),Color(.07,.075,.10),1.2)
@@ -1940,7 +1783,7 @@ func build_physics() -> void:
 		s.arm = q[0] in [905,1849,2765]
 		s.z_index = -3
 		add_child(s)
-	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",20900,.48],["crate",22900,.46],["crate",30980,.42],["crate",27680,.38],["crate",4620,.42]]:
+	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",20900,.48],["crate",22900,.46],["crate",4620,.42]]:
 		if q[2] > 0:
 			var b := Loose.new()
 			b.w = self
@@ -1991,7 +1834,7 @@ func build_threats() -> void:
 var threat_n := 0
 func build_horror() -> void:
 	build_threats()
-	for q in [[22900,-200,.6],[31060,-520,.4]]:
+	for q in [[22900,-200,.6]]:
 		smear(q[0],q[1],q[2],randf()*6.0,-13 if q[0] < 9000 else (-11 if q[0] < 26000 else -17))
 	for x in [3160,6060,21400,23200]:
 		blood(Vector2(x,0),3)
@@ -2000,6 +1843,7 @@ func build_horror() -> void:
 	writing(23000,-560,"she only moves when you turn",36,.02)
 	writing(7010,-420,"she sings first      I sing last",34,.03)
 	writing(27220,-700,"it still has her face",34,-.03)
+	Set3.ALL.house.pin(get_child(-1))
 	trig("lights",1120,1500,func(): lights_out())
 	trig("shadow0",560,760,func(): run_shadow(pl.position.x+1500,pl.position.x-1500,-40,3.2); await get_tree().create_timer(.5).timeout; Snd.play("sting",-5))
 	trig("shadow1",4020,4200,func(): run_shadow(pl.position.x-1300,pl.position.x+1700,-40,3.0))
@@ -2055,9 +1899,8 @@ func sheet() -> void:
 	G.shard("s_sheet")
 	await G.main.dlg.play("sheet")
 	dread.silence(30.0)
-	for c in get_children():
-		if c is Sprite2D and c.position == Vector2(31080,-516):
-			c.scale.y *= .34   # there is only a sheet now, and the place somebody left in it
+	if Set3.ALL.has("inn"):
+		Set3.ALL.inn.flat(bed_sheet,.34)   # there is only a sheet now, and the place somebody left in it
 	await G.main.dlg.play("sheet3")
 	Snd.play("breath",-2,.9)
 	lock(false)
@@ -3233,19 +3076,6 @@ func ending() -> void:
 	await get_tree().create_timer(.8).timeout
 	await G.main.finale()
 # ================================================================== small node types
-class Rail extends Node2D:
-	## the near rail of a staircase. Whoever is on the steps walks behind it, whoever crosses the room walks in front of it
-	var w: World
-	var a := Vector2.ZERO
-	var t := Vector2.ZERO
-	var s: Sprite2D
-	func _process(_dt: float) -> void:
-		if w.pl == null or absf(w.pl.position.x-a.x) > 1600.0:
-			return
-		var p := w.pl.position
-		var u := (p.x-a.x)/(t.x-a.x)
-		var on := u > -.10 and u < 1.12 and p.y < -14.0 and absf(p.y-lerpf(a.y,t.y,clampf(u,0.0,1.0))) < 46.0
-		s.z_index = 3 if on else -2
 class Hand extends Node2D:
 	var w: World
 	var t := 0.0

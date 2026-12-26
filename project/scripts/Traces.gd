@@ -44,10 +44,11 @@ func build() -> void:
 	var b := Sprite2D.new()
 	b.texture = w.ctex("pr_book_open")
 	b.scale = Vector2.ONE*.15
-	b.position = Vector2(31318,-470-196)
+	b.position = Vector2(31345,-470-212)
 	b.z_index = -9
 	b.material = FX.mat("lit",{"gain":1.2,"cel":1.0})
 	w.add_child(b)
+	Set3.ALL.inn.pin(b,-3.2)
 	# three drawers in the wall of the crypt, under one name (source/art/drawers.py)
 	var d := Sprite2D.new()
 	d.texture = w.ctex("pr_drawers")

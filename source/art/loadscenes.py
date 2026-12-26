@@ -121,6 +121,17 @@ class Sc:
         n=ss(.50,.82,noise(W,H,260,31))*ss(1.6,.6,D)*.62; s.a[...,:3]=s.a[...,:3]*(1-n[...,None])+np.array([.10,.035,.050])*n[...,None]; return s
     def glow(s,x,y,r,c,a=.5,ry=None):
         yy,xx=np.mgrid[0:H,0:W].astype(np.float32); g=np.exp(-(((xx-x)/r)**2+((yy-y)/(ry or r))**2)*2.6)*a; s.a[...,:3]+=g[...,None]*np.array(c,np.float32); s.a[...,3]=np.maximum(s.a[...,3],g*max(c)); return s
+    def ridge(s,y,h,seed=1,br=1.,far=.7):
+        """mountains: slopes with snow in the moonlight that go down into haze, never a flat cut-out. far: how much haze is before them"""
+        xs=np.arange(W,dtype=np.float32); f=lambda sc,sd: noise(W,64,sc,sd)[20]
+        n=1-np.abs(f(760,seed)*2-1)*.9; n=n*.62+(1-np.abs(f(300,seed+1)*2-1))*.27+f(90,seed+2)*.09+f(26,seed+3)*.035; n=(n-n.min())/(n.max()-n.min()); top=y-h*(.22+.78*n)
+        yy,xx=np.mgrid[0:H,0:W].astype(np.float32); d=yy-top[None]; A=ss(-1.2,2.2,d); v=np.clip(d/(h*1.05),0,1.4)
+        # gullies run down the slopes: noise stretched along the fall, leaning away from every summit
+        lean=np.gradient(cv2.GaussianBlur(top[None],(0,0),40)[0])[None]*-1.1; g=noise(W+800,H,150,seed+4); g2=noise(W+800,H,46,seed+5); mx=(xx+400+d*lean*.9).astype(np.float32); my=(yy*.42).astype(np.float32)
+        a=cv2.remap(g,mx,my,cv2.INTER_LINEAR)*.68+cv2.remap(g2,mx,my,cv2.INTER_LINEAR)*.32; a=cv2.GaussianBlur(a,(0,0),1.2); sh=cv2.Sobel(a,cv2.CV_32F,1,0,ksize=5)*np.sign(s.kd[0]+1e-6); sh=np.clip(sh*.55+.42+lean*np.sign(s.kd[0]+1e-6)*-.30,0,1)
+        snow=ss(.40,.80,sh)*(1-ss(.10,.95,v))*(.6+.6*a); rim=np.exp(-np.clip(d,0,99)/5.)*.35
+        rock=s.fogc*.40+s.key*(.035+.04*sh[...,None]); c=rock+(s.key*np.array([.80,.92,1.1]))*((snow*.30+rim*.16)*br)[...,None]; hz=np.clip(far+(1-far)*ss(.15,1.05,v),0,1)[...,None]; c=c*(1-hz)+s.fogc*(.92+.25*v[...,None])*hz
+        s.over(np.concatenate([c*A[...,None],A[...,None]],-1).astype(np.float32),0,0); return s
     def rays(s,x,y,r,a=.20,c=(.62,.60,.86)):
         """moonlight that fans out between the things in front of it, cold away from the disc"""
         yy,xx=np.mgrid[0:H,0:W].astype(np.float32); an=np.arctan2(yy-y,xx-x); D=np.hypot(xx-x,yy-y); g=np.random.default_rng(int(x)).random(4096).astype(np.float32)

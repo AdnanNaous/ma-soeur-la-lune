@@ -6,8 +6,16 @@ uniform sampler2D warm_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D alb_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 k = vec3(1.0);
 uniform vec3 fog = vec3(0.010,0.013,0.024);
+uniform float sway = 0.0;
 varying float dep;
-void vertex() { dep = (MODEL_MATRIX*vec4(VERTEX,1.0)).z; }
+void vertex() {
+	if (sway > 0.0) {
+		float drop = max(0.0,(VERTEX.y > 4.4 ? 8.0 : 3.57)-VERTEX.y);
+		VERTEX.z += sway*0.022*drop*(sin(TIME*0.9+VERTEX.x*2.3)+0.5*sin(TIME*2.1+VERTEX.x*5.0+VERTEX.y));
+		VERTEX.x += sway*0.012*drop*sin(TIME*0.7+VERTEX.x*3.0);
+	}
+	dep = (MODEL_MATRIX*vec4(VERTEX,1.0)).z;
+}
 vec3 open(vec3 c, float g) { return -log(max(vec3(1.0)-c,vec3(0.004)))/g; }
 void fragment() {
 	vec3 a = texture(alb_tex,UV).rgb;

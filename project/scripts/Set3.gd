@@ -15,7 +15,9 @@ var cf: Camera3D
 var tb: TextureRect
 var tf: TextureRect
 var lamp: OmniLight3D
+var body: Node3D
 var mat: ShaderMaterial
+var mats: Array = []
 var parts := {}                  # name -> MeshInstance3D
 var pins: Array = []             # [node, place at the wall, depth in metres, its own scale]
 var fires: Array = []
@@ -49,11 +51,81 @@ func pin(n: CanvasItem, z := WALL) -> CanvasItem:
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	pins.append([n,n.position,z,n.scale])
 	return n
+func flat(n: CanvasItem, k: float) -> void:
+	for q in pins:
+		if q[0] == n:
+			q[3].y *= k
 func unpin(n: CanvasItem) -> void:
 	pins = pins.filter(func(q): return q[0] != n)
 func part(n: String, on: bool) -> void:
 	if parts.has(n):
 		parts[n].visible = on
+## the story moves or turns a piece of the room. It stays that way until the room is taken down
+func shift(n: String, d: Vector3) -> void:
+	if parts.has(n):
+		parts[n].position = Vector3(x0/100.0,0,0)+d
+func turn(n: String, c: Vector3, a: float) -> void:
+	if parts.has(n):
+		var o := Vector3(x0/100.0,0,0)
+		parts[n].transform = Transform3D(Basis(Vector3(0,0,1),a),o+c)*Transform3D(Basis(),-c)
+# ------------------------------------------------------------------ what is still drawn flat
+func light(x: float, y: float, r: float, en: float, z: float, col := Color(1,.58,.28)) -> PointLight2D:
+	## the light on people. The room has its own
+	var l := w.lamp_light(x,y,r,en,col)
+	pin(l,z)
+	pin(l.get_meta("g"),z)
+	return l
+func fire(x: float, y: float, wd: float, h: float, z: float) -> void:
+	var r := ColorRect.new()
+	r.size = Vector2(wd,h)
+	r.position = Vector2(x-wd*.5,y-h)
+	r.material = FX.mat("blaze",{"seed":fposmod(x*.0137,1.0)})
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.light_mask = 0
+	r.z_index = -9
+	w.add_child(r)
+	pin(r,z)
+func cold_shaft(x: float, y: float, wd: float, z: float, pw: float) -> void:
+	w.shaft(w,x-wd*.5,y,wd*1.5,420,.28,pw,-7,Color(.55,.68,1.0))
+	pin(w.get_child(-1),z*.55)
+func web(x: float, y: float, s: float, fx: float) -> void:
+	Land.web(w,x,y,s,fx,1.0,-8,.9)
+	pin(w.dress(x).get_child(-1),-3.3)
+	pins[-1].append(0 if y > -470.0 else 1)
+func guest(x: float, y: float, who: String) -> void:
+	var g := Guest.new()
+	g.s = self
+	g.who = who
+	g.position = Vector2(x,y)
+	g.z_index = -9
+	w.add_child(g)
+	pin(g,-4.5)
+class Guest extends Node2D:
+	## somebody stands in the room behind the wall. Comes and goes while nobody looks
+	var s: Set3
+	var who := ""
+	var a: Actor
+	var o := 0.0
+	var seen := 0.0
+	func _ready() -> void:
+		o = position.x
+		a = Actor.new(who,1.0)
+		add_child(a)
+		a.play("idle",0.001)
+		a.mat.set_shader_parameter("gain",.16)
+		a.mat.set_shader_parameter("rimk",.9)
+		a.visible = false
+	func _process(d: float) -> void:
+		var dx := s.w.cam_pos.x-o
+		if absf(dx) > 1500.0:
+			a.visible = G.flag("letter_done") and seen < 1.0 and int(o+G.d.time*.05)%2 == 0
+			return
+		if a.visible:
+			a.face = signf(s.w.pl.position.x-o)
+			seen += d*(1.0 if absf(dx) < 420.0 else 0.0)
+			if seen > 2.6 and absf(dx) > 700.0:
+				a.visible = false
+# ------------------------------------------------------------------ up and down
 func raise() -> void:
 	var L := ["res://set/%s.res" % id,"res://set/%s_c.webp" % id,"res://set/%s_w.webp" % id,"res://set/%s_a.webp" % id,"res://shaders/set3.gdshader"]
 	for n in L:
@@ -64,6 +136,9 @@ func raise() -> void:
 			await w.get_tree().process_frame
 		held.append(ResourceLoader.load_threaded_get(n))
 		await w.rooms.breath(id)
+	if held[0] == null:
+		push_warning("no model for "+id)
+		return
 	vb = SubViewport.new()
 	vb.own_world_3d = true
 	vb.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -93,6 +168,7 @@ func raise() -> void:
 	lamp.omni_attenuation = 1.2
 	lamp.shadow_bias = .05
 	lamp.light_specular = .0
+	lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID if Q.n() < 4 else OmniLight3D.SHADOW_CUBE
 	root.add_child(lamp)
 	mat = ShaderMaterial.new()
 	mat.shader = held[4]
@@ -107,12 +183,32 @@ func raise() -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = one
 		m.material_override = mat
+		if names[i] == "cloth":              # curtains move a little in the draught
+			var mc := mat.duplicate()
+			mc.set_shader_parameter("sway",1.0)
+			m.material_override = mc
+			mats.append(mc)
 		m.position.x = x0/100.0
 		if names[i] == "front":
 			m.layers = 2
 		root.add_child(m)
 		parts[names[i]] = m
 		await w.rooms.breath(id)
+	mats.append(mat)
+	# she throws a shadow on the walls too: nobody sees the shape itself, only what it takes from the light
+	body = Node3D.new()
+	root.add_child(body)
+	for q in [[.30,.09,1.10,.55],[.13,.13,.26,1.24]]:
+		var c := CylinderMesh.new()
+		c.bottom_radius = q[0]
+		c.top_radius = q[1]
+		c.height = q[2]
+		c.radial_segments = 10
+		var m := MeshInstance3D.new()
+		m.mesh = c
+		m.position.y = q[3]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		body.add_child(m)
 	held.clear()
 	up = true
 func eye(v: SubViewport, layer: int) -> Camera3D:
@@ -143,6 +239,7 @@ func raze() -> void:
 		if is_instance_valid(q):
 			q.queue_free()
 	parts.clear()
+	mats.clear()
 	mat = null
 	ql_ = -1
 func climbing() -> bool:
@@ -162,6 +259,8 @@ func _process(dt: float) -> void:
 				continue
 			var k := far(q[2])
 			q[0].position = cp+(q[1]-cp)*k
+			if q.size() > 4:             # the upper floor hides what hangs under it, when she is upstairs
+				q[0].visible = (q[4] == 0) == (cp.y > -345.0)
 			q[0].scale = q[3]*k
 	if not up:
 		return
@@ -205,5 +304,8 @@ func _process(dt: float) -> void:
 	var p: Vector2 = lan.global_position if lan else w.pl.position+Vector2(0,-90)
 	lamp.position = Vector3(p.x/100.0,-p.y/100.0,.55)
 	lamp.light_energy = lerpf(lamp.light_energy,(1.5+.12*sin(t*11.0)+.09*sin(t*17.0)) if w.pl.act.lantern_on else 0.0,1.0-exp(-dt*8.0))
+	body.position = Vector3(w.pl.position.x/100.0,-w.pl.position.y/100.0,0.0)
 	var dim: float = 1.0-.62*float(w.seek.dim if w.seek and w.zone == "house" else 0.0)
-	mat.set_shader_parameter("k",Vector3(cold*dim,warm*dim*(1.0+.05*sin(t*7.3)+.035*sin(t*17.9+1.0)+.02*sin(t*31.0)),1.0))
+	var kk := Vector3(cold*dim,warm*dim*(1.0+.05*sin(t*7.3)+.035*sin(t*17.9+1.0)+.02*sin(t*31.0)),1.0)
+	for q in mats:
+		q.set_shader_parameter("k",kk)

@@ -27,7 +27,7 @@ void fragment(){
 	vec4 c = face(fu);
 	c.a *= mix(1.0,smoothstep(0.18,0.62,n1*0.55+n2*0.45+c.a*0.55),rim);
 	// eyes: what is bright in the middle of black. Their light spreads a little into the dark of the face
-	float wide = dot(textureLod(TEXTURE,uv,5.0).rgb,vec3(0.34)); float hol = smoothstep(0.34,0.10,wide)*(1.0-smoothstep(0.02,0.25,m));
+	vec4 wd = textureLod(TEXTURE,uv,5.0); float hol = smoothstep(0.34,0.10,dot(wd.rgb,vec3(0.34)))*smoothstep(0.80,0.97,wd.a)*(1.0-smoothstep(0.02,0.25,m)); // black all around, and solid
 	vec3 halo = vec3(0.0); for (int i=0;i<10;i++){ float an = float(i)*2.4; float r = 0.008+0.0052*float(i); vec3 s = textureLod(TEXTURE,uv+vec2(cos(an),sin(an)*0.82)*r,2.5).rgb; float b = max(s.r,max(s.g,s.b)); halo += s*smoothstep(0.52,0.85,b); }
 	float mx = max(c.r,max(c.g,c.b)); float e = smoothstep(0.45,0.80,mx)*hol;
 	float v = 0.10*sin(TIME*1.3+seed)+talk*(0.10+0.42*syl);
