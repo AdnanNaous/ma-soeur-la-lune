@@ -422,6 +422,132 @@ def g_snow():
     def sc(r,hz):
         k=lib('rock_moss_set_02')+lib('namaqualand_cliff_01')[:0]; g=lib('grass_medium_02'); br=lib('dry_branches_medium_01'); many(r,hz,k,34,.2,6.8,.12,.8,.10,30); many(r,hz,g,150,-.1,6.5,.6,1.4,.06); many(r,hz,br,12,.3,6,.6,1.1,.02)
     ground3('g_snow',M('snow'),45,.26,sc)
+# ------------------------------------------------------------------ churchyard, yards and the roof of the Red House
+def course(P,x0,x1,z0,z1,y0,y1,rnd,h=(.18,.30),w=(.24,.66),miss=0.,wob=.03,per=None):
+    """a wall laid stone by stone, both faces"""
+    z=z0
+    while z<z1-.05:
+        hh=min(rnd.uniform(*h),z1-z); x=x0
+        while x<x1-.02:
+            ww=min(rnd.uniform(*w),x1-x)
+            if ww<.12: break
+            if rnd.random()>=miss*(1 if z>z0+(z1-z0)*.55 else .15): P.box((x+ww/2,(y0+y1)/2+rnd.uniform(-wob,wob),z+hh/2),(ww-.018,abs(y1-y0)+rnd.uniform(0,wob),hh-.016),(rnd.uniform(-1.5,1.5),rnd.uniform(-1.4,1.4),rnd.uniform(-1.5,1.5)))
+            x+=ww
+        z+=hh
+@vol
+def wall_low():
+    r=R0(12); st=island(M('stone'),.5,1.4); P=Pile(st,.028,2); course(P,-3.2,3.2,-.1,1.05,-.24,.24,r,miss=.16)
+    for i in range(14):
+        if r.random()<.78: P.box((-3.0+i*.46,0,1.12+r.uniform(-.03,.02)),(.45,.66,.15),(r.uniform(-4,4),r.uniform(-4,4),r.uniform(-4,4)))
+    for i in range(16): P.box((r.uniform(-3.1,3.1),r.uniform(-.75,-.35),.05),(r.uniform(.12,.4),r.uniform(.12,.3),r.uniform(.1,.24)),(r.uniform(-30,30),r.uniform(-30,30),r.random()*90))
+    P.done(); ivy(R0(3),-2.6,-.6,1.2,-.26,520); ivy(R0(4),1.4,2.9,1.3,-.26,420); g=lib('grass_medium_02')+lib('grass_medium_01'); f=lib('fern_02')
+    for i in range(90): put(r.choice(g),(r.uniform(-3.2,3.2),r.uniform(-.8,-.25),-.04),r.uniform(.9,2.0),r.random()*360)
+    for i in range(5): put(r.choice(f),(r.uniform(-3,3),r.uniform(-.7,-.35),-.03),r.uniform(.6,1.1),r.random()*360)
+    skew(.36); shotA('wall_low',18,0,180)
+@vol
+def fence_iron():
+    r=R0(8); ir=pbr('rock_boulder_cracked',1.6,(.40,.26,.20),.34,.7,.8,name='rust') ; P=Pile(ir,.0); st=island(M('stone'),.6,1.3); Q=Pile(st,.02,2)
+    for i in range(27):
+        if i in(9,10,19): continue
+        x=-2.45+i*.188; t=r.uniform(-1.5,1.5)+(9 if i==11 else 0); h=1.45+.10*math.sin(i*1.05)**2; P.box((x,0,h/2+.08),(.026,.026,h),(r.uniform(-1,1),t,45)); P.box((x+math.sin(math.radians(t))*h/2,0,h+.16),(.055,.055,.17),(0,t,45),.05)
+    for z in(.32,1.18): P.box((-.85,.0,z),(3.35,.05,.045),(0,.7,0)); P.box((1.75,.0,z+(-.05 if z>1 else 0)),(1.5,.05,.045),(0,-2.2,0))
+    for x in(-2.62,0.92,2.62): Q.box((x,0,.14),(.42,.42,.34),(0,0,r.uniform(-3,3))); Q.box((x,0,.86),(.30,.30,1.2),(0,r.uniform(-1.4,1.4),0)); Q.box((x,0,1.50),(.42,.42,.12)); Q.box((x,0,1.66),(.26,.26,.22),(0,0,0),.4)
+    P.done(); Q.done(); ivy(R0(2),-2.7,-2.2,1.5,-.1,230); g=lib('grass_medium_02')
+    for i in range(46): put(r.choice(g),(r.uniform(-2.7,2.7),r.uniform(-.25,.2),-.04),r.uniform(.8,1.7),r.random()*360)
+    skew(.40); shotA('fence_iron',16,0,200)
+@vol
+def tomb():
+    r=R0(5); st=island(M('stone2'),.6,1.3); s2=island(M('stone'),.6,1.3); W_,D,H=3.0,3.4,2.7; P=Pile(st,.02,2)
+    course(P,-W_/2,-.62,.45,H,0,.4,r,wob=.012); course(P,.62,W_/2,.45,H,0,.4,r,wob=.012); course(P,-.62,.62,2.25,H,0,.4,r,wob=.012)
+    for sx in(-1,1):
+        for z in range(10): 
+            y=.4
+            while y<D: w=r.uniform(.4,.8); P.box((sx*(W_/2-.2),y+w/2,.45+z*.225+.11),(.4+r.uniform(-.01,.02),w-.015,.21)); y+=w
+    for i in range(3): P.box((0,-.25-.30*i+.1,.38-.15*i),(W_+.5+.2*i,.7+.1*i,.16),(0,r.uniform(-.4,.4),0))
+    box((0,D/2,1.5),(W_-.7,D-.5,2.4),M('dark'),bevel=0); box((0,D/2,.22),(W_+.35,D+.3,.46),s2,bevel=.03)
+    P.box((0,-.02,H+.10),(W_+.42,.62,.20)); P.box((0,D/2,H+.06),(W_+.36,D+.3,.12)); P.done()
+    mesh('ped',[(-W_/2-.2,-.22,H+.2),(W_/2+.2,-.22,H+.2),(0,-.22,H+1.25),(-W_/2-.2,.25,H+.2),(W_/2+.2,.25,H+.2),(0,.25,H+1.25)],[(0,1,2),(4,3,5),(0,2,5,3),(1,4,5,2)],s2)
+    sm=island(M('slate'),.55,1.4)
+    for sx in(-1,1): slates(sx*(W_/2+.32),H+.10,sx*.02,H+1.2,.1,D+.2,sm,r)
+    for sx in(-1,1): lathe2([(.17,0),(.19,.06),(.13,.12),(.125,1.72),(.18,1.82),(.20,1.9),(.0,1.9)],s2,20,(sx*.92,-.12,.46))
+    I=Pile(M('iron'),.0)
+    for i in range(9): I.box((-.52+.13*i,.12,1.32),(.026,.026,1.8))
+    for z in(.7,1.4,2.0): I.box((0,.12,z),(1.2,.03,.05))
+    I.done(); m=MB(); m.tube([V(math.cos(q)*.17,-.27,H+.62+math.sin(q)*.17) for q in [math.radians(-210+i*240/16) for i in range(17)]],lambda u:.045*math.sin(max(.06,min(.94,u))*math.pi)+.006,8); m.obj('mo',M('brass')); ivy(R0(9),-1.5,-.7,2.6,-.02,520); ivy(R0(10),.3,D,2.4,0,700,side=-W_/2)
+    g=lib('grass_medium_02')
+    for i in range(50): put(r.choice(g),(r.uniform(-2,2),r.uniform(-1.05,-.7),-.04),r.uniform(.8,1.7),r.random()*360)
+    shot1p('tomb',(-.35,2.0),5.6,4.8,180,(-5.5,2.2),lit=False)
+@vol
+def woodpile():
+    r=R0(6); en=island(pbr('jolcham_oak_bark_01',1.1,(.80,.66,.52),1.0,.6,1.2,name='cutw'),.7,1.3); bk=island(M('bark'),.6,1.3); m=MB(); e=[]
+    for row in range(6):
+        for i in range(13-row%2):
+            R_=r.uniform(.085,.125); x=-1.45+i*.235+(row%2)*.118; z=.12+row*.205; L=r.uniform(.78,.95); y=r.uniform(-.05,.05); mm=MB(); mm.tube([V(x,y,z),V(x+r.uniform(-.02,.02),y+L,z)],lambda u:R_,9); mm.obj('lg',bk); mesh('en',[(x+math.cos(q)*R_*.98,y-.004,z+math.sin(q)*R_*.98) for q in [2*math.pi*k/12 for k in range(12)]],[tuple(range(12))],en)
+    P=Pile(island(M('wood'),.7,1.2),.01)
+    for sx in(-1,1): P.box((sx*1.66,.15,.75),(.12,.12,1.6),(0,sx*3,0)); P.box((sx*1.66,.85,.85),(.12,.12,1.8),(0,sx*3,0))
+    P.done(); sl=Pile(island(M('planks'),.6,1.2),.006)
+    for i in range(12): sl.box((-1.85+i*.335,.42,1.63+r.uniform(-.01,.01)),(.325,1.35,.035),(12,0,r.uniform(-1.5,1.5)))
+    sl.done(); skew(.36); shotA('woodpile',18,0,180)
+@vol
+def battle():
+    r=R0(14); st=island(M('stone2'),.5,1.35); P=Pile(st,.022,2); h=P_/2
+    course(P,-h,h,-1.6,.72,0,.55,r,wob=.02); P.box((0,.27,.78),(P_,.74,.14))
+    n=9
+    for i in range(n):
+        x=-h+P_*(i+.5)/n; q=[1,1,.45,1,1,0,1,.7,1][i]
+        if q>0: course(P,x-.46,x+.46,.85,.85+1.15*q,0,.55,r,wob=.02,miss=.3 if q<1 else 0); 
+        if q==1: P.box((x,.27,2.06),(1.10,.78,.13),(0,r.uniform(-.6,.6),0))
+    P.done(); s2=Pile(M('iron'),0)
+    for i in range(n): x=-h+P_*i/n; s2.box((x,.27,1.1),(.03,.03,.7)); 
+    s2.done(); ivy(R0(7),-4.5,-2.5,1.6,-.02,500); ivy(R0(8),2.2,3.6,1.9,-.02,420)
+    shotA('battle',12,0,150,box_=(-h,h,-1.2,2.35))
+def cone(r_,mat,x,y,z0,R_,H_,rows,seg=20,over=.25):
+    P=Pile(mat,0)
+    for k in range(rows):
+        t=k/rows; q=(R_+over)*(1-t)**.94+.03; z=z0+H_*t; m=max(5,int(seg*(q/(R_+over))**.8+4))
+        for i in range(m): a=2*math.pi*(i+.5*(k%2))/m; P.box((x+math.cos(a)*q,y+math.sin(a)*q,z+H_/rows*.5),(.035,2*math.pi*q/m*.98,H_/rows*1.55),(0,-math.degrees(math.atan2(R_+over,H_))+r_.uniform(-2,2),math.degrees(a)))
+    P.done(); m=MB(); m.tube([V(x,y,z0+H_*.96),V(x+.02,y,z0+H_+1.1)],lambda u:.05*(1-u)+.012,7); m.obj('ro',M('iron'))
+def redwin(x,y,z,w,h):
+    g=flat('E_red',(.6,.05,.04),.5,(1.0,.13,.07),2.2); A=arch_pts(w,h); mesh('rw',[(x+a,y,z+b) for a,b in A],[tuple(range(len(A)))],g); arch_frame(w,h,y-.05,z,M('stone'),.09,x=x); I=Pile(M('iron'),0); I.box((x,y-.02,z+h*.7),(.04,.03,h*1.5)); I.box((x,y-.02,z+h*.45),(w,.03,.04)); I.done()
+@vol
+def spire_a():
+    r=R0(15); st=island(M('stone2'),.55,1.3); P=Pile(st,.02,2); W_=3.6
+    course(P,-W_/2,W_/2,-3.0,5.2,0,.5,r,h=(.24,.36),w=(.34,.8),wob=.015)
+    z=-3.0
+    while z<5.2:
+        y=.3
+        while y<W_: w=r.uniform(.4,.85); P.box((-W_/2+.24,y+w/2,z+.15),(.5,w-.02,.285)); y+=w
+        z+=.30
+    for z in(1.0,5.2): P.box((0,W_/2-.05,z),(W_+.5,W_+.5,.26))
+    for i in range(7): P.box((-W_/2+W_*(i+.5)/7,-.18,5.0),(.26,.4,.34)); P.box((-W_/2-.18,W_*(i+.5)/7,5.0),(.4,.26,.34))
+    for sx in(-1,1): P.box((sx*(W_/2-.1),-.12,-.6),(.7,.6,4.6))
+    P.done(); box((0,W_/2,1.0),(W_-.4,W_-.4,8.2),M('dark'),bevel=0); redwin(0,-.02,2.0,.85,1.2); redwin(-.0,-.02,-1.9,.55,.9); r2=island(M('slate2'),.5,1.4); cone(r,r2,0,W_/2,5.3,W_/2*1.06,6.6,30,26); shot1p('spire_a',(-.4,4.6),6.6,15.6,120,(-8,1.0),lit=True)
+@vol
+def spire_b():
+    r=R0(16); sm=island(M('slate'),.5,1.45); st=island(M('stone'),.55,1.3); W_=8.4; D=4.4; P=Pile(st,.022,2); course(P,-W_/2,W_/2,-2.4,1.0,0,.5,r,h=(.24,.34),w=(.34,.8)); P.box((0,.1,1.05),(W_+.4,.9,.2)); P.done(); box((0,D/2,-.6),(W_-.1,D-.2,3.2),M('dark'),bevel=0)
+    # the long slope faces us
+    dx=1.0; L=(1.05,.0-.35); n=0; Q=Pile(sm,0); H_=4.6; nr=30; nc=34
+    for k in range(nr):
+        t=(k+.5)/nr
+        for c in range(nc+1):
+            if r.random()<.02: continue
+            x=-W_/2-.2+(W_+.4)*(c+(.5 if k%2 else 0))/nc; sg=-.14*math.sin(math.pi*t)-.10*math.sin(math.pi*c/nc)*t
+            if x>W_/2+.2: continue
+            Q.box((x,-.35+t*D*.72,1.1+t*H_+sg),((W_+.4)/nc-.012,.03,H_/nr*1.75),(-math.degrees(math.atan2(D*.72,H_))+r.uniform(-1.6,1.6),r.uniform(-2,2),0))
+    Q.done(); mesh('un',[(-W_/2,-.25,1.0),(W_/2,-.25,1.0),(W_/2,D*.72,1.0+H_-.06),(-W_/2,D*.72,1.0+H_-.06)],[(0,1,2,3)],flat('under',(.03,.026,.028),.9)); B=Pile(island(M('wood')),.012)
+    for x in(-2.4,1.7):     # dormers
+        z=2.35; y=.30; pl=M('plaster'); box((x,y+.75,z+.55),(1.15,1.5,1.1),pl,bevel=0)
+        for s in(-1,1): slates(x+s*.82,z+1.02,x+s*.02,z+1.85,y-.28,y+2.0,sm,r); B.box((x+s*.52,y-.03,z+.5),(.12,.10,1.15)); B.box((x+s*.40,y-.22,z+1.42),(.09,.08,1.15),(0,-s*45,0))
+        mesh('dg',[(x-.6,y-.02,z+1.05),(x+.6,y-.02,z+1.05),(x,y-.02,z+1.75)],[(0,1,2)],pl); g=flat('E_red',(.6,.05,.04),.5,(1.0,.13,.07),2.2); box((x,y-.03,z+.55),(.62,.04,.85),g if x<0 else M('dark'),bevel=0); B.box((x,y-.06,z+.55),(.05,.05,.9)); B.box((x,y-.06,z+.62),(.66,.05,.05)); B.box((x,y-.08,z+.06),(1.2,.2,.09))
+    B.done(); C=Pile(st,.02,2)
+    for hx,ht in((-.2,7.4),(3.4,6.6)):
+        z=3.2; i=0
+        while z<ht:
+            for q in range(4): s=(q+i)%2; C.box((hx+[-.34,.34,0,0][q],2.6+[0,0,-.34,.34][q],z),((.26,.94-.26*s,.21) if q<2 else (.68+.26*s,.26,.21)),(0,0,r.uniform(-1,1)))
+            z+=.22; i+=1
+        C.box((hx,2.6,ht+.03),(1.2,1.2,.14))
+        for q in(-.22,.22): lathe2([(.12,0),(.14,.05),(.11,.5),(.14,.55),(.11,.55),(.1,.1)],flat('pot2',(.16,.075,.05),.8),14,(hx+q,2.6,ht+.1))
+    C.done(); shot1p('spire_b',(.2,2.9),9.8,10.6,120,(5.5,1.6),lit=True)
 def icemat():
     m=bpy.data.materials.new('icefield'); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; b=n['Principled BSDF']; tc=n.new('ShaderNodeTexCoord')
     def N(t,**k):
