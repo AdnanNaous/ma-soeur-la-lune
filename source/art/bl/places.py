@@ -41,7 +41,7 @@ class Village(Place,Fall):
     def build(s,S): Fall.build(s,S)
 @place('roof')
 class Roofs(Village):
-    at=(-2.2,-3.4,8.6); to=(1.2,12,8.4); lens=27; cuts=(13.,24.)
+    at=(-2.2,-3.4,8.6); to=(1.2,12,9.9); lens=25; cuts=(13.,24.)
 @place('start')
 class Start(Village):
     at=(1.2,-9.,3.0); to=(2.1,12,8.2); lens=24; cuts=(14.,26.); T0=6.6
@@ -147,7 +147,7 @@ class Vault(Room):
         Room.build(s,S); 
         if s.water is not None:
             t=newmat('pool'); g=t.n('ShaderNodeNewGeometry'); w=t.n('ShaderNodeTexNoise',{'Vector':g.outputs['Position'],'Scale':3.,'Detail':3.}); b=t.n('ShaderNodeBump',{'Strength':.12,'Distance':.03,'Height':w.outputs[0]}); e=t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.004,.010,.014,1),'Roughness':.04,'Normal':b.outputs[0],'Specular IOR Level':.6}); t.n('ShaderNodeOutputMaterial',{'Surface':e.outputs[0]}); mesh(*plane(-9,9,-9,17,s.water),t.m)
-        S.area((0,14.5,3.2),(0,4,1.2),420,(.42,.62,1.),3.2)
+        o=S.area((0,14.5,3.2),(0,4,1.2),420,(.42,.62,1.),3.2); o.visible_glossy=s.water is None
     def furnish(s,S,R):
         m=pbr('medieval_blocks_02',.7,(.34,.38,.46),.4,.8,1.2,moss=.2,key='pil',dist=.05); K=MB(); st=3.0
         for i in range(7):
