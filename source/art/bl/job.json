@@ -1,1 +1,1 @@
-{"vol": ["house_a", "house_b", "house_c", "g_yard", "g_wild", "g_snow", "g_ice", "conif_a", "conif_b", "mount", "chapel", "arch_street", "gate", "mill", "tent", "statue", "shrine", "well", "cart", "balcony", "p_wood", "p_branch", "p_brick", "p_stone", "p_stone_s", "crate", "barrels", "fence", "rubble", "stairs_stone", "lamppost", "gate_door", "stump", "log", "grave_a", "grave_c", "bellframe", "altar", "pillar", "boat", "pier", "rocks_a", "rocks_b"], "shards": 15, "spp": 36, "ppm": 192}
+{"sets":["house"],"spp":40,"ppm":160,"shards":14,"n":2}
