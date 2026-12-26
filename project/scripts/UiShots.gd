@@ -246,6 +246,8 @@ func calm(n: String) -> void:
 	while t < 14.0:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		if m.menu and is_instance_valid(m.menu) and not m.menu.closing and t > 1.0:
+			m.menu.back()       # a wish for the menu that came true after the moment
 		if m.world and m.world.pl.ctl and not m.busy and not m.paused and not m.loader.live and not m.dlg.live and not m.qte_ui.live and absf(Engine.time_scale-1.0) < .02 and m.blkv < .2 and not get_tree().paused:
 			break
 	say(n,t < 14.0,"%.1f s  busy=%s ctl=%s paused=%s loader=%s dlg=%s" % [t,m.busy,m.world.pl.ctl if m.world else "-",m.paused,m.loader.live,m.dlg.live])
@@ -267,6 +269,19 @@ func press_menu() -> bool:
 			await get_tree().process_frame
 	return ok
 func do_stress(_z) -> void:
+	if m.tscreen and not G.bot:      # with the real loading scenes: a saved evening is opened from the title
+		await w(20)
+		G.d = G.fresh()
+		for f in ["woke","lan","flare"]:
+			G.d.flags[f] = true
+		G.d.items = ["lantern","key"]
+		G.d.cp = "village"
+		G.save()
+		m.start(true)
+		for i in 8:
+			await w(12)
+			m.open_menu()
+		say("the menu waits while the world is loaded",not m.paused or m.playing)
 	while not m.playing:
 		await get_tree().process_frame
 	G.bot = false
