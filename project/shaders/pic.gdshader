@@ -1,29 +1,21 @@
 shader_type canvas_item;
 render_mode unshaded;
-// one layer of a painted scene. It comes up through the paper like ink, and then it keeps breathing
-global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+// one film of the story. Its lights come through first, its dark last.
+// The films lie above the lens of the game (post.gdshader), so they bring their own: bent glass, round corners, darker edges, grain
 uniform float rv = 1.0;
-uniform float idx = 0.0;
-uniform float water = 0.0;
-uniform float seed = 0.0;
-uniform float film = 0.0;      // a film: no ink, no waves. Its lights come first, its dark last
-uniform float gain = 1.0;
+uniform float crt = 1.0;
+uniform float asp = 1.777;
+varying vec4 vc;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void vertex(){ vc = COLOR; }      // in fragment() COLOR already holds the texture: multiplying by it again would square the picture
 void fragment(){
-	if (film > 0.5) {
-		vec3 f = texture(TEXTURE,UV).rgb; float lf = dot(f,vec3(0.3,0.55,0.15)); float e = rv*1.5-(1.0-smoothstep(0.0,0.7,lf))*0.5;
-		f += (fract(sin(dot(FRAGCOORD.xy+fract(TIME)*61.0,vec2(12.9898,78.233)))*43758.5453)-0.5)/160.0;      // no steps in the fog
-		COLOR = vec4(max(f,0.0)*gain,smoothstep(0.0,1.0,clamp(e,0.0,1.0)))*COLOR;
-	} else {
-	vec2 uv = UV; float up = 1.0-uv.y;
-	if (idx > 0.5) { uv.x += sin(TIME*0.85+uv.y*3.6+seed)*0.0013*up*idx; uv.y += sin(TIME*1.15+seed)*0.0011*up; }
-	uv += water*vec2(sin(TIME*0.7+uv.y*11.0+seed),cos(TIME*0.55+uv.x*9.0))*0.0034*(0.4+idx);
-	vec4 c = texture(TEXTURE,uv);
-	float l = dot(c.rgb,vec3(0.3,0.55,0.15));
-	c.rgb *= 1.0+smoothstep(0.72,0.95,l)*0.13*sin(TIME*1.6+uv.x*5.0+seed);
-	float n = texture(noise_tex,UV*vec2(1.7,1.0)+seed*0.13).r*0.62+texture(noise_tex,UV*vec2(5.0,3.0)).g*0.18+distance(UV,vec2(0.5,0.55))*0.34;
-	float f = rv*1.42-n; float k = smoothstep(0.0,0.20,f);
-	c.rgb = mix(c.rgb*0.25+vec3(0.10,0.15,0.27)*(1.0-smoothstep(0.0,0.10,abs(f-0.10))),c.rgb,smoothstep(0.10,0.42,f));
-	c.a *= k;
-	COLOR = c*COLOR;
-	}
+	vec2 cc = SCREEN_UV-0.5; float r2 = dot(cc*vec2(1.0,0.86),cc*vec2(1.0,0.86));
+	vec3 f = texture(TEXTURE,UV+cc*0.050*r2*crt).rgb; float l = dot(f,vec3(0.3,0.55,0.15));
+	float e = rv*1.5-(1.0-smoothstep(0.0,0.7,l))*0.5;
+	f = pow(max(f,0.0),vec3(1.10));
+	f *= 1.0-0.40*smoothstep(0.35,1.05,length(cc*vec2(1.15,1.0)*1.25));
+	vec2 gp = floor(SCREEN_UV*vec2(asp,1.0)*820.0); float tt = floor(TIME*24.0)*0.137; float gn = h(gp+fract(tt)*61.0)*0.6+h(floor(gp*0.5)+fract(tt*1.7)*37.0)*0.4-0.5;
+	f += gn*0.034*(0.35+1.5*sqrt(clamp(l,0.0,1.0))*(1.0-0.55*l));      // grain, and no steps in the fog
+	vec2 q = (abs(cc)-0.5)*vec2(asp,1.0)+0.045; float sd = length(max(q,0.0))+min(max(q.x,q.y),0.0)-0.045; f *= mix(1.0,smoothstep(0.004,-0.012,sd),crt);
+	COLOR = vec4(max(f,0.0),smoothstep(0.0,1.0,clamp(e,0.0,1.0)))*vc;
 }

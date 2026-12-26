@@ -122,16 +122,10 @@ func star(ci: CanvasItem, p: Vector2, r: float, a: float, c := Color(.86,.93,1.0
 	for i in 4:
 		var d := Vector2.from_angle(i*PI*.5+.2*sin(FX.t))*r*(2.6+.5*sin(FX.t*9.0+i))
 		ci.draw_line(p,p+d,Color(1,1,1,a*.5),1.6,true)
-func path(u: float) -> Vector2:
-	# the way it falls: slow at first, then all at once, into the one lit window
-	var a := Vector2(1330,-160)
-	var b := Vector2(1010,260)
-	var c := Vector2(662,698)
-	return a.lerp(b,u).lerp(b.lerp(c,u),u)
 func intro() -> void:
 	Snd.music("",1.0)
 	Snd.ambience("amb_wood",1.0)
-	var p := pic("s_fall",{"dur":15.0,"z0":1.34,"z1":1.06,"p0":Vector2(0,250),"p1":Vector2(0,0),"draw":func(ci: Control, q): if not q.vid: fall_draw(ci,q)})
+	pic("s_fall",{"dur":15.0,"z0":1.34,"z1":1.06,"p0":Vector2(0,250),"p1":Vector2(0,0)})
 	if await line("Nine nights ago the moon turned red, and stopped.",3.6):
 		return
 	Snd.play("fall",2)
@@ -146,25 +140,9 @@ func intro() -> void:
 	m.flash(1.6)
 	if await wait(.5):
 		return
-	p.o["hit"] = true
 	Snd.play("heartbeat",2)
 	if await wait(1.6):
 		return
-func fall_draw(ci: Control, q) -> void:
-	var u := clampf((q.t-3.6)/8.9,0,1)
-	if u <= 0.0:
-		return
-	var w: Vector2 = q.at(Vector2(662,698))
-	if u >= 1.0:
-		star(ci,w,30.0+4.0*sin(FX.t*5.0),.75,Color(.80,.90,1.0))
-		return
-	var e := pow(u,1.5)
-	for i in 34:
-		var v := maxf(0.0,e-i*.0062*(1.0+e*2.0))
-		var z: Vector2 = q.at(path(v))
-		var k := 1.0-i/34.0
-		ci.draw_circle(z+Vector2(sin(i*2.1+FX.t*3.0),cos(i*1.7))*i*.22,1.0+7.0*k*k,Color(.74,.86,1.0,.40*k),true,-1,true)
-	star(ci,q.at(path(e)),13.0+7.0*e,1.0)
 func memory1() -> void:
 	Snd.music("memory",1.0)
 	pic("s_bed",{"dur":12.0,"z0":1.16,"z1":1.05,"p0":Vector2(-60,20),"p1":Vector2(30,0),"draw":func(ci: Control, q): notes_draw(ci,q)})
@@ -186,7 +164,7 @@ func notes_draw(ci: Control, q) -> void:
 	var P := [1,2,3,4,6]
 	for i in notes.size():
 		var u: float = FX.t-notes[i][1]
-		var o: Vector2 = q.at((Vector2(1585,655) if q.vid else Vector2(1500,770))+Vector2(sin(u*1.3+i)*26.0-i*4,-u*86.0-i*10.0))
+		var o: Vector2 = q.at(Vector2(1585,655)+Vector2(sin(u*1.3+i)*26.0-i*4,-u*86.0-i*10.0))
 		World.draw_moon(ci,o,19,P[notes[i][0]],Color(1,.90,.68,clampf(u*4.0,0,1)*clampf(3.4-u,0,1)))
 func memory2() -> void:
 	Snd.music("memory",1.0)
@@ -261,7 +239,7 @@ func end() -> void:
 	if await line("\"Then hold my hand until it is over.\"",4.2):
 		return
 	Snd.play("rise",2)
-	pic("s_rise",{"dur":18.0,"z0":1.04,"z1":1.26,"p0":Vector2(0,-90),"p1":Vector2(0,210),"fade":3.0,"draw":func(ci: Control, q): if not q.vid: rise_draw(ci,q)})
+	pic("s_rise",{"dur":18.0,"z0":1.04,"z1":1.26,"p0":Vector2(0,-90),"p1":Vector2(0,210),"fade":3.0})
 	if await wait(4.0):
 		return
 	if await line("On the ninth night, the red went out of the moon.",4.4):
@@ -273,13 +251,3 @@ func end() -> void:
 	m.black(1.0,2.4)
 	if await wait(2.6):
 		return
-func rise_draw(ci: Control, q) -> void:
-	var u := clampf((q.t-1.2)/13.0,0,1)
-	var e := u*u*(3.0-2.0*u)
-	for s in [-1.0,1.0]:
-		var y := lerpf(1004.0,190.0,e)
-		var x = 960.0+s*(70.0*(1.0-e)+16.0)*cos(u*9.0+(0.0 if s < 0 else .4))
-		for i in 26:
-			var v := maxf(0.0,e-i*.007)
-			ci.draw_circle(q.at(Vector2(960.0+s*(70.0*(1.0-v)+16.0)*cos((u-i*.012)*9.0+(0.0 if s < 0 else .4)),lerpf(1004.0,190.0,v))),5.0*(1.0-i/26.0),Color(.80,.90,1.0,.30*(1.0-i/26.0)),true,-1,true)
-		star(ci,q.at(Vector2(x,y)),lerpf(16.0,7.0,e),minf(1.0,u*8.0),Color(1,.86,.62) if s > 0 else Color(.82,.91,1.0))
