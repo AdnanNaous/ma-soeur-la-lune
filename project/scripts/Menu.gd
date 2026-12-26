@@ -11,6 +11,9 @@ var paint: Dust
 var sel := ""
 var a := 0.0
 var closing := false
+var opaque: bool:              # nothing of the game can be seen: it need not be drawn
+	get:
+		return a >= 1.0 and peek <= 0.0 and not closing
 var title := false
 var bt := 0.0
 var peek := 0.0                 # the menu steps aside so that a setting can be judged on the game itself
@@ -286,6 +289,7 @@ func settings() -> void:
 			sh.let.connect(func(): UI.sharp(); look(sh,.9))
 			y += 124.0
 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
+			y = toggle("Motion blur","The world runs a little when she rushes. She stays clear","blur",y)
 			y = toggle("Shaking picture","When something heavy lands","shake",y)
 			if Desk.pc:
 				y = toggle("Full screen","F11 does the same","full",y)

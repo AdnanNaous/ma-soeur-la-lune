@@ -115,8 +115,8 @@ func _process(dt: float) -> void:
 	# when a phone cannot follow at all, the picture gets a little softer for tonight. The setting stays where it was put
 	var fps := Engine.get_frames_per_second()
 	slow = slow+rd if fps > 0 and fps < 22 and not G.bot and not m.busy else maxf(0.0,slow-rd*2.0)
-	if slow > 9.0 and m.ease_k > .62:
+	if slow > 9.0 and m.cool_k > .62:
 		slow = 0.0
-		m.ease_k -= .13
+		m.cool_k -= .13
 		m.resize()
 		did("slow picture")

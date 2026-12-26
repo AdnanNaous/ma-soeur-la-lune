@@ -8,7 +8,7 @@ const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
 ## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
-var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "tap_ms":0}
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "tap_ms":0}
 var main: Node = null
 var bot := false
 

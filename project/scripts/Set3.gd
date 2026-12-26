@@ -156,6 +156,8 @@ func raise() -> void:
 	vf.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vf)
 	vf.world_3d = vb.world_3d
+	vb.add_to_group("eye3")
+	vf.add_to_group("eye3")
 	cf = eye(vf,2)
 	tb = pane(vb,-45)
 	tf = pane(vf,3)
@@ -173,7 +175,6 @@ func raise() -> void:
 	lamp.omni_attenuation = 1.2
 	lamp.shadow_bias = .05
 	lamp.light_specular = .0
-	lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID if Q.n() < 4 else OmniLight3D.SHADOW_CUBE
 	root.add_child(lamp)
 	mat = ShaderMaterial.new()
 	mat.shader = held[4]
@@ -294,6 +295,7 @@ func _process(dt: float) -> void:
 		vf.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
 		vb.positional_shadow_atlas_size = int(Q.v("k3sh"))
 		lamp.shadow_enabled = ql >= 2
+		lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID if ql < 4 else OmniLight3D.SHADOW_CUBE
 	var z: float = w.cam.zoom.x
 	var s := w.view/z
 	var c: Vector2 = w.cam.position

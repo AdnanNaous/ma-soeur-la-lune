@@ -98,8 +98,7 @@ static func set_fps(n: int) -> void:
 	else:
 		Engine.max_fps = n
 static func sharp() -> void:
-	## Main multiplies the size of its picture with ease_k
-	G.main.ease_k = float(G.cfg.sharp)
+	## Main multiplies the size of its picture with it
 	G.main.resize()
 	if G.main.has_method("wake"):
 		G.main.wake(6)

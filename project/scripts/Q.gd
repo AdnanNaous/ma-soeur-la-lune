@@ -44,7 +44,7 @@ static func dress(s: Shader) -> void:
 	if not s.has_meta("src"):
 		s.set_meta("src",s.code)
 	var src: String = s.get_meta("src")
-	if not "LQ" in src:
+	if not "LQ" in src and not "air.gdshaderinc" in src:
 		return
 	var i := src.find(";")
 	var c := src.substr(0,i+1)+"\n#define LQ %d\n" % n()+src.substr(i+1)
