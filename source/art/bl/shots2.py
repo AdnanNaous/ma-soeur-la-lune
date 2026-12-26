@@ -68,14 +68,14 @@ def musicbox():
 @film('s_bed',14.)
 class Bed(Shot):
     """white moon through the window, dust in it. Two sisters, one bed, one small warm light"""
-    lens=40; fst=2.; moon=unit(V(1.37,.70,.66)); amb=(.004,.007,.016); blo=.25; far=30.; cost=.6; every=4
+    lens=40; fst=2.; moon=unit(V(1.33,.70,.66)); amb=(.004,.007,.016); blo=.25; far=30.; cost=.6; every=4
     def build(s,S):
         P=town.pbr; wall=P('quatrefoil_jacquard_fabric',1.1,(.30,.38,.60),.35,.92,.5,key='wall'); wd=P('medieval_wood',.8,(.26,.20,.20),.6,.55,.7,key='bed',wet=.12); pl=P('wood_floor_worn',.6,(.34,.27,.26),.5,.6,.7,key='fl',wet=.1); lin_=P('rough_linen',1.6,(.62,.64,.74),.2,.85,.5,key='li',dist=.01)
         K=MB(); wx,wz,ww,wh=1.30,1.62,.92,1.18; yb=1.62; s.wc=V(wx,yb,wz)
-        for x0,x1,z0,z1 in((-4,wx-ww/2,0,3.4),(wx+ww/2,4.2,0,3.4),(wx-ww/2,wx+ww/2,0,wz-wh/2),(wx-ww/2,wx+ww/2,wz+wh/2,3.4)): K.box(((x0+x1)/2,yb+.12,(z0+z1)/2),(x1-x0,.24,z1-z0))
+        for x0,x1,z0,z1 in((-4,wx-ww/2,0,3.4),(wx+ww/2,4.2,0,3.4),(wx-ww/2,wx+ww/2,0,wz-wh/2),(wx-ww/2,wx+ww/2,wz+wh/2,3.4)): K.box(((x0+x1)/2,yb+.05,(z0+z1)/2),(x1-x0,.10,z1-z0))
         K.box((0,-1.6,3.05),(8.4,7.,.2)); K.box((3.6,-1.6,1.5),(.2,7,3.4)); K.box((-3.4,-1.6,1.5),(.2,7,3.4)); K.obj(wall,False); B=MB(); B.box((0,yb-.02,.42),(8,.05,.10)); B.box((0,yb-.03,.10),(8,.04,.22)); [B.box((-4+.42*i,yb-.015,.22),(.035,.04,.42)) for i in range(20)]
         for sx in(-1,1): B.box((wx+sx*(ww/2+.035),yb-.02,wz),(.09,.10,wh+.16))
-        B.box((wx,yb-.02,wz+wh/2+.05),(ww+.24,.12,.11)); B.box((wx,yb-.07,wz-wh/2-.03),(ww+.30,.24,.06)); B.box((wx,yb+.06,wz),(.036,.05,wh)); B.box((wx,yb+.06,wz+.14),(ww,.05,.036)); 
+        B.box((wx,yb-.02,wz+wh/2+.05),(ww+.24,.12,.11)); B.box((wx,yb-.07,wz-wh/2-.03),(ww+.30,.24,.06)); B.box((wx,yb+.05,wz),(.036,.05,wh)); B.box((wx,yb+.05,wz+.14),(ww,.05,.036)); 
         # the bed
         n=26; x=np.linspace(-1.06,1.06,n); top=.94+.25*np.cos(x/1.06*np.pi/2)**.8; F=np.stack([np.stack([x,0*x+1.22,0*x+.2],1),np.stack([x,0*x+1.22,top],1),np.stack([x,0*x+1.29,top],1),np.stack([x,0*x+1.29,0*x+.2],1)]); j,i=np.meshgrid(np.arange(3),np.arange(n-1),indexing='ij'); a=(j*n+i).ravel(); B.add(F.reshape(-1,3),np.stack([a,a+1,a+n+1,a+n],-1)); B.tube(np.stack([x,0*x+1.24,top+.01],1),.042,10); B.tube(np.stack([x*.86,0*x+1.215,top-.12],1),.014,8)
         for sx in(-1,1): B.tube([(sx*1.09,1.25,0),(sx*1.09,1.25,1.05)],[.055,.05],10); q=core.ball((sx*1.09,1.25,1.11),(.065,.065,.075),None,14,10); B.add(q[0],np.concatenate([q[1],q[1][:,2:]],1)); B.box((sx*1.02,.1,.42),(.06,2.4,.26))
