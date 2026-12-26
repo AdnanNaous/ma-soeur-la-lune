@@ -43,6 +43,11 @@ func ink_v() -> float:
 		return 0.0
 	var t = m.ink.material.get_shader_parameter("t")
 	return float(t) if t != null else 0.0
+func scene_v() -> float:
+	## the painted way between two places
+	if m.loader == null or not m.loader.live:
+		return 0.0
+	return (1.0-m.loader.melt) if m.loader.going else (1.0 if m.loader.covered else m.loader.gather)
 func loading() -> bool:
 	return m.lscreen != null and is_instance_valid(m.lscreen) and m.lscreen.is_inside_tree() and not m.lscreen.is_queued_for_deletion() and m.lscreen.visible
 func curtain() -> float:
@@ -52,6 +57,7 @@ func curtain() -> float:
 		c = maxf(c,m.blkv)
 	c = maxf(c,ink_v())
 	c = maxf(c,m.darkv)
+	c = maxf(c,scene_v())
 	if loading():
 		c = maxf(c,m.lscreen.modulate.a)
 	return c
