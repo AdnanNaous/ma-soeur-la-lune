@@ -3,15 +3,17 @@ extends Node
 ## never touched; a hundred and twenty is offered only after it was measured.  --test=cool
 var t
 var c: Cool
+const HOLDS := -1.0
 const OK_ := {"state":0,"headroom":.3}
 func feed(ms: float, late: float, heat: Dictionary, secs: float) -> void:
-	## so many seconds of play with frames like these
+	## so many seconds of play with frames like these. HOLDS: a rested phone that holds the beat it is asked for, also after the beat has changed
 	c.heat = heat
 	c.heat_t = 1e9
 	var s := 0.0
 	while s < secs:
-		c.med = ms
-		c.p95 = ms*1.4
+		var one := c.beat() if ms == HOLDS else ms
+		c.med = one
+		c.p95 = one*(1.05 if ms == HOLDS else 1.4)
 		c.late = late
 		c.decide(4.0)
 		s += 4.0
@@ -43,12 +45,12 @@ func run() -> void:
 	feed(24.0,.4,OK_,40.0)
 	t.ok("at last steady thirty",c.rung == Cool.STEPS.size()-1 and c.fps() == 30 and Engine.max_fps == 30,[c.rung,Engine.max_fps])
 	t.ok("the setting is what it was",int(G.cfg.quality) == 3 and int(G.cfg.fps) == 60)
-	feed(33.0,.0,{"state":0,"headroom":.4},100.0)
+	feed(HOLDS,.0,{"state":0,"headroom":.4},100.0)
 	t.ok("it comes back when the phone has rested",c.rung == Cool.STEPS.size()-2,c.rung)
 	feed(24.0,.5,OK_,12.0)
 	t.ok("too early: the next try waits twice as long",c.rung == Cool.STEPS.size()-1 and c.rest >= 180.0,[c.rung,c.rest])
 	c.rest = 90.0
-	feed(33.0,.0,OK_,900.0)
+	feed(HOLDS,.0,OK_,900.0)
 	await m.arrive()
 	t.ok("after a long rest everything is as it was set",c.rung == 0 and Q.n() == 3 and m.vp.size == size0,[c.rung,Q.n(),m.vp.size])
 	# heat alone
