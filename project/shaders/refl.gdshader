@@ -9,7 +9,7 @@ global uniform vec4 amb : source_color;
 global uniform vec4 moon : source_color;
 uniform float k = 0.3;
 uniform float hgt = 200.0;
-uniform float dry = 1.0;   // 1: only where water stands
+uniform float dry = 0.0;   // 1: only where water stands
 varying float d; varying vec2 wp;
 void vertex(){ d = clamp(-VERTEX.y/hgt,0.0,1.0); wp = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; }
 void fragment(){

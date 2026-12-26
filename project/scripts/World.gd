@@ -3578,14 +3578,13 @@ class Cast extends Sprite2D:
 			rf.light_mask = 0
 			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			get_parent().add_child(rf)
-		rf.visible = w.casts > 1 and w.zone in ["village","lake","black","crypt","cistern"]
+		rf.visible = w.casts > 1 and w.zone in ["village","crypt","cistern"]
 		if rf.visible:
 			rf.texture = texture
 			rf.region_rect = region_rect
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
-			rf.material.set_shader_parameter("dry",{"crypt":0.0,"cistern":0.0,"lake":.55,"black":.45}.get(w.zone,1.0))
-			rf.material.set_shader_parameter("k",f*{"village":.36,"lake":.30,"black":.34,"crypt":.22,"cistern":.26}[w.zone])
+			rf.material.set_shader_parameter("k",f*{"village":.17,"crypt":.22,"cistern":.26}[w.zone])
 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
 		m.set_shader_parameter("k",f*.62)
 class Prints extends Node2D:
