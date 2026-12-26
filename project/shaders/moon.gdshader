@@ -1,5 +1,9 @@
 shader_type canvas_item;
 render_mode unshaded;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 #include "res://shaders/air.gdshaderinc"
 uniform float red = 0.2; // white before the ice broke and after the end; red in all nine nights
 void fragment(){

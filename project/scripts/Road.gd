@@ -153,6 +153,7 @@ func stone(p: World.Plat, x: float, y: float, hw: float) -> void:
 	p.position = Vector2(x,y)
 	p.hw = hw
 	w.add_child(p)
+	w.column(x,y+22.0,1.15*hw/92.0,-8,.9)   # what is left of the pillar it lies on
 	p.spr = w.prop("p_stone_s",0,0,1.0,-1,false,0.0,1.55,true,p)
 	p.spr.scale *= hw/92.0
 	p.spr.material.set_shader_parameter("rimk",.55)

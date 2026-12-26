@@ -1,4 +1,8 @@
 shader_type canvas_item;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 // a carpet that nobody has taken care of: torn edges, holes, a worn path in the middle. UV.x runs along it in units of 100, UV.y across
 #include "res://shaders/air.gdshaderinc"
 global uniform vec4 amb : source_color;

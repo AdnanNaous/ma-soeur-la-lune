@@ -115,6 +115,7 @@ func dress(x: float) -> Node2D:
 		var n := Node2D.new()
 		n.name = "dress%d" % k
 		add_child(n)
+		move_child(n,0)      # builders ask for the last child: that must stay the thing they have just made
 		chunks[k] = n
 	return chunks[k]
 var solids: Array = []           # what stands between the moon and the road: [left, right, how dark, how soft]
@@ -145,6 +146,8 @@ func prop(n: String, x: float, y: float, sc := 1.0, z := -10, flip := false, swa
 	(parent if parent else self).add_child(s)
 	if parent == null and z <= -12 and x < 17000 and x > -9000 and not (self is Stage):
 		par.append([s,x,.05 if z > -16 else .075])
+	elif parent == null and z > -12 and m.has("fl") and not (self is Stage):
+		Land.stand(self,s,n,x,y,z)
 	return s
 func emis(n: String, base: Sprite2D, power := 1.0, flick := 0.15) -> Sprite2D:
 	var e := Sprite2D.new()
@@ -168,7 +171,8 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	l.set_meta("e", en)
 	l.set_meta("r", r)
 	amb_l.append(l)
-	halo(l,r*(.95 if orb else .80),en*(.42 if orb else .24),col,6 if orb else 4)
+	if orb or col.r > col.b*1.3:   # cold light that comes from nowhere has no lamp, so it has no glow in the air either
+		halo(l,r*(.95 if orb else .80),en*(.42 if orb else .24),col,6 if orb else 4)
 	return l
 func halo(par_: Node, r: float, pw: float, col := Color(1,.56,.26), z := 6) -> ColorRect:
 	## fog that hangs round a lamp and drifts through its light
@@ -603,6 +607,9 @@ func build(prog: Callable) -> void:
 	moon_s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	moon_s.light_mask = 0
 	add_child(moon_s)
+	var bz := Birds.new()
+	bz.w = self
+	add_child(bz)
 	await prog.call(.05, "Raising the moon")
 	build_ground()
 	await prog.call(.14, "Laying the roads of Saint-Lune")
@@ -1261,6 +1268,7 @@ func nook(x: float, y: float, wd: float, hh: float, who := "", col := Color(.30,
 	ao(Vector2(x-wd*.5,y-hh),Vector2(wd,90),Vector2(0,-1),.95,-18)
 	ao(Vector2(x-wd*.5,y-hh),Vector2(110,hh),Vector2(-1,0),.95,-18)
 	ao(Vector2(x+wd*.5-110,y-hh),Vector2(110,hh),Vector2(1,0),.95,-18)
+	beam_(x-wd*.5-70,y-hh-20,x+wd*.5+70,y-hh-20,-16)
 	drape(x-wd*.5-46,y-hh-18,92,hh+16,col,-17)
 	drape(x+wd*.5-46,y-hh-18,92,hh+16,col,-17)
 class Nook extends Control:
@@ -1319,8 +1327,8 @@ func build_houses() -> void:
 	prop("iwindow",27400,-120,1.0,-18,false,0.0,1.75)
 	emis("iwindow",get_child(-1),.34,.05)
 	shaft(self,27320,-330,210,460,.35,.8,-4,Color(.55,.68,1.0))
-	drape(27300,-372,66,300,Color(.42,.06,.08),-9)
-	drape(27440,-372,66,300,Color(.42,.06,.08),-9)
+	drape(27300,-391,66,319,Color(.42,.06,.08),-9)
+	drape(27440,-391,66,319,Color(.42,.06,.08),-9)
 	prop("bookshelf",27230,-4,1.0,-10,false,0.0,1.75)
 	prop("clock",27590,-4,1.0,-10,false,0.0,1.75)
 	prop("table_set",27700+60,-2,1.0,-8,false,0.0,1.75)
@@ -1333,6 +1341,7 @@ func build_houses() -> void:
 	lamp_light(28040,-70,430,1.25,Color(1,.42,.16))
 	prop("portrait_moon_1",27900-20,-250,1.0,-12,false,0.0,1.75)
 	emis("portrait_moon_1",get_child(-1),1.0,.05)
+	Land.cord(self,27880,-350,70)
 	prop("cellar_door",28290,-4,1.0,-9,false,0.0,1.75)
 	emis("cellar_door",get_child(-1),1.0,.05)
 	lk["door_glow"] = FX.glow(Color(.6,.75,1,0),200)
@@ -1343,11 +1352,12 @@ func build_houses() -> void:
 	prop("cabinet",27340,U-4,1.0,-10,false,0.0,1.75)
 	prop("portrait_moon_2",27560,U-190,1.0,-12,false,0.0,1.75)
 	emis("portrait_moon_2",get_child(-1),1.0,.05)
+	Land.cord(self,27560,U-290,70)
 	prop("iwindow",27740,U-120,1.0,-18,false,0.0,1.75)
 	emis("iwindow",get_child(-1),.34,.05)
 	shaft(self,27670,U-300,150,400,.35,.55,-4)
-	drape(27640,U-372,70,320,Color(.55,.58,.70),-9)
-	drape(27790,U-372,70,320,Color(.55,.58,.70),-9)
+	drape(27640,U-391,70,339,Color(.55,.58,.70),-9)
+	drape(27790,U-391,70,339,Color(.55,.58,.70),-9)
 	prop("bed",28040,U-4,1.0,-9,false,0.0,.95)
 	prop("desk",28310,U-4,.95,-8,false,0.0,1.75)
 	emis("desk",get_child(-1),1.1,.3)
@@ -1397,10 +1407,11 @@ func build_houses() -> void:
 	prop("cabinet",31300,U-4,1.0,-10,false,0.0,1.75)
 	prop("portrait_moon_3",31560,U-190,1.0,-12,false,0.0,1.75)
 	emis("portrait_moon_3",get_child(-1),1.0,.05)
+	Land.cord(self,31560,U-290,70)
 	prop("iwindow",31720,U-120,1.0,-18,false,0.0,1.75)
 	emis("iwindow",get_child(-1),.34,.05)
 	shaft(self,31650,U-300,150,400,.35,.5,-4)
-	drape(31620,U-372,64,310,Color(.42,.06,.08),-9)
+	drape(31620,U-391,64,329,Color(.42,.06,.08),-9)
 	prop("bigdoor",31880,U-4,.62,-12,false,0.0,1.75)
 	lamp_light(31300,U-160,300,.5)
 	inter("p3", Vector2(31560,U), 80, "Look", func(): await painting(3))
@@ -1705,6 +1716,7 @@ func build_grass() -> void:
 		grass(r[0],r[1],r[2]*2.2,26,78,-1,-30,int(r[0]),r[3],.8)
 		grass(r[0],r[1],r[2]*1.8,30,96,4,-10,int(r[0])+1,r[3],1.0)
 		sod(r[0]-40.0,minf(r[1]+30.0,8686.0),13,9)
+		Land.turf(self,r[0],r[1],int(r[0])+3)
 		grass(r[0],r[1],r[2]*2.0,34,100,10,13,int(r[0])+2,r[3],.80)
 	grass(-320,3440,20.0,20,52,-1,-50,77,.40,1.25,26)
 	grass(-320,3440,7.0,16,34,4,-6,78,.35,1.35,22)
@@ -2126,7 +2138,7 @@ func touch_world(uv: Vector2) -> bool:
 # ------------------------------------------------------------------ builders for objects
 func shrine(id: String, x: float) -> void:
 	var y := gy(x)
-	var s := prop("shrine",x,y-4,.92,-5,false,0.0,1.25)
+	var s := prop("shrine",x,y+14,.92,-1,false,0.0,1.55)
 	emis("shrine",s,1.2,.25)
 	var l := lamp_light(x,y-175,430,1.05)
 	var e := FX.parts("ember")
@@ -3757,23 +3769,13 @@ class Crows extends Node2D:
 		queue_redraw()
 	func _draw() -> void:
 		for b in B:
-			var s: float = b.s
-			var fly: bool = b.v != Vector2.ZERO
-			draw_set_transform(b.p,(-.35*b.f if fly else 0.0),Vector2(b.f*s,s))
-			var c := Color(.012,.010,.018)
-			draw_colored_polygon(PackedVector2Array([Vector2(-20,3),Vector2(-9,-6),Vector2(4,-9),Vector2(10,-14),Vector2(15,-13),Vector2(23,-10),Vector2(15,-8),Vector2(11,-1),Vector2(0,5),Vector2(-10,5)]),c)
-			draw_circle(Vector2(13,-12),1.3,Color(1,.25,.18))
-			if fly:
-				var q := sin(FX.t*22.0+b.h)
-				tri(Vector2(4,-6),Vector2(-8,-5),Vector2(-20,-6-34*q),c)
-				tri(Vector2(4,-6),Vector2(-20,-6-34*q),Vector2(-4,-10-40*q),c)
-				tri(Vector2(6,-6),Vector2(-3,-6),Vector2(14,-8-36*q),c.lightened(.05))
-			else:
-				draw_line(Vector2(-1,4),Vector2(-1,10),c,1.6)
-				draw_line(Vector2(4,3),Vector2(4,10),c,1.6)
-		draw_set_transform(Vector2.ZERO)
-	func tri(a: Vector2, b: Vector2, c: Vector2, k: Color) -> void:
-		draw_primitive(PackedVector2Array([a,b,c]),PackedColorArray([k,k,k]),PackedVector2Array())
+			if b.v != Vector2.ZERO:
+				Birds.crow(self,b.p+Vector2(0,-18),b.s*.62,b.f,Birds.beat(FX.t*3.4+b.h),-.30 if b.v.y < -60.0 else -.05)
+			else:   # they look about, and one of them has seen you
+				var q := fposmod(FX.t*.23+b.h,1.0)
+				var see: bool = w.pl != null and absf(w.pl.position.x-position.x) < 520.0
+				var f: float = signf(w.pl.position.x-position.x+.1) if see else (b.f if q < .6 else -b.f)
+				Birds.crow(self,b.p+Vector2(0,10),b.s*.60,f,8 if see else (9 if q > .32 and q < .44 else (10 if q > .80 and q < .84 else (11 if q > .5 else 8))))
 class FogFig extends Node2D:
 	## a woman far back in the mist. Look away, and she was never there
 	var w: World

@@ -51,26 +51,25 @@ void fragment(){
 	float edge = smoothstep(0.30,0.80,length(cc*vec2(1.25,1.0))*1.35); vec2 px = 1.0/vec2(textureSize(world,0)); float unit = 1.0/(1080.0*px.y); // one pixel of a full HD picture
 	float k = ab + fear*0.0035 + 0.0006 + 0.0008*edge; vec2 o = cc*k*2.0; vec3 c;
 	float mv = length(mblur*vec2(asp,1.0));
-#if LQ <= 1
-	c = texture(world,uv).rgb*0.5+(texture(world,uv+px*unit*vec2(0.9,0.5)).rgb+texture(world,uv-px*unit*vec2(0.9,0.5)).rgb)*0.25; if (k > 0.002) c.r = mix(c.r,texture(world,uv+o).r,0.6);
-#else
+#if LQ >= 2
 	if (mv > 0.0012) { // the camera runs: the world is drawn out along its way, she stays sharper than the rest
-		vec2 m = mblur*(0.45+0.75*edge)*smoothstep(0.02,0.20,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; c = vec3(0.0); int n = lod_q > 0.6 ? 7 : 4;
+		vec2 m = mblur*(0.45+0.75*edge)*smoothstep(0.02,0.20,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; c = vec3(0.0); int n = LQ >= 4 ? 7 : 5;
 		for (int i = 0; i < n; i++) { vec2 s = uv+m*((float(i)+0.5+j)/float(n)-0.5); c += texture(world,s).rgb; } c /= float(n);
-	} else if (paint > 0.01 && lod_q > 0.45) {
+	} else
+#endif
+#if LQ >= 3
+	if (paint > 0.01) {
 		vec3 p = stroke(uv,px*unit*(1.15+1.5*edge)); c = mix(texture(world,uv).rgb,p,paint); c.r = mix(c.r,texture(world,uv+o).r,0.55); c.b = mix(c.b,texture(world,uv-o).b,0.55);
-	} else { c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b); if (paint > 0.01) { vec2 d = px*unit*(0.6+0.9*edge); c = c*0.5+(texture(world,uv+d).rgb+texture(world,uv-d).rgb)*0.25; } }
+	} else
+#endif
+#if LQ >= 2
+	{ c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b); if (paint > 0.01) { vec2 d = px*unit*(0.6+0.9*edge); c = c*0.5+(texture(world,uv+d).rgb+texture(world,uv-d).rgb)*0.25; } }
+#else
+	c = texture(world,uv).rgb;
 #endif
 	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
-#if LQ <= 1
-	vec3 bl = texture(b1,uv).rgb*vec3(1.30,1.18,1.18);
-#else
 	vec3 g1 = texture(b1,uv).rgb, g2 = texture(b2,uv).rgb; vec3 bl = g1*vec3(0.58,0.53,0.52) + g2*vec3(0.98,0.88,0.90);
-#endif
-	c = mix(c,1.0-(1.0-min(c,1.0))*(1.0-min(bl*bloom,1.0)),0.45)+bl*bloom*0.62;
-#if LQ >= 2
-	c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
-#endif
+	c = mix(c,1.0-(1.0-min(c,1.0))*(1.0-min(bl*bloom,1.0)),0.45)+bl*bloom*0.62; c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
 	c *= expo;
 	{ float mx = max(c.r,max(c.g,c.b)); float k2 = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k2; }
 	{ vec3 x = max(c,0.0)*1.05; vec3 f = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); c = mix(c,f,0.45); } // filmic shoulder
@@ -82,19 +81,10 @@ void fragment(){
 	c += (vec3(0.016,0.022,0.052)*(1.0-smoothstep(0.0,0.30,l))+vec3(0.030,0.004,-0.012)*smoothstep(0.30,0.85,l))*(1.0-mem); // colour script: night-blue shadows, ember highlights
 	c = pow(max(c,0.0), vec3(0.96,0.97,0.94)) * 1.08;
 	c += lift*pow(1.0-smoothstep(0.0,0.42,l),2.0)*(1.0-0.6*mem);
-#if LQ >= 2
 	{ float lh = dot(c,vec3(0.25,0.6,0.15)); vec2 fc = UV*vec2(asp,1.0)*1080.0; float h1 = abs(fract((fc.x+fc.y)*0.155)-0.5)*2.0; float h2 = abs(fract((fc.x-fc.y)*0.155)-0.5)*2.0; float k1 = smoothstep(0.16,0.05,lh)*smoothstep(0.012,0.035,lh); float k2 = smoothstep(0.07,0.03,lh)*smoothstep(0.008,0.02,lh); c *= 1.0 - hatch*(k1*smoothstep(0.55,0.95,h1)*0.45 + k2*smoothstep(0.55,0.95,h2)*0.35); }
-#endif
 	if (gaze > 0.001) { vec2 gq = (uv-0.5)*vec2(asp,1.0); float gl = length(gq); float cold = smoothstep(0.04,0.22,c.b-c.r); vec3 keep = c*vec3(0.9,1.15,1.5); c = mix(c, c*vec3(1.35,0.62,0.58)+vec3(0.10,0.004,0.0)*(0.6+0.4*sin(TIME*7.0)), gaze*0.75); c += vec3(0.55,0.03,0.02)*smoothstep(0.45,1.05,gl+0.03*sin(TIME*9.0+gq.x*9.0))*gaze*(0.35+burn); c = mix(c, keep, cold*gaze); c = mix(c, vec3(dot(c,vec3(0.4,0.5,0.1)))*vec3(1.6,0.35,0.30), burn*0.5); }
 	float v = smoothstep(0.35,1.05,length((uv-mix(vec2(0.5),focus,0.35))*vec2(1.15,1.0)*1.25)); c *= 1.0-v*(vig+fear*0.35);
-#if LQ <= 1
-	c += (h(floor(UV*vec2(asp,1.0)*560.0)+fract(floor(TIME*24.0)*0.137)*61.0)-0.5)*(grain+mem*0.03)*(0.35+0.8*c.g);
-#else
 	{ vec2 gp = floor(UV*vec2(asp,1.0)*820.0); float tt = floor(TIME*24.0)*0.137; float gn = h(gp+fract(tt)*61.0)*0.6+h(floor(gp*0.5)+fract(tt*1.7)*37.0)*0.4-0.5; float ll = dot(c,vec3(0.3,0.6,0.1)); c += gn*(grain+mem*0.03)*(0.35+1.5*sqrt(clamp(ll,0.0,1.0))*(1.0-0.55*ll)); } // grain sits in the middle tones, like on film
-#endif
-#if LQ >= 2
-	c *= 1.0-crt*0.020*(0.5+0.5*sin(UV.y*1080.0*2.0944));
-#endif
-	c *= mix(1.0,tube,crt);
+	c *= 1.0-crt*0.020*(0.5+0.5*sin(UV.y*1080.0*2.0944)); c *= mix(1.0,tube,crt);
 	COLOR = vec4(max(c,0.0)*(1.0-black),1.0);
 }

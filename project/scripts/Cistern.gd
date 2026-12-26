@@ -125,6 +125,7 @@ func build() -> void:
 		var x: float = [LOW_X,HIGH_X][i]
 		var v = w.prop("wheel",x,-128.0+(LEDGE if i == 1 else 0.0),.20,-5,false,0.0,1.7,true)
 		v.offset = -Vector2(w.meta("wheel").w,w.meta("wheel").h)*.5
+		Land.pipe(w,x,v.position.y)
 		steps.append(v)
 	w.plat("p_brick",HIGH_X,LEDGE,118)
 	for s in [-1.0,1.0]:
