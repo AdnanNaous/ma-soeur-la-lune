@@ -1,1 +1,1 @@
-{"shots":[],"test":{"key":[0]},"shards":1,"res":[1920,760],"spp":32}
+{"shots":["s_quarrel"],"range":{"s_quarrel":[186,226]},"shards":3,"res":[1280,720],"spp":24}
