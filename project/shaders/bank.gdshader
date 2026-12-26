@@ -1,5 +1,9 @@
 shader_type canvas_item;
 render_mode unshaded;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
 #include "res://shaders/air.gdshaderinc"
 // earth nearer to the lens than the street: same material, less light, slightly out of focus, a cold rim where the moon catches its edge
 global uniform vec4 amb : source_color;

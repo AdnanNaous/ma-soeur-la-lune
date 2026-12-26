@@ -28,6 +28,54 @@ static func damp(w: World, x: float, y: float, wd: float, a: float, z: int) -> v
 	s.z_index = z
 	s.light_mask = 0
 	w.dress(x).add_child(s)
+const HANGS := ["rootsv","chains","chandelier","iwindow","wheel","bell","mirror","p_wood","p_branch","p_stone","p_stone_s","p_brick","balcony","wallcrypt","iwall","ifloor","ibeam","istairs","sign_inn","lantern","thorns","gate_door","fg_canopy_a","fg_canopy_b"]
+static func stand(w: World, s: Sprite2D, n: String, x: float, y: float, z: int) -> void:
+	## whatever stands presses a dark place into the ground, so the eye sees that it has weight
+	if n in HANGS or n.begins_with("portrait") or n.begins_with("fg_"):
+		return
+	var m := w.meta(n)
+	var k := absf(s.scale.x)
+	var foot: float = y+float(m.fb)*k
+	var g := w.gy(x,y)
+	if absf(foot-g) > 46.0:
+		return
+	var bare := x > 26000 and x < 33000 or x > 41500 and x < 44500
+	var wd: float = (float(m.fr)-float(m.fl))*k
+	# out of doors the road is drawn over the feet of what stands behind it: the shadow lies on the edge of the road
+	if bare or z >= -2:
+		damp(w,x,foot-3.0,wd*1.12,.62,z-1)
+	else:
+		damp(w,x,g-38.0,wd*1.10,.60,-1)
+static func cord(w: World, x: float, top: float, wd: float, z := -12) -> void:
+	## a picture hangs on a cord, and the cord on a nail
+	var l := Line2D.new()
+	l.width = 2.2
+	l.default_color = Color(.05,.042,.036)
+	l.points = PackedVector2Array([Vector2(x-wd*.32,top+5.0),Vector2(x,top-30.0),Vector2(x+wd*.32,top+5.0)])
+	l.z_index = z
+	l.material = FX.mat("env",{"use_nrm":0.0,"gain":1.6})
+	w.add_child(l)
+	var d := FX.tex("dot")
+	for q in [[9.0,Color(.01,.01,.014,.9)],[5.0,Color(.30,.27,.24)]]:
+		var s := Sprite2D.new()
+		s.texture = d
+		s.modulate = q[1]
+		s.position = Vector2(x,top-31.0)
+		s.scale = Vector2.ONE*float(q[0])*2.0/float(d.get_width())
+		s.z_index = z
+		w.add_child(s)
+static func pipe(w: World, x: float, y: float, z := -6) -> void:
+	## the iron a wheel sits on: a pipe out of the floor, a flange, a stay into the wall
+	var iron := Color(.115,.120,.140)
+	for q in [[PackedVector2Array([Vector2(x,w.gy(x,y+128.0)-10.0),Vector2(x,y)]),17.0,iron],[PackedVector2Array([Vector2(x-3.5,w.gy(x,y+128.0)-10.0),Vector2(x-3.5,y)]),3.0,iron*2.2],[PackedVector2Array([Vector2(x-24,y+52),Vector2(x+24,y+52)]),12.0,iron*1.15],[PackedVector2Array([Vector2(x,y+26),Vector2(x-46,y+6)]),9.0,iron*.9],[PackedVector2Array([Vector2(x-46,y-12),Vector2(x-46,y+24)]),8.0,iron*1.1]]:
+		var l := Line2D.new()
+		l.points = q[0]
+		l.width = q[1]
+		l.default_color = Color(q[2].r,q[2].g,q[2].b,1)
+		l.z_index = z
+		l.material = FX.mat("env",{"use_nrm":0.0,"gain":1.7})
+		w.add_child(l)
+	damp(w,x,w.gy(x,y+128.0)-30.0,70.0,.7,-1)
 static func strew(w: World, x0: float, x1: float, sd: int, gap: float, set_ := STONES, ny := INF, gain := 1.0) -> void:
 	## stones as they really lie: in small families, never two alike side by side, at every depth of the road, each one sunk and leaning its own way
 	var r := RandomNumberGenerator.new()
@@ -36,7 +84,7 @@ static func strew(w: World, x0: float, x1: float, sd: int, gap: float, set_ := S
 	var last := -1
 	while x < x1:
 		var fam := 1+int(r.randf()*r.randf()*4.6)
-		var row := r.randi()%5
+		var row := r.randi()%4
 		var cx := x
 		for i in fam:
 			var k := r.randi()%set_.size()
@@ -49,13 +97,13 @@ static func strew(w: World, x0: float, x1: float, sd: int, gap: float, set_ := S
 				continue
 			var g := w.gy(px,ny)
 			# at the back edge, along the wall side, on the way (very small only), at the lip, on the slope before the lens
-			var dy: float = [-58.0,-34.0,8.0,34.0,78.0][row]+r.randf_range(-9,9)
-			var big: float = [.80,.72,.32,.58,.78][row]*(1.0 if i == 0 else r.randf_range(.35,.75))
-			var z: int = [-6,-5,-1,3,10][row]
+			var dy: float = [-56.0,-36.0,8.0,27.0][row]+r.randf_range(-9,9)
+			var big: float = [.80,.72,.32,.52][row]*(1.0 if i == 0 else r.randf_range(.35,.75))
+			var z: int = [-6,-5,-1,3][row]
 			var sc := lerpf(q[1],q[2],r.randf())*big
 			var y := g+dy
-			var s := stone(w,q[0],px,y,sc,z,clampf(q[3]+r.randf_range(-.12,.16),.12,.62),r.randf_range(-.24,.24)+atan2(w.gy(px+30.0,ny)-w.gy(px-30.0,ny),60.0),gain*[.85,1.0,1.1,.95,.60][row]*r.randf_range(.8,1.12),r.randf() < .5)
-			damp(w,px,y+3.0,float(w.meta(q[0]).w)*absf(s.scale.x)*r.randf_range(.8,1.1),.55 if row < 4 else .7,z)
+			var s := stone(w,q[0],px,y,sc,z,clampf(q[3]+r.randf_range(-.12,.16),.12,.62),r.randf_range(-.24,.24)+atan2(w.gy(px+30.0,ny)-w.gy(px-30.0,ny),60.0),gain*[.85,1.0,1.1,.95][row]*r.randf_range(.8,1.12),r.randf() < .5)
+			damp(w,px,y+3.0,float(w.meta(q[0]).w)*absf(s.scale.x)*r.randf_range(.8,1.1),.55,z if row > 1 else -2)
 		x += gap*r.randf_range(.45,1.7)
 static func footing(w: World, x: float, wd: float, sd: int, y := INF) -> void:
 	## the stones a house stands on. Some have come out, earth and rubble lie against the wall
@@ -66,14 +114,16 @@ static func footing(w: World, x: float, wd: float, sd: int, y := INF) -> void:
 		var n: String = ["rubble","rocks_b","rubble","rocks_a"][r.randi()%4]
 		var sc: float = {"rubble":r.randf_range(.34,.72),"rocks_b":r.randf_range(.14,.27),"rocks_a":r.randf_range(.16,.32)}[n]
 		var g := w.gy(px) if y == INF else y
-		stone(w,n,px,g-r.randf_range(4,17),sc,-12,r.randf_range(.24,.5),r.randf_range(-.12,.12),.95,r.randf() < .5)
+		var st := stone(w,n,px,g-r.randf_range(4,17),sc,-12,r.randf_range(.24,.5),r.randf_range(-.12,.12),.95,r.randf() < .5)
+		if x < 17000.0:
+			w.par.append([st,px,.05])   # the house slides a little against the road, and its stones go with it
 		px += r.randf_range(34,150)
 	damp(w,x,(w.gy(x) if y == INF else y)-8.0,wd*1.05,.75,-12)
-static func blades(w: World, L: Node, f: float, x0: float, x1: float, dens: float, h0: float, h1: float, yf: Callable, z: int, sd: int, dark := 1.0, near := 1.0, reeds := .25) -> void:
+static func blades(w: World, L: Node, f: float, x0: float, x1: float, dens: float, h0: float, h1: float, yf: Callable, z: int, sd: int, dark := 1.0, near := 1.0, reeds := .25, stiff := 1.15) -> void:
 	## grass on ground that is nearer to the lens than the road: heavier blades in clumps, a few reeds with seed heads standing above them
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
-	var m := FX.mat("grass",{"near":near,"stiff":1.15})
+	var m := FX.mat("grass",{"near":near,"stiff":stiff})
 	var x := x0
 	while x < x1:
 		var xe := minf(x+520.0,x1)
@@ -81,7 +131,7 @@ static func blades(w: World, L: Node, f: float, x0: float, x1: float, dens: floa
 		var U := PackedVector2Array()
 		var C := PackedColorArray()
 		var I := PackedInt32Array()
-		var n := int((xe-x)*dens/100.0)
+		var n := int((xe-x)*dens*float(Q.v("grass"))/100.0)
 		var cx := x
 		var ch := 1.0
 		for i in n:
@@ -139,6 +189,10 @@ static func blades(w: World, L: Node, f: float, x0: float, x1: float, dens: floa
 			mi.z_index = z
 			L.add_child(mi)
 		x = xe
+static func turf(w: World, x0: float, x1: float, sd: int) -> void:
+	## short dense grass right in front of her: it does not bend far, so her feet are always in it and never on it
+	var y0 := func(x: float) -> float: return w.gy(x)+4.0
+	blades(w,w,1.0,x0,x1,150.0,13,30,y0,7,sd,1.0,.35,0.0,2.4)
 static func ivy(w: World, x: float, y: float, sc: float, z := -13, flip := false, gain := .9) -> void:
 	w.prop("fg_canopy_a" if int(x)%2 else "fg_canopy_b",x,y,sc,z,flip,.010,gain)
 static func windowlight(w: World, x: float, y: float, wd: float, ln: float, rot: float, pw := .5) -> void:
@@ -179,37 +233,27 @@ static func web(w: World, x: float, y: float, s: float, fx := 1.0, fy := 1.0, z 
 	r.light_mask = 0
 	r.z_index = z
 	w.dress(x).add_child(r)
-static func breach(w: World, x: float, y: float, r: float, sd: int, floor_y := INF, z := -17, gain := .85) -> void:
+static func breach(w: World, x: float, y: float, r: float, sd: int, floor_y := INF, z := -18) -> void:
 	## a place where the wall gave way: darkness, the stones that still hold round it, and the ones that do not
 	var q := RandomNumberGenerator.new()
 	q.seed = sd
-	var t := FX.tex("smoke")
-	for i in 4:
-		var s := Sprite2D.new()
-		s.texture = t
-		s.modulate = Color(.002,.003,.008,.95)
-		s.position = Vector2(x+q.randfn(0,r*.22),y+q.randfn(0,r*.22))
-		s.scale = Vector2.ONE*r*q.randf_range(1.3,2.0)/float(t.get_width())
-		s.rotation = q.randf()*6.0
-		s.z_index = z
-		s.light_mask = 0
-		w.dress(x).add_child(s)
-	var n := 9
-	for i in n:
-		var a := TAU*(i+q.randf_range(-.3,.3))/n
-		var k := q.randf_range(.10,.22)*r/110.0
-		var st := stone(w,["rocks_b","rocks_a","rocks_b","rubble"][q.randi()%4] if i < n else "rubble",x+cos(a)*r*q.randf_range(.72,1.0),y+sin(a)*r*q.randf_range(.62,.9),k,z,.0,a+q.randf_range(-.5,.5),gain,q.randf() < .5)
-		st.material = w.litm(0.0,gain,.16)
+	var c := ColorRect.new()
+	c.size = Vector2(r,r)*3.1
+	c.position = Vector2(x,y)-c.size*.5
+	c.material = FX.mat("breach",{"at":Vector2(x,y),"r":r,"seed":q.randf()*9.0})
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.light_mask = 0
+	c.z_index = z
+	w.dress(x).add_child(c)
 	if floor_y != INF:
 		for i in 5:
 			stone(w,["rubble","rocks_b","rocks_a"][i%3],x+q.randfn(0,r*.7),floor_y-q.randf_range(2,26),q.randf_range(.14,.52)*(1.0 if i > 0 else 1.5),-11,q.randf_range(.2,.45),q.randf_range(-.25,.25),1.0,q.randf() < .5)
 		damp(w,x,floor_y-6.0,r*2.4,.7,-12)
-static func near(w: World, zone: String, x0: float, x1: float, tx: String, sd: int, dark := .30, off := NB, things := ["rubble","rocks_a","rocks_b"], tall := "pillar", tn := 1500.0) -> void:
+static func near(w: World, zone: String, x0: float, x1: float, tx: String, sd: int, dark := .30, off := NB, things := ["rubble","rocks_a","rocks_b"]) -> void:
 	## the broken floor between us and her: rubble, a pillar now and then, all of it only a shape
 	var keep_ := w.lay_z
 	w.lay_z = zone
 	var N := w.layer(1.10,31,1.05)
-	var L := w.layer(1.24,35,1.12)
 	w.lay_z = keep_
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
@@ -225,17 +269,18 @@ static func near(w: World, zone: String, x0: float, x1: float, tx: String, sd: i
 		s.rotation = r.randf_range(-.16,.16)
 		x += r.randf_range(90,340)
 	w.bank(N,1.10,x0,x1,off,1.05,tx,dark,1.0)
-	x = x0+tn*.45
-	while x < x1-200.0 and tall != "":
-		w.fg(L,1.24,tall,x,w.bank_y(x,230.0,1.10)+w.seat(tall,1.6),r.randf_range(1.45,1.8),r.randf() < .5,0.0,1.0,.05)
-		x += tn*r.randf_range(.75,1.3)
-static func hall(w: World, zone: String, x0: float, x1: float, top: float, sd: int, tx := "g_crypt", webs := 9, ny := INF, gain := 1.0, st := 170.0) -> void:
+static func hall(w: World, zone: String, x0: float, x1: float, sd: int, tx := "g_crypt", ny := INF, gain := 1.0, st := 170.0) -> void:
 	strew(w,x0,x1,sd,st,STREET,ny,gain)
-	var r := RandomNumberGenerator.new()
-	r.seed = sd+5
-	for i in webs:
-		web(w,r.randf_range(x0,x1),top+r.randf_range(0,130),r.randf_range(90,210),[-1.0,1.0][r.randi()%2],1.0,[-3,-9][r.randi()%2],r.randf_range(.6,1.0))
 	near(w,zone,x0-60.0,x1+60.0,tx,sd+9)
+static func nets(w: World, L: Array) -> void:
+	## webs only where two things meet: [corner x, corner y, size, which way it runs]
+	for q in L:
+		web(w,q[0],q[1],q[2],q[3],1.0,q[4] if q.size() > 4 else -6,.9)
+static func wax(w: World, x: float, n: int, sd: int, light := .42) -> void:
+	## candles on the floor, at the foot of the wall
+	var g := w.gy(x)
+	damp(w,x,g-27.0,26.0+13.0*n,.65,-2)
+	Candles.at(w,x,g-29.0,n,sd,light,-2)
 static func carpet(w: World, x0: float, x1: float, dy0 := -52.0, dy1 := 26.0, tint := Color(.36,.030,.050)) -> void:
 	var V := PackedVector2Array()
 	var U := PackedVector2Array()
@@ -266,52 +311,53 @@ static func carpet(w: World, x0: float, x1: float, dy0 := -52.0, dy1 := 26.0, ti
 	mi.z_index = -1
 	w.add_child(mi)
 static func crypt(w: World) -> void:
-	hall(w,"crypt",19960,21980,-640,41,"g_crypt",8)
-	hall(w,"crypt",22290,24600,-640,42,"g_crypt",9)
+	hall(w,"crypt",19960,21980,41)
+	hall(w,"crypt",22290,24600,42)
+	nets(w,[[23104,-306,62,1.0],[23536,-262,62,-1.0],[23874,-306,62,1.0]])
 	for q in [[20260,-300,120,1],[21130,-420,150,2],[22230,-360,110,3],[23420,-520,140,4],[24330,-430,120,5]]:
 		breach(w,q[0],q[1],q[2],q[3],w.gy(q[0]))
 	for q in [[20120,-6,5,11],[21560,-4,7,12],[22740,-4,4,13],[24170,-6,6,14],[24420,-6,5,15]]:
-		Candles.at(w,q[0],w.gy(q[0])+q[1],q[2],q[3],.45,-7)
+		wax(w,q[0],q[2],q[3],.45)
 	for q in [[20900,-900,230,900,.10,.42],[21800,-900,300,900,.06,.38],[23250,-900,260,900,-.05,.40]]:
 		w.shaft(w,q[0],q[1],q[2],q[3],q[4],q[5],-4,Color(.55,.70,1.0))
 static func cistern(w: World) -> void:
-	hall(w,"cistern",34040,34700,-640,51,"g_crypt",4)
-	hall(w,"cistern",35710,38740,-620,52,"g_crypt",10)
+	hall(w,"cistern",34040,34700,51)
+	hall(w,"cistern",35710,38740,52)
 	for q in [[34340,-430,140,21],[34620,-300,90,22],[38420,-460,130,23]]:
 		breach(w,q[0],q[1],q[2],q[3],0.0)
 	for q in [[34560,-4,5,31],[36120,-4,4,32],[37330,-4,6,33],[38330,-4,5,34]]:
-		Candles.at(w,q[0],w.gy(q[0])+q[1],q[2],q[3],.42,-7)
+		wax(w,q[0],q[2],q[3])
 	for q in [[35050,-900,240,900,.08,.40],[37680,-900,300,900,-.06,.45]]:
 		w.shaft(w,q[0],q[1],q[2],q[3],q[4],q[5],-4,Color(.50,.68,1.0))
 static func under(w: World, R: float) -> void:
-	hall(w,"under",R+40,R+1000,-620,61,"g_crypt",5)
-	hall(w,"under",R+3580,R+5520,-760,62,"g_crypt",9)
+	hall(w,"under",R+40,R+1000,61)
+	hall(w,"under",R+3580,R+5520,62)
 	for q in [[420,-330,120,41],[4460,-520,150,42],[5080,-420,120,43]]:
 		breach(w,R+q[0],q[1],q[2],q[3],w.gy(R+q[0]))
 	for q in [[760,-4,5,44],[3720,-4,5,45],[4180,-4,9,46],[5200,-4,6,47]]:
-		Candles.at(w,R+q[0],w.gy(R+q[0])+q[1],q[2],q[3],.40,-7)
+		wax(w,R+q[0],q[2],q[3],.40)
 static func redhouse(w: World, C: float) -> void:
-	hall(w,"castle",C+40,C+2660,-560,81,"g_crypt",12,INF,1.05,150)
-	hall(w,"castle",C+2740,C+3400,-420,82,"g_crypt",3)
+	hall(w,"castle",C+40,C+2660,81,"g_crypt",INF,1.05,150)
+	hall(w,"castle",C+2740,C+3400,82)
 	for q in [[140,760],[860,1340],[1500,2060],[2180,2400]]:
 		carpet(w,C+q[0],C+q[1])
 	for q in [[560,-560,150,1],[1440,-640,170,2],[2560,-420,140,3],[2320,-680,120,4]]:
 		breach(w,C+q[0],q[1],q[2],q[3],w.gy(C+q[0]))
+	for x in [670,2210]:   # it runs out of the wall
+		breach(w,C+x,-770,95,int(x))
 	# the house keeps its candles burning for somebody. They stand wherever there was room
 	for q in [[160,6,11],[470,9,12],[905,12,13],[1330,7,14],[1560,5,15],[1780,12,16],[2150,8,17],[2560,9,18],[2800,6,19],[3330,7,20]]:
-		Candles.at(w,C+q[0],w.gy(C+q[0])-3.0,q[1],q[2],.62,-6,q[1]*11.0)
-	for q in [[905,-196,5,21],[1780,-196,5,22],[2500,-196,4,23]]:
-		Candles.at(w,C+q[0],q[1],q[2],q[3],.35,-7)
+		wax(w,C+q[0],q[1],q[2],.60)
 static func rooms(w: World) -> void:
 	for q in [[27020,28980,71],[30020,31980,72]]:
 		var x0: float = q[0]
 		var x1: float = q[1]
 		for k in 5:
 			web(w,[x0+16,x1-16,x0+16,x1-16,(x0+x1)*.5-300][k],[-930.0,-930.0,-458.0,-458.0,-458.0][k],[220,190,170,210,130][k],[1.0,-1.0,1.0,-1.0,1.0][k],1.0,-8,.9)
-	for q in [[27340,-470-196,4,1],[28130,-154,3,2],[27230,-4,4,3],[28560,-4,3,4],[31300,-470-196,4,5],[31420,-154,3,6],[30560,-4,4,7],[31960,-4,4,8],[31180,-474,3,9]]:
+	for q in [[27325,-714,3,1],[28098,-203,3,2],[31285,-714,3,5],[31388,-203,3,6]]:
 		Candles.at(w,q[0],q[1],q[2],q[3],.34,-7)
 static func roof(w: World, R: float) -> void:
 	strew(w,R+40,R+1880,91,170,STREET,INF,.95)
-	near(w,"roof",R-60,R+1960,"g_village",92,.34,NB+6.0,["rubble","rocks_b","rocks_a"],"",900)
+	near(w,"roof",R-60,R+1960,"g_village",92,.34,NB+6.0,["rubble","rocks_b","rocks_a"])
 static func lake(w: World) -> void:
 	strew(w,8780,9860,95,170,STONES,INF,1.0)

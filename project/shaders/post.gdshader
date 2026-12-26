@@ -51,12 +51,22 @@ void fragment(){
 	float edge = smoothstep(0.30,0.80,length(cc*vec2(1.25,1.0))*1.35); vec2 px = 1.0/vec2(textureSize(world,0)); float unit = 1.0/(1080.0*px.y); // one pixel of a full HD picture
 	float k = ab + fear*0.0035 + 0.0006 + 0.0008*edge; vec2 o = cc*k*2.0; vec3 c;
 	float mv = length(mblur*vec2(asp,1.0));
+#if LQ >= 2
 	if (mv > 0.0012) { // the camera runs: the world is drawn out along its way, she stays sharper than the rest
-		vec2 m = mblur*(0.45+0.75*edge)*smoothstep(0.02,0.20,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; c = vec3(0.0); int n = lod_q > 0.6 ? 7 : 4;
+		vec2 m = mblur*(0.45+0.75*edge)*smoothstep(0.02,0.20,length((uv-focus)*vec2(asp,1.0))); float j = h(uv+fract(TIME))-0.5; c = vec3(0.0); int n = LQ >= 4 ? 7 : 5;
 		for (int i = 0; i < n; i++) { vec2 s = uv+m*((float(i)+0.5+j)/float(n)-0.5); c += texture(world,s).rgb; } c /= float(n);
-	} else if (paint > 0.01 && lod_q > 0.45) {
+	} else
+#endif
+#if LQ >= 3
+	if (paint > 0.01) {
 		vec3 p = stroke(uv,px*unit*(1.15+1.5*edge)); c = mix(texture(world,uv).rgb,p,paint); c.r = mix(c.r,texture(world,uv+o).r,0.55); c.b = mix(c.b,texture(world,uv-o).b,0.55);
-	} else { c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b); if (paint > 0.01) { vec2 d = px*unit*(0.6+0.9*edge); c = c*0.5+(texture(world,uv+d).rgb+texture(world,uv-d).rgb)*0.25; } }
+	} else
+#endif
+#if LQ >= 2
+	{ c = vec3(texture(world,uv+o).r, texture(world,uv).g, texture(world,uv-o).b); if (paint > 0.01) { vec2 d = px*unit*(0.6+0.9*edge); c = c*0.5+(texture(world,uv+d).rgb+texture(world,uv-d).rgb)*0.25; } }
+#else
+	c = texture(world,uv).rgb;
+#endif
 	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
 	vec3 g1 = texture(b1,uv).rgb, g2 = texture(b2,uv).rgb; vec3 bl = g1*vec3(0.58,0.53,0.52) + g2*vec3(0.98,0.88,0.90);
 	c = mix(c,1.0-(1.0-min(c,1.0))*(1.0-min(bl*bloom,1.0)),0.45)+bl*bloom*0.62; c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;

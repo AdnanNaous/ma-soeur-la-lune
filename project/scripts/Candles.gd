@@ -5,6 +5,12 @@ var w: World
 var C: Array = []
 var fl: Node2D
 var lean := 0.0
+var lit := true:              # wax without fire
+	set(v):
+		lit = v
+		if fl:
+			fl.visible = v
+		queue_redraw()
 static func at(w: World, x: float, y: float, n: int, sd: int, light := .5, z := -5, wide := 0.0) -> Candles:
 	var c := Candles.new()
 	c.w = w
@@ -31,6 +37,7 @@ func _ready() -> void:
 	fl.light_mask = 0
 	fl.material = FX.add_mat()
 	fl.draw.connect(flames)
+	fl.visible = lit
 	add_child(fl)
 func _process(dt: float) -> void:
 	if absf(global_position.x-FX.cam.x) > 1300.0:
@@ -47,13 +54,14 @@ func _draw() -> void:
 		var b: float = q.b
 		var o := Vector2(q.x,q.y)
 		var h: float = q.h
+		var gl := 1.0 if lit else .16
 		# wax lets the light through near the flame and is only a dark shape at its foot
-		draw_polygon(PackedVector2Array([o+Vector2(-b,2),o+Vector2(-b*.86,-h*.55),o+Vector2(-b*.80,-h),o+Vector2(b*.80,-h+q.d),o+Vector2(b*.86,-h*.5),o+Vector2(b,2)]),PackedColorArray([Color(.13,.075,.055),Color(.36,.20,.12),Color(.92,.58,.32),Color(.88,.52,.28),Color(.28,.15,.09),Color(.10,.055,.045)]))
+		draw_polygon(PackedVector2Array([o+Vector2(-b,2),o+Vector2(-b*.86,-h*.55),o+Vector2(-b*.80,-h),o+Vector2(b*.80,-h+q.d),o+Vector2(b*.86,-h*.5),o+Vector2(b,2)]),PackedColorArray([Color(.13,.075,.055),Color(.36,.20,.12),Color(.92,.58,.32)*gl+Color(0,0,.02,1.0-gl),Color(.88,.52,.28)*gl+Color(0,0,.02,1.0-gl),Color(.28,.15,.09),Color(.10,.055,.045)]))
 		for k in 3:   # drips that ran down and stayed
 			var x: float = lerpf(-b*.9,b*.9,(k+.5)/3.0)
 			var l: float = h*(.25+.5*absf(sin(q.p*3.0+k*2.1)))
-			draw_line(o+Vector2(x,-h+1.5),o+Vector2(x*1.12,-h+l),Color(.66,.40,.24),2.1,true)
-			draw_circle(o+Vector2(x*1.12,-h+l),1.7,Color(.60,.35,.20),true,-1.0,true)
+			draw_line(o+Vector2(x,-h+1.5),o+Vector2(x*1.12,-h+l),Color(.66*gl,.40*gl,.24*gl),2.1,true)
+			draw_circle(o+Vector2(x*1.12,-h+l),1.7,Color(.60*gl,.35*gl,.20*gl),true,-1.0,true)
 		draw_colored_polygon(PackedVector2Array([o+Vector2(-b*1.7,3),o+Vector2(-b*.7,-1.5),o+Vector2(b*.8,-1.2),o+Vector2(b*1.8,3.5)]),Color(.12,.07,.05))
 func flames() -> void:
 	var tx := FX.tex("dot")
