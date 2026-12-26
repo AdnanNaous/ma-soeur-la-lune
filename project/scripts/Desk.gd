@@ -124,7 +124,8 @@ func go(n: String) -> void:
 		Input.emulate_touch_from_mouse = n == "touch"
 	virt = n == "pad"
 	quiet = 0.0
-	if n != "touch" and G.main and G.main.hud:
+	# what a finger still held is let go. Nothing else: the first push of a stick or a cross is a step already
+	if n != "touch" and G.main and G.main.hud and (G.main.hud.stick_id >= 0 or G.main.hud.B.values().any(func(b): return b.id >= 0)):
 		G.main.hud.release_all()
 	skip_word()
 	changed.emit()
@@ -425,6 +426,9 @@ func move(d: String) -> void:
 			far = t
 	if b == null:
 		b = far
+	if b == null and v.x == 0:      # all words stand in one row: up and down go along it as well
+		var i := T.find(cur)+int(v.y)
+		b = T[posmod(i,T.size())]
 	if b:
 		pick(b)
 func click(on: bool) -> void:
@@ -507,9 +511,11 @@ func _process(dt: float) -> void:
 	walk()
 	if c == "play" and stick2.length() > .25:
 		G.main.lens.wipe(Vector2(.5,.5)+stick2*.5,9.0)
+	if not is_instance_valid(glass):      # a page that is gone cannot be asked what it was
+		glass = null
 	if c == "point":
 		scan_t -= rd
-		if scan_t <= 0.0 or glass != null and not is_instance_valid(glass):
+		if scan_t <= 0.0 or glass == null:
 			scan_t = .15
 			scan()
 		var s := stick if stick.length() > .22 else Vector2.ZERO

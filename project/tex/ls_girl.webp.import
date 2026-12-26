@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw3ilur862fi8"
-path.bptc="res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.bptc.ctex"
-path.astc="res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.astc.ctex"
+path="res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://tex/ls_girl.webp"
-dest_files=["res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.bptc.ctex", "res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.astc.ctex"]
+dest_files=["res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0

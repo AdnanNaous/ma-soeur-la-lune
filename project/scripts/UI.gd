@@ -47,7 +47,17 @@ static func apply() -> void:
 		m.hud.layout()
 static func z(n: float) -> int:
 	## a letter size, in the size the player asked for
-	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0)))))
+	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0))*fit)))
+## a screen that is nearly square has room above and below: letters grow into it (set by Hud.layout)
+static var fit := 1.0
+static func line(ci: CanvasItem, a: Vector2, b: Vector2, w: float, c: Color, fa := .0, fb := .0) -> void:
+	## a thread of light with soft ends. fa, fb: how much of it fades at either end
+	var P := PackedVector2Array()
+	var C := PackedColorArray()
+	for u in [0.0,.03,.08,.16,.5,.84,.92,.97,1.0]:
+		P.append(a.lerp(b,u))
+		C.append(Color(c.r,c.g,c.b,c.a*(1.0 if fa <= 0.0 else smoothstep(0.0,fa,u))*(1.0 if fb <= 0.0 else smoothstep(0.0,fb,1.0-u))))
+	ci.draw_polyline_colors(P,C,w,true)
 static func clock(sec: float) -> String:
 	## time as people say it
 	var mi := int(sec/60.0)

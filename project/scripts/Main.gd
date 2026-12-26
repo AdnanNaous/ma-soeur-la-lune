@@ -1320,11 +1320,11 @@ class TitleUI extends Control:
 		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
 		var ke: String = b[0].get_meta("kept","")
 		if ke != "":
-			draw_string(UI.fn,b[0].position+Vector2(40.0,118.0),ke,0,-1,UI.z(28),Color(.76,.83,.98,.9*b[0].modulate.a))
+			draw_string(UI.fn,b[0].position+Vector2(40.0,124.0),ke,0,-1,UI.z(34),Color(.76,.83,.98,.9*b[0].modulate.a))
 		var s := "18+   ·   blood and horror   ·   headphones"
 		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
 		if sa > .01:
-			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-26,sf.y+44.0),s,0,-1,25,Color(.80,.84,.94,.75*a*sa))
+			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,UI.z(30)).x-26,sf.y+48.0),s,0,-1,UI.z(30),Color(.80,.84,.94,.75*a*sa))
 class Ability extends Control:
 	signal done
 	var n := ""

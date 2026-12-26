@@ -93,6 +93,7 @@ func on_toast(k: String, t: String, s: String) -> void:
 		news = true
 func layout() -> void:
 	var s := size
+	UI.fit = clampf(pow(s.y/1080.0,.45),1.0,1.28)
 	var win := DisplayServer.window_get_size()
 	var sa := DisplayServer.get_display_safe_area()
 	sf = Vector4(28,22,28,22)

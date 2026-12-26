@@ -17,7 +17,7 @@ void fragment(){
 	vec2 p = (UV-0.5)*size; vec2 b = max(size*0.5-m,vec2(0.0)); float r = min(b.x,b.y); vec2 q = abs(p)-b+r;
 	float d = (length(max(q,0.0))+min(max(q.x,q.y),0.0)-r)/m;                              // below 0 inside, 1 at the last trace
 	vec2 w = p*0.0017+seed; float t = TIME*0.030;
-	float n1 = texture(noise_tex,w+vec2(t,-t*0.7)).r; float n2 = texture(noise_tex,w*2.3-vec2(t*1.4,t*0.4)).g;
+	float n1 = textureLod(noise_tex,w*0.62+vec2(t,-t*0.7),2.6).r; float n2 = textureLod(noise_tex,w*1.35-vec2(t*1.4,t*0.4),2.8).g; n1 = clamp((n1-0.5)*1.5+0.5,0.0,1.0); n2 = clamp((n2-0.5)*1.5+0.5,0.0,1.0);
 	float n = n1*0.62+n2*0.38;
 	float body = smoothstep(1.0,-0.45,d+(n-0.5)*0.85);
 	float a = body*body*night;
@@ -25,8 +25,8 @@ void fragment(){
 	if (h > 0.003 || u < 1.2) {
 		float dt = length((UV-at)*size); float reach = smoothstep(0.0,1.0,u*2.6);
 		// threads of light: the places where two slow noises agree
-		float f1 = abs(n1-n2-0.02*sin(TIME*1.7)); float f2 = abs(texture(noise_tex,w*3.1+vec2(-t*2.6,t)).b-0.5);
-		float th = smoothstep(0.050,0.0,f1)*0.75+smoothstep(0.034,0.0,f2)*0.55;
+		float f1 = abs(n1-n2-0.02*sin(TIME*1.7)); float f2 = abs(textureLod(noise_tex,w*1.7+vec2(-t*2.6,t),2.2).b-0.5);
+		float th = smoothstep(0.070,0.0,f1)*0.60+smoothstep(0.050,0.0,f2)*0.42;
 		float near = exp(-pow(dt/(m*1.6+reach*max(size.x,size.y)*0.55),2.0)*1.6);
 		float gl = h*(0.30+0.10*sin(TIME*3.1+seed))*body*mix(near,1.0,0.35);
 		c += tint*gl+vec3(0.86,0.93,1.0)*th*body*h*near*0.55;

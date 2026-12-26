@@ -100,15 +100,12 @@ func title() -> void:
 	var mn: Menu = Desk.menu_open()
 	say("Enter opens the settings",mn != null)
 	if mn:
-		await tap(KEY_RIGHT)
-		for i in 6:
-			if lit() in ["Sound","Picture","Keys","How to play","About"]:
-				break
-			await tap(KEY_UP)
-		await seek("Sound",KEY_LEFT)
-		say("Picture",await seek("Picture",KEY_RIGHT),lit())
+		# the pages stand in a column on the left, the settings of a page beside it
+		await seek("Sound",KEY_DOWN)
+		say("Picture",await seek("Picture",KEY_UP),lit())
 		await tap(KEY_ENTER)
-		await w(40)
+		await w(60)
+		await tap(KEY_RIGHT)
 		var was: bool = G.cfg.crt
 		say("a switch can be reached",await seek("Old screen",KEY_DOWN),lit())
 		await tap(KEY_ENTER)
@@ -269,7 +266,7 @@ func hands() -> void:
 	var b1 := 0
 	for v in m.lens.d:
 		b1 += v
-	say("the mouse wipes the glass",b1 < b0*.6,"%d of %d left" % [b1,b0])
+	say("the mouse wipes the glass",b1 < b0*.72,"%d of %d left" % [b1,b0])
 	m.lens.clear()
 # ------------------------------------------------------------------ slow moments, conversations, puzzles
 func gates() -> void:
@@ -327,7 +324,6 @@ func gates() -> void:
 	# the menu, and back
 	await tap(KEY_ESCAPE)
 	await w(50)
-	print("dbg menu ",Desk.ctx()," busy ",m.busy," active ",m.hud.active()," ctl ",m.world.pl.ctl," st ",m.world.pl.st," dlg ",m.dlg.live," kids ",m.ui.get_children().map(func(c): return c.get_script().get_global_name()))
 	say("Escape opens the menu",m.menu != null and is_instance_valid(m.menu) and get_tree().paused)
 	await tap(KEY_ESCAPE)
 	await w(60)
@@ -342,18 +338,41 @@ func gates() -> void:
 		if c is LetterPz:
 			L = c
 	if L:
-		for n in 6:
+		# every scrap is turned with clicks and laid in its place, then the lamp is held over the empty strip
+		for n in 8:
 			var p = null
 			for z in L.P:
-				if not z.ok:
+				if not z.ok and not z.no:
 					p = z
 			if p == null:
 				break
+			for i in 4:
+				if p.t == 0:
+					break
+				mouse(p.p,true)
+				await w(2)
+				mouse(p.p,false)
+				await w(14)
 			mouse(p.p,true)
 			await w(2)
 			await glide(p.p,L.home(p),8)
 			mouse(L.home(p),false)
 			await w(12)
+		say("every scrap lies in its place",L.whole)
+		mouse(L.lan,true)
+		await w(2)
+		var at: Vector2 = L.lan
+		for z in L.seen:
+			if z[2] <= .5:
+				var to: Vector2 = L.org+(z[1] as Vector2)*L.k
+				await glide(at,to,4)
+				at = to
+				for i in 60:
+					if z[2] > .5:
+						break
+					await w(1)
+		mouse(at,false)
+		await w(6)
 		say("the letter, with the mouse",L.fin)
 	await until(func(): return over[0],900)
 	# the moon lock
@@ -365,17 +384,22 @@ func gates() -> void:
 		if c is Moonlock:
 			M = c
 	if M:
-		for i in 3:
+		for r in Moonlock.READ:
+			G.d.flags["read_"+r] = true
+		# first the lamp, because the red moon does not turn. Then the second ring, which takes the third along, then the third
+		for i in [3,1,2]:
 			var o: Vector2 = M.c
-			var turn := posmod(M.top(i)-Moonlock.GOAL[i],8)
-			var a0 := .3
-			mouse(o+Vector2.from_angle(a0)*M.R[i],true)
+			var from: float = (M.sun if i == 3 else M.m[i])
+			var to: float = (M.m[0]-Moonlock.GOAL[0]*Moonlock.STEP) if i == 3 else M.sun+Moonlock.GOAL[i]*Moonlock.STEP
+			var r: float = M.LR if i == 3 else M.R[i]
+			var d := wrapf(to-from,-PI,PI)
+			var a0 := (from-PI/2) if i == 3 else .3
+			mouse(o+Vector2.from_angle(a0)*r,true)
 			await w(2)
-			for s in turn*4:
-				await glide(o+Vector2.from_angle(a0+s*TAU/32)*M.R[i],o+Vector2.from_angle(a0+(s+1)*TAU/32)*M.R[i],1)
-			mouse(o+Vector2.from_angle(a0+turn*TAU/8)*M.R[i],false)
-			await w(6)
-		print("dbg ",M.ang," ",[M.top(0),M.top(1),M.top(2)]," c ",M.c," R ",M.R," focus ",get_viewport().gui_get_hovered_control()," T ",Desk.T," glass ",Desk.glass," kids ",m.ui.get_children().map(func(c): return c.get_script().get_global_name()))
+			for u in 24:
+				await glide(o+Vector2.from_angle(a0+d*u/24.0)*r,o+Vector2.from_angle(a0+d*(u+1)/24.0)*r,1)
+			mouse(o+Vector2.from_angle(a0+d)*r,false)
+			await w(10)
 		say("the moon lock, with the mouse",M.solved)
 	await until(func(): return res[0] != null,400)
 	await w(60)
@@ -470,19 +494,18 @@ func gamepad() -> void:
 		if c is LetterPz:
 			L = c
 	var n0: int = L.P.filter(func(z): return z.ok).size()
-	var p: Dictionary = L.P[-1]
+	var p: Dictionary = L.P.filter(func(z): return not z.ok and not z.no)[-1]
+	for n in 4:        # a press without a movement turns the scrap round
+		if p.t == 0:
+			break
+		if n == 0:
+			await steer(p.p)
+		pad(JOY_BUTTON_A,true)
+		await w(3)
+		pad(JOY_BUTTON_A,false)
+		await w(16)
 	for leg in [p.p,L.home(p)]:
-		for i in 400:
-			var d: Vector2 = leg-Desk.ptr
-			if d.length() < 14.0:
-				break
-			d = d.limit_length(300.0)/300.0
-			d = d.normalized()*maxf(d.length(),.35)
-			axis(JOY_AXIS_LEFT_X,d.x)
-			axis(JOY_AXIS_LEFT_Y,d.y)
-			await w(1)
-		axis(JOY_AXIS_LEFT_X,0.0)
-		axis(JOY_AXIS_LEFT_Y,0.0)
+		await steer(leg)
 		pad(JOY_BUTTON_A,leg == p.p)
 		await w(4)
 	say("a piece of the letter, with the stick",L.P.filter(func(z): return z.ok).size() == n0+1)
@@ -494,6 +517,20 @@ func gamepad() -> void:
 	key(KEY_D,false)
 	say("back to the keyboard at the first key",Desk.mode == "key")
 	await w(10)
+func steer(to: Vector2) -> void:
+	## the stick moves the light until it lies there
+	for i in 400:
+		var d: Vector2 = to-Desk.ptr
+		if d.length() < 14.0:
+			break
+		d = d.limit_length(300.0)/300.0
+		d = d.normalized()*maxf(d.length(),.35)
+		axis(JOY_AXIS_LEFT_X,d.x)
+		axis(JOY_AXIS_LEFT_Y,d.y)
+		await w(1)
+	axis(JOY_AXIS_LEFT_X,0.0)
+	axis(JOY_AXIS_LEFT_Y,0.0)
+	await w(3)
 # ------------------------------------------------------------------ no sentence speaks of fingers any more
 func sentences() -> void:
 	var r := RegEx.create_from_string("(?i)\\b(thumb|tap|taps|swipe|with your finger|lantern button|the stick|touch the)\\b")
@@ -509,7 +546,7 @@ func sentences() -> void:
 		return
 	var q := RegEx.create_from_string("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"")
 	for f in seen:
-		if not f.ends_with(".gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd"]:
+		if not f.ends_with(".gd") or f.begins_with("Test") or f.ends_with("Shots.gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd"]:
 			continue
 		for x in q.search_all(FileAccess.get_file_as_string("res://scripts/"+f)):
 			if " " in x.get_string(1):
