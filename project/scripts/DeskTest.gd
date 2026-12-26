@@ -570,7 +570,7 @@ func visit() -> void:
 	for x in [900,2300,4500,6300,7430,12000,21000,23300,28040,31300,36200,39120,42700,46600,53200,54950,56300,62500,66000,71500]:
 		if not is_instance_valid(W):
 			break
-		var y := W.gy(x,-400.0 if x > 8700 and x < 17000 else 1e9)
+		var y := W.gy(x,-400.0 if x > 8700 and x < 17000 else INF)
 		W.pl.place(Vector2(x,y-4))
 		W.pl.inv = 9.0
 		W.zone = ""

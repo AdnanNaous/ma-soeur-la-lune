@@ -105,6 +105,7 @@ func layout() -> void:
 	if last_s != s:            # folded or turned under the thumb: nothing stays pressed
 		if last_s != Vector2.ZERO:
 			release_all()
+			rest_id = -1       # the glass is another one now: the thumb has to come down again
 		last_s = s
 	var c: float = G.cfg.scale
 	var r := s.x-sf.z

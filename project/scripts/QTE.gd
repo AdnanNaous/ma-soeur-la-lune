@@ -62,6 +62,7 @@ func start(c: int, l: String, w: float, p: Vector2, pt := "") -> void:
 	tail = 0.0
 	Engine.time_scale = .14
 	FX.stop_t = 0
+	G.main.black(0.0,.12)      # nobody is asked for a finger in the dark
 	Snd.duck = 1.0
 	Snd.hush(-16.0)
 	Snd.play("heartbeat",0,1.0,0.0)
