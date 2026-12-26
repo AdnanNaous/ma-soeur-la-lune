@@ -70,6 +70,8 @@ func until(s: float) -> void:
 	if m.tscreen and m.tscreen.logo:
 		m.tscreen.logo.u = 1.0
 	m.tscreen.a = 1.0
+	if m.title is TitleFilm:
+		m.title.show_v = 1.0
 	await w(4)
 func do_confirm(_z) -> void:
 	m.tscreen.ask = Menu.Ask.new("Begin again? The night you are in will be lost.","Begin again","Keep it",func(): pass)

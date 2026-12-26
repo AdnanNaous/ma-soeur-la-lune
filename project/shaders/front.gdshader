@@ -17,6 +17,7 @@ void fragment(){
 	uv = clamp(uv,0.001,0.999)*crop.zw+crop.xy;
 	vec3 c = texture(TEXTURE,uv).rgb;
 	float l = dot(c,vec3(0.3,0.55,0.15)); float e = smoothstep(0.0,1.0,clamp(show*1.6-(1.0-smoothstep(0.0,0.6,l))*0.6,0.0,1.0));
+	c = pow(max(c,0.0),vec3(1.16))*0.94;      // the lens lifts the middle again
 	c += (fract(sin(dot(FRAGCOORD.xy+fract(TIME)*61.0,vec2(12.9898,78.233)))*43758.5453)-0.5)/140.0;
 	COLOR = vec4(max(c,0.0)*e,1.0);
 }

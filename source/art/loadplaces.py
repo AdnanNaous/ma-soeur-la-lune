@@ -5,7 +5,7 @@ def outside(n,fog=(.070,.095,.150),**k): return Sc(n,fog,**k)
 @place
 def village():
     s=outside('village'); s.layer(.10,paint=3).sky(*NIGHT,seed=4).moon(1405,205,120)
-    s.sp('mount',700,700,330,fog=.82,br=.5).sp('mount',2050,720,300,fog=.80,br=.5,flip=True)
+    s.ridge(740,330,3,far=.62)
     s.layer(.22,blur=1.6,half=True,mist=[.60,720,140],fog=.66); s.tile('roofs',0,2400,770,240,br=.35)
     s.layer(.38,fog=.46,mist=[.62,800,130])
     for n,x,h,f in [('house_c',330,560,0),('house_b',700,500,1),('house_a',1040,430,0),('house_c',1300,400,1),('house_b',1520,470,0),('mill',2160,640,0)]: s.sp(n,x,835,h,flip=f,br=.95,em=.7,emt=(1.,.74,.42))
@@ -89,7 +89,7 @@ def cistern():
 @place
 def wood():
     s=outside('wood',(.050,.076,.112),amb=(.232,.315,.450),key=(.52,.68,.95)); s.layer(.08,paint=3).sky((.006,.014,.032),(.020,.044,.080),(.075,.120,.170),seed=9,clouds=.45).moon(1150,300,150)
-    s.sp('mount',1500,730,300,fog=.85,br=.5); s.layer(.18,blur=1.5,half=True,mist=[.60,700,150],fog=.70); s.tile('conif_b',0,2400,780,330,br=.3)
+    s.ridge(750,300,14,far=.62); s.layer(.18,blur=1.5,half=True,mist=[.60,700,150],fog=.70); s.tile('conif_b',0,2400,780,330,br=.3)
     s.layer(.32,mist=[.60,790,130],fog=.50,sway=.35)
     for i,(n,x,h) in enumerate([('fir_a',300,760),('tree_b',620,700),('fir_c',880,640),('tree_d',1480,690),('fir_b',1720,780),('tree_c',2050,720)]): s.sp(n,x,850,h,flip=i%2,br=.9)
     s.rays(1150,300,150,.34); s.layer(.54,mist=[.46,870,100],fog=.18,sway=.6); s.light(1200,300,900,(.6,.30,.30),.35)
@@ -101,7 +101,7 @@ def wood():
     s.meta.update(air='leaf'); return s
 @place
 def chapel():
-    s=outside('chapel',(.074,.092,.150),amb=(.285,.345,.510),key=(.66,.72,1.02),kd=(-.4,.75)); s.layer(.09,paint=3).sky(*NIGHT,seed=14,clouds=.5).moon(905,268,128); s.sp('mount',1500,740,300,fog=.84,br=.5)
+    s=outside('chapel',(.074,.092,.150),amb=(.285,.345,.510),key=(.66,.72,1.02),kd=(-.4,.75)); s.layer(.09,paint=3).sky(*NIGHT,seed=14,clouds=.5).moon(905,268,128); s.ridge(770,340,25,far=.60)
     s.layer(.20,blur=1.4,half=True,mist=[.55,720,130],fog=.68); s.tile('conif_a',0,2400,790,250,br=.3)
     s.layer(.40,mist=[.55,820,110],fog=.24,sway=.1); s.sp('chapel',1470,860,800,em=.55,emt=(.55,.72,1.)).rays(905,268,128,.32); s.sp('tree_c',960,850,520,br=.9).sp('tree_d',2060,850,640,br=.9,flip=True); s.earth(842,seed=15,c=(.020,.028,.050),top=(.12,.16,.26)); s.glow(1545,560,150,(.45,.60,1.),.16)
     s.layer(.62,mist=[.42,900,90],fog=.06); s.earth(915,seed=17,top=(.10,.13,.22))
@@ -160,7 +160,7 @@ def redhouse():
 @place
 def roof():
     s=outside('roof',(.080,.066,.110),amb=(.29,.32,.48),key=(.80,.62,.80),kd=(.3,.8)); s.layer(.08,paint=3).sky((.010,.013,.034),(.030,.032,.072),(.110,.072,.120),seed=21,clouds=.6,stars=.6).moon(1290,330,210)
-    s.sp('mount',620,790,280,fog=.76,br=.5).sp('mount',2080,800,270,fog=.76,br=.5,flip=True).sp('mount',1340,800,220,fog=.80,br=.5); s.layer(.22,blur=1.4,half=True,mist=[.60,770,130],fog=.6); s.tile('roofs',0,2400,850,260,br=.25)
+    s.ridge(850,330,36,far=.55); s.layer(.22,blur=1.4,half=True,mist=[.60,770,130],fog=.6); s.tile('roofs',0,2400,850,260,br=.25)
     s.layer(.44,mist=[.50,870,120],fog=.22); s.light(1290,330,900,(.9,.30,.26),.35).rays(1290,330,210,.34)
     for n,x,h,f in [('house_a',430,900,0),('house_b',870,760,1),('house_c',1700,820,0),('house_a',2130,960,1)]: s.sp(n,x,1290,h,flip=f,br=.8,em=.6,emt=(1.,.74,.42))
     s.layer(.70,mist=[.36,960,90],fog=.04); s.tile('arch_street',-80,2480,985,190,br=.75,crop=(0,0,1,.185),em=0); s.sp('statue',905,826,230,br=.7).sp('statue',1690,826,230,br=.7,flip=True); s.extra('gone',s.fig('corbeau','idle',3,1290,826,250,rim=.5),at=.62)
@@ -169,7 +169,7 @@ def roof():
     s.meta.update(air='feather',windy=1.7); return s
 @place
 def lake():
-    s=outside('lake',(.088,.096,.150),amb=(.300,.330,.495),key=(1.05,.62,.62),kd=(.3,.85)); s.layer(.07,paint=3).sky((.012,.014,.036),(.040,.040,.080),(.15,.105,.150),seed=23,hz=.62,clouds=.45).moon(1330,300,180); s.sp('mount',1330,646,200,fog=.80,br=.6).sp('mount',520,640,260,fog=.74,br=.6).sp('mount',2100,648,240,fog=.74,br=.6,flip=True).tile('conif_a',0,2400,652,80,br=.3,fog=.72); s.mirror(640,.75,(.8,.8,1.),4,fade=.6)
+    s=outside('lake',(.088,.096,.150),amb=(.300,.330,.495),key=(1.05,.62,.62),kd=(.3,.85)); s.layer(.07,paint=3).sky((.012,.014,.036),(.040,.040,.080),(.15,.105,.150),seed=23,hz=.62,clouds=.45).moon(1330,300,180); s.ridge(660,300,47,far=.52).tile('conif_a',0,2400,652,80,br=.3,fog=.72); s.mirror(640,.75,(.8,.8,1.),4,fade=.6)
     a=s.a; yy,xx=np.mgrid[0:H,0:W].astype(np.float32); v=np.clip((yy-640)/360,0,1); n=noise(W,H,900,41); st=cv2.resize(noise(W//6,H,60,42),(W,H)); ice=ss(640,642,yy); a[...,:3]*=1-ice[...,None]*.35; a[...,:3]+=(ice*(.05+.12*st*v+.05*n)*(1-.55*v))[...,None]*np.array([.62,.74,1.])
     path=ice*np.exp(-((xx-1330)/(70+190*v))**2)*(st**1.5)*.9; a[...,:3]+=path[...,None]*np.array([1.,.34,.27])
     s.rays(1330,300,180,.30); s.layer(.30,mist=[.50,650,80],fog=.30,wet=0); s.sp('pier',420,745,240,br=.9).sp('pier',600,745,240,br=.9,flip=True).sp('boat',820,752,80,br=.9).mirror(745,.4,(.8,.85,1.),5)
@@ -213,12 +213,12 @@ def death():
     s.meta.update(air='bubble',scarf=[1210,470]); return s
 @place
 def start():
-    s=outside('start'); s.layer(.08,paint=3).sky(*NIGHT,seed=28,clouds=.42).moon(1500,268,150); s.sp('mount',760,700,330,fog=.82,br=.5).sp('mount',2080,712,300,fog=.80,br=.5,flip=True)
+    s=outside('start'); s.layer(.08,paint=3).sky(*NIGHT,seed=28,clouds=.42).moon(1500,268,150); s.ridge(770,360,58,far=.55).ridge(790,200,63,far=.72,br=.7)
     s.layer(.20,mist=[.55,730,130],fog=.62); s.tile('conif_b',0,2400,765,150,br=.3); s.tile('roofs',620,2000,800,170,br=.4); s.sp('chapel',1790,800,330,em=.5,fog=.5,emt=(.6,.74,1.)).rays(1500,268,150,.26)
     for x,y in ((830,762),(1012,752),(1190,766),(1390,756),(1555,768)): s.glow(x,y,13,WARM,.9)
-    s.layer(.46,mist=[.50,880,110],fog=.10,sway=.5); s.earth(905,amp=90,seed=30,top=(.10,.14,.23)); s.sp('tree_a',770,905,840,br=.95); s.light(985,640,420,WARM,1.5)
+    s.layer(.46,mist=[.50,880,110],fog=.10,sway=.5); s.earth(905,amp=90,seed=30,top=(.10,.14,.23)); s.sp('tree_a',770,905,840,br=.95); s.light(985,672,460,WARM,1.7)
     s.extra('gone',s.fig('elodie','idle',0,1120,893,215,flip=True,rim=.45),at=.70)
-    s.dark().layer(.62); s.extra('swing',s.cutout('lantern',985,560,110,hang=True,br=1.,em=1.6),px=985,py=430,amp=.085,sp=1.35,rope=[985,430],glow=[[985,628,190]])
+    s.dark().layer(.62); s.extra('swing',s.cutout('lantern',985,602,110,hang=True,br=1.,em=1.6),px=985,py=542,amp=.10,sp=1.45,rope=[985,542],glow=[[985,672,200]])
     s.layer(.96,mist=[.30,960,80],sway=.6); s.sp('grass',520,1000,120,br=.45).sp('grass',1330,1003,110,br=.42,flip=True).sp('grave_a',1840,1000,190,br=.5).sp('cross',2060,1003,230,br=.5).earth(974,c=(.006,.010,.020),seed=9,top=(.05,.07,.115))
     s.layer(1.55,blur=10,paint=0,sway=.9); s.sp('fg_branch_b',2080,-60,470,hang=True,br=.35).sp('fg_grass',300,1090,240,br=.10)
     s.meta.update(air='snow'); return s

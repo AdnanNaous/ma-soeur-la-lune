@@ -508,7 +508,7 @@ class Face extends Control:
 		var y := s.y-sf.w-46.0*k
 		var up: float = 6.0*l.melt*k
 		# night under the words, so they can be read over any picture
-		draw_texture_rect(FX.tex("dot"),Rect2(-s.x*.45,s.y*.44,s.x*1.35,s.y*1.12),false,Color(.004,.006,.014,.78*a))
+		draw_texture_rect(FX.tex("dot"),Rect2(-s.x*.42,s.y*.50,s.x*1.20,s.y*1.05),false,Color(.004,.006,.014,.64*a))
 		draw_texture_rect(FX.tex("dot"),Rect2(-s.x*.20,y-150.0*k,s.x*1.4,300.0*k),false,Color(.004,.006,.014,.66*a))
 		Face.thread(self,Vector2(x0,y),x1-x0,k,out*smoothstep(0.0,.4,l.gather),l.p,l.t,l.melt)
 		var yy := y-62.0*k-up

@@ -4,6 +4,8 @@ class_name TitleFilm extends Stage
 ## the blur behind the menus are the same as everywhere. Without the film, or when it does not start, the living scene stands there.
 const FILE := "res://clip/title.ogv"
 const MID := Vector2(.60,.50)      # what must stay in the picture on a narrow screen (the girl and the moon)
+const LENS := {"bloom":.30,"paint":.22,"lift":Vector3(.004,.006,.012),"grain":.026}
+var was := {}
 var film := false
 var vid: VideoStreamPlayer
 var scr: TextureRect
@@ -61,6 +63,9 @@ func build_title() -> void:
 		a.kind = k
 		a.sc = bits
 		bits.add_child(a)
+	for k in LENS:      # a film needs less of everything the lens does to a drawing
+		was[k] = G.main.pm.get_shader_parameter(k)
+		G.main.pm.set_shader_parameter(k,LENS[k])
 	vid.play()
 	scr.texture = vid.get_video_texture()
 func push() -> void:
@@ -110,11 +115,17 @@ func _process(dt: float) -> void:
 	G.main.pm.set_shader_parameter("expo",.98*float(G.cfg.bright))
 func _exit_tree() -> void:
 	if film:
-		UI.apply()
+		lens_back()
+func lens_back() -> void:
+	for k in was:
+		if was[k] != null:
+			G.main.pm.set_shader_parameter(k,was[k])
+	was.clear()
+	UI.apply()
 func give_up() -> void:
 	film = false
 	lay_.queue_free()
 	fog.clear()
-	UI.apply()
+	lens_back()
 	super.build_title()
 	super.quality()
