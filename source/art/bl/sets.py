@@ -21,7 +21,7 @@ def fetch(name):
 class Set:
     def __init__(s,spp=48):
         bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; sc.render.engine='CYCLES'; c=sc.cycles; c.samples=spp; c.use_denoising=True; c.max_bounces=5; c.diffuse_bounces=4; c.glossy_bounces=1; c.sample_clamp_indirect=3.; c.caustics_reflective=False; c.caustics_refractive=False; sc.view_settings.view_transform='Standard'; s.M={}; s.items=[]; s.cur=None; s.part=None
-        w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.10,.14,.26,1); w.node_tree.nodes['Background'].inputs[1].default_value=.42
+        w=bpy.data.worlds.new('w'); sc.world=w; w.cycles_visibility.glossy=False; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.10,.14,.26,1); w.node_tree.nodes['Background'].inputs[1].default_value=.42
     # ---------------- items: what belongs together, is photographed together (setkit.py)
     @contextlib.contextmanager
     def it(s,name,shell=False,game='back',**k):
@@ -95,7 +95,7 @@ class Set:
         t=newmat(name); tc=t.n('ShaderNodeTexCoord'); n=t.n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':3,'Detail':6}).outputs[0]; f=t.n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':80,'Detail':2}).outputs[0]; r=t.n('ShaderNodeValToRGB',{0:n}); e=r.color_ramp.elements; e[0].position=.33; e[0].color=(*lin(c0),1); e[1].position=.7; e[1].color=(*lin(c1),1); bp=t.n('ShaderNodeBump',{'Strength':.3,'Distance':.004,'Height':f}); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':r.outputs[0],'Roughness':.95,'Normal':bp.outputs[0],'Sheen Weight':.1}); t.n('ShaderNodeOutputMaterial',{'Surface':b.outputs[0]}); s.M[name]=t.m; return t.m
     def pic(s,name,em=.0):
         if 'p_'+name in s.M: return s.M['p_'+name]
-        t=newmat('p_'+name); i=bpy.data.images.load(f'{TX}/{name}.png',check_existing=True); im=t.n('ShaderNodeTexImage',{'Vector':t.n('ShaderNodeUVMap',uv_map='UVMap').outputs[0]},image=i); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':im.outputs[0],'Roughness':.7,'Emission Color':im.outputs[0],'Emission Strength':em}); mx=t.n('ShaderNodeMixShader',{0:im.outputs[1],1:t.n('ShaderNodeBsdfTransparent').outputs[0],2:b.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':mx.outputs[0]}); s.M['p_'+name]=t.m; return t.m
+        t=newmat('p_'+name); i=bpy.data.images.load(next(q for q in(f'{TX}/{name}.png',os.path.join(os.path.dirname(os.path.abspath(__file__)),name+'.png')) if os.path.exists(q)),check_existing=True); im=t.n('ShaderNodeTexImage',{'Vector':t.n('ShaderNodeUVMap',uv_map='UVMap').outputs[0]},image=i); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':im.outputs[0],'Roughness':.7,'Emission Color':im.outputs[0],'Emission Strength':em}); mx=t.n('ShaderNodeMixShader',{0:im.outputs[1],1:t.n('ShaderNodeBsdfTransparent').outputs[0],2:b.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':mx.outputs[0]}); s.M['p_'+name]=t.m; return t.m
     # ---------------- pieces of a house
     def planks(s,x0,x1,y,z0,z1,m,wd=.16,t=.035,seed=0,grp=None):
         R=np.random.RandomState(seed); z=z0; L=[]
@@ -318,10 +318,58 @@ def inn(s):
     with s.it('picture',part='pic3'):
         f,sz=s.ph('fancy_picture_frame_02',15.6,U+1.95-.55,ZW+.03,h=1.10,tris=5000); w_=.88; cy=U+1.95; P=np.array([[[15.6-w_*.40,cy+.44,ZW+.08],[15.6+w_*.40,cy+.44,ZW+.08]],[[15.6-w_*.40,cy-.44,ZW+.08],[15.6+w_*.40,cy-.44,ZW+.08]]]); q=sheet(P); s.mesh((q[0],q[1],np.array([[.10,.90],[.90,.90],[.10,.10],[.90,.10]])),s.pic('portrait_moon_3',.35),None,False)
     s.lamp((7.5,U+3.4,-1.5),8,(.45,.56,.95),.8); s.lamp((3.2,6.4,-1.0),12,(.45,.56,.95),1.2)
-SETS_={'house':house,'inn':inn}
+# ------------------------------------------------------------------ her room under the roof. x 0..15 is 42000..43500 in the world
+def attic(s):
+    ZW=-3.6; ZF=1.4; YW=3.0; YT=4.75; ZT=1.0; wY=s.wood('wy',(28,22,22),(78,58,50),(24,24,2.2)); wX=s.wood('wx',(28,22,22),(82,62,52),(2.0,24,24)); wZ=s.wood('wz',(24,19,19),(70,52,44),(24,24,2.0)); br=s.glowless('brass'); DP=s.tile('dark_paneled_wood',.55,(.70,.66,.70))
+    pa=s.paper('blue',(46,54,72),(82,92,108),2.0); pl=s.tile('castle_wall_slates',.5,(.50,.52,.60)); gr=s.cloth('veil',(86,92,112),(158,164,184)); lin_=s.cloth('linen',(110,114,128),(184,188,200)); W=(8.95,10.25,.95,2.75); D=13.45
+    k=(YT-YW)/(ZT-ZW); roof=lambda z: YW+(z-ZW)*k
+    with s.it('shell',shell=True):
+        wall_(s,ZW,0,15,0,YW+.02,[W],pa,DP,wX,.85,top=False); s.box(0,15,YW-.12,YW+.10,ZW-.02,ZW+.16,wX,.02,.004,2)
+        for x0,x1 in((-.4,0),(15,15.4)): s.slab(x0,x1,-.4,5.4,ZW-.4,ZF,pl)
+        s.planks(0,15,0,ZW,ZF,wX,.21,seed=21); s.slab(0,15,-.45,-.04,ZW,ZF-.02,wX); s.slab(-.4,15.4,-3.2,-.45,ZW,ZF-.10,s.tile('medieval_blocks_05',.42,(.34,.35,.40),name='found'))
+        # boards of the roof, and the rafters that carry them
+        n=17; R=np.random.RandomState(5)
+        for i in range(n):
+            z0,z1=ZW+(ZT-ZW)*i/n,ZW+(ZT-ZW)*(i+1)/n-.006; y0,y1=roof(z0)+.10,roof(z1)+.10; x=0.
+            while x<15:
+                l=min(R.uniform(2.4,4.6),15-x); P=np.array([[[x+.004,y0,z0],[x+l-.004,y0,z0]],[[x+.004,y1,z1],[x+l-.004,y1,z1]]]); q=s.mesh(sheet(P),wX,None,False); x+=l
+                if q.data.polygons[0].normal.z>0: q.data.flip_normals()
+        P=np.array([[[-.3,roof(ZW-.3)+.16,ZW-.3],[15.3,roof(ZW-.3)+.16,ZW-.3]],[[-.3,YT+.16,ZT],[15.3,YT+.16,ZT]]]); q=s.mesh(sheet(P),wX,None,False); q['pic']=1
+        L=math.hypot(YT-YW,ZT-ZW); an=math.atan2(YT-YW,ZT-ZW)
+        for i in range(14):
+            x=.12+i*1.135; q=box((0,0,0),(.13,.17,L+.1),.014,3,.004,i); c_,s_=math.cos(an),math.sin(an); M=np.array([[1,0,0],[0,c_,s_],[0,-s_,c_]]); s.mesh((q[0]@M.T+A3(x,(YW+YT)/2-.02,(ZW+ZT)/2),q[1],q[2]),wZ,None,False)
+        s.box(0,15,YT-.08,YT+.16,ZT-.10,ZT+.12,wX,.02,.004,7)
+        for x in(3.0,8.1,11.0): s.box(x-.10,x+.10,0,YW,ZW,ZW+.13,wZ,.016,.004,int(x*3))
+        s.window((W[0]+W[1])/2,W[2],W[1]-W[0],W[3]-W[2],ZW,deep=.55,curt=gr,moon=2.6)
+        # the board over the head where the rain comes in is black
+    with s.it('door'):
+        s.box(D-.68,D-.55,0,2.24,ZW,ZW+.13,wZ,.012); s.box(D+.55,D+.68,0,2.24,ZW,ZW+.13,wZ,.012); s.box(D-.74,D+.74,2.12,2.30,ZW,ZW+.17,wX,.014); s.mesh(join([box((D-.55+(i+.5)*1.1/5,1.06,ZW+.03),(1.1/5-.008,2.12,.05),.006,1,0,i) for i in range(5)]),wZ,None,False); s.mesh(ball((D-.42,1.0,ZW+.10),.035,None,14,10),br); ir=s.tile('castle_wall_slates',2,(.2,.2,.22),name='iron')
+    with s.it('boards'):
+        for y,a,l in((.62,.10,1.62),(1.22,-.13,1.70),(1.78,.05,1.58)):
+            q=box((0,0,0),(l,.19,.035),.006,3,.006,int(y*9)); c_,s_=math.cos(a),math.sin(a); M=np.array([[c_,-s_,0],[s_,c_,0],[0,0,1]]); s.mesh((q[0]@M.T+A3(D,y,ZW+.19),q[1],q[2]),wY,None,False)
+            for dx in(-l*.45,-l*.38,l*.38,l*.45): p=M@A3(dx,.03,.02)+A3(D,y,ZW+.19); s.mesh(ball(p,(.012,.012,.012),None,8,6),ir)
+    b,sz=s.ph('GothicBed_01',4.30,0,-.62,h=1.85,ry=90,dark=.95,tris=16000); print('BED',np.round(sz,2)); s.ph('GothicCabinet_01',1.55,0,ZW+.38,h=2.15,dark=.85); s.ph('WoodenTable_01',7.05,0,-1.25,h=.74,dark=.85); s.ph('painted_wooden_chair_01',7.95,0,-1.5,h=.98,ry=-62,dark=.6); s.ph('ornate_mirror_01',11.75,.55,ZW+.10,h=1.75,dark=.9); s.ph('wooden_bucket_01',5.95,0,-2.6,h=.34,dark=.8); s.ph('wooden_bucket_01',2.65,0,-.9,h=.30,ry=50,dark=.7)
+    s.ph('book_encyclopedia_set_01',7.45,.74,-1.45,h=.18,ry=-20); s.ph('mantel_clock_01',1.45,2.15,ZW+.40,h=.32)
+    # the black water: it has come through the roof all night
+    with s.it('wet'):
+        if 'wet' not in s.M: t=newmat('wet'); t.n('ShaderNodeOutputMaterial',{'Surface':t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.004,.005,.008,1),'Roughness':.08,'Specular IOR Level':.6}).outputs[0]}); s.M['wet']=t.m
+        for cx,cz,r,sd in((5.95,-2.5,.55,1),(3.4,.15,.62,2),(9.4,-2.9,.40,3)):
+            q=np.random.RandomState(sd).uniform(0,6.28,4); a=np.linspace(0,2*np.pi,48,endpoint=False); rr=r*(1+.22*np.sin(2*a+q[0])+.14*np.sin(3*a+q[1])+.08*np.sin(5*a+q[2])); V=np.concatenate([[[cx,.006,cz]],np.stack([cx+rr*np.cos(a),np.full(48,.006),cz-rr*.62*np.sin(a)],1)]); me=bpy.data.meshes.new('w'); me.from_pydata(G(V).tolist(),[],[(0,i+1,(i+1)%48+1) for i in range(48)]); me.uv_layers.new(name='UVMap'); me.materials.append(s.M['wet']); o=s.link(bpy.data.objects.new('w',me))
+            if o.data.polygons[0].normal.z<0: o.data.flip_normals()
+    with s.it('drawings'):
+        for i,x,y,h,a in((0,5.05,1.78,.46,.05),(1,5.75,1.62,.40,-.08),(2,6.45,1.95,.42,.03),(3,7.15,1.60,.40,.10),(4,2.55,1.72,.40,-.05)):
+            w_=h*(240/300 if i%2 else 400/300); c_,s_=math.cos(a),math.sin(a); P=np.array([[[-w_/2,h/2,.0],[w_/2,h/2,.012]],[[-w_/2,-h/2,.02],[w_/2,-h/2,.0]]]); P=np.stack([P[...,0]*c_-P[...,1]*s_+x,P[...,0]*s_+P[...,1]*c_+y,P[...,2]+ZW+.045],-1); s.mesh((*sheet(P)[:2],np.array([[0,1],[1,1],[0,0],[1,0]],float)),s.pic(f'kid_{i}',.02),None,False)
+    # a chest at the foot of the wall, a doll on it
+    with s.it('chest'):
+        s.box(9.75,10.95,0,.46,-3.42,-2.86,wX,.012,.003,3); s.box(9.72,10.98,.46,.58,-3.45,-2.83,wY,.03,.003,4)
+        for x in(9.95,10.75): s.box(x-.03,x+.03,.02,.58,-2.85,-2.82,ir,.004)
+    s.lamp((10.6,3.4,.6),9,(.45,.56,.95),1.0); s.lamp((3.5,3.5,.5),7,(.45,.56,.95),1.2); s.lamp((6.55,1.05,-1.0),5,(1.,.60,.30),.05)
+SETS_={'house':house,'inn':inn,'attic':attic}
+
 
 def cam(s,cx,cy,hm=9.0,asp=2.22,fov=32.): c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); s.sc.collection.objects.link(o); s.sc.camera=o; c.sensor_fit='VERTICAL'; c.angle_y=math.radians(fov); o.location=G([[cx,cy,hm*.5/math.tan(math.radians(fov/2))]])[0]; o.rotation_euler=(math.pi/2,0,0); return o
 CAMS={k:[(x,y,11.) for y in(2.4,4.2,7.2) for x in(1.5,5.,8.5,12.,15.5,18.5)] for k in('house','inn')}
+CAMS['attic']=[(x,y,10.) for y in(1.6,2.6) for x in(1.5,4.5,7.5,10.5,13.5)]
 if __name__=='__main__':
     if sys.argv[1]=='view':
         S=Set(int(os.environ.get('SPP',24))); SETS_[sys.argv[2]](S); H=int(os.environ.get('H',360)); S.sc.render.resolution_y=H; S.sc.render.resolution_x=int(H*2.22); S.sc.view_settings.exposure=float(os.environ.get('EX',0))
