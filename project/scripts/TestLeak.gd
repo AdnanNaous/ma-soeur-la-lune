@@ -71,10 +71,16 @@ func run() -> void:
 		var W = load("res://scripts/Wrong.gd")
 		var L := ["crypt","cistern","wood","chapel","spirit","keep","castle","cliff","lake"]
 		var each := all/12.0
+		var first := {}          # the same place, freshly entered, now and an hour and a half later: this one is strict
 		for i in 12:
 			var f: String = L[i%L.size()]
 			await t.start(t.state(f))
 			var n0 := await count()
+			if first.has(f):
+				var g := grown(first[f],n0,{"nodes":30,"orphans":4,"objects":300,"mb":25.0})
+				t.ok("%s is as light as at the first visit" % f,g == "",g if g != "" else "%s then %s" % [first[f],n0])
+			else:
+				first[f] = n0
 			var hands = W.new()
 			hands.alone = false
 			hands.lim = each
