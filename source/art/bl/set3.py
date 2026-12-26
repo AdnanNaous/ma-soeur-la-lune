@@ -211,6 +211,9 @@ class Actor(Stage):
         if len(s.mats)>n and p['kind'] in('cloth','skin','leather','bone','felt'):      # the airy edge of the game figures would eat thin fingers here
             for q in m.node_tree.nodes:
                 if q.type=='MAP_RANGE': q.inputs['To Max'].default_value*=s.edge if p['kind']=='cloth' else 0.
+        if len(s.mats)>n and p['kind']=='hair':      # solid strands: no see-through tips, three times faster
+            for q in m.node_tree.nodes:
+                if q.type=='MAP_RANGE' and abs(q.inputs['To Max'].default_value-.25)<1e-3: q.inputs['To Max'].default_value=1.
         return m
     def show(s,mo,i,par,deform=None,extra=()):
         s.clear(); P=shapes(s.fig,mo,i,par)
@@ -297,7 +300,7 @@ def key(t,*K,ease=True):
 # ------------------------------------------------------------------ the scene
 class Scene:
     def __init__(s,W=1280,H=720,spp=48,seed=0,threads=0,bounces=4):
-        _lib.clear(); _im.clear(); _mt.clear(); bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; bpy.data.collections.new('cast'); sc.render.engine='CYCLES'; c=sc.cycles; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=.02; c.adaptive_min_samples=12; c.use_denoising=True; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'; c.max_bounces=bounces; c.transparent_max_bounces=16; c.diffuse_bounces=2; c.glossy_bounces=2; c.transmission_bounces=3; c.caustics_reflective=False; c.caustics_refractive=False; c.sample_clamp_indirect=4.; c.pixel_filter_type='BLACKMAN_HARRIS'; c.filter_width=1.7
+        _lib.clear(); _im.clear(); _mt.clear(); bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; bpy.data.collections.new('cast'); sc.render.engine='CYCLES'; c=sc.cycles; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=.05; c.adaptive_min_samples=8; c.use_denoising=True; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'; c.max_bounces=bounces; c.transparent_max_bounces=10; c.diffuse_bounces=2; c.glossy_bounces=2; c.transmission_bounces=3; c.caustics_reflective=False; c.caustics_refractive=False; c.sample_clamp_indirect=4.; c.pixel_filter_type='BLACKMAN_HARRIS'; c.filter_width=1.7
         if threads: sc.render.threads_mode='FIXED'; sc.render.threads=threads
         s.W,s.H=W,H; sc.render.resolution_x,sc.render.resolution_y=W,H; sc.render.film_transparent=True; sc.render.use_persistent_data=True; vl=sc.view_layers[0]; vl.use_pass_mist=True; im=sc.render.image_settings
         if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
@@ -322,10 +325,11 @@ class Scene:
         if focus is not None: d.dof.focus_distance=focus; d.dof.aperture_fstop=fst; d.dof.aperture_blades=0
         s.cam,s.focus,s.fst=cam,focus,fst
     def render(s,path):
+        s.tr=0.
         if DRY: return np.full((s.H,s.W,3),.1,np.float32),np.ones((s.H,s.W),np.float32),np.full((s.H,s.W),6.,np.float32)
-        s.sc.render.filepath=path; bpy.ops.render.render(write_still=True); import OpenEXR
+        s.sc.render.filepath=path; t0=time.time(); bpy.ops.render.render(write_still=True); s.tr=time.time()-t0; import OpenEXR
         with OpenEXR.File(path,separate_channels=True) as f: ch={(q.name() or '')+'|'+k:np.asarray(v.pixels,np.float32) for q in f.parts for k,v in q.channels.items()}
-        g=lambda *e: next(ch[k] for k in ch if any(k.endswith(x) for x in e)); c=np.stack([g('Combined.R'),g('Combined.G'),g('Combined.B')],-1); a=g('Combined.A').clip(0,1); m=g('Mist.Z','Mist.V','Mist.X','Mist'); os.remove(path); seen=np.maximum(1-m,0); q=1-seen/np.maximum(a,1e-3); d=np.where(a>.01,np.clip(q,0,1)**2*s.far,s.far*3); return c,a,np.maximum(d,.05)
+        g=lambda *e: next(ch[k] for k in ch if any(k.endswith(x) for x in e)); c=np.stack([g('Combined.R'),g('Combined.G'),g('Combined.B')],-1); a=g('Combined.A').clip(0,1); m=g('Mist.Z','Mist.V','Mist.X','Mist'); os.remove(path); seen=np.maximum(1-m,0); q=1-seen/np.maximum(a,1e-3); d=np.where(a>.01,np.clip(q,0,1)**2*s.far,s.far*3).astype(np.float32); d=np.minimum(d,cv2.medianBlur(d,5)); return c,a,np.maximum(d,.05)
     def shade(s,d,centre,size,depth=60.,res=768,hide=(),blur=1.2,hard=14.,out=1.,least=0.):
         """what the light at direction d cannot reach: one quick picture from where it stands. Returns (map, matrix) for air.py"""
         if DRY: return np.full((res,res),depth*9,np.float32),np.eye(4)

@@ -1,1 +1,1 @@
-{"ports":"*","spp":56,"scale":0.8,"shards":14}
+{"shots":[],"test":{"s_quarrel":[7.4,9.4,10.5,12],"s_grave":[1,6,12]},"shards":7,"res":[1280,720],"spp":24}

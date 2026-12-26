@@ -10,7 +10,7 @@ def film(name,dur):
 smooth=lambda a,b,x: float(core.sst(a,b,x))
 loop=lambda c,t,k=30.,ph=0.: (c,(t*k+ph)%(len(clip(c))-1))
 class Shot:
-    fps=24; lens=50; fst=2.8; amb=(.03,.045,.09); expo=1.; blo=.22; gw=320; far=110.; haze=.07; softk=.35; sat=1.; shadow=(.000,.0006,.0022); far0=.6
+    cost=1.; fps=24; lens=50; fst=2.8; amb=(.03,.045,.09); expo=1.; blo=.22; gw=320; far=110.; haze=.07; softk=.35; sat=1.; shadow=(.000,.0006,.0022); far0=.6
     def __init__(s,S): s.S=S; s.act={}; s.ev=s.fps; s.build(S)
     def cast(s,n,who,fn,par=None,per=100,rad=.0024,lagk=1.7,deform=None,extra=None): a=Actor(who,per,rad); s.act[n]=(a,Take(a.fig,fn,s.dur+1,24),par or {},lagk,deform,extra)
     def people(s,t):
@@ -18,8 +18,9 @@ class Shot:
             i=t*24; p=dict(drag=.03,wave=round((s.dur+1)*.45),lag=lagk); p.update(par(t) if callable(par) else par); a.show(mo,i,p,(lambda P: deform(P,mo,i,t)) if deform else None,extra(mo,i,t) if extra else ())
     def step(s,t): pass
     def post(s,t,c,a,d): raise NotImplementedError
-    def still(s,t,path=None):
-        S=s.S; s.people(t); s.step(t); q=S.render((path or '/tmp/f')+'_%d.exr'%os.getpid()); return s.post(t,*q)
+    def beauty(s,t,path=None): s.people(t); s.step(t); return s.S.render((path or '/tmp/f')+'_%d.exr'%os.getpid())
+    def still(s,t,path=None): return s.post(t,*s.beauty(t,path))
+    def lensonly(s,t): s.S.cam=s.camera(t)      # what post() needs to know for a moment between two pictures
     # the usual way from the picture to the film: sky behind, fog between, light round the lights
     def join(s,t,c,a,d,sky,fog,lights,amb=None,wind=(0,0,0),parts=None,sm=None,after=None):
         cam=s.S.cam; G=air.fog_grid(cam,fog,lights,amb if amb is not None else s.amb,wind,sm if sm is not None else s.S.sm,far=s.far,gw=s.gw,z0=s.far0); F,T=air.fog_at(G,d); Fs,Ts=air.fog_at(G,np.full(d.shape,s.far,np.float32)); A=a[...,None]; T=T[...,None]; Ts=Ts[...,None]; x=c*T+F*A+(1-A)*(sky*Ts**.45+Fs)
@@ -52,7 +53,6 @@ def lake(S,shore=1.6,moon=V(.10,1,.16),patch=.5,seed=0,relief=.30,edge=None,reed
     fb=terrain(lambda X,Y: -.55+1.4*np.clip((Y-far_y+4)/8,0,1)+.5*fbm(X,Y,.3,seed+3),-75,75,far_y-7,far_y+30,120,40,snowmat())
     if reeds:
         D=lambda x,y: np.clip(1.2-np.abs(y-ed(x)+.35)/.75,0,1)*np.clip(.15+1.6*fbm(x,y,.55,seed+7,3)+.25,0,1); P=scatter(h,x[0]*.6,x[1]*.6,shore-3,shore+2.5,26000,seed+2,D); X,r,hh,ph=tuft(P,1.0,.0042,seed+3,8,.32); o=curves(X,r,blade('reed',(.055,.046,.036),(.21,.18,.14),.55)); S.wind.add(o,X,hh,ph,.55)
-        k=np.random.RandomState(4).uniform(0,1,len(P))<.045; c=X[k][:,-3:]; ho=curves(np.stack([c[:,0]*.7+c[:,1]*.3,c[:,0]*.3+c[:,1]*.7,c[:,1],c[:,2]],1)+V(0,0,.0),np.array([[.004,.015,.016,.003]]),blade('head',(.05,.03,.02),(.09,.06,.045),.6)); S.wind.add(ho,np.stack([c[:,0]*.7+c[:,1]*.3,c[:,0]*.3+c[:,1]*.7,c[:,1],c[:,2]],1),hh[k],ph[k],.55*.8)
     return h
 def plane(x0,x1,y0,y1,z,nx=2,ny=2):
     x=np.linspace(x0,x1,nx); y=np.linspace(y0,y1,ny); X,Y=np.meshgrid(x,y); j,i=np.meshgrid(np.arange(ny-1),np.arange(nx-1),indexing='ij'); a=(j*nx+i).ravel(); return np.stack([X,Y,np.full_like(X,z)],-1).reshape(-1,3),np.stack([a,a+1,a+nx+1,a+nx],-1)
@@ -76,7 +76,7 @@ class Quarrel(Shot):
     def build(s,S):
         h=lake(S,2.3,s.moon,.45,3,gap=(1.4,8.)); s.h=h; S.world((.05,.075,.15),1.,s.moon,(.75,.85,1.),2.6)
         S.sun(unit(V(.12,1,.42)),2.3,(.72,.84,1.),1.6,'moon'); S.only(S.sun(unit(V(.30,1,.62)),9.,(.74,.86,1.),5.)); S.only(S.sun(unit(V(-.9,.75,.45)),3.6,(.62,.76,1.),8.)); S.area((-5,-6,4.2),(0,0,1),130,(.50,.64,1.),3.5); S.only(S.area((-2.2,-5.6,2.6),(0,0,1.1),75,(.72,.80,1.),2.5))
-        T=tree(5,8.6,.27,.16,4,1.1); [setattr(o,'location',(-3.9,2.6,h(np.array(-3.9),np.array(2.6))-.1)) for o in T]; T=tree(12,8.,.22,-.22,4,1.1); [setattr(o,'location',(5.6,6.6,-.4)) for o in T]; [setattr(o,'location',(-9.,12.,-.4)) for o in tree(8,9.5,.3,.05,4)]
+        T=tree(5,8.6,.27,.16,4,1.1); [setattr(o,'matrix_world',M4((-4.1,2.9,float(h(np.array(-4.1),np.array(2.9)))-.1),35)) for o in T]; T=tree(12,8.,.22,-.22,4,1.1); [setattr(o,'location',(5.6,6.6,-.4)) for o in T]; [setattr(o,'location',(-9.,12.,-.4)) for o in tree(8,9.5,.3,.05,4)]
         for x,y,k,i in((-7.4,7.5,.62,0),(-6.1,9.6,.8,1),(8.6,11.,.9,2),(7.2,9.2,.5,0),(-12,17,1.1,2),(12.5,18,1.2,1),(-3.4,30,1.,0),(6,33,1.1,1)):
             for me in S.firs[i]: put(me,(x,y,-.45),x*77%360,k)
         for i,(x,y,k) in enumerate(((-2.2,1.3,.55),(2.9,1.9,.7),(3.5,1.55,.4),(-5.2,.2,.9),(4.6,-.9,.5))): r=model('rock_moss_set_02'); put(r[i%len(r)],(x,y,float(h(np.array(x),np.array(y)))-.08),i*70,k,cen=True)
@@ -94,13 +94,13 @@ class Quarrel(Shot):
             M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; a=key(t,(6.6,1),(7.05,1),(7.5,0)); b=key(t,(6.6,0),(6.95,1),(7.3,1),(8.2,0)); sh=.006*math.sin(t*31)*key(t,(4,0),(6,1),(7,1)); o=.055+.32*b
             w=max(a,b); up=.04*b
             if w>.01: ik(m,'r',ap(M,A3(-o,-.30-.12*b,1.24+up+sh)),M[:3,:3]@A3(-.8,.3,-.55),w); ik(m,'l',ap(M,A3(o,-.30-.12*b,1.24+up-sh)),M[:3,:3]@A3(.8,.3,-.55),w)
-            f=key(t,(8.3,0),(9.3,1),(10.6,1),(11.2,0))      # hands before the face
+            f=key(t,(8.1,0),(8.9,1),(10.3,1),(10.9,0))      # hands before the face
             if f>.01: ik(m,'r',ap(M,A3(-.050,-.20,1.55)),M[:3,:3]@A3(-.8,-.1,-.6),f); ik(m,'l',ap(M,A3(.050,-.205,1.53)),M[:3,:3]@A3(.8,-.1,-.6),f)
         def small(t):
-            x=key(t,(0,.80),(6.9,.80),(7.4,.90),(8.4,.98),(9.4,1.02)); y=-.02; tr=key(t,(8.2,0),(9.6,1),ease=True); yw=-54-134*tr*1.0; run=smooth(10.1,10.9,t); st=max(0,1-abs(t-8.9)/.75); 
-            if t>10.1: u=t-10.1; q=1.15*u*u/(1+.42*u); x+=.20*q; y+=.98*q; yw=-188-3*smooth(10.1,11,t)
+            x=key(t,(0,.80),(6.9,.80),(7.4,.90),(8.4,.98),(9.4,1.02)); y=-.02; yw=float(key(t,(7.9,-54),(8.9,18),(10.0,30),(10.9,172))); run=smooth(10.1,10.9,t); st=max(0,1-abs(t-8.4)/.65); 
+            if t>10.1: u=t-10.1; q=1.15*u*u/(1+.42*u); x+=.20*q; y+=.98*q; pass
             cry=key(t,(8.2,0),(9.4,1),(10.2,1),(10.8,0)); z=gz(x,y) if y<2.6 else -.30; z=max(z,-.30)
-            return dict(L=[(*loop('Idle_Loop',t,26,9),(1-run)*(1-st)),(*loop('Walk_Loop',t,30),(1-run)*st),(*loop('Jog_Fwd_Loop',t,27),run)],at=(x,y,z-.05),yaw=yw,lean=key(t,(0,0),(5,4),(6.8,6),(7.05,-9),(7.7,8),(9.2,17),(10.2,15),(11,13)),pitch=key(t,(0,14),(2.2,8),(3.2,-8),(6.6,-4),(7.05,-14),(8.2,4),(9.2,22),(10.4,10),(11,0)),hyaw=key(t,(0,8),(8,6),(9,0)),mods=lambda m: letter(m,t))
+            return dict(L=[(*loop('Idle_Loop',t,26,9),(1-run)*(1-st)),(*loop('Walk_Loop',t,30),(1-run)*st),(*loop('Jog_Fwd_Loop',t,27),run)],at=(x,y,z-.05),yaw=yw,lean=key(t,(0,0),(5,4),(6.8,6),(7.05,-9),(7.7,8),(9.2,17),(10.2,15),(11,13)),pitch=key(t,(0,14),(2.2,8),(3.2,-8),(6.6,-4),(7.05,-14),(8.2,4),(9.0,16),(10.2,12),(11,0)),hyaw=key(t,(0,8),(8,6),(9,0)),mods=lambda m: letter(m,t))
         gust=lambda t: .35+.75*key(t,(6.8,0),(7.4,1),(10,.6),(15,.35)); s.gust=gust
         s.cast('m','margaux',big,lambda t: dict(drag=.10+.16*gust(t),eyes=.18 if (t%4.3)<.12 else 1.,amp=1.5),extra=lambda mo,i,t:[tail(mo,i,t,k=gust(t)*1.25,wind=V(-.92,.40,.05),L=.95,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=gust(t)*1.05,wind=V(-.92,.40,0),L=.66,ph=1.7,off=V(.00,.11,1.475),over=.12)])
         s.cast('e','elodie',small,lambda t: dict(drag=.08+.15*gust(t),eyes=.1 if (t%3.1)<.12 else key(t,(6.8,1),(8.6,.55),(9.4,.3)),amp=1.4))
@@ -122,7 +122,7 @@ class Quarrel(Shot):
         cam=s.S.cam; w=V(-.35,.10,-.02)*t; sky=air.sky(cam,(.010,.017,.045),(.075,.105,.19),s.moon,(.92,.97,1.06),4.4,.50,.75,(.06,.085,.17),t,1.,.2,moonk=2.1)
         L=[air.light_moon(s.moon,V(.50,.64,.95)*.50,.92,.80,0),air.light_moon(unit(V(.1,1,.3)),V(.10,.15,.27),.72,.45,0)]
         fog=[air.fog_row(.011,0,12,.35,9,9.),air.fog_row(.075,-.35,.70,.95,3.2,5.),air.fog_row(.022,-.3,3.0,.85,7,11.)]
-        fl=many(snowfall(cam,t,2600,(-7,-6.6,-.4),(7,9,5),(-.75,.15,-.55),.0045,(1.3,1.55,1.9),1,focus=6.),snowfall(cam,t,420,(-3,-6.9,-.4),(3,-3,3),(-.75,.15,-.55),.0045,(.22,.27,.36),2,focus=6.,blurk=.7))
+        fl=many(snowfall(cam,t,2600,(-7,-6.6,-.4),(7,9,5),(-.75,.15,-.55),.0045,(1.3,1.55,1.9),1,focus=6.),snowfall(cam,t,160,(-3,-6.9,-.4),(3,-3,3),(-.75,.15,-.55),.0045,(.22,.27,.36),2,focus=6.,blurk=.7))
         return s.join(t,c,a,d,sky,fog,L,(.007,.012,.028),w,fl)
 def grid4(q,n,bow):
     u=np.linspace(0,1,n); U,W=np.meshgrid(u,u); P=(q[0]*(1-U)[...,None]+q[1]*U[...,None])*(1-W)[...,None]+(q[3]*(1-U)[...,None]+q[2]*U[...,None])*W[...,None]; P[...,2]+=bow*np.sin(U*np.pi*1.2+.3)+bow*.6*np.sin(W*np.pi*1.7); j,i=np.meshgrid(np.arange(n-1),np.arange(n-1),indexing='ij'); a=(j*n+i).ravel(); return P.reshape(-1,3),np.stack([a,a+1,a+n+1,a+n],-1)
@@ -137,13 +137,16 @@ def paper():
 @film('s_grave',15.5)
 class Grave(Shot):
     """nine rings of the bell. Everybody looks down. The scarf moves on the cross. At the end they all look up at us"""
-    moon=unit(V(.02,1,.20)); lens=42; fst=2.6; amb=(.012,.019,.042); dur_=15.5
-    ring=[(-1.62,1.05,'watchman',62,0),(-1.05,1.95,'corbeau',30,2),(1.18,1.85,'watchman',-34,4),(1.75,.95,'bastien',-66,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
+    moon=unit(V(-.012,1,.152)); lens=42; fst=2.6; amb=(.012,.019,.042); dur_=15.5
+    ring=[(-1.62,1.05,'watchman',62,0),(-1.05,1.95,'corbeau',30,2),(1.62,1.95,'watchman',-38,4),(2.05,.85,'bastien',-68,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
     near=[(-1.95,-3.10,'watchman',152,3),(2.02,-2.75,'watchman',-150,7)]
     def build(s,S):
         def h(x,y): r=np.hypot(x,(y-.15)*1.0); hill=.55*np.exp(-(x*x+(y-.6)**2)/16.)-.05*np.abs(x)*.2; m=.17*np.exp(-((x/.42)**2+((y+.45)/.78)**2)**1.6); return hill+m+.10*fbm(x,y,.7,5,4)+.05*fbm(x,y,2.6,8,3)
         s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); s.gz=gz; terrain(h,-24,24,-9,40,420,360,snowmat(),py=1.4)
-        dm=terrain(lambda x,y: h(x,y)+.035-.35*np.clip(((x/.50)**2+((y+.45)/.88)**2)-.75+.35*fbm(x,y,3.,3,3),0,1),-.75,.75,-1.55,.65,90,120,pbr('forrest_ground_01',1.2,(.30,.25,.25),.5,.95,1.6,.16,7.,dist=.06))
+        md=lambda x,y: ((x/.46)**2+((y+.40)/.80)**2)+.30*fbm(x,y,2.6,3,3); terrain(lambda x,y: h(x,y)+.05-.16*np.clip(md(x,y)-.35,0,1.2)+.035*fbm(x,y,9.,4,3)*np.clip(1.4-md(x,y),0,1),-.85,.85,-1.6,.75,150,190,pbr('forrest_ground_01',2.4,(.34,.27,.26),.55,.95,1.2,.30,9.,dist=.03))
+        R=np.random.RandomState(5); cl=MB()
+        for k in range(70): x,y=R.normal(0,.33),R.normal(-.42,.45); u=R.uniform(.012,.05); q=core.ball((x,y,gz(x,y)+.03),(u,u*R.uniform(.7,1.2),u*.7),None,8,6); cl.add(q[0]+R.normal(0,u*.18,q[0].shape),np.concatenate([q[1],q[1][:,2:]],1))
+        cl.obj(pbr('forrest_ground_01',2.4,(.30,.24,.24),.55,.95,1.2,.12,9.,dist=.03)); sp=town.Kit(); sp['wood'].tube([(0,0,-.1),(.02,0,1.15)],.017,8); sp['wood'].box((.022,0,1.16),(.15,.03,.03)); sp['iron'].box((0,0,.05),(.20,.02,.30),None,.004); [setattr(o,'matrix_world',M4((-.62,-.25,gz(-.62,-.25)),20,1.,-9,-13)) for o in sp.out(link=True)]
         c=town.wcross(1.62,.98,3); [setattr(o,'matrix_world',M4((0,.42,gz(0,.42)-.02),4,1.)) for o in c]; s.cz=gz(0,.42)
         R=np.random.RandomState(8); K=[town.stone(k%3,k) for k in range(6)]
         for i in range(44):
@@ -154,8 +157,8 @@ class Grave(Shot):
         for j,(x,y,H,r,l,sd) in enumerate(((-6.2,5.6,9.5,.33,.14,21),(6.6,6.6,9.,.30,-.18,33),(-10.5,12,10.,.3,.05,8),(11.2,13.5,10.,.3,-.04,14),(3.9,15,8.,.22,.1,27))): [setattr(o,'location',(x,y,gz(x,y)-.1)) for o in tree(sd,H,r,l,4,1.1)]
         F=[fir(k+1,8.5+k,link=False,dense=.5) for k in range(3)]
         for i in range(46):
-            x=R.uniform(-34,34); y=R.uniform(24,44); 
-            for me in F[i%3]: put(me,(x,y,-.6),R.uniform(0,360),R.uniform(.7,1.35))
+            x=R.uniform(-34,34); y=R.uniform(24,44); k=R.uniform(.7,1.35)*(1-.60*math.exp(-(x/9.)**2))
+            for me in F[i%3]: put(me,(x,y,-.6),R.uniform(0,360),k)
         town.picket(h,-16,-2.1,lambda x: 7.6+.03*x*x*.3,90,1); town.picket(h,2.1,16,lambda x: 7.6+.03*x*x*.3,90,2)
         grass(S,h,-9,9,-6.5,9,15000,.24,2,snow=.6); grass(S,h,-4.5,4.5,-6.6,-4.2,2400,.5,5,lambda x,y: np.clip(.25+2.2*fbm(x,y,1.3,4,3),0,1)*(np.abs(x)>.5),name='grass')
         S.world((.045,.065,.125),1.,s.moon,(1.,.25,.15),1.2); S.sun(unit(V(-.22,1,.48)),2.0,(.60,.72,1.),2.2,'moon'); S.sun(unit(V(.05,1,.24)),.55,(1.,.22,.13),5.,'red'); S.area((-5,-7,5.),(0,0,1),100,(.50,.64,1.),4.); S.only(S.sun(unit(V(-.3,1,.65)),7.,(.62,.74,1.),5.)); S.only(S.sun(unit(V(.8,.8,.3)),2.2,(1.,.36,.24),6.))
@@ -177,7 +180,7 @@ class Grave(Shot):
         s.held=[]
         for i in(0,3,5): L=town.lantern((0,0,0),.92,26); s.held.append((i,L))
         def child(m,t): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; j=.008*math.sin(t*9)*max(0,math.sin(t*1.1)); ik(m,'r',ap(M,A3(-.045,-.19,1.47+j)),M[:3,:3]@A3(-.8,-.1,-.6),1); ik(m,'l',ap(M,A3(.045,-.195,1.45+j)),M[:3,:3]@A3(.8,-.1,-.6),1)
-        ex,ey=.36,3.15; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-9,lean=13+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
+        ex,ey=.80,2.55; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-9,lean=13+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
         s.bone=Actor('margaux',10); m0=Take(s.bone.fig,lambda t: dict(L=[('Idle_Loop',0,1)]),1,24); s.m0=m0
         S.lens(s.camera(0),5.5,s.fst); s.people(0); s.step(0); S.sm=[S.shade(unit(V(.02,1,.34)),(0,3,3),30,70,768)]
     def camera(s,t): u=core.sst(0,1,t/15.); v=core.sst(8.,13.5,t); return Cam((.55-.42*u,-6.9+1.5*u+.5*v,1.32+.06*u),(.02,.4,1.28+.10*u+.05*v),s.lens+4*v,s.S.W,s.S.H)
@@ -195,8 +198,8 @@ class Grave(Shot):
         if not hasattr(s,'smat'): s.smat=surf('scarfm',dict(c=RED,kind='cloth',part='scarf'),3,'margaux')
         for o in s.sc: o.data.materials.append(s.smat)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(-.22,.06,-.01)*t; sky=air.sky(cam,(.008,.012,.032),(.050,.060,.115),s.moon,V(1.,.150,.085)*.95,7.0,.42,.85,(.045,.055,.105),t,.8,.55,drift=.003)
-        L=[air.light_moon(s.moon,V(.80,.16,.10)*.42,.93,.86,0),air.light_moon(unit(V(-.2,1,.4)),V(.10,.15,.28),.65,.45,0)]+[air.light_point(p,V(1.,.46,.15)*.055*s.fl,.02) for p in s.lamps+s.hl]
+        cam=s.S.cam; w=V(-.22,.06,-.01)*t; sky=air.sky(cam,(.008,.012,.032),(.050,.060,.115),s.moon,V(1.,.16,.09),4.7,.26,.55,(.040,.050,.10),t,.8,.55,drift=.003,moonk=1.9)
+        L=[air.light_moon(s.moon,V(.75,.15,.10)*.34,.95,.90,0),air.light_moon(unit(V(-.2,1,.4)),V(.085,.13,.25),.70,.45,0)]+[air.light_point(p,V(1.,.46,.15)*.055*s.fl,.02) for p in s.lamps+s.hl]
         fog=[air.fog_row(.011,0,14,.35,9,9.),air.fog_row(.085,.1,.70,.95,3.0,4.),air.fog_row(.022,0,3.0,.85,7,10.)]
         lit=lambda P: sum(V(1.,.46,.15)*.35/((P-p)**2).sum(1,keepdims=True).clip(.06) for p in s.lamps+s.hl)
         fl=many(snowfall(cam,t,1900,(-7,-6.2,0),(7,9,5),(-.30,.05,-.42),.0045,(.75,.9,1.2),1,focus=5.8,lit=lit),snowfall(cam,t,300,(-3,-6.5,0),(3,-3,3),(-.30,.05,-.42),.0045,(.22,.27,.4),2,focus=5.8,blurk=.8))
@@ -216,14 +219,34 @@ def farm(J,k,n,OUT):
     W,H=J.get('res',[1280,720]); fps=J.get('fps',24); todo=[]
     if 'test' in J: todo=[(a,t,None) for a,T in J['test'].items() for t in T]
     else:
-        for a in J['shots']: N=int(round(SHOTS[a].dur*fps)); r=J.get('range',{}).get(a,[0,N]); todo+=[(a,i/fps,i) for i in range(*r)]
+        return reel(J,k,n,OUT)
     if J.get('w'): n=min(n,len(todo))
     # frames that follow each other go to the same machine
     me=todo[k::n] if 'test' in J else todo[len(todo)*k//n:len(todo)*(k+1)//n]; cur=None; sh=None
     for a,t,i in me:
         t0=time.time()
         if a!=cur: sh=SHOTS[a](Scene(W,H,J.get('spp',48))); cur=a; print(a,'set',round(time.time()-t0,1),'s',flush=True); t0=time.time()
-        x=sh.still(t,OUT+'/tmp'); mem=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576; nm=f'{OUT}/{a}.{i:04d}.jpg' if i is not None else f'{OUT}/{a}.t{t:05.2f}.jpg'; save(nm,x,96); print(nm,round(time.time()-t0,1),'s',round(mem,1),'GB',flush=True)
+        x=sh.still(t,OUT+'/tmp'); print('render',round(sh.S.tr,1),flush=True); mem=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576; nm=f'{OUT}/{a}.{i:04d}.jpg' if i is not None else f'{OUT}/{a}.t{t:05.2f}.jpg'; save(nm,x,96); print(nm,round(time.time()-t0,1),'s',round(mem,1),'GB',flush=True)
+def halfway(A,B,u=.5):
+    """the picture between two pictures: every point is carried along its own path (forward and backward), then both are laid together"""
+    def g(q): c,a,d=q; x=np.maximum(c+(1-a[...,None])*.12,0); x=x.max(-1); return (255*(x/(x+.18))).clip(0,255).astype(np.uint8)
+    f=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); f.setFinestScale(0); ga,gb=g(A),g(B); F=f.calc(ga,gb,None); G=f.calc(gb,ga,None); H,W=ga.shape; Y,X=np.mgrid[0:H,0:W].astype(np.float32)
+    w=lambda q,V_,k: [cv2.remap(z,X-V_[...,0]*k,Y-V_[...,1]*k,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE) for z in q]
+    a=w(A,F,u); b=w(B,G,1-u); e=np.abs(a[0]-b[0]).max(-1); e=cv2.GaussianBlur(e,(0,0),2); k=np.full((H,W),1-u,np.float32); return [a[j]*(k[...,None] if a[j].ndim==3 else k)+b[j]*((1-k)[...,None] if a[j].ndim==3 else 1-k) for j in range(3)]
+def reel(J,k,n,OUT):
+    """whole films: Blender draws every second picture, the one between is carried over; fog, snow and light are calculated for every single one"""
+    W,H=J.get('res',[1280,720]); fps=24; todo=[]; st=J.get('step',2)
+    for a in J['shots']: N=int(round(SHOTS[a].dur*fps))//st*st; r=J.get('range',{}).get(a,[0,N]); todo+=[(a,i) for i in range(r[0],r[1],st)]
+    w=[SHOTS[a].cost for a,_ in todo]; c=np.cumsum(w)/sum(w); me=[q for q,v in zip(todo,c) if k<=(v-1e-9)*n<k+1]; cur=None; last=None
+    for z,(a,i) in enumerate(me):
+        t0=time.time()
+        if a!=cur: sh=SHOTS[a](Scene(W,H,J.get('spp',24))); cur=a; last=None; print(a,'set',round(time.time()-t0,1),'s',flush=True); t0=time.time()
+        A=last if last is not None else sh.beauty(i/fps,OUT+'/tmp'); sh.lensonly(i/fps); save(f'{OUT}/{a}.{i:04d}.jpg',sh.post(i/fps,*A),97)
+        if st>1:
+            B=sh.beauty((i+st)/fps,OUT+'/tmp')
+            for j in range(1,st): q=halfway(A,B,j/st); sh.lensonly((i+j)/fps); save(f'{OUT}/{a}.{i+j:04d}.jpg',sh.post((i+j)/fps,*q),97)
+            last=B if z+1<len(me) and me[z+1]==(a,i+st) else None
+        print(a,i,round(time.time()-t0,1),'s, render',round(sh.S.tr,1),'GB',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576,1),flush=True)
 if __name__=='__main__':
     A=[a for a in sys.argv[1:] if '=' not in a]; K=dict(a.split('=') for a in sys.argv[1:] if '=' in a); w=int(K.get('w',640)); out=K.get('out','/tmp'); t0=time.time(); sh=SHOTS[A[0]](Scene(w,int(w*9/16),int(K.get('spp',16)),threads=int(K.get('th',2)))); print('set',time.time()-t0,flush=True)
     for t in A[1:] or ['0']: t0=time.time(); x=sh.still(float(t),out+'/tmp'); p=f'{out}/{A[0]}_{float(t):05.2f}.jpg'; save(p,x); print(p,round(time.time()-t0,1),'s',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576,2),'GB',flush=True)
