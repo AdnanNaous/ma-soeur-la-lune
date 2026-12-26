@@ -12,7 +12,7 @@ def redwhite(u,r=V(1.,.085,.040),w=V(.92,.97,1.06)): return r*(1-u)+w*u
 @film('s_fall',16.)
 class Fall(Shot):
     """red moon that stands still over the roofs. Something small and cold comes down and goes in at the one lit window"""
-    lens=33; fst=4.; moon=unit(V(.245,1,.325)); hit=13.8; cost=1.2
+    lens=33; fst=4.; moon=unit(V(.245,1,.325)); hit=13.8; cost=1.2; blood=4.6
     def build(s,S):
         def h(x,y): return .16*fbm(x,y,.45,4,4)+.05*fbm(x,y,2.4,6,3)+.35*np.clip((np.abs(x-.1*np.sin(y*.3))-2.2)/2.5,0,1)*np.clip((14-y)/5,0,1)
         s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-34,34,-9,60,360,380,snowmat(),py=1.3)

@@ -155,6 +155,9 @@ def film(c,expo=1.,toe=.0,sat=1.,shadow=(0,0,0)):
 def deepred(x,k=.55):
     """fog makes a red moon pink. Give it its blood back; lamps and skin of light stay as they are"""
     m=x[...,1:].max(-1); r=np.maximum(x[...,0],1e-3); d=np.clip((r-m)/r*1.9-.22,0,1)*np.clip(1-np.maximum(x[...,1]-x[...,2],0)/r*3.2,0,1)*np.clip(r*2.2-.25,0,1); y=x.copy(); y[...,1:]*=(1-k*d)[...,None]; y[...,0]*=1-.05*d; return y
+def seas(x,cam,d,rad,k=1.):
+    """a finished picture: gives the red moon its seas, craters and dark rim back. Only where the picture is really moon-red, so nothing in front of it changes"""
+    im,al,r=moon_disc(cam,d,rad,(1.,1.,1.),limb=0.); t=(im[...,0]-.42)/.70; t=t/max(float(np.percentile(t[al>.5],96)) if (al>.5).any() else 1.,.2); m=x[...,1:].max(-1); e=np.clip((x[...,0]-m)/np.maximum(x[...,0],1e-3)*2.6-.75,0,1)*np.clip(x[...,0]*3.4-1.5,0,1)*al*k; g=(.42+.62*np.clip(t,0,1.1)**1.15)*(1-.40*np.clip(r,0,1)**3.2); y=x.copy(); y[...,0]*=1-e*(1-g**.80); y[...,1:]*=(1-e*(1-g*.86))[...,None]; return y
 def soft(c,k=.35,s=1.3):
     """a lens that forgives: the sharp picture with its own blur laid over it"""
     s=s*c.shape[1]/1280; return c*(1-k)+cv2.GaussianBlur(c,(0,0),s)*k
