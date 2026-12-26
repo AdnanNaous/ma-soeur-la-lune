@@ -54,7 +54,7 @@ class Ice(Under):
     """from below. White light in the hole. She comes down, finds her, pushes her up; and stays"""
     lens=30; fst=5.6; red=12.6; cost=.9
     def build(s,S):
-        s.base(S,1.25,4,shadec=(0,0,-2.)); s.w=weeds(S,-5,5,-3.2,3.5,-6.2,240,2.6)
+        s.base(S,1.25,4,shadec=(0,0,-2.)); s.w=weeds(S,-6,6,1.2,6,-7.0,260,2.6)
         ez=lambda t: float(key(t,(0,-1.15),(3.0,-2.15),(6.2,-2.45),(9.0,-1.05),(9.9,-.05),(10.6,.75)))+20.; ex=lambda t: float(key(t,(0,.18),(4,.26),(6.2,.12),(9.,.0))); s.ez=ez
         def small(t):
             up=smooth(6.4,8.4,t); st=1-smooth(2.6,4.6,t)
@@ -102,15 +102,15 @@ class Two(Under):
             def f(t):
                 W=Rz(dr(t)); near='r' if sx<0 else 'l'; far_='l' if sx<0 else 'r'
                 def world(m):
-                    H=V(0,0,Z+sk(t)); c=m[BI['spine_03'],:3,3]; h=s.hands(t); q=h+W@V(sx*.030,0,(.018 if sx>0 else -.012)); ik(m,near,q,W@V(sx*.35,-.55,-.75),1.)
-                    o=c+W@V(-sx*.40,.12,.05 if sx<0 else .10); ik(m,far_,o,W@V(sx*.2,.9,-.35),1.)
-                d=dict(L=[(*loop('Swim_Idle_Loop',t,15,0 if sx<0 else 37),1)],at=(sx*.24,0,Z),R=W@Rz(yaw)@rx(5+2*math.sin(t*.5+sx)),lean=15,pitch=6+1.5*math.sin(t*.4),hyaw=(-7 if sx<0 else 7),world=world)
+                    H=V(0,0,Z+sk(t)); c=m[BI['spine_03'],:3,3]; h=s.hands(t); q=h+W@V(sx*.105,(-.012 if sx<0 else .012),-.012+.02*(sx>0)); ik(m,near,q,W@V(sx*.35,-.35,-.85),1.); grip(m,near,h+W@V(-sx*.02,.0,.0),W@V(-sx*.25,(.55 if sx<0 else -.55),-.70))
+                    o=c+W@V(-sx*.47,.17,-.05 if sx<0 else .06); ik(m,far_,o,W@V(sx*.1,.9,-.25),1.); grip(m,far_,o+W@V(-sx*.10,-.02,0),W@V(-sx*.5,-.6,-.15))
+                d=dict(L=[(*loop('Swim_Idle_Loop',t,15,0 if sx<0 else 37),1)],at=(sx*.24,0,Z),R=W@Rz(yaw)@rx(1+1.5*math.sin(t*.5+sx)),lean=3,pitch=15+1.5*math.sin(t*.4),hyaw=(-7 if sx<0 else 7),world=world)
                 if sx<0: d['fix']=lambda m: W@V(-.012,0,0)+V(0,0,Z+1.55+sk(t))-ap(m[BI['Head']]@core.IREST[BI['Head']],HC+SK*V(0,-.98,.30))
                 else: d['fix']=lambda m: W@V(.012,0,0)+V(0,0,Z+1.55+sk(t))-ap(m[BI['Head']]@core.IREST[BI['Head']],HC+SK*V(0,-.98,.30))
                 return d
             return f
         s.sk=sk; s.dr=dr; eye=lambda ph: (lambda t: dict(eyes=.16+.50*max(0,math.sin(t*.55+ph))**3*(t>6),drag=0.,wave=0))
-        fl=lambda sx: (lambda t: V(sx*.42,.25,.75)+.12*V(math.sin(t*.4),0,0)); s.cast('m','margaux',mk(-1,74),eye(.4),130,.0018,deform=water(fl(-1),1.,.42,.12,seed=1.,open_=.10),extra=lambda mo,i,t:[swimtail(ap(mo.at('spine_03',i),V(.05,.11,1.47)),t,V(-.75,.35,.45),1.35,.062,46,.7),swimtail(ap(mo.at('spine_03',i),V(-.03,.12,1.46)),t+2,V(-.55,.3,.75),.95,.052,34,2.4)]); s.cast('e','elodie',mk(1,-74),eye(1.0),130,.0018,deform=water(fl(1),1.,.42,.12,seed=5.,open_=.10))
+        fl=lambda sx: (lambda t: V(sx*.36,.30,.80)+.10*V(math.sin(t*.4),0,0)); s.cast('m','margaux',mk(-1,74),eye(.4),130,.0018,deform=water(fl(-1),1.,.42,.075,seed=1.,open_=.08),extra=lambda mo,i,t:[swimtail(ap(mo.at('spine_03',i),V(.05,.11,1.47)),t,V(-.75,.35,.45),1.35,.062,46,.7),swimtail(ap(mo.at('spine_03',i),V(-.03,.12,1.46)),t+2,V(-.55,.3,.75),.95,.052,34,2.4)]); s.cast('e','elodie',mk(1,-74),eye(1.0),130,.0018,deform=water(fl(1),1.,.42,.075,seed=5.,open_=.08))
         S.lens(s.camera(0),4.,s.fst); s.people(0); s.shafts(S,(0,.5,Z+1.),10.); s.step(0)
     def hands(s,t): return V(0,0,s.Z+s.sk(t))+Rz(s.dr(t))@V(.0,-.17,1.13+.008*math.sin(t*.9))
     def camera(s,t): u=core.sst(0,1,t/19.); Z=s.Z; return Cam((-.35+.45*u,-4.35+2.15*u,Z+.92+.24*u),(.0,0,Z+1.16+.14*u),s.lens+4*u,s.S.W,s.S.H)
@@ -119,10 +119,10 @@ class Two(Under):
         S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,-.1,s.Z+1.4)-cam.C),s.fst); sway(s.w,t); u=s.col(t); s.top.data.color=tuple(redwhite(u,V(1.,.16,.10),V(.80,.93,1.))); s.top.data.energy=5.+4*u; s.sidel.data.color=tuple(V(.80,.40,.40)*(1-u)+V(.62,.82,1.)*u); s.sidel.data.energy=5.+2.*u; p=s.hands(t); s.warm.location=p+V(0,-.10,.06); s.warm.data.energy=(2.0+.9*smooth(6,14,t))*(1+.06*math.sin(t*2.1)); s.lensonly(t)
     def post(s,t,c,a,d):
         cam=s.S.cam; u=s.col(t); lc=V(1.,.13,.085)*.9*(1-u)+V(.62,.86,1.05)*u; sky=s.hsky(cam,t,redwhite(u),1.,3.,(0,0)); p=s.hands(t); Z=s.Z
-        L=[air.light_moon(unit(V(.10,.12,1)),lc*(.36+.22*u),.30,.45,0),air.light_moon(V(0,0,1),V(.010,.024,.042),0,.3,-1),air.light_point(p+V(0,-.02,.05),V(1.,.50,.20)*(.020+.012*smooth(6,14,t)),.045)]
+        L=[air.light_moon(unit(V(.10,.12,1)),lc*(.30+.14*u),.30,.45,0),air.light_moon(V(0,0,1),V(.010,.024,.042),0,.3,-1),air.light_point(p+V(0,-.02,.05),V(1.,.50,.20)*(.020+.012*smooth(6,14,t)),.045)]
         gl=lambda P: V(1.,.5,.2)[None]*.10/((P-p)**2).sum(1,keepdims=True).clip(.03)
         def warm(im,cam_,dep,G):
-            n=90; R=np.random.RandomState(8); q=R.uniform(0,5.,n); age=(t+q)%5.; P=p+R.normal(0,1,(n,3))*(.02+.10*age[:,None])+V(0,0,.13)*age[:,None]+.04*np.sin(age[:,None]*1.7+R.uniform(0,6,(n,3))); f=np.minimum(1,age*2)*(1-age/5)**1.2*smooth(3,9,t); air.motes(im,cam_,P,P,np.full(n,.0042),V(9.,4.4,1.5)[None]*f[:,None],dep,3.,2.8,.7,.6)
+            n=64; R=np.random.RandomState(8); q=R.uniform(0,5.,n); age=(t+q)%5.; P=p+R.normal(0,1,(n,3))*(.02+.10*age[:,None])+V(0,0,.13)*age[:,None]+.04*np.sin(age[:,None]*1.7+R.uniform(0,6,(n,3))); f=np.minimum(1,age*2)*(1-age/5)**1.2*smooth(3,9,t); air.motes(im,cam_,P,P,np.full(n,.0019),V(9.,4.4,1.5)[None]*f[:,None],dep,3.,2.8,.7,.6)
         parts=many(s.dust(cam,t,(-3.4,-3.6,Z-1.2),(3.4,3.5,Z+4.2),lc*2.2+V(.1,.2,.35),1900,size=.0026,focus=3.4),warm,bubbles(t,lambda x: V(.0,.1,Z+1.6),26,7.,.35,.10,.006,lc*2.4+.25,3),bubbles(t,lambda x:V(math.sin(x*3.)*2.4,1.6,Z-2.),70,8.,.5,1.1,.007,lc*1.3+.1,4))
         return s.air_(t,cam,L,parts,sky,c,a,d,.70)
 # ------------------------------------------------------------------ the lights
@@ -160,7 +160,7 @@ class Rise(Shot):
         fog=[air.fog_row(.009,0,14,.35,9,9.),air.fog_row(.070,-.35,.75,.95,3.4,5.),air.fog_row(.017,-.3,3.2,.85,7,11.)]
         def souls(im,cam_,dep,G):
             for j in(0,1):
-                n=300; R=np.random.RandomState(4+j); q=R.uniform(0,2.6,n); T=t-q; ok=T>8.8+.35*j; P=np.array([s.soul(x,j)[0] for x in T])+R.normal(0,1,(n,3))*(.015+.09*q[:,None])-V(0,0,.12)*q[:,None]; f=(1-q/2.6)**1.8; z=np.linalg.norm(P-cam_.C,axis=1); air.motes(im,cam_,P[ok],P[ok],(.010+.0010*z)[ok],(cs[j][None]*f[:,None]*5.)[ok],dep,12,8.); p,u=s.soul(t,j)
+                n=1100; R=np.random.RandomState(4+j); q=R.uniform(0,1,n)**1.5*2.8; T=t-q; ok=T>8.8+.35*j; P=np.array([s.soul(x,j)[0] for x in T])+R.normal(0,1,(n,3))*(.015+.09*q[:,None])-V(0,0,.12)*q[:,None]; f=(1-q/2.8)**1.6*R.uniform(.2,1.3,n); z=np.linalg.norm(P-cam_.C,axis=1); air.motes(im,cam_,P[ok],P[ok],(.006+.00055*z)[ok],(cs[j][None]*f[:,None]*4.2)[ok],dep,12,8.); p,u=s.soul(t,j)
                 if u>0: z=np.linalg.norm(p-cam_.C); air.motes(im,cam_,p[None],p[None],np.array([.022+.0030*z]),cs[j][None]*34*min(1,u*16),dep,12,8.)
             n=int(240*1); R=np.random.RandomState(9); q=R.uniform(0,4.,n); age=(t+q)%4.; P=s.hp+np.stack([R.normal(0,.55,n),R.normal(0,.5,n),age*R.uniform(.12,.5,n)],1); air.motes(im,cam_,P,P,np.full(n,.010),V(1.6,2.4,3.2)[None]*(s.gl*np.minimum(1,age*2)*(1-age/4))[:,None],dep,12,8.)
         lit=lambda P: sum(cs[j][None]*1.6*min(1,u*16)/((P-p)**2).sum(1,keepdims=True).clip(.06) for j,(p,u) in enumerate(Q))+V(1.,.46,.15)[None]*.35/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
@@ -196,7 +196,7 @@ class Last(Shot):
 class KeeperShot(Shot):
     moon=unit(V(.02,1,.17)); amb=(.006,.008,.018)
     def ground(s,S,gap=(0,12.)):
-        s.h=lake(S,-7.5,s.moon,.36,6,reeds=False,far_y=50.,gap=gap,front=-14.); R=np.random.RandomState(3); m=pbr('snow_field_aerial',.9,(.50,.62,.78),.4,.35,.6,key='plate',wet=.3)
+        s.h=lake(S,-7.5,s.moon,.36,6,reeds=False,far_y=50.,gap=gap,front=-14.); R=np.random.RandomState(3); m=pbr('snow_field_aerial',.9,(.55,.70,.88),.4,.35,.6,.55,6.,key='plate2')
         for k in range(46): a=R.uniform(0,6.28); r=R.uniform(1.5,4.2); floe((math.cos(a)*r,1.0+math.sin(a)*r*.9,-.27+R.uniform(-.02,.08)),R.uniform(.12,.55),(R.normal(0,.22),R.normal(0,.22),a),k,m)
         for x,y,H,r,l,sd in((-7.,5.5,9.5,.32,.18,21),(7.4,6.5,9.,.30,-.2,33),(-12,14,10,.3,.05,8),(12.5,13,10,.3,-.04,14)): [setattr(o,'location',(x,y,-.4)) for o in tree(sd,H,r,l,4,1.1)]
         S.world((.035,.05,.10),1.,s.moon,(1.,.22,.12),2.4); S.sun(unit(V(-.25,1,.5)),1.7,(.55,.68,1.),2.,'moon'); S.sun(unit(V(.03,1,.26)),.9,(1.,.18,.10),4.,'red'); S.only(S.sun(unit(V(-.7,.9,.55)),6.5,(.60,.74,1.),5.)); S.only(S.sun(unit(V(.8,.8,.3)),3.6,(1.,.28,.18),6.)); S.area((-3.5,-6,3.),(0,0,1.2),70,(.45,.60,1.),3.)
@@ -214,7 +214,7 @@ class Keeper2(KeeperShot):
             def world(m):
                 c=m[BI['spine_03'],:3,3]
                 for sd,sx in(('l',1),('r',-1)): g=V(sx*.40,-.72,-.18); o=c+V(sx*(.95+.05*math.sin(t*3)),-.15,.42+.05*math.sin(t*2.2+sx)); ik(m,sd,g*(1-w)+o*w+V(0,0,.55*math.sin(math.pi*w)),V(sx*.8,.4,.3),1.)
-            return dict(L=[('Fixing_Kneeling',60+2*math.sin(t*2),k),(*loop('Zombie_Idle_Loop',t,20),1-k)],at=(j,0,-.30),yaw=-8,lean=float(key(t,(0,26),(1.4,34),(2.6,44),(3.5,-20),(4.4,-9),(6,-6))),pitch=key(t,(0,6),(2.6,20),(3.5,-34),(4.6,-24),(6,-22)),hyaw=4+j*300,world=world)
+            return dict(L=[('Fixing_Kneeling',60+2*math.sin(t*2),k),(*loop('Zombie_Idle_Loop',t,20),1-k)],at=(j,0,-.30),yaw=-8,lean=float(key(t,(0,10),(1.4,16),(2.6,27),(3.5,-20),(4.4,-9),(6,-6))),pitch=key(t,(0,2),(2.6,16),(3.5,-34),(4.6,-24),(6,-22)),hyaw=4+j*300,world=world)
         s.cast('k','keeper',f,lambda t: dict(eyes=key(t,(0,.35),(2.4,.12),(3.1,1.),(6,1.)),drag=.10+.5*smooth(2.9,3.4,t)*(1-smooth(3.6,5,t)),wave=2),100,.0024)
         for n,(sx,z,y,st,yaw) in enumerate(((1,.42,.34,3.1,22),(-1,.62,.42,3.4,-26),(1,.95,.55,3.8,38),(-1,1.02,.60,4.1,-40))):
             def g(t,sx=sx,z=z,y=y,st=st,yaw=yaw):
@@ -268,7 +268,7 @@ class Keeper3(KeeperShot):
 @film('key',1.)
 class Key(Shot):
     """Margaux in the wood with her lantern, red moon, room for the letters on the left"""
-    lens=30; fst=2.8; moon=unit(V(.225,1,.200)); gw=480; amb=(.006,.010,.024)
+    lens=30; fst=2.8; moon=unit(V(.235,1,.192)); gw=480; amb=(.004,.007,.018)
     def build(s,S):
         def h(x,y): return .16*fbm(x,y,.5,6,4)+.05*fbm(x,y,2.6,8,3)+.30*np.clip((np.abs(x-1.3-.25*np.sin(y*.5))-1.4)/3,0,1)
         s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-30,30,-8,46,480,420,pbr('forrest_ground_01',.45,(.34,.36,.44),.45,.95,1.4,.34,1.6,dist=.08),py=1.4)
@@ -280,14 +280,14 @@ class Key(Shot):
         rk=model('rock_moss_set_02'); [put(rk[i%len(rk)],(x,y,gz(x,y)-.10),i*63,k,cen=True) for i,(x,y,k) in enumerate(((-1.2,1.2,.7),(3.3,1.7,.9),(-2.8,-.8,.6),(4.1,-.6,.7),(-.2,4.2,.8),(2.9,5.,.6),(-4.2,2.8,1.)))]; [ [put(me,(x,y,gz(x,y)-.06),rz,1.) for me in town.stone(k,i)] for i,(x,y,k,rz) in enumerate(((-2.2,3.4,0,14),(3.9,4.4,1,-18),(-3.6,4.6,2,8)))]
         grass(S,h,-10,10,-4.8,10,60000,.34,2,snow=.35,lean=.6); grass(S,h,-6,6,-4.4,-2.2,6500,.66,5,lambda x,y: np.clip(.3+2.2*fbm(x,y,1.1,4,3),0,1)*(np.abs(x-1.1)>.8),name='grass',snow=.3)
         S.world((.040,.055,.12),1.,s.moon,(1.,.25,.15),1.); S.sun(unit(V(.34,1,.50)),2.2,(.55,.68,1.),1.8,'moon'); S.sun(unit(V(.22,1,.26)),.5,(1.,.2,.1),4.); S.only(S.sun(unit(V(.5,1,.7)),7.,(.66,.80,1.),5.)); S.only(S.sun(unit(V(-.9,.7,.4)),2.6,(.62,.76,1.),8.)); S.area((-5,-6,4.5),(0,0,1),70,(.48,.62,1.),4.)
-        x0,y0=1.28,.35
+        x0,y0=1.40,.95
         def f(t): 
             def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.20,-.42,1.30)),M[:3,:3]@A3(-.6,.7,-.5),1)
             return dict(L=[('Walk_Loop',9,.6),('Idle_Loop',10,.4)],at=(x0,y0,gz(x0,y0)-.05),yaw=-44,lean=5,pitch=-8,hyaw=-6,mods=mods)
-        s.cast('m','margaux',f,dict(drag=.30,wave=1,amp=1.4),150,.0017,extra=lambda mo,i,t:[tail(mo,i,t,k=1.35,wind=V(1.,.35,.10),L=1.15,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=1.1,wind=V(1.,.4,0),L=.8,ph=1.7,off=V(.0,.11,1.475),over=.12)]); S.lens(s.camera(0),6.,s.fst); s.people(0); mo=s.act['m'][1]; p=mo.pos('middle_01_r',0)+V(0,0,-.03); town.lantern(p,1.05,30); s.lt=p+V(0,0,-.28); S.point(s.lt+V(-.02,-.05,0),16.,(1.,.50,.18),.04,'lamp'); S.sm=[S.shade(unit(V(.225,1,.36)),(1,6,4),40,80,1024)]
-    def camera(s,t): return Cam((.05,-5.4,1.25),(-.02,2,1.72),s.lens,s.S.W,s.S.H)
-    def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.28,.35,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
+        s.cast('m','margaux',f,dict(drag=.30,wave=1,amp=1.4),150,.0017,extra=lambda mo,i,t:[tail(mo,i,t,k=1.35,wind=V(1.,.35,.10),L=1.15,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=1.1,wind=V(1.,.4,0),L=.8,ph=1.7,off=V(.0,.11,1.475),over=.12)]); S.lens(s.camera(0),6.,s.fst); s.people(0); mo=s.act['m'][1]; p=mo.pos('middle_01_r',0)+V(0,0,-.03); town.lantern(p,1.05,30); s.lt=p+V(0,0,-.28); S.point(s.lt+V(-.02,-.05,0),9.,(1.,.50,.18),.04,'lamp'); S.sm=[S.shade(unit(V(.225,1,.36)),(1,6,4),40,80,1024)]
+    def camera(s,t): return Cam((.05,-5.4,1.25),(-.02,2,1.76),s.lens,s.S.W,s.S.H)
+    def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.40,.95,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.6,.24,.6,(.038,.046,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.10,.055)*.30,.93,.86,0),air.light_moon(unit(V(.225,1,.36)),V(.10,.14,.28),.72,.45,0),air.light_point(s.lt,V(1.,.46,.15)*.085,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
+        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.6,.24,.6,(.038,.046,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.10,.055)*.30,.93,.86,0),air.light_moon(unit(V(.225,1,.36)),V(.17,.235,.45),.80,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
         lit=lambda P: V(1.,.46,.15)[None]*.8/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
         return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-8,-4.8,0),(8,10,6),(.4,.05,-.42),.0046,(.6,.75,1.05),1,focus=6.,lit=lit))
