@@ -205,6 +205,7 @@ def fir(seed=1,H=9.,link=True,snow=1.,dense=1.,name='fir'):
     return A if not link else [put(q) if isinstance(q,bpy.types.Mesh) else put(q) for q in A]
 # ------------------------------------------------------------------ a figure in the scene
 class Actor(Stage):
+    off=None      # cloth and hair stop at height 0: people under water are built high up and hung down into the scene
     """one figure inside a scene that already exists. near: how many metres to the lens, decides how thick a hair must be to be seen"""
     def __init__(s,who,per=100,rad=.0024,edge=.35):
         s.who=who; s.sc=bpy.context.scene; s.per,s.rad=per,rad; s.mats={}; s.fig=CAST[who](); s.obs=[]; s.edge=edge; s.col=bpy.data.collections.get('cast') or bpy.data.collections.new('cast')
@@ -228,7 +229,9 @@ class Actor(Stage):
         P+=list(extra)
         if deform: P=deform(P)
         s.add(P,par,i); s.parts=P
-        for o in s.obs: s.col.objects.link(o)
+        for o in s.obs:
+            s.col.objects.link(o)
+            if s.off is not None: o.location=s.off
         return s.box
 PAR={'spine_01':'pelvis','spine_02':'spine_01','spine_03':'spine_02','neck_01':'spine_03','Head':'neck_01'}
 for sd in 'lr': PAR.update({f'clavicle_{sd}':'spine_03',f'upperarm_{sd}':f'clavicle_{sd}',f'lowerarm_{sd}':f'upperarm_{sd}',f'hand_{sd}':f'lowerarm_{sd}',f'middle_01_{sd}':f'hand_{sd}',f'middle_03_{sd}':f'middle_01_{sd}',f'thumb_02_{sd}':f'hand_{sd}',f'index_01_{sd}':f'hand_{sd}',f'pinky_01_{sd}':f'hand_{sd}',f'thigh_{sd}':'pelvis',f'calf_{sd}':f'thigh_{sd}',f'foot_{sd}':f'calf_{sd}',f'ball_{sd}':f'foot_{sd}'})
@@ -314,7 +317,7 @@ class Scene:
     def world(s,col,k=1.,moon=None,mcol=(1,1,1),mk=0.,wide=14.):
         """light of the night sky, with a glow round the moon for everything that mirrors"""
         t=NT(s.w); g=t.n('ShaderNodeTexCoord'); n=t.n('ShaderNodeSeparateXYZ',{0:g.outputs['Generated']}); up=t.n('ShaderNodeMapRange',{'Value':n.outputs[2],'From Min':-.1,'From Max':.7,'To Min':1.5,'To Max':.55}); a=t.n('ShaderNodeBackground',{'Color':(*col,1),'Strength':t.math('MULTIPLY',up.outputs[0],k)}); sh=a.outputs[0]
-        if moon is not None: d=t.n('ShaderNodeVectorMath',{0:g.outputs['Generated'],1:tuple(unit(moon))},operation='DOT_PRODUCT'); q=t.math('POWER',t.math('MAXIMUM',d.outputs['Value'],0.),900./wide); e=t.n('ShaderNodeBackground',{'Color':(*mcol,1),'Strength':t.math('MULTIPLY',q,mk)}); sh=t.n('ShaderNodeAddShader',{0:sh,1:e.outputs[0]}).outputs[0]
+        if moon is not None: d=t.n('ShaderNodeVectorMath',{0:g.outputs['Generated'],1:tuple(unit(moon))},operation='DOT_PRODUCT'); q=t.math('POWER',t.math('MAXIMUM',d.outputs['Value'],0.),900./wide); e=t.n('ShaderNodeBackground',{'Color':(*mcol,1),'Strength':t.math('MULTIPLY',q,mk)}); s.wm=e; sh=t.n('ShaderNodeAddShader',{0:sh,1:e.outputs[0]}).outputs[0]
         t.n('ShaderNodeOutputWorld',{'Surface':sh})
     def sun(s,d,e,col,ang=2.,name=None):
         """d: where it stands"""
