@@ -1,1 +1,1 @@
-{"shots":[],"test":{"s_fall":[1,7,12,14.1],"s_bed":[1,12]},"shards":6,"res":[1280,720],"spp":24}
+{"shots":["s_quarrel","s_grave"],"shards":18,"res":[1280,720],"spp":24}

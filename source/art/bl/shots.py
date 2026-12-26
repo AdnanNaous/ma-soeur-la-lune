@@ -138,7 +138,7 @@ def paper():
 class Grave(Shot):
     """nine rings of the bell. Everybody looks down. The scarf moves on the cross. At the end they all look up at us"""
     moon=unit(V(-.012,1,.152)); lens=42; fst=2.6; amb=(.012,.019,.042); dur_=15.5
-    ring=[(-1.62,1.05,'watchman',62,0),(-1.05,1.95,'corbeau',30,2),(1.62,1.95,'watchman',-38,4),(2.05,.85,'bastien',-68,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
+    ring=[(-1.62,1.05,'watchman',62,0),(-1.05,1.95,'corbeau',30,2),(1.86,1.95,'watchman',-40,4),(2.20,.85,'bastien',-68,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
     near=[(-1.95,-3.10,'watchman',152,3),(2.02,-2.75,'watchman',-150,7)]
     def build(s,S):
         def h(x,y): r=np.hypot(x,(y-.15)*1.0); hill=.55*np.exp(-(x*x+(y-.6)**2)/16.)-.05*np.abs(x)*.2; m=.17*np.exp(-((x/.42)**2+((y+.45)/.78)**2)**1.6); return hill+m+.10*fbm(x,y,.7,5,4)+.05*fbm(x,y,2.6,8,3)
@@ -180,7 +180,7 @@ class Grave(Shot):
         s.held=[]
         for i in(0,3,5): L=town.lantern((0,0,0),.92,26); s.held.append((i,L))
         def child(m,t): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; j=.008*math.sin(t*9)*max(0,math.sin(t*1.1)); ik(m,'r',ap(M,A3(-.045,-.19,1.47+j)),M[:3,:3]@A3(-.8,-.1,-.6),1); ik(m,'l',ap(M,A3(.045,-.195,1.45+j)),M[:3,:3]@A3(.8,-.1,-.6),1)
-        ex,ey=.80,2.55; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-9,lean=13+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
+        ex,ey=1.02,2.75; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-9,lean=13+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
         s.bone=Actor('margaux',10); m0=Take(s.bone.fig,lambda t: dict(L=[('Idle_Loop',0,1)]),1,24); s.m0=m0
         S.lens(s.camera(0),5.5,s.fst); s.people(0); s.step(0); S.sm=[S.shade(unit(V(.02,1,.34)),(0,3,3),30,70,768)]
     def camera(s,t): u=core.sst(0,1,t/15.); v=core.sst(8.,13.5,t); return Cam((.55-.42*u,-6.9+1.5*u+.5*v,1.32+.06*u),(.02,.4,1.28+.10*u+.05*v),s.lens+4*v,s.S.W,s.S.H)
@@ -198,8 +198,8 @@ class Grave(Shot):
         if not hasattr(s,'smat'): s.smat=surf('scarfm',dict(c=RED,kind='cloth',part='scarf'),3,'margaux')
         for o in s.sc: o.data.materials.append(s.smat)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(-.22,.06,-.01)*t; sky=air.sky(cam,(.008,.012,.032),(.050,.060,.115),s.moon,V(1.,.16,.09),4.7,.26,.55,(.040,.050,.10),t,.8,.55,drift=.003,moonk=1.9)
-        L=[air.light_moon(s.moon,V(.75,.15,.10)*.34,.95,.90,0),air.light_moon(unit(V(-.2,1,.4)),V(.085,.13,.25),.70,.45,0)]+[air.light_point(p,V(1.,.46,.15)*.055*s.fl,.02) for p in s.lamps+s.hl]
+        cam=s.S.cam; w=V(-.22,.06,-.01)*t; sky=air.sky(cam,(.008,.012,.032),(.050,.060,.115),s.moon,V(1.,.085,.040),4.7,.20,.55,(.036,.048,.10),t,.8,.55,drift=.003,moonk=1.25)
+        L=[air.light_moon(s.moon,V(.80,.10,.06)*.24,.95,.90,0),air.light_moon(unit(V(-.2,1,.4)),V(.085,.13,.25),.70,.45,0)]+[air.light_point(p,V(1.,.46,.15)*.055*s.fl,.02) for p in s.lamps+s.hl]
         fog=[air.fog_row(.011,0,14,.35,9,9.),air.fog_row(.085,.1,.70,.95,3.0,4.),air.fog_row(.022,0,3.0,.85,7,10.)]
         lit=lambda P: sum(V(1.,.46,.15)*.35/((P-p)**2).sum(1,keepdims=True).clip(.06) for p in s.lamps+s.hl)
         fl=many(snowfall(cam,t,1900,(-7,-6.2,0),(7,9,5),(-.30,.05,-.42),.0045,(.75,.9,1.2),1,focus=5.8,lit=lit),snowfall(cam,t,300,(-3,-6.5,0),(3,-3,3),(-.30,.05,-.42),.0045,(.22,.27,.4),2,focus=5.8,blurk=.8))
