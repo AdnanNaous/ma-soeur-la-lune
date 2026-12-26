@@ -326,18 +326,6 @@ static func under(w: World, R: float) -> void:
 		breach(w,R+q[0],q[1],q[2],q[3],w.gy(R+q[0]))
 	for q in [[760,-4,5,44],[3720,-4,5,45],[4180,-4,9,46],[5200,-4,6,47]]:
 		wax(w,R+q[0],q[2],q[3],.40)
-static func redhouse(w: World, C: float) -> void:
-	hall(w,"castle",C+40,C+2660,81,"g_crypt",INF,1.05,150)
-	hall(w,"castle",C+2740,C+3400,82)
-	for q in [[140,760],[860,1340],[1500,2060],[2180,2400]]:
-		carpet(w,C+q[0],C+q[1])
-	for q in [[560,-560,150,1],[1440,-640,170,2],[2560,-420,140,3],[2320,-680,120,4]]:
-		breach(w,C+q[0],q[1],q[2],q[3],w.gy(C+q[0]))
-	for x in [670,2210]:   # it runs out of the wall
-		breach(w,C+x,-770,95,int(x))
-	# the house keeps its candles burning for somebody. They stand wherever there was room
-	for q in [[160,6,11],[470,9,12],[905,12,13],[1330,7,14],[1560,5,15],[1780,12,16],[2150,8,17],[2560,9,18],[2800,6,19],[3330,7,20]]:
-		wax(w,C+q[0],q[1],q[2],.60)
 static func roof(w: World, R: float) -> void:
 	strew(w,R+40,R+1880,91,170,STREET,INF,.95)
 	near(w,"roof",R-60,R+1960,"g_village",92,.34,NB+6.0,["rubble","rocks_b","rocks_a"])
