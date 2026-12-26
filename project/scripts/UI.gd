@@ -11,7 +11,129 @@ static var fi: FontVariation
 static var fn: FontVariation
 static var ft: FontVariation
 static var ftw: FontVariation
+## the last thing that was used: keys or a pad want to see where they are, a finger does not
+static var keys := false
+static func sense(e: InputEvent) -> void:
+	if e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length() > 3.0):
+		keys = false
+	elif (e is InputEventKey and e.pressed) or (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > .5):
+		keys = true
+# ---------------------------------------------------------------- the settings that belong to the hands and the eyes
+const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0}
+static func conf() -> void:
+	## G reads only the keys it knows, so the ones of the interface are fetched here
+	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG)) if FileAccess.file_exists(G.CFG) else null
+	for k in CONF:
+		var v = c[k] if c is Dictionary and c.has(k) else G.cfg.get(k,CONF[k])
+		var num: bool = typeof(CONF[k]) in [TYPE_FLOAT,TYPE_INT] and typeof(v) in [TYPE_FLOAT,TYPE_INT]
+		G.cfg[k] = v if num or typeof(v) == typeof(CONF[k]) else CONF[k]
+	G.cfg.text_scale = clampf(G.cfg.text_scale,.8,1.4)
+	G.cfg.bright = clampf(G.cfg.bright,.6,1.6)
+	G.cfg.sharp = clampf(G.cfg.sharp,.5,1.0)
+	G.cfg.btn_a = clampf(G.cfg.btn_a,.25,1.0)
+	G.cfg.tap_ms = clampf(G.cfg.tap_ms,-120.0,400.0)
+	# one size for all buttons: older versions called it scale
+	if not (c is Dictionary and c.has("ui_scale")):
+		G.cfg.ui_scale = float(G.cfg.scale)
+	G.cfg.ui_scale = clampf(G.cfg.ui_scale,.7,1.4)
+	G.cfg.scale = G.cfg.ui_scale
+static func apply() -> void:
+	## what can be shown at once
+	var m = G.main
+	G.cfg.scale = G.cfg.ui_scale
+	if m and m.pm:
+		m.pm.set_shader_parameter("expo",1.40*float(G.cfg.bright))
+	if m and m.hud:
+		m.hud.layout()
+static func z(n: float) -> int:
+	## a letter size, in the size the player asked for
+	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0)))))
+static func clock(sec: float) -> String:
+	## time as people say it
+	var mi := int(sec/60.0)
+	if mi < 1:
+		return "less than a minute"
+	return ("%d minute" % mi)+("" if mi == 1 else "s") if mi < 60 else "%d h %02d min" % [mi/60,mi%60]
+# the picture levels live in Q.gd (six of them). Without it the four old ones are offered
+static func table():
+	return load("res://scripts/Q.gd") if ResourceLoader.exists("res://scripts/Q.gd") else null
+static func levels() -> Array:
+	var q = table()
+	if q:
+		var L: Array = []
+		var c: Dictionary = q.get_script_constant_map()
+		for i in c.NAMES.size():
+			L.append([c.NAMES[i],SAYS[i] if i < SAYS.size() else str(c.get("SAY",[""])[i])])
+		return L
+	return [["Battery",SAYS[0]],["Low",SAYS[1]],["Medium",SAYS[2]],["High",SAYS[3]],["Ultra",SAYS[4]],["Extreme",SAYS[5]]]
+const SAYS := ["For old phones and long evenings. The fog stays.","For small phones. Softer, with fewer leaves and lamps.","For most phones. The whole mood, a little lighter.","For strong phones. Sharp, with all the fog and light.","For the newest phones. Everything, in full size.","Everything there is. The phone will be warm."]
+static func advise() -> int:
+	## what this phone can hold for a whole evening
+	var q = table()
+	if q and q.has_method("guess"):
+		return clampi(q.guess(),0,5)
+	var r := float(OS.get_memory_info().get("physical",0))/1073741824.0
+	return 4 if not OS.has_feature("mobile") else (0 if r < 2.6 else (1 if r < 3.8 else (2 if r < 5.6 else (3 if r < 7.6 else 4))))
+static func set_level(i: int) -> void:
+	var m = G.main
+	if m.has_method("set_quality"):
+		m.set_quality(i)
+	else:
+		G.cfg.quality = i if m.has_method("apply_cfg") else mini(i,3)
+		G.cfg.auto = false
+		G.save_cfg()
+		if m.has_method("apply_cfg"):
+			m.apply_cfg()
+		else:
+			m.resize()
+	if m.has_method("wake"):
+		m.wake(6)
+static func set_fps(n: int) -> void:
+	G.cfg["fps"] = n
+	G.save_cfg()
+	if G.main.has_method("set_fps"):
+		G.main.set_fps(n)
+	elif G.main.has_method("apply_cfg"):
+		G.main.apply_cfg()
+	else:
+		Engine.max_fps = n
+static func sharp() -> void:
+	## Main multiplies the size of its picture with ease_k
+	G.main.ease_k = float(G.cfg.sharp)
+	G.main.resize()
+	if G.main.has_method("wake"):
+		G.main.wake(6)
+static func ink(ci: CanvasItem, f: Font, s: String, o: Vector2, w: float, z: int, c: Color, n: float, gap := 1.22) -> float:
+	## a sentence that is being written: the letters behind the pen are dry, the ones under it still wet. Returns its height
+	var x := 0.0
+	var y := 0.0
+	var i := 0
+	var sp := f.get_string_size(" ",0,-1,z).x
+	for q in s.split(" "):
+		var ww := f.get_string_size(q,0,-1,z).x
+		if x+ww > w and x > 0.0:
+			x = 0.0
+			y += z*gap
+		if n >= i+q.length()+9.0:
+			ci.draw_string(f,o+Vector2(x,y),q,0,-1,z,c)
+		elif n > i:
+			var xx := x
+			for j in q.length():
+				var u := clampf((n-i-j)/9.0,0.0,1.0)
+				if u > 0.0:
+					var e := soft(u)
+					ci.draw_string(f,o+Vector2(xx,y+(1.0-e)*z*.10),q[j],0,-1,z,Color(c.r,c.g,c.b,c.a*e))
+					if u < 1.0:
+						dot(ci,o+Vector2(xx+z*.18,y-z*.22),z*.55,Color(.80,.90,1.0,.26*c.a*(1.0-u)*smoothstep(0.0,.2,u)))
+				xx = x+f.get_string_size(q.substr(0,j+1),0,-1,z).x
+		x += ww+sp
+		i += q.length()+1
+	return y+z*gap
+static func soft(x: float) -> float:
+	## out of the dark quickly, to rest slowly
+	return 1.0-pow(1.0-clampf(x,0.0,1.0),3.0)
 static func setup() -> void:
+	conf()
 	var c = load("res://fonts/CormorantGaramond.ttf")
 	var ci = load("res://fonts/CormorantGaramond-Italic.ttf")
 	var e = load("res://fonts/EBGaramond.ttf")
@@ -121,6 +243,38 @@ static func aura_c(ci: CanvasItem, o: Vector2, r: float, c: Color, a: float, h :
 	if h > .01:
 		dot(ci,o,r*(1.5+.5*h),Color(c.r,c.g,c.b,.55*h*a))
 		dot(ci,o,r*.95,Color(1,1,1,.38*h*a))
+class Aura extends ColorRect:
+	## the night under a control. It lies behind its parent and is a little larger than it
+	var h := 0.0
+	var u := 9.0
+	var at := Vector2(.5,.5)
+	var k := 1.0
+	var mm := 40.0
+	var night := .86
+	var last := [-1.0,-1.0,-1.0]
+	func _init(margin := 40.0, dark := .86) -> void:
+		mm = margin
+		night = dark
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		show_behind_parent = true
+		material = FX.mat("aura",{"m":margin,"night":dark,"seed":randf()*7.0})
+		resized.connect(func(): material.set_shader_parameter("size",size))
+	func hold(r: Rect2) -> void:
+		position = r.position-Vector2(mm,mm)
+		size = r.size+Vector2(mm,mm)*2.0
+	func touch(p: Vector2) -> void:
+		## p in the space of the parent
+		u = 0.0
+		at = (p-position)/size.max(Vector2(1,1))
+		material.set_shader_parameter("at",at)
+	func step(dt: float, hh: float) -> void:
+		u += dt
+		h = hh
+		if absf(h-last[0]) > .002 or u < 1.4 or absf(k-last[1]) > .002:
+			last = [h,k,u]
+			material.set_shader_parameter("h",h)
+			material.set_shader_parameter("u",u)
+			material.set_shader_parameter("k",k)
 class Btn extends Control:
 	signal tapped
 	var text := ""
@@ -135,42 +289,74 @@ class Btn extends Control:
 	var al := 1
 	var sub := ""
 	var dark := false
+	var aura_n: Aura
+	var fo := 0.0          # how much of the focus light is on
 	func _init(t := "", i := "", s := 30) -> void:
 		text = t
 		ic = i
 		sz = s
 		custom_minimum_size = Vector2(0,76)
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		focus_mode = Control.FOCUS_NONE
+		focus_mode = Control.FOCUS_ALL
 		process_mode = Node.PROCESS_MODE_ALWAYS
+	func _ready() -> void:
+		if not flat:
+			aura_n = Aura.new(minf(46.0,size.y*.62) if size.y > 0 else 46.0,.90)
+			add_child(aura_n)
+			resized.connect(fit)
+			fit()
+	func fit() -> void:
+		if aura_n:
+			aura_n.hold(Rect2(Vector2.ZERO,size))
+	func focused() -> bool:
+		return UI.keys and has_focus()
+	func hit() -> void:
+		Snd.play("ui_tap" if enabled else "ui_error",-4)
+		if enabled:
+			tapped.emit()
 	func _gui_input(e: InputEvent) -> void:
+		UI.sense(e)
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				down = true
 				FX.buzz(8,.25)
+				if aura_n:
+					aura_n.touch(e.position)
 			elif down:
 				down = false
 				if Rect2(Vector2.ZERO,size).grow(18).has_point(e.position):
-					(func(): Snd.play("ui_tap" if enabled else "ui_error",-4)).call()
-					if enabled:
-						tapped.emit()
+					hit()
+			accept_event()
+		elif e.is_action_pressed("ui_accept") and not e.is_echo():
+			if aura_n:
+				aura_n.touch(size*.5)
+			h = 1.0
+			hit()
 			accept_event()
 	func _process(dt: float) -> void:
-		h = lerpf(h, 1.0 if down or on else 0.0, 1.0-exp(-dt*16.0))
+		var rd := minf(dt/maxf(.05,Engine.time_scale),.05)
+		h = lerpf(h, 1.0 if down or on else 0.0, 1.0-exp(-rd*(22.0 if down else 7.0)))
+		fo = lerpf(fo,1.0 if focused() else 0.0,1.0-exp(-rd*12.0))
 		pivot_offset = size/2
-		scale = Vector2.ONE*(1.0-.035*(1.0 if down else 0.0))
+		scale = Vector2.ONE*(1.0-.030*(1.0 if down else 0.0)+.012*fo)
+		if aura_n:
+			aura_n.step(rd,maxf(h,fo*(.72+.10*sin(FX.t*2.4))))
 		queue_redraw()
 	func _draw() -> void:
-		var c := (UI.SIL if enabled else UI.DIM*Color(1,1,1,.6)).lerp(Color(1,.97,.94),h)
+		var c := (UI.SIL if enabled else UI.DIM*Color(1,1,1,.6)).lerp(Color(1,.98,.96),maxf(h,fo))
 		var ff: Font = f if f else UI.fr
-		if not flat:
+		if not flat and aura_n == null:
 			draw_style(h)
+		var zz := UI.z(sz)
 		if ic != "":
 			UI.icon(self,ic,Vector2(size.y*.5+6,size.y*.5),size.y*.30,c)
-		var tw := ff.get_string_size(text,0,-1,sz).x
+		var tw := ff.get_string_size(text,0,-1,zz).x
+		if tw > size.x-20.0 and size.x > 40.0:
+			zz = int(zz*(size.x-20.0)/tw)
+			tw = ff.get_string_size(text,0,-1,zz).x
 		var x := (size.x-tw)/2 if al == 1 else (size.y+18 if ic != "" else 26.0)
-		draw_string(ff,Vector2(x,size.y*.5+sz*.32-(sz*.22 if sub != "" else 0.0)),text,0,-1,sz,c)
+		draw_string(ff,Vector2(x,size.y*.5+zz*.32-(zz*.22 if sub != "" else 0.0)),text,0,-1,zz,c)
 		if sub != "":
-			draw_string(UI.fn,Vector2(x,size.y*.5+sz*.86),sub,0,size.x-x-12,int(sz*.66),UI.DIM)
+			draw_string(UI.fn,Vector2(x,size.y*.5+zz*.86),sub,0,size.x-x-12,int(zz*.66),UI.DIM)
 	func draw_style(hh: float) -> void:
 		UI.aura(self,Rect2(Vector2.ZERO,size),hh,enabled)

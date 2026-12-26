@@ -13,6 +13,7 @@ var lens: Lens
 var qte_ui: QTE
 var cine: Cine
 var menu: Menu
+var loader: Loader          # the scene between two places: open(place, progress), close()
 var ui: CanvasLayer
 var top: CanvasLayer
 var playing := false
@@ -125,8 +126,13 @@ func _ready() -> void:
 	cine = Cine.new()
 	cine.m = self
 	add_child(cine)
+	loader = Loader.new()
+	loader.m = self
+	cl(55).add_child(loader)
 	get_viewport().size_changed.connect(resize)
+	ease_k = float(G.cfg.sharp)
 	resize()
+	UI.apply()
 	boot()
 func cl(n: int) -> CanvasLayer:
 	var c := CanvasLayer.new()
@@ -226,6 +232,10 @@ func boot() -> void:
 				var te = load("res://scripts/%s.gd" % ("TestWatch" if x == "--watch" else "Test")).new()
 				add_child(te)
 				te.go(self)
+			if x.begins_with("--ui="):
+				var us = load("res://scripts/UiShots.gd").new()
+				add_child(us)
+				us.go(self)
 			if x.begins_with("--at="):
 				var sh = load("res://scripts/Shots.gd").new()
 				add_child(sh)
@@ -278,15 +288,14 @@ func start(cont: bool) -> void:
 	lscreen = Loading.new()
 	lscreen.full = true
 	lscreen.m = self
-	ui.add_child(lscreen)
-	await get_tree().process_frame
-	inkoff()
+	ui.add_child(lscreen)      # opens the loading scene, and the ink lets go of it
 	await get_tree().create_timer(.05 if G.bot else .6).timeout
 	await load_world()
 	Snd.music("",1.2)
 	if not cont and not G.bot_skip_intro():
 		var fs := lscreen
 		await cover()
+		loader.drop()
 		fs.queue_free()
 		if title:
 			title.queue_free()
@@ -298,7 +307,6 @@ func start(cont: bool) -> void:
 		await titlecard()
 		await opening()
 	else:
-		await cover()
 		lscreen.queue_free()
 		if title:
 			title.queue_free()
@@ -309,6 +317,8 @@ func start(cont: bool) -> void:
 		world.zone = ""
 		world.set_zone(world.zone_at(world.pl.position.x),true)
 		world.snap_cam()
+		await settle()
+		await loader.close()
 		begin()
 		inkoff()
 		if G.flag("last"):
@@ -502,7 +512,7 @@ func begin() -> void:
 func on_death() -> void:
 	busy = true
 	await wipe_in()
-	dlg.caption(["Not yet.","She is still calling.","Go back.","Not without her."][int(G.d.get("deaths",0))%4],1.8)
+	loader.open("death",nearly)
 	G.d.hp = G.max_hp()
 	G.d["deaths"] = int(G.d.get("deaths",0))+1
 	if G.flag("last"):
@@ -539,6 +549,7 @@ func on_death() -> void:
 		pl_up()
 		world.last_fight(true)
 		await get_tree().create_timer(.05 if G.bot else .7).timeout
+		await loader.close()
 		busy = false
 		inkoff()
 		return
@@ -561,6 +572,7 @@ func on_death() -> void:
 	world.set_zone(world.zone_at(p.x),true)
 	await get_tree().create_timer(.05 if G.bot else .5).timeout
 	await settle()
+	await loader.close()
 	busy = false
 	inkoff(false)
 func pl_up() -> void:
@@ -619,9 +631,14 @@ func to_title() -> void:
 	inkoff()
 	leaving = false
 	show_title()
+var wish := 0.0              # somebody asked for the menu in a moment that cannot be stopped: it opens as soon as it can
 func open_menu() -> void:
-	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead" or not world.pl.ctl:
+	if paused or not playing or world == null:
 		return
+	if busy or loader.live or cine.on or qte_ui.live or world.pl.st == "dead" or (not world.pl.ctl and not dlg.live):
+		wish = 2.5
+		return
+	wish = 0.0
 	paused = true
 	hud.release_all()
 	get_tree().paused = true
@@ -860,14 +877,26 @@ func cover() -> void:
 	await wipe_in()
 func wipe(cb: Callable) -> void:
 	busy = true
+	var was := Loader.place_for(world.pl.position.x)
 	await wipe_in()
 	cb.call()
 	if world:
 		world.rooms.wake(world.zone_at(world.pl.position.x))   # her feet need the floor in this very moment
+	var to := Loader.place_for(world.pl.position.x,world.zone if world.zlock != "" else "")
+	if to != was and not loader.quick():
+		await loader.open(to,nearly)
+		await settle()
+		await loader.close()
+		busy = false
+		return
 	await settle()
 	busy = false
 	inkoff(false)
 	await get_tree().create_timer(.05 if G.bot else .5).timeout
+func nearly() -> float:
+	## how much of the new place is there already (Stream.gd, when the game has one)
+	var s = get("stream")
+	return s.share() if s else 1.0
 func blink(cb: Callable) -> void:
 	busy = true
 	world.pl.set_state("hold")
@@ -923,6 +952,13 @@ func _process(dt: float) -> void:
 	elif shut != Vector2.ZERO:
 		shut = Vector2.ZERO
 		ps.set_shader_parameter("mb",shut)
+	if wish > 0.0:
+		wish -= rd
+		if wish > 0.0 and not paused:
+			var w0 := wish
+			open_menu()
+			if not paused:
+				wish = w0
 	if playing and not paused and not busy:
 		G.d.time += dt
 		auto_quality(rd)
@@ -1018,7 +1054,7 @@ var dropped := false
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu):
-			menu.close()
+			menu.back()
 			return
 		if tscreen and is_instance_valid(tscreen) and not tscreen.gone:
 			tscreen.back()
@@ -1096,47 +1132,118 @@ class TitleCard extends Control:
 		logo.scale = Vector2.ONE*(1.0+.02*t)
 		logo.pivot_offset = logo.size*.5
 		logo.out_ = t > 2.7
-		var s := "Nine Nights"
-		UI.spaced(self,s,Vector2(size.x/2,size.y*.86),40,Color(.86,.90,1.0,a*.9),12.0-6.0*smoothstep(0.0,3.0,t))
+		UI.dot(self,Vector2(size.x*.5,size.y*.46),size.y*(.80+.03*t),Color(.55,.07,.06,.16*a))
+		UI.spaced(self,"Nine Nights",Vector2(size.x/2,size.y*.86),40,Color(.86,.90,1.0,a*.9),12.0-6.0*smoothstep(0.0,3.0,t))
 class TitleUI extends Control:
+	## a picture first, and only then a menu: the name above, a few words low in the grass, and the rest is left alone
 	var m: Node
 	var t := 0.0
 	var b: Array = []
 	var home: Array = []
 	var gone := false
 	var a := 0.0
+	var sub: Menu
+	var ask: Menu.Ask
+	var reading := false
+	var logo: Logo
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var L := []
 		if G.has_save():
-			L.append(["Continue",func(): m.start(true)])
+			L.append(["Continue",func(): m.start(true),kept()])
 		if G.cfg.ended:
-			L.append(["Read the letter",func(): read()])
-		L.append(["New Game" if not G.cfg.ended else "Wake up again",func(): m.start(false)])
-		L.append(["Help",func(): var q := Menu.new(); q.title = true; q.tab = "help"; add_child(q)])
-		L.append(["Settings",func(): var q := Menu.new(); q.title = true; add_child(q)])
+			L.append(["Read the letter",func(): read(),""])
+		L.append(["New Game" if not G.cfg.ended else "Wake up again",anew,""])
+		L.append(["Settings",func(): page("set"),""])
+		L.append(["How to play",func(): page("help"),""])
+		L.append(["Credits",func(): page("about"),""])
 		if Desk.pc and not Desk.lock:
-			L.append(["Quit",func(): m.get_tree().quit()])
+			L.append(["Quit",func(): m.get_tree().quit(),""])
 		for q in L:
-			var c := Menu.Word.new(q[0],56)
-			c.base = Color(.90,.92,1.0,.96)
-			c.pool = .62
+			var c := Menu.Word.new(q[0],54,1)
+			c.base = Color(.90,.92,1.0,.94)
+			c.sub = ""
+			c.set_meta("kept",q[2])
 			add_child(c)
 			b.append(c)
 			var f: Callable = q[1]
-			c.tapped.connect(func(): if not gone: f.call())
+			c.tapped.connect(func(): if not gone and not reading: f.call())
+		b[0].base = Color(1,1,1,1)
 		resized.connect(lay)
 		lay()
+		if UI.keys:
+			b[0].grab_focus.call_deferred()
+	func kept() -> String:
+		## where she kneeled last, and how much of the night has passed
+		var d := G.read_save(G.SAVE)
+		if d.is_empty():
+			d = G.read_save(G.SAVE+".bak")
+		if d.is_empty():
+			return ""
+		var p: Vector2 = World.CP.get(d.cp,World.CP.start)
+		var n := ""
+		for k in World.ZN:
+			if p.x >= World.ZN[k].x[0] and p.x < World.ZN[k].x[1]:
+				n = World.ZN[k].n
+				break
+		return n+"  ·  "+UI.clock(float(d.get("time",0.0)))
+	func anew() -> void:
+		if not G.has_save():
+			m.start(false)
+			return
+		ask = Menu.Ask.new("Begin again? The night you are in will be lost.","Begin again","Keep it",func(): m.start(false))
+		add_child(ask)
+	func page(k: String) -> void:
+		if sub and is_instance_valid(sub):
+			return
+		sub = Menu.new()
+		sub.title = true
+		sub.tab = "set"
+		sub.part = "pic" if k == "set" else k
+		add_child(sub)
+		sub.closed.connect(func(): if UI.keys: b[0].grab_focus())
+	func back() -> void:
+		## the back gesture on the title
+		if ask and is_instance_valid(ask):
+			ask.no()
+		elif sub and is_instance_valid(sub):
+			sub.back()
+		elif not gone and not reading:
+			ask = Menu.Ask.new("Leave the game?","Leave","Stay",func(): get_tree().quit())
+			add_child(ask)
 	func lay() -> void:
 		var sf: Vector4 = m.hud.sf
-		var n := b.size()
-		for i in n:
-			b[i].size = Vector2(460,100)
-			b[i].position = Vector2(sf.x+78,size.y-sf.w-50-(n-i)*96)
+		var x0 := sf.x+30.0
+		var w := 0.0
+		var W := []
+		for c in b:
+			var q: float = UI.fi.get_string_size(c.text,0,-1,UI.z(c.sz)).x+76.0
+			W.append(q)
+			w += q
+		var room := size.x-sf.x-sf.z-60.0
+		var rows := 1 if w <= room else 2
+		var gap := minf(26.0,maxf(0.0,(room-w)/maxf(1.0,b.size()-1))) if rows == 1 else 14.0
+		var y := size.y-sf.w-(172.0 if rows == 1 else 292.0)
+		var x := x0
+		for i in b.size():
+			if rows == 2 and i == int(ceil(b.size()/2.0)):
+				x = x0
+				y += 124.0
+			b[i].size = Vector2(W[i],124)
+			b[i].position = Vector2(x,y)
+			x += W[i]+gap
 			if home.size() <= i:
 				home.append(Vector2.ZERO)
 			home[i] = b[i].position
+	func _input(e: InputEvent) -> void:
+		UI.sense(e)
+		if e.is_action_pressed("ui_cancel") and not (sub and is_instance_valid(sub)):
+			back()
+			get_viewport().set_input_as_handled()
+		elif UI.keys and get_viewport().gui_get_focus_owner() == null and not (sub and is_instance_valid(sub)) and not (ask and is_instance_valid(ask)) and (e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right") or e.is_action_pressed("ui_accept") or e.is_action_pressed("ui_down")):
+			b[0].grab_focus()
+			get_viewport().set_input_as_handled()
 	func out() -> void:
 		gone = true
 	func back() -> void:
@@ -1167,8 +1274,11 @@ class TitleUI extends Control:
 		Snd.music("title",2.0)
 		Snd.ambience("amb_lake",2.0)
 		reading = false
-	var reading := false
-	var logo: Logo
+	func over() -> float:
+		## how much something else lies over the title
+		if sub and is_instance_valid(sub):
+			return sub.a*(0.0 if sub.closing and sub.a < .5 else 1.0)
+		return 0.0
 	func _process(d: float) -> void:
 		t += d
 		a = move_toward(a,0.0 if gone else 1.0,d*(2.5 if gone else 1.0))
@@ -1178,33 +1288,44 @@ class TitleUI extends Control:
 				q.visible = false
 			queue_redraw()
 			return
+		var ov := over()
 		for i in b.size():
 			# the words come up out of the fog one after another, and lean a little with the phone
-			var e := clampf((t-1.5-i*.16)/.9,0,1)
-			e = 1.0-pow(1.0-e,3.0)
-			b[i].modulate.a = e
-			b[i].position.x = home[i].x+(1.0-e)*-46.0+m.tilt.x*(5.0+i*1.6)
-			b[i].position.y = home[i].y+m.tilt.y*3.0
+			var e := UI.soft((t-1.3-i*.14)/.9)
+			b[i].modulate.a = e*(1.0-ov)
+			b[i].visible = b[i].modulate.a > .01
+			b[i].position = home[i]+Vector2(m.tilt.x*(5.0+i*.6),(1.0-e)*34.0+m.tilt.y*3.0)
+		if logo:
+			logo.modulate.a = 1.0-ov
 		queue_redraw()
 		if gone and a <= 0:
 			queue_free()
 	func _draw() -> void:
 		var sf: Vector4 = m.hud.sf
-		var k := maxf(.3,minf(1.25,size.x/1700.0))
+		var k := maxf(.3,minf(1.18,minf(size.x/1780.0,size.y/900.0)))
 		if logo == null:
 			logo = Logo.make(980.0*k,.36)
 			add_child(logo)
 			move_child(logo,0)
 		var tl: Vector2 = m.tilt
+		var ov := over()
 		logo.size = Vector2(980,490)*k
 		logo.position = Vector2(sf.x+34*k,sf.y+8*k)+tl*Vector2(-9,-6)
 		logo.out_ = gone
 		var au := smoothstep(1.6,2.6,t)
-		UI.spaced(self,"NINE NIGHTS" if not G.cfg.ended else "They are both home now",Vector2(sf.x+86*k,sf.y+528*k),int(27*k),Color(.74,.82,.98,.85*a*au),lerpf(22.0,9.0,au)*k if not G.cfg.ended else 2.0,true)
+		UI.spaced(self,"NINE NIGHTS" if not G.cfg.ended else "They are both home now",Vector2(sf.x+86*k,sf.y+528*k),int(27*k),Color(.74,.82,.98,.85*a*au*(1.0-ov)),lerpf(22.0,9.0,au)*k if not G.cfg.ended else 2.0,true)
 		if "--poster" in OS.get_cmdline_user_args():
 			return
-		var s := "18+  ·  blood and horror  ·  headphones"
-		draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-20,size.y-sf.w-16),s,0,-1,25,Color(.8,.8,.88,.75*a))
+		# the ground under the words is a little darker than the rest of the night
+		var y0: float = home[0].y+62.0
+		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
+		var ke: String = b[0].get_meta("kept","")
+		if ke != "":
+			draw_string(UI.fn,b[0].position+Vector2(40.0,118.0),ke,0,-1,UI.z(28),Color(.76,.83,.98,.9*b[0].modulate.a))
+		var s := "18+   ·   blood and horror   ·   headphones"
+		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
+		if sa > .01:
+			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-26,sf.y+44.0),s,0,-1,25,Color(.80,.84,.94,.75*a*sa))
 class Ability extends Control:
 	signal done
 	var n := ""
@@ -1221,6 +1342,11 @@ class Ability extends Control:
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and u > 1.0:
 			end = true
+	func _input(e: InputEvent) -> void:
+		UI.sense(e)
+		if u > 1.0 and (e.is_action_pressed("ui_accept") or e.is_action_pressed("use") or e.is_action_pressed("jump")):
+			end = true
+			get_viewport().set_input_as_handled()
 	func _process(d: float) -> void:
 		u += d
 		a = move_toward(a,0.0 if end and u > .1 else 1.0,d*2.5)
@@ -1229,15 +1355,23 @@ class Ability extends Control:
 			done.emit()
 			queue_free()
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.008,.018,.82*a))
-		var o := Vector2(size.x/2,size.y*.38)
+		draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.008,.018,.80*a))
+		var tl: Vector2 = G.main.tilt
+		var o := Vector2(size.x/2,size.y*.36)+Vector2(0,(1.0-UI.soft(u/.9))*50.0)
 		var br := 1.0+.05*sin(FX.t*1.6)
-		UI.dot(self,o,420*br,Color(.36,.48,.90,.22*a))
-		UI.dot(self,o,230*br,Color(.62,.74,1.0,.34*a))
-		UI.icon(self,ic,o,104,Color(1,1,1,a))
-		draw_string(UI.ftw,Vector2(size.x/2-UI.ftw.get_string_size(n,0,-1,74).x/2,size.y*.64),n,0,-1,74,Color(.95,.96,1.0,a))
-		var w := minf(size.x*.7,1000)
-		draw_multiline_string(UI.fb,Vector2(size.x/2-w/2,size.y*.72),t,HORIZONTAL_ALIGNMENT_CENTER,w,36,3,Color(.85,.86,.93,a))
+		UI.dot(self,o,440*br,Color(.36,.48,.90,.20*a))
+		UI.dot(self,o,230*br,Color(.62,.74,1.0,.32*a))
+		for i in 7:       # slow light turning behind it
+			var an := FX.t*.16+i*TAU/7.0
+			UI.dot(self,o+Vector2(cos(an),sin(an))*150.0,210.0,Color(.56,.70,1.0,.055*a))
+		UI.icon(self,ic,o+Vector2(10,16)+tl*9.0,108,Color(0,0,.01,.42*a))
+		UI.icon(self,ic,o-tl*9.0,104,Color(1,1,1,a))
+		var z := UI.z(74)
+		UI.spaced(self,n,Vector2(size.x/2,size.y*.63),z,Color(.95,.96,1.0,a),lerpf(18.0,6.0,UI.soft(u/1.8)),false,UI.ft)
+		var w := minf(size.x*.72,1040.0)
+		var zz := UI.z(37)
+		var tw := minf(w,UI.fb.get_string_size(t,0,-1,zz).x)
+		UI.ink(self,UI.fb,t,Vector2(size.x/2-tw/2,size.y*.72),w,zz,Color(.86,.88,.95,a),(u-.7)*52.0)
 		if u > 1.2:
-			var go := Desk.words("tap to continue")
-			draw_string(UI.fi,Vector2(size.x/2-UI.fi.get_string_size(go,0,-1,38).x/2,size.y*.92),go,0,-1,38,Color(.80,.87,1.0,a*(.55+.3*sin(FX.t*2.2))))
+			var tt := Desk.words("tap to continue")
+			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.93),tt,UI.z(36),Color(.80,.87,1.0,a*(.50+.25*sin(FX.t*2.2))),0)
