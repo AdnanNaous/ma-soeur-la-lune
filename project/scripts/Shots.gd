@@ -301,6 +301,7 @@ func go(m) -> void:
 		m.world.zone = ""
 		m.world.set_zone(m.world.zone_at(x),true)
 		m.world.snap_cam()
+		await m.arrive()          # the 3D room and its pictures
 		if ex == "clean":
 			m.hud.visible = false   # pictures for the front page
 		if ex == "traces":   # late in the story, and with a flare in the Dark
