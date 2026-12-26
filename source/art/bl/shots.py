@@ -19,7 +19,11 @@ class Shot:
     def step(s,t): pass
     def post(s,t,c,a,d): raise NotImplementedError
     def beauty(s,t,path=None): s.people(t); s.step(t); return s.S.render((path or '/tmp/f')+'_%d.exr'%os.getpid())
-    def still(s,t,path=None): return s.post(t,*s.beauty(t,path))
+    blood=0.      # radius of a red moon in the picture
+    def done(s,t,x):
+        if not s.blood: return x
+        d=s.moon(t) if callable(getattr(s,'moon',None)) else s.moon; return air.seas(x,s.S.cam,d,s.blood,1-s.white(t) if hasattr(s,'white') else 1.)
+    def still(s,t,path=None): return s.done(t,s.post(t,*s.beauty(t,path)))
     def lensonly(s,t): s.S.cam=s.camera(t)      # what post() needs to know for a moment between two pictures
     # the usual way from the picture to the film: sky behind, fog between, light round the lights
     def join(s,t,c,a,d,sky,fog,lights,amb=None,wind=(0,0,0),parts=None,sm=None,after=None):
@@ -137,7 +141,7 @@ def paper():
 @film('s_grave',15.5)
 class Grave(Shot):
     """nine rings of the bell. Everybody looks down. The scarf moves on the cross. At the end they all look up at us"""
-    moon=unit(V(-.012,1,.152)); lens=42; fst=2.6; amb=(.012,.019,.042); dur_=15.5
+    moon=unit(V(-.012,1,.152)); lens=42; fst=2.6; amb=(.012,.019,.042); blood=4.7
     ring=[(-1.62,1.05,'watchman',62,0),(-1.05,1.95,'corbeau',30,2),(1.86,1.95,'watchman',-40,4),(2.20,.85,'bastien',-68,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
     near=[(-1.95,-3.10,'watchman',152,3),(2.02,-2.75,'watchman',-150,7)]
     def build(s,S):
@@ -173,7 +177,7 @@ class Grave(Shot):
             up=lambda t: key(t,(8.7+.22*i,0),(10.6+.22*i,1)); q=0. if nearby else 1.
             tg=math.degrees(math.atan2(.1-x,5.6+y)) # where we are
             def f(t): 
-                u=up(t)*q; dy=((tg-yaw+180)%360)-180; return dict(L=[(*loop('Idle_Loop',t,17,ph*9),1)],at=(x,y,gz(x,y)-.05),yaw=yaw,lean=6+1.5*math.sin(t*.8+ph)-4*u,pitch=24-30*u,hyaw=dy*.62*u,twist=dy*.22*u,side=1.2*math.sin(t*.5+ph),mods=lambda m: mods(m,t))
+                u=up(t)*q; dy=((tg-yaw+180)%360)-180; return dict(L=[('Idle_Loop',(12+2.5*math.sin(t*1.25+ph))%60,1)],at=(x,y,gz(x,y)-.05),yaw=yaw,lean=3+.6*math.sin(t*1.25+ph)-1.5*u,pitch=30-34*u,hyaw=dy*.62*u,twist=dy*.22*u,side=.3*math.sin(t*.5+ph),mods=lambda m: mods(m,t))
             return f,up
         for i,(x,y,w,yaw,ph) in enumerate(s.ring+s.near):
             f,up=mourner(i,x,y,w,yaw,ph,i>=len(s.ring)); a=Actor(w,80); a.fig.esize*=1.0; s.act['p%d'%i]=(a,Take(a.fig,f,s.dur+1,24),(lambda t,up=up,i=i: dict(drag=.05,eyes=(.42+.58*up(t))*(0. if i>=len(s.ring) else 1.) if not (4.2+i*.3<t<4.4+i*.3) else .05,amp=.7)),1.5,None,None)
@@ -218,6 +222,7 @@ def farm(J,k,n,OUT):
     """J: shots, res, fps, spp; or test: {"name":[t,...]}"""
     import shots3
     W,H=J.get('res',[1280,720]); fps=J.get('fps',24); todo=[]
+    if 'places' in J: import places; return places.farm(J,k,n,OUT)
     if 'test' in J: todo=[(a,t,None) for a,T in J['test'].items() for t in T]
     else:
         return reel(J,k,n,OUT)
@@ -242,10 +247,10 @@ def reel(J,k,n,OUT):
     for z,(a,i) in enumerate(me):
         t0=time.time(); st=J.get('step',SHOTS[a].every)
         if a!=cur: sh=SHOTS[a](Scene(W,H,J.get('spp',24))); cur=a; last=None; print(a,'set',round(time.time()-t0,1),'s',flush=True); t0=time.time()
-        A=last if last is not None else sh.beauty(i/fps,OUT+'/tmp'); sh.lensonly(i/fps); save(f'{OUT}/{a}.{i:04d}.jpg',sh.post(i/fps,*A),97)
+        A=last if last is not None else sh.beauty(i/fps,OUT+'/tmp'); sh.lensonly(i/fps); save(f'{OUT}/{a}.{i:04d}.jpg',sh.done(i/fps,sh.post(i/fps,*A)),97)
         if st>1:
             B=sh.beauty((i+st)/fps,OUT+'/tmp')
-            for j in range(1,st): q=halfway(A,B,j/st); sh.lensonly((i+j)/fps); save(f'{OUT}/{a}.{i+j:04d}.jpg',sh.post((i+j)/fps,*q),97)
+            for j in range(1,st): q=halfway(A,B,j/st); sh.lensonly((i+j)/fps); save(f'{OUT}/{a}.{i+j:04d}.jpg',sh.done((i+j)/fps,sh.post((i+j)/fps,*q)),97)
             last=B if z+1<len(me) and me[z+1]==(a,i+st) else None
         print(a,i,round(time.time()-t0,1),'s, render',round(sh.S.tr,1),'GB',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576,1),flush=True)
 def main():

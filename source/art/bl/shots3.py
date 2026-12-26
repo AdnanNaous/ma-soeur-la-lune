@@ -134,7 +134,7 @@ def openwater(S,p,r,seed=2):
 @film('s_rise',20.)
 class Rise(Shot):
     """the lake in the ninth night. The red leaves the moon, it is white, it moves; two lights go up where one came down"""
-    lens=30; fst=5.6; m0=V(-.02,1,.178); cost=1.; every=3
+    lens=30; fst=5.6; m0=V(-.02,1,.178); cost=1.; every=3; blood=4.5
     def build(s,S):
         h=lake(S,1.2,s.m0,.42,3,far_y=52.,gap=(-1.,9.)); s.h=h; s.hp=V(.15,7.6,-.3); s.water=openwater(S,s.hp,1.6)
         for x,y,H,r,l,sd,rz in((-5.0,1.7,8.8,.27,.12,5,20),(5.9,3.6,8.,.24,-.16,12,0),(-10.,9.,9.,.3,.05,8,0),(10.5,12,9.,.26,-.08,14,60)): [setattr(o,'matrix_world',M4((x,y,float(h(np.array(x),np.array(y))) if y<2.5 else -.4),rz)) for o in tree(sd,H,r,l,4,1.1)]
@@ -194,6 +194,7 @@ class Last(Shot):
         return s.join(t,c,a,d,sky,fog,L,(.012,.016,.030),w,fl)
 # ------------------------------------------------------------------ the Keeper
 class KeeperShot(Shot):
+    blood=7.
     moon=unit(V(.02,1,.17)); amb=(.006,.008,.018)
     def ground(s,S,gap=(0,12.)):
         s.h=lake(S,-7.5,s.moon,.36,6,reeds=False,far_y=50.,gap=gap,front=-14.); R=np.random.RandomState(3); m=pbr('snow_field_aerial',.9,(.55,.70,.88),.4,.35,.6,.55,6.,key='plate2')
@@ -236,7 +237,7 @@ class Keeper2(KeeperShot):
 @film('keeper3',6.)
 class Keeper3(KeeperShot):
     """he stands up, and goes on standing up"""
-    lens=27; fst=4.; moon=unit(V(.05,1,.42))
+    lens=27; fst=4.; blood=8.; moon=unit(V(.05,1,.42))
     def build(s,S):
         s.ground(S)
         def big(t): return 1.15+1.0*smooth(.4,4.6,t)
@@ -268,7 +269,7 @@ class Keeper3(KeeperShot):
 @film('key',1.)
 class Key(Shot):
     """Margaux in the wood with her lantern, red moon, room for the letters on the left"""
-    lens=30; fst=2.8; moon=unit(V(.235,1,.192)); gw=480; amb=(.004,.007,.018)
+    lens=30; fst=2.8; moon=unit(V(.235,1,.192)); gw=480; blood=5.6; amb=(.004,.007,.018)
     def build(s,S):
         def h(x,y): return .16*fbm(x,y,.5,6,4)+.05*fbm(x,y,2.6,8,3)+.30*np.clip((np.abs(x-1.3-.25*np.sin(y*.5))-1.4)/3,0,1)
         s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-30,30,-8,46,480,420,pbr('forrest_ground_01',.45,(.34,.36,.44),.45,.95,1.4,.34,1.6,dist=.08),py=1.4)
@@ -280,6 +281,7 @@ class Key(Shot):
         rk=model('rock_moss_set_02'); [put(rk[i%len(rk)],(x,y,gz(x,y)-.10),i*63,k,cen=True) for i,(x,y,k) in enumerate(((-1.2,1.2,.7),(3.3,1.7,.9),(-2.8,-.8,.6),(4.1,-.6,.7),(-.2,4.2,.8),(2.9,5.,.6),(-4.2,2.8,1.)))]; [ [put(me,(x,y,gz(x,y)-.06),rz,1.) for me in town.stone(k,i)] for i,(x,y,k,rz) in enumerate(((-2.2,3.4,0,14),(3.9,4.4,1,-18),(-3.6,4.6,2,8)))]
         grass(S,h,-10,10,-4.8,10,60000,.34,2,snow=.35,lean=.6); grass(S,h,-6,6,-4.4,-2.2,6500,.66,5,lambda x,y: np.clip(.3+2.2*fbm(x,y,1.1,4,3),0,1)*(np.abs(x-1.1)>.8),name='grass',snow=.3)
         S.world((.040,.055,.12),1.,s.moon,(1.,.25,.15),1.); S.sun(unit(V(.34,1,.50)),2.2,(.55,.68,1.),1.8,'moon'); S.sun(unit(V(.22,1,.26)),.5,(1.,.2,.1),4.); S.only(S.sun(unit(V(.5,1,.7)),7.,(.66,.80,1.),5.)); S.only(S.sun(unit(V(-.9,.7,.4)),2.6,(.62,.76,1.),8.)); S.area((-5,-6,4.5),(0,0,1),70,(.48,.62,1.),4.)
+        if getattr(s,'alone',False): s.lt=V(1.4,.7,.6); S.lens(s.camera(0),6.,s.fst); S.sm=[S.shade(unit(V(.30,1,.66)),(1,6,4),40,80,1024,blur=2.)]; return
         x0,y0=1.40,.95
         def f(t): 
             def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.20,-.42,1.30)),M[:3,:3]@A3(-.6,.7,-.5),1)
