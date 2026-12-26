@@ -1,0 +1,256 @@
+"""rooms as real sets. The room is built in metres (x along the street, y up, z toward us; she walks on z=0), lit and baked in Cycles, and goes to the game as one mesh with its light painted on (Set3.gd).
+python sets.py view NAME out.png [camx camy]     a look through the camera of the game
+python sets.py bake NAME GROUP out/              one group: geometry + picture"""
+import sys,os,math,json,time,contextlib; from angel import *; import angel; import mathutils,mathutils.bvhtree,bmesh
+PH=os.environ.get('PH','/home/claude/work/ph'); T3=os.environ.get('TEX3','/home/user/ma-soeur-la-lune/project/tex3'); TX=os.environ.get('TEX','/home/user/ma-soeur-la-lune/project/tex')
+Q=np.array([[1,0,0],[0,0,-1],[0,1,0.]])      # game (x,y,z) -> Blender (x,-z,y)
+G=lambda v: np.asarray(v,float)@np.array([[1,0,0],[0,0,1],[0,-1,0.]])
+def fetch(name):
+    """a model from Poly Haven (CC0), if it is not here yet"""
+    import urllib.request
+    d=f'{PH}/{name}'
+    if os.path.exists(f'{d}/{name}.gltf'): return
+    get=lambda u: urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'asset-fetch/1.0'}),timeout=60).read()
+    for k in range(5):
+        try:
+            q=json.loads(get(f'https://api.polyhaven.com/files/{name}'))['gltf']['1k']['gltf']
+            for f,v in q['include'].items(): os.makedirs(os.path.dirname(f'{d}/{f}'),exist_ok=True); open(f'{d}/{f}','wb').write(get(v['url']))
+            open(f'{d}/{name}.gltf','wb').write(get(q['url'])); print('fetched',name,flush=True); return
+        except Exception as e: print('fetch',name,e,flush=True); time.sleep(5*(k+1))
+    raise SystemExit('no model '+name)
+class Set:
+    def __init__(s,spp=48):
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.sc=sc=bpy.context.scene; sc.render.engine='CYCLES'; c=sc.cycles; c.samples=spp; c.use_denoising=True; c.max_bounces=5; c.diffuse_bounces=4; c.glossy_bounces=1; c.sample_clamp_indirect=3.; c.caustics_reflective=False; c.caustics_refractive=False; sc.view_settings.view_transform='Standard'; s.M={}; s.items=[]; s.cur=None
+        w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.10,.14,.26,1); w.node_tree.nodes['Background'].inputs[1].default_value=.42
+    # ---------------- items: what belongs together, is photographed together (setkit.py)
+    @contextlib.contextmanager
+    def it(s,name,shell=False,game='back',**k):
+        old=s.cur
+        if old is None: s.cur=dict(name=name,obs=[],shell=shell,game=game,**k); s.items.append(s.cur)
+        try: yield s.cur
+        finally: s.cur=old
+    def own(s,o,g=None,name=''):
+        if s.cur is not None and g!='front': s.cur['obs'].append(o)
+        else: s.items.append(dict(name=name or o.data.name,obs=[o],shell=False,game=g if g=='front' else 'back'))
+        return o
+    def link(s,o,g=None): s.sc.collection.objects.link(o); return s.own(o,g)
+    def mesh(s,g,m,grp=None,smooth=True):
+        v,f,u=g; me=bpy.data.meshes.new('m'); v=G(v); me.from_pydata(v.tolist(),[],[tuple(int(i) for i in q[::-1]) for q in f] if False else f.tolist()); uv=me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv',u[f.ravel()].astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth',np.full(len(f),smooth)); me.materials.append(m); o=bpy.data.objects.new('m',me); return s.link(o,grp)
+    def box(s,x0,x1,y0,y1,z0,z1,m,b=.008,wob=0.,seed=0,grp=None): return s.mesh(box(((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),(x1-x0,y1-y0,z1-z0),min(b,abs(x1-x0)*.3,abs(y1-y0)*.3,abs(z1-z0)*.3),3,wob,seed),m,grp,False)
+    def slab(s,x0,x1,y0,y1,z0,z1,m,grp=None):       # big plain faces, few triangles
+        P=np.array([[x,y,z] for x in(x0,x1) for y in(y0,y1) for z in(z0,z1)],float); F=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]; me=bpy.data.meshes.new('s'); me.from_pydata(G(P).tolist(),[],F); me.uv_layers.new(name='UVMap'); me.materials.append(m); return s.link(bpy.data.objects.new('s',me),grp)
+    def lamp(s,p,e,col,size=.12,kind='POINT',rot=None,sy=None):
+        cold=col[2]>col[0]; e*=(7. if cold else 2.6); l=bpy.data.lights.new('cold' if cold else 'warm',kind); l.energy=e; l.color=col
+        if kind=='AREA': l.size=size; l.shape='RECTANGLE'; l.size_y=sy or size
+        else: l.shadow_soft_size=size
+        o=bpy.data.objects.new('l',l); o.location=G([p])[0]
+        if rot is not None: d=mathutils.Vector(G([rot])[0]); o.rotation_euler=(-d).to_track_quat('Z','Y').to_euler()
+        s.sc.collection.objects.link(o); return o
+    # ---------------- models from Poly Haven (CC0)
+    def ph(s,name,x,y,z,h=None,ry=0.,k=1.0,tris=9000,grp=None,dark=1.0):
+        fetch(name); before=set(bpy.data.objects); p=f'{PH}/{name}/{name}.gltf'; bpy.ops.import_scene.gltf(filepath=p); new=[o for o in bpy.data.objects if o not in before]; ms=[o for o in new if o.type=='MESH']; dg=bpy.context.evaluated_depsgraph_get(); dg.update()
+        R=mathutils.Matrix.Rotation(math.radians(ry),4,'Z'); lo=np.array([1e9]*3); hi=-lo
+        for o in ms: c=np.array([list(o.matrix_world@mathutils.Vector(q)) for q in o.bound_box]); lo=np.minimum(lo,c.min(0)); hi=np.maximum(hi,c.max(0))
+        k=k if h is None else h/(hi[2]-lo[2]); mid=(lo+hi)/2; T=mathutils.Matrix.Translation(G([[x,y,z]])[0])@R@mathutils.Matrix.Scale(k,4)@mathutils.Matrix.Translation((-mid[0],-mid[1],-lo[2])); n=sum(len(o.data.polygons) for o in ms)
+        for o in ms:
+            mw=T@o.matrix_world; o.parent=None; o.matrix_world=mw
+            if n>tris: d=o.modifiers.new('d','DECIMATE'); d.ratio=max(.02,tris/n)
+            for m in o.data.materials:
+                if m and dark!=1.0 and m.use_nodes:
+                    for nd in m.node_tree.nodes:
+                        if nd.type=='BSDF_PRINCIPLED' and nd.inputs['Base Color'].links: l=nd.inputs['Base Color'].links[0]; q=m.node_tree.nodes.new('ShaderNodeVectorMath'); q.operation='SCALE'; q.inputs['Scale'].default_value=dark; m.node_tree.links.new(l.from_socket,q.inputs[0]); m.node_tree.links.new(q.outputs[0],nd.inputs['Base Color'])
+        for o in new:
+            if o.type!='MESH': bpy.data.objects.remove(o)
+        with s.it(name,game=grp or 'back'): [s.own(o) for o in ms]
+        return ms,(hi-lo)*k
+    # ---------------- materials
+    def tile(s,n,sc=1.0,tint=(1,1,1),rough=1.0,name=None,grime=.6,bump=1.0):
+        key=name or f'{n}{sc}{tint}'
+        if key in s.M: return s.M[key]
+        t=newmat(key); tc=t.n('ShaderNodeTexCoord'); mp=t.n('ShaderNodeMapping',{'Vector':tc.outputs['Object'],'Scale':(sc,sc,sc)}); 
+        def im(k,cs): i=bpy.data.images.load(f'{T3}/{n}_{k}.jpg',check_existing=True); i.colorspace_settings.name=cs; return t.n('ShaderNodeTexImage',{'Vector':mp.outputs[0]},image=i,projection='BOX',projection_blend=.12)
+        d,nr=im('d','sRGB'),im('n','Non-Color'); c=t.n('ShaderNodeMix',{0:1.,'A':d.outputs[0],'B':(*tint,1)},data_type='RGBA',blend_type='MULTIPLY'); col=[o for o in c.outputs if o.type=='RGBA'][0]
+        big=t.n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':.9,'Detail':6,'Roughness':.65}).outputs[0]; g=t.n('ShaderNodeMapRange',{'Value':big,'From Min':.35,'From Max':.68,'To Min':1.-grime,'To Max':1.08}).outputs[0]; ao=t.n('ShaderNodeAmbientOcclusion',{'Distance':.45},samples=5); a=t.n('ShaderNodeMapRange',{'Value':ao.outputs['AO'],'From Min':.25,'From Max':1.,'To Min':.45,'To Max':1.}).outputs[0]
+        v=t.n('ShaderNodeVectorMath',{0:col},operation='SCALE'); t.t.links.new(t.math('MULTIPLY',g,a),v.inputs['Scale']); nm=t.n('ShaderNodeBump',{'Strength':.5*bump,'Distance':.03,'Height':d.outputs[0]}); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':v.outputs[0],'Roughness':rough*.85,'Normal':nm.outputs[0],'Specular IOR Level':.3}); t.n('ShaderNodeOutputMaterial',{'Surface':b.outputs[0]}); s.M[key]=t.m; return t.m
+    def wood(s,name,c0,c1,grain): 
+        if name not in s.M: s.M[name]=angel.wood(name,c0,c1,grain)
+        return s.M[name]
+    def glow(s,name,col,e):
+        if name not in s.M: t=newmat(name); t.n('ShaderNodeOutputMaterial',{'Surface':t.n('ShaderNodeEmission',{'Color':(*col,1),'Strength':e}).outputs[0]}); s.M[name]=t.m
+        return s.M[name]
+    def paper(s,name,c0,c1,sc=2.2):
+        """old wallpaper: a damask that has faded, water that came down behind it"""
+        if name in s.M: return s.M[name]
+        t=newmat(name); tc=t.n('ShaderNodeTexCoord'); X=t.n('ShaderNodeSeparateXYZ',{0:tc.outputs['Object']}); u,v=X.outputs[0],X.outputs[2]
+        def wv(a,f,p=0.): return t.math('SINE',t.math('ADD',t.math('MULTIPLY',a,f*2*math.pi),p))
+        # leaves standing in rows, every second row shifted
+        k=t.math('MULTIPLY',wv(u,sc),wv(v,sc*.62)); k2=t.math('MULTIPLY',wv(u,sc*3,1.2),wv(v,sc*1.9,.4)); q=t.math('ADD',t.math('ABSOLUTE',k),t.math('MULTIPLY',k2,.32)); pat=t.n('ShaderNodeMapRange',{'Value':q,'From Min':.42,'From Max':.50}).outputs[0]
+        st=t.n('ShaderNodeMapping',{'Vector':tc.outputs['Object'],'Scale':(7,7,.55)}); run=t.n('ShaderNodeTexNoise',{'Vector':st.outputs[0],'Scale':1,'Detail':5}).outputs[0]; big=t.n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':1.1,'Detail':6,'Roughness':.7}).outputs[0]
+        c=t.n('ShaderNodeMix',{0:t.math('MULTIPLY',pat,t.n('ShaderNodeMapRange',{'Value':big,'From Min':.35,'From Max':.6,'To Min':.15,'To Max':.85}).outputs[0]),'A':(*lin(c0),1),'B':(*lin(c1),1)},data_type='RGBA'); col=[o for o in c.outputs if o.type=='RGBA'][0]
+        ao=t.n('ShaderNodeAmbientOcclusion',{'Distance':.6},samples=5); a=t.n('ShaderNodeMapRange',{'Value':ao.outputs['AO'],'From Min':.3,'From Max':1.,'To Min':.35,'To Max':1.}).outputs[0]; g=t.math('MULTIPLY',t.n('ShaderNodeMapRange',{'Value':run,'From Min':.50,'From Max':.72,'To Min':1.,'To Max':.50}).outputs[0],a); g=t.math('MULTIPLY',g,t.n('ShaderNodeMapRange',{'Value':big,'From Min':.3,'From Max':.7,'To Min':.62,'To Max':1.1}).outputs[0]); s_=t.n('ShaderNodeVectorMath',{0:col},operation='SCALE'); t.t.links.new(g,s_.inputs['Scale'])
+        bp=t.n('ShaderNodeBump',{'Strength':.25,'Distance':.01,'Height':t.math('ADD',big,t.math('MULTIPLY',pat,.2))}); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':s_.outputs[0],'Roughness':.9,'Normal':bp.outputs[0],'Specular IOR Level':.15}); t.n('ShaderNodeOutputMaterial',{'Surface':b.outputs[0]}); s.M[name]=t.m; return t.m
+    def cloth(s,name,c0,c1):
+        if name in s.M: return s.M[name]
+        t=newmat(name); tc=t.n('ShaderNodeTexCoord'); n=t.n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':3,'Detail':6}).outputs[0]; f=t.n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':80,'Detail':2}).outputs[0]; r=t.n('ShaderNodeValToRGB',{0:n}); e=r.color_ramp.elements; e[0].position=.33; e[0].color=(*lin(c0),1); e[1].position=.7; e[1].color=(*lin(c1),1); bp=t.n('ShaderNodeBump',{'Strength':.3,'Distance':.004,'Height':f}); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':r.outputs[0],'Roughness':.95,'Normal':bp.outputs[0],'Sheen Weight':.1}); t.n('ShaderNodeOutputMaterial',{'Surface':b.outputs[0]}); s.M[name]=t.m; return t.m
+    def pic(s,name,em=.0):
+        if 'p_'+name in s.M: return s.M['p_'+name]
+        t=newmat('p_'+name); i=bpy.data.images.load(f'{TX}/{name}.png',check_existing=True); im=t.n('ShaderNodeTexImage',{'Vector':t.n('ShaderNodeUVMap',uv_map='UVMap').outputs[0]},image=i); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':im.outputs[0],'Roughness':.7,'Emission Color':im.outputs[0],'Emission Strength':em}); mx=t.n('ShaderNodeMixShader',{0:im.outputs[1],1:t.n('ShaderNodeBsdfTransparent').outputs[0],2:b.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':mx.outputs[0]}); s.M['p_'+name]=t.m; return t.m
+    # ---------------- pieces of a house
+    def planks(s,x0,x1,y,z0,z1,m,wd=.16,t=.035,seed=0,grp=None):
+        R=np.random.RandomState(seed); z=z0; L=[]
+        while z<z1-.01:
+            x=x0+R.uniform(-1.5,0); w_=min(wd*R.uniform(.9,1.1),z1-z)
+            while x<x1:
+                l=R.uniform(1.6,3.2); a,b=max(x,x0),min(x+l,x1)
+                if b-a>.05: dy=R.uniform(-.004,.004); L.append(box(((a+b)/2,y-t/2+dy,z+w_/2),(b-a-.006,t,w_-.007),.005,1,0.,0))
+                x+=l
+            z+=w_
+        o=s.mesh(join(L),m,grp,False); o['pic']=1; q=s.mesh(sheet(np.array([[[x0,y,z0],[x1,y,z0]],[[x0,y,z1],[x1,y,z1]]],float)),m,grp,False); q['game']=1
+        if q.data.polygons[0].normal.z<0: q.data.flip_normals()
+        return o
+    def curtain(s,x,y1,y0,w_,z,m,seed=0,tie=.0,grp=None):
+        n,k=60,26; u=np.linspace(0,1,n); P=np.zeros((k,n,3)); R=np.random.RandomState(seed); p=R.uniform(0,6.28,4)
+        for j in range(k):
+            t=j/(k-1); pinch=1-tie*math.exp(-((t-.62)/.16)**2); amp=.045+.05*t; P[j,:,0]=x+(u-.5)*w_*pinch+(.02*np.sin(t*3+p[0])); P[j,:,1]=lerp(y1,y0,t)+.012*np.sin(u*31+p[1])*t; P[j,:,2]=z+amp*np.sin(u*w_*34+p[2]+.5*math.sin(t*4))+.02*np.sin(u*11+t*5+p[3])
+        o=s.mesh(sheet(P),m,grp); q=o.modifiers.new('t','SOLIDIFY'); q.thickness=.012; return o
+    def window(s,cx,y0,w_,h,zw,deep=.42,curt=None,moon=1.0,frame=None):
+        """a hole in the wall with depth: reveal, sill, sashes, night behind the glass"""
+        old=s.cur; fr=frame or s.wood('wf',(26,17,15),(74,48,38),(24,24,2)); st=s.tile('medieval_blocks_05',.6,(.55,.56,.60)); x0,x1=cx-w_/2,cx+w_/2; zb=zw-deep
+        s.slab(x0-.02,x1+.02,y0-.02,y0+h+.02,zb-.03,zb-.02,s.glow('night',(.10,.17,.38),.55*moon))
+        for a in ((x0-.02,x0,y0,y0+h),(x1,x1+.02,y0,y0+h),(x0,x1,y0+h,y0+h+.02),(x0,x1,y0-.02,y0)): s.slab(a[0],a[1],a[2],a[3],zb,zw,st)
+        s.box(x0-.10,x1+.10,y0-.09,y0-.01,zw-.10,zw+.16,fr,.012); 
+        for a in ((x0-.09,x0+.02,y0-.02,y0+h+.10),(x1-.02,x1+.09,y0-.02,y0+h+.10),(x0-.12,x1+.12,y0+h,y0+h+.12)): s.box(a[0],a[1],a[2],a[3],zw-.02,zw+.06,fr,.010)
+        zf=zb+.12; s.cur=None
+        with s.it('sash'):
+            for i in range(3): x=lerp(x0,x1,i/2); s.box(x-.022,x+.022,y0,y0+h,zf-.02,zf+.03,fr,.005)
+            for i in range(5): y=lerp(y0,y0+h,i/4); s.box(x0,x1,y-.018,y+.018,zf-.02,zf+.03,fr,.005)
+        s.lamp((cx,y0+h*.55,zb+.02),26*moon*w_*h,(.42,.58,1.0),w_*.9,'AREA',(0,-.55,1),h*.9)
+        if s.cur is not None: s.cur=None
+        if curt:
+          with s.it('curtains'): s.curtain(x0-.10,y0+h+.22,y0-.95 if y0>.9 else .03,.50,zw+.17,curt,1,.45); s.curtain(x1+.10,y0+h+.22,y0-.95 if y0>.9 else .03,.50,zw+.17,curt,2,.45); s.mesh(tube([[x0-.42,y0+h+.25,zw+.17],[x1+.42,y0+h+.25,zw+.17]],[.016,.016],10,6),s.glowless('brass'))
+        s.cur=old
+    def glowless(s,n):
+        if n not in s.M: t=newmat(n); t.n('ShaderNodeOutputMaterial',{'Surface':t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.26,.17,.07,1),'Roughness':.4,'Metallic':.6}).outputs[0]}); s.M[n]=t.m
+        return s.M[n]
+    def candle(s,x,y,z,h=.18,e=5.0):
+      with s.it('candle'): s.mesh(tube([[x,y,z],[x,y+h,z]],[.016,.014],10,5),s.cloth('wax',(150,140,116),(196,186,160))); s.mesh(ball((x,y+h+.030,z),(.010,.026,.010),None,10,8),s.glow('fl',(1.,.55,.18),26.)); s.lamp((x,y+h+.07,z),e,(1.,.56,.24),.03)
+    def stairs(s,xf,xt,y0,y1,zc,wd,wY,wZ,wS,br,cp,n=19):
+        """from the foot (xf) to the head (xt). The near rail goes to the front picture"""
+        d=np.sign(xt-xf); X=abs(xt-xf); H=y1-y0; run,rise=X/n,H/n; za,zb=zc-wd/2,zc+wd/2; o=-rise*.35; T=[];R=[];C=[];B=[]; old=s.cur; s.cur=None; fl=s.it('flight'); fl.__enter__()
+        px=lambda u: xf+d*u
+        bx=lambda u0,u1,a,b,c,e,bv=.01,sd=0: box(((px(u0)+px(u1))/2,(a+b)/2,(c+e)/2),(abs(u1-u0),b-a,e-c),bv,1,0,sd)
+        for i in range(n):
+            u=i*run; y=y0+(i+1)*rise+o; T.append(bx(u-.035,u+run+.01,y-.042,y,za-.02,zb+.03,.012)); R.append(bx(u,u+.02,y-rise,y-.042,za,zb,.003)); C.append(bx(u-.042,u+run,y,y+.011,zc-.31,zc+.31,.004)); C.append(bx(u-.012,u,y-rise+.01,y-.03,zc-.31,zc+.31,.003)); hh=max(y0+.02,y-.05); B.append(bx(u,u+run+.001,y0,hh,zb-.03,zb-.005,.003,i))
+        s.mesh(join(T),wY,None,False); s.mesh(join(R),wY,None,False); s.mesh(join(C),cp,None,False); s.mesh(join(B),wZ,None,False)
+        def beam(u0,a,u1,b,w_,h,z,m,g=None): L=math.hypot(u1-u0,b-a); an=math.atan2(b-a,(u1-u0)*d); q=box((0,0,0),(L,h,w_),.010,2); M=np.array([[math.cos(an),-math.sin(an),0],[math.sin(an),math.cos(an),0],[0,0,1]]); s.mesh((q[0]@M.T+A3((px(u0)+px(u1))/2,(a+b)/2,z),q[1],q[2]),m,g,False)
+        beam(-.06,y0+o,X,y1+o,.07,.26,zb+.01,wS); s.box(min(xf,xt),max(xf,xt),y0,y0+.14,zb-.01,zb+.04,wY)
+        for k in range(1,6):
+            u=X*k/5.; yy=y0+u*H/X-.18; s.box(px(u)-.045,px(u)+.045,y0,yy,zb-.02,zb+.035,wZ)
+            if k<5: u0,u1=u+.11,X*(k+1)/5.-.11; h=u0*H/X-.44; a,b=sorted((px(u0),px(u1))); s.box(a,b,y0+.22,y0+.16+h,zb-.02,zb+.022,wZ,.016)
+        fl.__exit__(None,None,None)
+        for z,g in((za+.03,None),(zb-.045,'front')):
+          with s.it('rail',game=g or 'back'):
+            L=[]
+            for i in range(n):
+                y=y0+(i+1)*rise+o
+                for q in(.22,.72): u=(i+q)*run; L.append(turnedY(px(u),z,y,y0+u*H/X+.90))
+            s.mesh(join(L),wZ); s.mesh(tube([[px(u),y0+u*H/X+.91,z] for u in np.linspace(-.02,X-.03,12)],[.036]*12,14,30,1.2,side=A3(0,0,1)),wS)
+            for u,y,h in((-.09,y0,1.10),(X+.05,y1,1.12)): s.box(px(u)-.055,px(u)+.055,y,y+h,z-.055,z+.055,wZ,.012); s.box(px(u)-.07,px(u)+.07,y+h,y+h+.03,z-.07,z+.07,wZ,.008); s.mesh(ball((px(u),y+h+.085,z),(.058,.062,.058),None,18,12),br)
+def turnedY(x,z,y0,y1,r=.020): p=[1.5,1.5,.8,1.25,.75,.95,1.45,1.2,.8,.75,1.25,.8,1.4,1.4]; return tube([[x,y,z] for y in np.linspace(y0,y1,len(p))],[r*q for q in p],8,26,side=A3(0,0,1))
+def fireplace(s,cx,zw,big=1.0):
+  with s.it('hearth'):
+    st=s.tile('medieval_blocks_05',.75,(.78,.76,.76),name='fst'); mb=s.wood('mant',(30,19,16),(86,55,42),(2,24,24)); w_,h,d=1.15*big,1.02,.62; x0,x1=cx-w_/2,cx+w_/2; so=s.tile('medieval_blocks_05',.9,(.10,.09,.10),name='soot')
+    s.box(x0-.34,x0,0,h+.30,zw,zw+d,st,.02,.004,1); s.box(x1,x1+.34,0,h+.30,zw,zw+d,st,.02,.004,2); s.box(x0-.36,x1+.36,h,h+.34,zw,zw+d+.03,st,.02,.004,3); s.box(x0-.46,x1+.46,h+.34,h+.44,zw,zw+d+.16,mb,.014)
+    s.box(x0-.22,x1+.22,h+.44,4.40,zw,zw+d*.72,st,.02,.004,4); s.slab(x0,x1,0,h,zw+.02,zw+.04,so); s.box(x0-.30,x1+.30,-.02,.05,zw,zw+d+.42,st,.015,.003,5)
+    wd=s.wood('log',(16,10,8),(60,38,26),(2,20,20)); R=np.random.RandomState(4)
+    for i in range(6): a=R.uniform(-.5,.5); s.mesh(tube([[cx-.32*math.cos(a)+R.uniform(-.1,.1),.12+.055*(i//2),zw+.24+R.uniform(-.06,.10)],[cx+.32*math.cos(a),.12+.055*(i//2)+R.uniform(-.02,.05),zw+.24+.3*math.sin(a)]],[.045,.038],9,8),wd)
+    s.mesh(join([ball((cx+R.uniform(-.3,.3),.09+R.uniform(0,.05),zw+.26+R.uniform(-.1,.1)),R.uniform(.02,.05),None,8,6) for _ in range(34)]),s.glow('coal',(1.,.22,.04),9.))
+    for i in range(7):
+        x=cx+R.uniform(-.24,.24); hh=R.uniform(.16,.42); P=[[x+.03*math.sin(q*5+i),.14+hh*q,zw+.26+.03*math.cos(q*4+i)] for q in np.linspace(0,1,7)]; s.mesh(tube(P,[.045,.055,.05,.04,.03,.016,.003],8,14,.5),s.glow('flame',(1.,.42,.10),7.))['lit']=1
+    s.lamp((cx,.38,zw+.42),95*big,(1.,.45,.16),.22); return h+.44,zw+d*.5
+def books(s,cx,z,ys=(.05,.38,.68,1.02,1.37,1.79),w_=1.02,seed=3):
+    R=np.random.RandomState(seed); C=[((34,20,18),(84,44,36)),((20,26,34),(56,70,86)),((26,32,24),(72,82,58)),((40,32,22),(110,88,58)),((26,18,28),(70,50,74))]
+    for k,y in enumerate(ys):
+        L=[[] for _ in C]; x=cx-w_/2+R.uniform(0,.05)
+        while x<cx+w_/2-.05:
+            t=R.uniform(.018,.05); h=R.uniform(.17,.275); lean=R.uniform(-.02,.02) if R.rand()<.8 else R.uniform(.10,.2)
+            if R.rand()<.14: x+=R.uniform(.03,.14); continue
+            q=box((0,h/2,0),(t,h,R.uniform(.15,.2)),.004,2,.001,int(R.randint(99))); c_,s_=math.cos(lean),math.sin(lean); M=np.array([[c_,s_,0],[-s_,c_,0],[0,0,1]]); L[R.randint(len(C))].append((q[0]@M.T+A3(x+t/2,y,z+R.uniform(-.02,.03)),q[1],q[2])); x+=t+abs(lean)*h*.6+.002
+        with s.it('books'):
+            for i,q in enumerate(L):
+                if q: s.mesh(join(q),s.cloth('bk%d'%i,*C[i]),None,False)
+# ------------------------------------------------------------------ Maison Aubert. x 0..20 is 27000..29000 in the world
+def house(s):
+    ZW=-3.6; ZF=1.5; DP=s.tile('dark_paneled_wood',.55,(.82,.74,.72)); wY=s.wood('wy',(38,24,20),(104,66,48),(24,24,2.2)); wX=s.wood('wx',(36,24,20),(98,64,48),(2.0,24,24)); wZ=s.wood('wz',(30,19,17),(82,52,40),(24,24,2.0)); wS=s.wood('ws',(34,21,18),(96,60,45),(3.0,24,8.0)); br=s.glowless('brass'); cp=angel.carpet('cp'); 
+    pa=s.paper('green',(44,54,52),(78,86,74)); pb=s.paper('rose',(66,44,50),(104,72,72),1.9); pl=s.tile('castle_wall_slates',.5,(.60,.60,.66)); red=s.cloth('red',(44,7,12),(112,20,28)); grey=s.cloth('grey',(70,74,90),(140,146,164)); lin_=s.cloth('linen',(120,122,132),(196,198,206))
+    def wall(x0,x1,y0,y1,holes,m,wain=1.15):
+        xs=sorted({x0,x1,*[h[0] for h in holes],*[h[1] for h in holes]})
+        for a,b in zip(xs[:-1],xs[1:]):
+            h=[q for q in holes if q[0]<=a+1e-6 and q[1]>=b-1e-6]
+            if h: s.slab(a,b,y0,h[0][2],ZW-.45,ZW,m); s.slab(a,b,h[0][3],y1,ZW-.45,ZW,m)
+            else: s.slab(a,b,y0,y1,ZW-.45,ZW,m)
+        for a,b in zip(xs[:-1],xs[1:]):
+            h=[q for q in holes if q[0]<=a+1e-6 and q[1]>=b-1e-6]; top=min(y0+wain,h[0][2]-.08) if h else y0+wain
+            if top>y0+.2: s.slab(a,b,y0,top,ZW,ZW+.035,DP); s.box(a,b,top,top+.05,ZW,ZW+.075,wX,.012)
+            s.box(a,b,y0,y0+.16,ZW,ZW+.06,wX,.012)
+        s.box(x0,x1,y1-.16,y1,ZW,ZW+.12,wX,.02)
+    W1=(3.45,4.55,1.0,3.35); W2=(6.90,7.90,4.70+1.0,4.70+3.1); D1=(.55,1.65,0,2.35); D2=(.60,1.60,4.70,4.70+2.2)
+    sh=s.it('shell',shell=True); sh.__enter__()
+    wall(0,20,0,4.40,[W1],pa); wall(0,14,4.70,9.30,[W2],pb); wall(14,20,4.40,9.30,[(15.9,17.9,5.2,7.9)],pa,.0)
+    s.slab(-.4,0,-.4,9.6,ZW-.4,ZF,pl); s.slab(20,20.4,-.4,9.6,ZW-.4,ZF,pl)
+    s.planks(0,20,0,ZW,ZF,wX,.17,seed=1); s.slab(0,20,-.45,-.04,ZW,ZF-.02,wX); s.slab(-.4,20.4,-3.2,-.45,ZW,ZF-.10,s.tile('medieval_blocks_05',.42,(.34,.35,.40),name='found'))
+    s.planks(0,14.05,4.70,ZW,.95,wX,.17,seed=2); s.slab(0,14.0,4.36,4.40,ZW,.95,wX)
+    for i in range(12): x=.35+i*1.21; s.box(x-.07,x+.07,4.40,4.665,ZW,.93,wZ,.012,.002,i)
+    s.box(0,14.08,4.36,4.69,.93,1.02,wX,.014); s.box(13.98,14.10,4.36,4.69,ZW,1.0,wX,.014)
+    s.slab(0,20,9.30,9.55,ZW,.95,wX)
+    for i in range(17): x=.35+i*1.21; s.box(x-.08,x+.08,9.06,9.30,ZW,.93,wZ,.012,.002,i+20)
+    for x in (.12,5.35,10.05,13.9,19.88): s.box(x-.11,x+.11,0,4.40,ZW,ZW+.16,wZ,.016,.003,int(x*7)); s.box(x-.11,x+.11,4.70,9.3,ZW,ZW+.16,wZ,.016,.003,int(x*9))
+    s.window((W1[0]+W1[1])/2,W1[2],W1[1]-W1[0],W1[3]-W1[2],ZW,curt=red); s.window((W2[0]+W2[1])/2,W2[2],W2[1]-W2[0],W2[3]-W2[2],ZW,curt=grey,moon=.8)
+    # a room behind the upper wall, where somebody may stand
+    s.slab(15.9,17.9,5.18,7.92,ZW-2.0,ZW-1.95,s.paper('back',(30,28,36),(52,48,56))); s.slab(15.86,15.9,5.2,7.9,ZW-2,ZW,pl); s.slab(17.9,17.94,5.2,7.9,ZW-2,ZW,pl); s.slab(15.9,17.9,5.16,5.2,ZW-2,ZW,wX); s.slab(15.9,17.9,7.9,7.94,ZW-2,ZW,wX); s.lamp((16.5,7.2,ZW-1.0),10,(1.,.55,.25),.1);  s.box(15.7,18.1,5.05,5.2,ZW-.05,ZW+.2,wX)
+    sh.__exit__(None,None,None)
+    with s.it('curtains'): s.curtain(15.95,8.1,5.0,.55,ZW+.14,red,5,.3); s.curtain(17.85,8.1,5.0,.55,ZW+.14,red,6,.3)
+    s.stairs(18.5,14.0,0,4.70,-.45,1.15,wY,wZ,wS,br,cp)
+    # the lower room
+    def door(cx,y,w_=1.02,h=2.2):
+        s.box(cx-w_/2-.12,cx-w_/2,y,y+h+.12,ZW,ZW+.12,wZ,.012); s.box(cx+w_/2,cx+w_/2+.12,y,y+h+.12,ZW,ZW+.12,wZ,.012); s.box(cx-w_/2-.16,cx+w_/2+.16,y+h,y+h+.16,ZW,ZW+.16,wX,.014); L=[box((cx-w_/2+(i+.5)*w_/5,y+h/2,ZW+.03),(w_/5-.008,h-.02,.05),.006,1,0,i) for i in range(5)]; s.mesh(join(L),wZ,None,False)
+        for yy in(.35,1.55): s.box(cx-w_/2+.03,cx+w_/2-.03,y+yy,y+yy+.07,ZW+.05,ZW+.075,s.tile('castle_wall_slates',2,(.2,.2,.22),name='iron'),.006)
+        s.mesh(ball((cx+w_/2-.13,y+1.02,ZW+.10),.035,None,14,10),br)
+    with s.it('door'): door(1.10,0)
+    with s.it('door'): door(1.10,4.70)
+    s.ph('wooden_bookshelf_worn',2.35,0,ZW+.32,h=2.25,dark=.9); books(s,2.35,ZW+.36); s.lamp((2.3,2.6,-1.2),5,(.45,.56,.95),.6); s.ph('vintage_grandfather_clock_01',5.90,0,ZW+.34,h=2.35,dark=.85)
+    with s.it('rug'): s.planks(6.2,9.4,.012,-2.9,-.75,cp if False else s.cloth('rug',(40,12,18),(96,30,34)),.6,.012,seed=9)
+    s.ph('WoodenTable_01',7.75,0,-1.75,h=.80,k=1.,dark=.8); s.ph('painted_wooden_chair_01',6.70,0,-1.65,h=1.02,ry=80,dark=.55); s.ph('painted_wooden_chair_01',8.85,0,-1.9,h=1.02,ry=-105,dark=.55); s.ph('painted_wooden_chair_01',7.9,0,-2.65,h=1.02,ry=8,dark=.5)
+    s.ph('brass_candleholders',7.75,.80,-1.75,h=.34); s.lamp((7.75,1.28,-1.7),22,(1.,.56,.24),.05); s.ph('book_encyclopedia_set_01',7.2,.80,-1.6,h=.20,ry=20); s.ph('brass_goblets',8.25,.80,-1.85,h=.15)
+    s.ph('Chandelier_01',7.60,2.62,-1.6,h=1.30); s.mesh(tube([[7.60,3.85,-1.6],[7.60,4.40,-1.6]],[.012,.012],8,5),br); s.lamp((7.60,2.95,-1.6),46,(1.,.58,.27),.30)
+    top,zz=fireplace(s,10.40,ZW); s.ph('mantel_clock_01',10.40,top,zz,h=.34); s.candle(9.86,top,zz,.20,4); s.candle(10.96,top,zz,.14,4)
+    def frame(n,cx,cy,h,z=ZW+.03):
+      with s.it('picture'):
+        f,sz=s.ph('fancy_picture_frame_02',cx,cy-h/2,z,h=h,tris=5000); w_=h*.80; P=np.array([[[cx-w_*.40,cy+h*.40,z+.05],[cx+w_*.40,cy+h*.40,z+.05]],[[cx-w_*.40,cy-h*.40,z+.05],[cx+w_*.40,cy-h*.40,z+.05]]]); 
+        q=sheet(P); q=(q[0],q[1],np.array([[.10,.90],[.90,.90],[.10,.10],[.90,.10]])); s.mesh(q,s.pic(n,.35),None,False)
+    frame('portrait_moon_1',8.95,2.35,1.05); frame('portrait_moon_2',5.6+.0,4.70+1.95,1.10)
+    # the cellar door: an arch of stone, planks, three rings of brass
+    ar=s.it('cellar door'); ar.__enter__()
+    st=s.tile('medieval_blocks_05',.75,(.70,.69,.72),name='arch'); cx=12.90; R_=.98
+    for i in range(11): a=math.pi*(i+.5)/11; q=box((0,0,0),(.30,.36,.34),.02,1,.004,i); M=np.array([[math.cos(a),-math.sin(a),0],[math.sin(a),math.cos(a),0],[0,0,1]]); s.mesh((q[0]@M.T+A3(cx+math.cos(a)*(R_+.13),1.55+math.sin(a)*(R_+.13),ZW+.12),q[1],q[2]),st,None,False)
+    for i in range(5):
+        for sx in(-1,1): s.box(cx+sx*(R_+.13)-.17,cx+sx*(R_+.13)+.17,i*.31,(i+1)*.31-.006,ZW-.04,ZW+.29,st,.02,.004,i*3+sx)
+    L=[]
+    for i in range(7): x=cx-R_+(i+.5)*2*R_/7; h=1.55+math.sqrt(max(.02,R_*R_-(x-cx)**2)); L.append(box((x,h/2,ZW+.02),(2*R_/7-.008,h,.06),.006,1,0,i))
+    s.mesh(join(L),wZ,None,False)
+    for r in(.20,.33,.46): a=np.linspace(0,2*np.pi,60); s.mesh(tube(np.stack([cx+np.cos(a)*r,1.42+np.sin(a)*r,np.full(60,ZW+.075)],1),[.018]*60,8),br)
+    ar.__exit__(None,None,None)
+    s.ph('wooden_barrels_01',19.25,0,-2.7,h=.95,dark=.7); s.ph('wooden_bucket_01',18.95,0,-1.5,h=.36,dark=.7)
+    # her sister's room
+    U=4.70; s.ph('GothicCabinet_01',3.40,U,ZW+.36,h=2.1,dark=.8); s.ph('GothicBed_01',10.40,U,-2.15,h=2.0,ry=90,dark=.85,tris=14000); s.ph('WoodenTable_01',13.0,U,-2.7,h=.78,dark=.75); s.ph('painted_wooden_chair_01',12.55,U,-1.75,h=1.0,ry=170,dark=.5); s.ph('wooden_candlestick',13.25,U+.78,-2.7,h=.26); s.lamp((13.25,U+1.18,-2.65),20,(1.,.56,.24),.04); s.ph('book_encyclopedia_set_01',12.75,U+.78,-2.8,h=.18,ry=-14); s.ph('ornate_mirror_01',8.75,U+1.0,ZW+.08,h=1.35,dark=.7)
+    with s.it('rug'): s.planks(8.6,12.0,U+.012,-2.7,-.5,s.cloth('rug2',(34,34,54),(84,84,112)),.6,.012,seed=3)
+    s.lamp((4.0,U+3.6,-1.5),9,(.45,.56,.95),.8); s.lamp((16.8,6.4,-1.0),12,(.45,.56,.95),1.2)
+SETS_={'house':house}
+def cam(s,cx,cy,hm=9.0,asp=2.22,fov=32.): c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); s.sc.collection.objects.link(o); s.sc.camera=o; c.sensor_fit='VERTICAL'; c.angle_y=math.radians(fov); o.location=G([[cx,cy,hm*.5/math.tan(math.radians(fov/2))]])[0]; o.rotation_euler=(math.pi/2,0,0); return o
+CAMS={'house':[(x,y,z) for y in(2.4,4.2,7.2) for x in(1.5,5.,8.5,12.,15.5,18.5) for z in(11.,)]}
+if __name__=='__main__':
+    if sys.argv[1]=='view':
+        S=Set(int(os.environ.get('SPP',24))); SETS_[sys.argv[2]](S); H=int(os.environ.get('H',360)); S.sc.render.resolution_y=H; S.sc.render.resolution_x=int(H*2.22); S.sc.view_settings.exposure=float(os.environ.get('EX',0))
+        L=[float(v) for v in sys.argv[4:]] or [10.,2.6]
+        for i in range(0,len(L),2): cam(S,L[i],L[i+1],float(os.environ.get('HM',9))); S.sc.render.filepath=sys.argv[3].replace('.png','_%d.png'%(i//2)); bpy.ops.render.render(write_still=True); print('VIEW',i//2,flush=True)
+        print(len(S.items),'items')

@@ -17,3 +17,6 @@ def figs():
 if 'figs' in J: figs()
 if 'shots' in J: import shots; shots.farm(J,k,n,OUT)
 if 'ports' in J: import port; port.farm(J,k,n,OUT)
+if 'sets' in J:                  # rooms: {"sets":["house"],"spp":48,"ppm":160}
+    os.environ.setdefault('PH',os.path.abspath('ph')); os.environ.setdefault('TEX3',os.path.abspath('project/tex3')); os.environ.setdefault('TEX',os.path.abspath('project/tex')); os.environ['SPP']=str(J.get('spp',48)); os.environ['PPM']=str(J.get('ppm',160)); import setkit
+    for q in J['sets']: setkit.render(q,k,n,OUT)
