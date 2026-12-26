@@ -101,8 +101,39 @@ func _ready() -> void:
 var pk := 0.0
 var beat := 0.0
 var gl := ""
+var spent := {}              # seconds in every place
+var harm := {}               # hearts lost there
+var quiet := 0.0             # seconds without anything to do, to see or to read
+var qx := 0.0
+var qz := ""
+var lull := []
+func eventful() -> bool:
+	## a dialogue, a fight, a voice in the air, a hint, a toast, a puzzle on the screen, somebody hunting, the moon
+	if m.dlg.live or m.busy or m.qte_ui.live or w.fight != null or w.gaze.ph > 0 or p.st in ["hurt","dead"]:
+		return true
+	if not m.hud.says.is_empty() or m.hud.toasts.size() > 0 or m.hud.big_t > 0 or m.hud.hint_t > 3.5 or m.hud.area_t > 2.0:
+		return true
+	if w.march.on() or w.race.run_ >= 0 or w.cist.rising or w.cist.tank > 0 or w.seek.on():
+		return true
+	for e in w.enemies:
+		if is_instance_valid(e) and e.alive and not e.hang and e.st != "idle" and absf(e.position.x-p.position.x) < 700.0:
+			return true
+	return w.keeper != null and is_instance_valid(w.keeper) and w.keeper.active
+func measure(dt: float) -> void:
+	spent[w.zone] = float(spent.get(w.zone,0.0))+dt
+	if eventful():
+		if quiet > 14.0:
+			lull.append([quiet,qz,int(qx),int(p.position.x)])
+			say("QUIET %.0f s  %s x %d -> %d" % [quiet,qz,qx,p.position.x])
+		quiet = 0.0
+		qx = p.position.x
+		qz = w.zone
+	else:
+		quiet += dt
 func _process(dt: float) -> void:
 	beat += dt
+	if m and m.playing and w and is_instance_valid(w) and p and is_physics_processing():
+		measure(dt/maxf(.05,Engine.time_scale))
 	if m and m.playing and w and is_instance_valid(w) and G.goal() != gl:   # what the corner tells the player, and when
 		gl = G.goal()
 		say("GOAL [%s x %d] %s" % [w.zone,int(p.position.x) if p else 0,gl])
@@ -114,7 +145,7 @@ func _process(dt: float) -> void:
 				for z in l.get_children():
 					if z.get_script() and not z is Hud and not z is Dlg and not z is Lens and not z is QTE:
 						u.append(z.get_class()+":"+str(z.get("ph"))+":"+str(z.get("hold")))
-		say("   ... busy %s dlg %s ui %s" % [m.busy,m.dlg.live,u])
+		say("   ... busy %s dlg %s ui %s%s" % [m.busy,m.dlg.live,u," says: "+m.dlg.tx.text.left(60) if m.dlg.live else ""])
 	T += dt/maxf(.05,Engine.time_scale)
 func flat(x: float) -> float:
 	return w.gy(x,p.position.y)
@@ -374,6 +405,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if G.d.hp < php:
 		hits += php-G.d.hp
+		harm[w.zone] = int(harm.get(w.zone,0))+php-int(G.d.hp)
 	php = G.d.hp
 	sc -= dt
 	use_cd -= dt
@@ -934,6 +966,8 @@ var kmode := ""
 var react := .1
 var calm := 0.0
 func finish() -> void:
+	for z in spent:
+		say("AREA %-8s %4.1f min  hearts lost %d" % [z,spent[z]/60.0,harm.get(z,0)])
 	say("blows %s" % str(p.n_used))
 	say("song: missed %d, weak %d, good %d, clean %d" % sung)
 	say("CREDITS. total %.1f min, deaths %d, hearts lost %d, swings %d, siege time %.0fs, gazes %d, shards %d, lamps %d, feathers %d" % [T/60.0,deaths,hits,swings,fights,gazes,G.d.shards.size(),G.d.lamps.size(),int(G.d.crows)])
