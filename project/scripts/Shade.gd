@@ -12,7 +12,11 @@ var undying := false         # she cannot be put down until she is back in her p
 var tgt := 0.0
 var pace := 1.0
 var ear := 0.0
-var glint := 0.0
+var glint := 0.0:                # the eyes flare before a blow, and the air round them shivers
+	set(v):
+		if v >= 1.0 and glint < .5 and is_inside_tree():
+			Water.drop(eye.global_position if eye and eye.is_inside_tree() else position+Vector2(0,-140),.45,170.0,.7,15.0,.35)
+		glint = v
 var lunged := false
 var lift := 0.0
 var hy := 0.0
@@ -108,7 +112,7 @@ func _process(dt: float) -> void:
 	var h := act.bone("skull")
 	eye.position = Vector2((h.x+10)*act.face, h.y-10)+act.position
 	eye.modulate.a = (.65+.3*sin(FX.t*8.0+home)) if st != "idle" else .3
-	eye.scale = Vector2.ONE*(30.0/128.0)*(1.0+glint*3.2)
+	eye.scale = Vector2.ONE*(30.0/128.0)*(1.0+glint*1.3)
 	act.face = lerpf(act.face, face, 1.0-exp(-dt*12.0))
 	if absf(act.face) < .15:
 		act.face = .15*face
@@ -154,6 +158,7 @@ func _physics_process(dt: float) -> void:
 	var dy = pl.position.y-position.y
 	var ad := absf(dx)
 	glint = maxf(0,glint-dt*3.2)
+	listen_rings(dt)
 	ear = maxf(0,ear-dt)
 	poise = maxf(0.0,poise-dt*.9)
 	armor = maxf(0.0,armor-dt)
@@ -759,14 +764,15 @@ func listener(dt: float, dx: float, ad: float, dy: float) -> void:
 	if ad < 700 and st != "idle":
 		Snd.threat(clampf(1.2-ad/700.0,0,1))
 	queue_redraw()
-func _draw() -> void:
-	if kind == "listener" and alive and not hang and not (w.zone == "cistern" and w.cist.deep_at(position)):
-		# the reach of its hearing, drawn as rings around the mask
-		var k := .16 if st == "idle" else .5
-		for i in 3:
-			var u := fposmod(FX.t*.45+i/3.0,1.0)
-			draw_arc(Vector2(0,-150),30+u*120,-PI*.35,PI*.35,18,Color(.62,.74,1.0,(1-u)*k*.7),1.6,true)
-			draw_arc(Vector2(0,-150),30+u*120,PI*.65,PI*1.35,18,Color(.62,.74,1.0,(1-u)*k*.7),1.6,true)
+var ear_t := randf()
+func listen_rings(dt: float) -> void:
+	## the reach of its hearing: slow rings in the air round the mask, like drops in a still pond
+	if kind != "listener" or not alive or hang or (w.zone == "cistern" and w.cist.deep_at(position)) or absf(position.x-w.cam_pos.x) > 1100.0:
+		return
+	ear_t -= dt
+	if ear_t < 0.0:
+		ear_t = 1.5 if st == "idle" else .85
+		Water.drop(position+Vector2(0,-150),.30 if st == "idle" else .55,230.0 if st == "idle" else 330.0,1.9,20.0)
 func grab() -> void:
 	G.set_flag("qte_seen")
 	st = "grab"

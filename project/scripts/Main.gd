@@ -26,8 +26,6 @@ var tilt := Vector2.ZERO
 var memv := 0.0
 var memt := 0.0
 var wv := 0.0
-var wr := 9.0
-var wc := Vector2(.5,.5)
 var hurtv := 0.0
 var darkv := 0.0
 var darkt := 0.0
@@ -820,10 +818,8 @@ func hurt_fx() -> void:
 	hurtv = 1.0
 	lens.blood(.5)
 func wave(p: Vector2, k := 1.0) -> void:
-	if world:
-		wc = world.to_uv(p)
-		wr = 0.0
-		wv = k
+	wv = k
+	Water.drop(p,k,1250.0,1.5,78.0)
 ## the rooms and the pictures of the place she is in now. Short waits happen in the dark; a longer one gets its own scene
 func arrive() -> void:
 	if world == null or not world.visible or world.pl == null:
@@ -943,7 +939,6 @@ func _process(dt: float) -> void:
 	var g := Input.get_accelerometer() if G.cfg.tilt and OS.has_feature("mobile") else Vector3.ZERO
 	tilt = tilt.lerp(Vector2(clampf(g.x/6.0,-1,1),clampf((g.y+5.0)/7.0,-1,1)) if g != Vector3.ZERO else Vector2(sin(FX.t*.23),cos(FX.t*.31))*.25,1.0-exp(-rd*3.0))
 	memv = lerpf(memv,memt,1.0-exp(-rd*2.5))
-	wr += rd*1.5
 	wv = maxf(0,wv-rd*1.3)
 	hurtv = maxf(0,hurtv-rd*1.4)
 	FX.fear = maxf(0,FX.fear-rd*.55)
@@ -953,9 +948,7 @@ func _process(dt: float) -> void:
 	blk.visible = blkv > .002
 	var ps := pm
 	ps.set_shader_parameter("mem",memv)
-	ps.set_shader_parameter("wave_c",wc)
-	ps.set_shader_parameter("wave_r",wr)
-	ps.set_shader_parameter("wave_a",wv)
+	Water.pass_(world if world and world.visible else null,ps,rd,int(Q.v("rings")))
 	ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.6,0,1))
 	ps.set_shader_parameter("ab",hurtv*hurtv*.006+wv*.002)
 	ps.set_shader_parameter("black",darkv)

@@ -22,6 +22,7 @@ const T := {
 	"glow":       [1,      1,     2,     2,     2,     2],        # bloom: 1 the narrow one, 2 the wide one too
 	"glow_h":     [180.0,  216.0, 270.0, 270.0, 300.0, 360.0],    # lines of the picture the glow is worked out on
 	"rays":       [0,      0,     1,     1,     1,     1],        # moonlight that fans out from the disc
+	"rings":      [2,      3,     4,     6,     6,     6],        # rings on the water of the picture at one time (Water.gd)
 	"mblur":      [0.0,    0.0,   .55,   .80,   1.0,   1.15],     # how long the shutter stays open when the camera moves
 	"k3":         [.55,    .70,   .85,   1.0,   1.0,   1.0],      # the 3D castle: its picture against the picture of the world
 	"k3f":        [.45,    .50,   .60,   .80,   1.0,   1.0],      # the pillars in front of the lens

@@ -74,9 +74,9 @@ func turn(n: String, c: Vector3, a: float) -> void:
 		var o := Vector3(x0/100.0,0,0)
 		parts[n].transform = Transform3D(Basis(Vector3(0,0,1),a),o+c)*Transform3D(Basis(),-c)
 # ------------------------------------------------------------------ what is still drawn flat
-func light(x: float, y: float, r: float, en: float, z: float, col := Color(1,.58,.28)) -> PointLight2D:
+func light(x: float, y: float, r: float, en: float, z: float, col := Color(1,.58,.28), orb := true) -> PointLight2D:
 	## the light on people. The room has its own
-	var l := w.lamp_light(x,y,r,en,col)
+	var l := w.lamp_light(x,y,r,en,col,orb)
 	pin(l,z)
 	pin(l.get_meta("g"),z)
 	return l
@@ -223,7 +223,7 @@ func raise() -> void:
 	# she throws a shadow on the walls too: nobody sees the shape itself, only what it takes from the light
 	body = Node3D.new()
 	root.add_child(body)
-	for q in [[.30,.09,1.10,.55],[.13,.13,.26,1.24]]:
+	for q in [[.17,.08,.80,.86],[.12,.12,.24,1.36]]:
 		var c := CylinderMesh.new()
 		c.bottom_radius = q[0]
 		c.top_radius = q[1]

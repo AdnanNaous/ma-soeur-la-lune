@@ -44,6 +44,7 @@ static func impact(w: World, p: Vector2, mat: String, wt: float, dir: float, mv 
 	FX.shake(.16+.15*wt)
 	FX.buzz(int(18+16*wt),1.0)
 	w.kick = maxf(w.kick,.022*wt)
+	Water.drop(p,.42*k,230.0+190.0*k,.75,20.0+8.0*k,.5 if mat == "flesh" else .1)
 	var f := Spark.new()
 	f.position = p
 	f.k = k
