@@ -61,13 +61,70 @@ static func preset() -> bool:
 	return false
 func say(s: String) -> void:
 	print("PILOT %5.1fs %s" % [T,s])
+## --fingers: the same player, but everything goes over the glass: a thumb on the stick, fingers on the buttons, as on a phone
+var glass := "--fingers" in OS.get_cmdline_user_args()
+var want := {"left":0.0,"right":0.0,"up":0.0,"down":0.0}
+var thumb := false
+var thumb_at := Vector2.ZERO
+var touches := 0
+func touch(i: int, q: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*q
+	e.pressed = on
+	Input.parse_input_event(e)
+	touches += 1 if on else 0
+func steer() -> void:
+	## where the thumb must lie for this
+	var s: Vector2 = m.hud.size
+	var o := Vector2(s.x*.22,s.y*.66)
+	var v := Vector2((want.right-want.left)/1.35,1.0 if want.down > 0.0 else (-1.0 if want.up > 0.0 else 0.0))
+	if want.right > .9 or want.left > .9:
+		v.x = signf(v.x)
+	if v == Vector2.ZERO:
+		if thumb:
+			thumb = false
+			touch(0,o,false)
+		return
+	if absf(v.y) > .5:
+		v.x *= .4
+	if not thumb:
+		if not m.hud.active() or not p.ctl:      # nobody can take hold of a stick that is not there
+			return
+		thumb = true
+		thumb_at = o
+		touch(0,o,true)
+	var to: Vector2 = o+v*92.0*float(G.cfg.scale)
+	if to.distance_to(thumb_at) > 2.0:
+		var e := InputEventScreenDrag.new()
+		e.index = 0
+		e.position = get_viewport().get_screen_transform()*to
+		e.relative = to-thumb_at
+		Input.parse_input_event(e)
+		thumb_at = to
+const FINGER := {"jump":1,"strike":2,"flare":3,"dash":4,"use":5}
 func hold(a: String, on: bool, v := 1.0) -> void:
+	if glass:
+		if want.has(a):
+			var x: float = v if on else 0.0
+			if absf(want[a]-x) > .01:
+				want[a] = x
+				steer()
+			elif x > 0.0 and not thumb:
+				steer()
+		elif on != held.get(a,false):
+			touch(FINGER[a],m.hud.B[a].p,on)
+		held[a] = on
+		return
 	if on:
 		Input.action_press(a,v)
 	elif held.get(a,false):
 		Input.action_release(a)
 	held[a] = on
 func tap(a: String) -> void:
+	if glass:
+		press_once(a)
+		return
 	var e := InputEventAction.new()
 	e.action = a
 	e.pressed = true
@@ -540,6 +597,11 @@ func release() -> void:
 	for a in ["left","right","jump","down","strike","flare","dash"]:
 		hold(a,false)
 func press_once(a: String) -> void:
+	if glass:
+		if not held.get(a,false):
+			touch(FINGER[a],m.hud.B[a].p,true)
+			get_tree().create_timer(.05,true,true).timeout.connect(func(): touch(FINGER[a],m.hud.B[a].p,false))
+		return
 	Input.action_press(a)
 	get_tree().create_timer(.05,true,true).timeout.connect(func(): Input.action_release(a))
 func unstick(g: Dictionary) -> void:

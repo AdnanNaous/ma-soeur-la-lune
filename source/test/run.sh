@@ -9,7 +9,7 @@ GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ -x "$GODOT" ] || { e
 OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT"; SEED=${SEED:-1}; JOBS=${JOBS:-1}
 FAST=--fast; [ -n "$FULL" ] && FAST=
 BASE="touch medic title sound loads broken cuts fold rooms edges moments keeper slow quickframes trail"
-LONG="pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner $(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done) leak"
+LONG="fingers-.8-1 pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner $(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done) leak"
 L=${*:-$BASE}; [ "$L" = long ] && L="$BASE $LONG"; [ "$L" = onlylong ] && L=$LONG
 one() {
 	n=$1; f="$OUT/$n.log"; h="$OUT/home_$n"; rm -rf "$h"; mkdir -p "$h"; fps=60; lim=1500; a=()
@@ -19,6 +19,7 @@ one() {
 		slow) fps=5; a=(--test=moments --seed=$SEED "--only=e x p");;       # five pictures a second
 		quickframes) fps=240; a=(--test=moments --seed=$SEED "--only=e x p");;
 		pilot-*) lim=3000; IFS=- read -r _ k s <<< "$n"; FAST=; [ "$s" = 2 ] && fps=30; a=(--pilot --watch --trail --skill=$k --seed=$s);;
+		fingers-*) lim=3000; IFS=- read -r _ k s <<< "$n"; FAST=; a=(--pilot --fingers --watch --skill=$k --seed=$s);;      # the whole game over the glass
 		mash|pogo|corner) a=(--wrong=$n --watch --secs=400 --seed=$SEED);;
 		hands-*) lim=2400; IFS=- read -r _ z s <<< "$n"; [ $((s%2)) = 1 ] && fps=30; a=(--wrong=monkey --watch --secs=400 --seed=$s --from=$z);;
 		leak) lim=6000; a=(--test=leak --seed=$SEED);;
@@ -36,14 +37,14 @@ one() {
 		grep -aq handle_crash "$f" && echo "FAIL $n: the engine crashed twice"
 		[ $r = 124 ] && echo "FAIL $n: did not end in $lim s"
 		case $n in
-			pilot-*) if grep -aq "CREDITS" "$f"; then echo "OK   $n: $(grep -a CREDITS "$f" | cut -d' ' -f3- | cut -c1-120)"; else echo "FAIL $n: never saw the credits"; fi
+			pilot-*|fingers-*) if grep -aq "CREDITS" "$f"; then echo "OK   $n: $(grep -a CREDITS "$f" | cut -d' ' -f3- | cut -c1-120)"; else echo "FAIL $n: never saw the credits"; fi
 				grep -a "STUCK" "$f" | sort -u -k4 | sed "s/^/FAIL $n: /" | cut -c1-160;;
 			mash|pogo|corner) if grep -aq "KEEPER FELL" "$f"; then echo "FAIL $n: he falls to the cheap way"; else echo "OK   $n: he stands"; fi;;
 			hands-*) grep -aq "WRONG.*END" "$f" && ! grep -aq "BROKEN" "$f" && echo "OK   $n: $(grep -a "WRONG.*END" "$f" | cut -d: -f2- | cut -c1-120)";;
 		esac
 		grep -a "BROKEN" "$f" | sed "s/^/FAIL $n: /" | cut -c1-200
 		case $n in medic) ;; *) grep -a "^REPAIR" "$f" | grep -v "save restored" | sort | uniq -c | sed "s/^/FAIL $n: /";; esac
-		case $n in pilot-*|hands-*|mash|pogo|corner) grep -a "^WATCH SUM" "$f" | sed "s/^WATCH SUM/FAIL $n: picture:/";; esac
+		case $n in pilot-*|fingers-*|hands-*|mash|pogo|corner) grep -a "^WATCH SUM" "$f" | sed "s/^WATCH SUM/FAIL $n: picture:/";; esac
 		grep -a -A1 "SCRIPT ERROR\|Parse Error\|missing art\|no audio" "$f" | grep -v "^--" | paste - - | sed 's/  */ /g' | sort | uniq -c | sed "s/^ */FAIL $n: x/" | cut -c1-260 | head -12
 	} > "$f.res"
 	cat "$f.res"

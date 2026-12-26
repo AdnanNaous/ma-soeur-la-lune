@@ -49,6 +49,7 @@ done
 # 8 ---- played through
 if [ "$1" != quick ]; then
 	for k in 1 .8 .6 .45; do r=$(source/test/run.sh pilot-$k-1 2>&1); f=$(echo "$r" | grep -c '^FAIL'); [ "$f" = 0 ] && row "played to the credits, skill $k" OK "$(echo "$r" | grep -m1 -o 'total [0-9.]* min, deaths [0-9]*')" || row "played to the credits, skill $k" FAIL "$(echo "$r" | grep -m1 '^FAIL' | cut -c6-100)"; done
+	r=$(source/test/run.sh fingers-.8-1 2>&1); f=$(echo "$r" | grep -c '^FAIL'); [ "$f" = 0 ] && row "played to the credits with real fingers on the glass" OK "$(echo "$r" | grep -m1 -o 'total [0-9.]* min, deaths [0-9]*')" || row "played to the credits with real fingers on the glass" FAIL "$(echo "$r" | grep -m1 '^FAIL' | cut -c6-100)"
 	gate "random hands in twelve places" $(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do echo hands-$z-1; done)
 	gate "the Keeper does not fall to cheap tricks" mash pogo corner
 fi
