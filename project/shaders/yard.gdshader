@@ -28,7 +28,9 @@ void fragment(){
 #endif
 	vec3 n; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); vec2 ld = land_at(vec2(at.x,99999.0)); float ms = ld.x;
 	float gr = dot(c.rgb,vec3(0.3,0.6,0.1)); c.rgb = mix(c.rgb,vec3(gr)*vec3(0.80,0.92,1.12),0.35)*gain; float br = 0.0;
+#if LQ >= 2
 	if (gobo > 0.01) { vec2 q = at*vec2(0.00062,0.0016); q.x += wind*0.026+0.0085*sin(TIME*0.9+at.y*0.004)*(0.5+abs(wind)); br = texture(gobo_tex,q).r*gobo; }
+#endif
 	float nl = pow(max(0.0,dot(normalize(vec3(n.xy*1.35,n.z)),normalize(vec3(moon_dir,0.40)))),1.2); float cav = smoothstep(0.25,0.95,n.z);
 	vec3 col = c.rgb*(amb.rgb*(0.34+0.72*(n.y*0.5+0.5))*mix(0.55,1.05,cav)*(1.0-0.35*br)+moon.rgb*nl*1.05*(1.0-0.80*br)*mix(0.18,1.20,ms));
 	alb = c.rgb; NORMAL_MAP = vec3(nm.rg,1.0);
