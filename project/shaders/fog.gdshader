@@ -31,7 +31,7 @@ void fragment(){
 	n = texture(noise_tex,p*1.35+vec2(t*1.9,t*0.10)).r; sh = 0.30+n*0.5;
 #endif
 	float v = smoothstep(0.0,0.60,UV.y)*smoothstep(1.0,0.66,UV.y); float e = smoothstep(0.0,0.30,UV.x)*smoothstep(1.0,0.70,UV.x);
-	float den = clamp(smoothstep(0.26,0.76,n)*v*e*density,0.0,1.0);
+	float den = clamp(smoothstep(0.26,0.76,n)*v*e*density*(0.45+0.55*air_at(wpos.x)),0.0,1.0);
 	vec3 c = mix(col.rgb, col2.rgb, smoothstep(0.42,0.85,n)*(0.35+0.4*(1.0-UV.y))); c *= 0.58+0.84*sh; c += moon.rgb*0.045*sh*sh*lit;
 	float d = distance(wpos, lan.xy)/300.0; c += vec3(1.0,0.50,0.19)*lan.z*(exp(-d*d*1.6)*0.42+exp(-d*d*9.0)*0.30)*lit*(0.45+0.9*n);
 	COLOR = vec4(c, den*COLOR.a);

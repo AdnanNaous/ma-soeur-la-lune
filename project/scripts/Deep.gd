@@ -256,20 +256,14 @@ func build_castle() -> void:
 	# the roof, under the red moon
 	var R := C0+3470.0
 	w.ground("village",[Vector2(R-20,-1460),Vector2(R+500,-1466),Vector2(R+1100,-1452),Vector2(R+1900,-1460)],true,false,.9)
-	for x in [120,430,760,1080,1400,1720]:
-		w.prop("statue" if int(x)%200 == 0 else "pillar",R+x,-1466,.62,-8,x>900,0.0,1.1)
-	for x in [260,900,1560]:
-		w.prop("house_b" if x != 900 else "house_a",R+x,-1290,.8,-15,x>900,0.0,.8)
 	var hz := ColorRect.new()   # the valley below the wall is only haze
 	hz.position = Vector2(R-300,-1960)
 	hz.size = Vector2(2500,520)
 	hz.material = FX.mat("grad",{"dir":Vector2(0,1),"col":Color(.075,.034,.055,1.0)})
-	hz.z_index = -16
+	hz.z_index = -19
 	hz.light_mask = 0
 	hz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.add_child(hz)
-	for i in 26:
-		w.prop("p_brick",R+40+i*74.0,-1452,.20,-1,i%2==0,0.0,1.1)
 	w.wall(R+1930,-3000,0)
 	w.shrine("roof",R+180)
 	Land.roof(w,R)

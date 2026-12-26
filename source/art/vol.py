@@ -30,7 +30,12 @@ if __name__=='__main__' and sys.argv[1]=='pack':
     import cv2
     MT=json.load(open(PRJ+'data/env.json'))
     for n in sys.argv[2:]:
-        m=json.load(open(OUT+n+'.json')); c=cv2.imread(OUT+n+'_c.png',-1); nn=cv2.imread(OUT+n+'_n.png',-1); al=(c[...,3]>8).astype(np.uint8); k=np.ones((3,3),np.uint8)
+        m=json.load(open(OUT+n+'.json'))
+        if n.startswith('fir_'): m['ppm']=round(m['h']/12.5,1)      # a grown fir of the game is twelve metres, whatever the model was
+        c=cv2.imread(OUT+n+'_c.png',-1); nn=cv2.imread(OUT+n+'_n.png',-1)
+        if m['h']>2300:      # nothing needs more lines than that on a phone
+            q=2208/m['h']; c,nn=[cv2.resize(i,None,fx=q,fy=q,interpolation=cv2.INTER_AREA) for i in(c,nn)]; m.update({k:round(m[k]*q,1) for k in('ox','oy','ppm')},w=c.shape[1],h=c.shape[0])
+        al=(c[...,3]>8).astype(np.uint8); k=np.ones((3,3),np.uint8)
         def bleed(im,N=6):
             im=im.copy(); q=al.copy()
             for _ in range(N): b=cv2.blur((im[...,:3]*q[...,None]).astype(np.float32),(3,3)); w=cv2.blur(q.astype(np.float32),(3,3))[...,None]; d=cv2.dilate(q,k); f=(d==1)&(q==0); im[f,:3]=(b/np.maximum(w,1e-4))[f].clip(0,255).astype(np.uint8); q=d
@@ -370,7 +375,7 @@ def mount():
     shotA('mount',7,0,100,box_=(-P0/2,P0/2,-.6,5.4),tone=1.6)
 # ------------------------------------------------------------------ everything else keeps its model and gets a new eye: from above, turned, so its top and one flank show
 #        elev yaw  ppm
-AGAIN=dict(cart=(17,-24,150),fence=(19,0,150,.40),crate=(20,-26,190),barrels=(18,0,170),well=(17,-20,170),rubble=(20,-14,160),stairs_stone=(18,-22,170),lamppost=(12,-20,230),gate=(11,-20,170),gate_door=(9,-10,170),arch_street=(9,-20,150),
+AGAIN=dict(cart=(17,-24,150),fence=(19,0,150,.40),crate=(20,-26,190),barrels=(18,0,170),well=(15,-9,180),rubble=(20,-14,160),stairs_stone=(18,-22,170),lamppost=(12,-20,230),gate=(11,-20,170),gate_door=(9,-10,170),arch_street=(9,-20,150),
     balcony=(22,0,170,-.36),p_wood=(24,0,170,.36),p_brick=(24,0,170,.34),p_stone=(24,0,170,.30),p_stone_s=(24,0,190,.30),p_branch=(20,0,170,.2),grave_a=(18,-26,200),grave_c=(18,24,200),statue=(15,-22,200),altar=(20,0,190,.36),bellframe=(16,0,190,.40),
     tent=(14,-18,170),boat=(22,-22,170),pier=(24,0,150,.36),pillar=(14,-14,180),shrine=(14,-24,200),stump=(20,0,170),log=(18,-14,170),rocks_a=(18,0,200),rocks_b=(16,0,200),mirror_base=(18,-20,200),fir_a=(4,0,150),fir_b=(4,0,150),fir_c=(4,0,150),bush_a=(12,0,190),shrub=(14,0,190),fern=(20,0,190),tree_a=(4,0,170),tree_d=(4,0,160))
 # big things that stand behind the road, drawn from the street like the houses: front plane, eye, picture (centre x, centre z, width, height), ppm
@@ -389,6 +394,9 @@ def again(n):
         done.append(1); kp=float(os.environ.get('KP','1'))
         if n in STREET: y0,ey,v,pq=STREET[n]; shot1p(n,(v[0],v[1]),v[2],v[3],int(pq*kp),ey,y0=y0,lit=True)
         else:
+            if n=='well':      # the ridge lies over the two posts, so its slope is seen from the road
+                for o in bpy.data.objects:
+                    if o.name.startswith('roof'): o.rotation_euler=(0,0,math.radians(90)); o.scale=(1.0,1.0,1.0)
             if sk: skew(sk[0])
             shotA(n,el,yw,int(pp*kp))
     if n=='altar':      # a flame sits on its wick, it does not hang above it

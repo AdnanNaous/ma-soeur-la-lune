@@ -17,7 +17,7 @@ static func stone(w: World, n: String, x: float, y: float, sc: float, z: int, bu
 	s.rotation = rot
 	s.material = mat(snappedf(bury,.06),gain)
 	return s
-static func damp(w: World, x: float, y: float, wd: float, a: float, z: int) -> void:
+static func damp(w: World, x: float, y: float, wd: float, a: float, z: int) -> Sprite2D:
 	var t := FX.tex("smoke")
 	var s := Sprite2D.new()
 	s.texture = t
@@ -28,6 +28,7 @@ static func damp(w: World, x: float, y: float, wd: float, a: float, z: int) -> v
 	s.z_index = z
 	s.light_mask = 0
 	w.dress(x).add_child(s)
+	return s
 const HANGS := ["rootsv","chains","chandelier","iwindow","wheel","bell","mirror","p_wood","p_branch","p_stone","p_stone_s","p_brick","balcony","wallcrypt","iwall","ifloor","ibeam","istairs","sign_inn","lantern","thorns","gate_door","fg_canopy_a","fg_canopy_b"]
 static func stand(w: World, s: Sprite2D, n: String, x: float, y: float, z: int) -> void:
 	## whatever stands presses a dark place into the ground, so the eye sees that it has weight
@@ -105,6 +106,47 @@ static func strew(w: World, x0: float, x1: float, sd: int, gap: float, set_ := S
 			var s := stone(w,q[0],px,y,sc,z,clampf(q[3]+r.randf_range(-.12,.16),.12,.62),r.randf_range(-.24,.24)+atan2(w.gy(px+30.0,ny)-w.gy(px-30.0,ny),60.0),gain*[.85,1.0,1.1,.95][row]*r.randf_range(.8,1.12),r.randf() < .5)
 			damp(w,px,y+3.0,float(w.meta(q[0]).w)*absf(s.scale.x)*r.randf_range(.8,1.1),.55,z if row > 1 else -2)
 		x += gap*r.randf_range(.45,1.7)
+static func yard(w: World, tx: String, x0: float, x1: float, gain := 1.0, h := 150.0, z := -19, lip := -26.0) -> void:
+	## seven metres of real ground behind the road. It starts under the far edge of the road and ends in the fog
+	var V := PackedVector3Array()
+	var U := PackedVector2Array()
+	var C := PackedColorArray()
+	var I := PackedInt32Array()
+	var m := w.meta(tx)
+	var per := float(m.w)/float(m.ppm)*100.0
+	var R := 9
+	var n := int((x1-x0)/40.0)
+	for i in n+1:
+		var x := lerpf(x0,x1,float(i)/n)
+		var g := w.gy(x)+lip
+		var g2 := (w.gy(x-260.0)+w.gy(x)*2.0+w.gy(x+260.0))*.25+lip      # far away the land is calmer than under her feet
+		var e := smoothstep(0.0,140.0,minf(x-x0,x1-x))
+		for r in R:
+			var t := float(r)/(R-1)
+			V.append(Vector3(x,lerpf(g,g2,t)-h*t,0))
+			U.append(Vector2(x/per,1.0-t))
+			C.append(Color(1,.012+.105*t,t,e))
+		if i < n:
+			for r in R-1:
+				var a := i*R+r
+				I.append_array([a,a+R,a+1,a+R,a+R+1,a+1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_COLOR] = C
+	arr[Mesh.ARRAY_INDEX] = I
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	var mi := MeshInstance2D.new()
+	mi.mesh = me
+	mi.material = FX.mat("yard",{"tex":FX.tex(tx),"nrm":FX.tex(tx+"_n"),"gain":gain})
+	mi.z_index = z
+	w.add_child(mi)
+	w.move_child(mi,0)
+	if tx == "g_ice":
+		mi.material.set_shader_parameter("ice",1.0)
+		w.lk["icem"] = mi.material
 static func footing(w: World, x: float, wd: float, sd: int, y := INF) -> void:
 	## the stones a house stands on. Some have come out, earth and rubble lie against the wall
 	var r := RandomNumberGenerator.new()
@@ -116,7 +158,7 @@ static func footing(w: World, x: float, wd: float, sd: int, y := INF) -> void:
 		var g := w.gy(px) if y == INF else y
 		var st := stone(w,n,px,g-r.randf_range(4,17),sc,-12,r.randf_range(.24,.5),r.randf_range(-.12,.12),.95,r.randf() < .5)
 		if x < 17000.0:
-			w.par.append([st,px,.05])   # the house slides a little against the road, and its stones go with it
+			w.par.append([st,px,w.yard_par(-14)])   # the house slides a little against the road, and its stones go with it
 		px += r.randf_range(34,150)
 	damp(w,x,(w.gy(x) if y == INF else y)-8.0,wd*1.05,.75,-12)
 static func blades(w: World, L: Node, f: float, x0: float, x1: float, dens: float, h0: float, h1: float, yf: Callable, z: int, sd: int, dark := 1.0, near := 1.0, reeds := .25, stiff := 1.15) -> void:
@@ -199,15 +241,45 @@ static func windowlight(w: World, x: float, y: float, wd: float, ln: float, rot:
 	## what a lit window does to the fog in front of it
 	w.shaft(w,x-wd*.5,y,wd,ln,rot,pw,5,Color(1.0,.62,.30))
 static func village(w: World) -> void:
-	for q in [[1000,560,3],[1750,640,4],[2690,480,5]]:
-		footing(w,q[0],q[1],q[2])
+	yard(w,"g_yard",-700,3560)
+	# what stands in the yards between the houses: [what, where, how big, how far back, mirrored]
+	for q in [["wall_low",-60,.95,-15,false],["wall_low",470,.88,-16,true],["fir_b",660,.80,-18,false],["fir_c",1395,.86,-18,true],["woodpile",1372,.95,-13,false],["fir_a",2130,.84,-18,false],["wall_low",2210,.92,-15,false],["fir_b",2395,.72,-18,true],["fence_iron",2990,.95,-14,false],["wall_low",3190,.90,-16,true],["fir_c",3020,.90,-18,false],["fir_a",3420,.98,-17,true],["fir_a",-380,1.0,-17,false],["fir_b",40,.78,-18,true]]:
+		w.gprop(q[0],q[1],-10,q[2],q[3],q[4],.009 if q[0].begins_with("fir") else 0.0)
 	strew(w,-380,3440,11,190,STREET,INF,1.0)
-	for q in [[1142,-250,130,430,.42],[1520,-250,120,420,.40],[2609,-240,130,420,.44]]:
+	for q in [[1182,-262,130,430,.42],[1564,-262,120,420,.40],[2651,-262,130,420,.44]]:
 		windowlight(w,q[0],w.gy(q[0])+q[1],q[2],q[3],q[4],.42)
 static func wood(w: World) -> void:
+	yard(w,"g_wild",3380,5060)
+	yard(w,"g_wild",5850,6900)
 	strew(w,3520,4960,21,150)
 	strew(w,5960,6680,22,150)
+static func graves(w: World) -> void:
+	## the churchyard: nobody dug these in a line. Some stand by the road, most of them further back, and the ground has moved under all of them
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var K := ["grave_a","grave_c","grave_a","grave_b","grave_c"]
+	var last := -1
+	for row in [[-18,.58,150.0],[-17,.66,170.0],[-15,.76,200.0],[-9,.90,250.0]]:
+		var x: float = 6730.0+r.randf()*90.0
+		while x < 8140.0:
+			var n := r.randi()%K.size()
+			if n == last:
+				n = (n+1)%K.size()
+			last = n
+			if not (row[0] == -9 and (absf(x-6862.0) < 90.0 or absf(x-7545.0) < 95.0 or absf(x-8010.0) < 100.0)):
+				var s := w.gprop(K[n],x,r.randf_range(-12,6)+(10.0 if row[0] != -9 else -4.0),float(row[1])*r.randf_range(.84,1.10),row[0],r.randf() < .5)
+				s.rotation = r.randfn(0,.045)
+			x += float(row[2])*r.randf_range(.45,1.75)
+	w.gprop("grave_d",7330,w.seat("grave_d",1.12),1.12,-16)          # stone angels keep the graves
+	w.gprop("grave_d",6862,w.seat("grave_d",.92),.92,-9)
+	w.gprop("grave_d",7545,w.seat("grave_d",1.0),1.0,-9,true)
+	for q in [[6905,4,61],[7590,6,62],[8050,5,63]]:
+		wax(w,q[0],q[1],q[2],.40)
 static func chapel(w: World) -> void:
+	yard(w,"g_wild",6780,8740,1.05)
+	# a wall goes round the dead, as far as it still stands
+	for q in [["wall_low",6880,.86,-18,false],["wall_low",7440,.90,-18,true],["wall_low",7930,.88,-18,false],["tomb",7075,.98,-16,false],["tomb",7800,.86,-17,true],["fence_iron",6700,.98,-12,false],["fence_iron",7215,.92,-12,true],["fir_c",7330,.92,-18,false],["fir_b",7980,.86,-18,true],["fir_a",8640,1.0,-17,false]]:
+		w.gprop(q[0],q[1],-8,q[2],q[3],q[4],.009 if q[0].begins_with("fir") else 0.0)
 	strew(w,6720,8660,31,170)
 	footing(w,8290,620,8)
 static func front(w: World, N: Node2D, L: Node2D) -> void:
@@ -265,7 +337,7 @@ static func near(w: World, zone: String, x0: float, x1: float, tx: String, sd: i
 			n = things[(things.find(n)+1)%things.size()]
 		last = n
 		var sc: float = {"rubble":r.randf_range(.5,1.1),"rocks_a":r.randf_range(.2,.6),"rocks_b":r.randf_range(.16,.42)}.get(n,r.randf_range(.5,.8))
-		var s := w.root(N,1.10,n,x,w.bank_y(x,off,1.05)+r.randf_range(4,26),sc,{"fog":.06,"fog_col":Color(.030,.040,.062),"bright":.34,"lod":.4,"rim":.7},r.randf() < .5)
+		var s := w.root(N,1.10,n,x,w.bank_y(x,off,1.05)+r.randf_range(4,26),sc,{"fog":.06,"fog_col":Color(.030,.040,.062),"bright":.38,"lod":.4,"rim":.40},r.randf() < .5)
 		s.rotation = r.randf_range(-.16,.16)
 		x += r.randf_range(90,340)
 	w.bank(N,1.10,x0,x1,off,1.05,tx,dark,1.0)
@@ -327,7 +399,37 @@ static func under(w: World, R: float) -> void:
 	for q in [[760,-4,5,44],[3720,-4,5,45],[4180,-4,9,46],[5200,-4,6,47]]:
 		wax(w,R+q[0],q[2],q[3],.40)
 static func roof(w: World, R: float) -> void:
+	## the terrace between the towers: battlements that lost some of their teeth, and behind them the slates and spires of the whole house
+	for i in 2:
+		var b := w.prop("battle",R+560.0+i*1280.0,-1488.0,1.0,-9,false,0.0,1.0)
+		b.material = w.litm(0.0,1.0,.05)
+	for q in [["spire_a",300,.92,-14,false],["spire_b",905,.96,-15,false],["spire_a",1500,.80,-15,true],["spire_b",1830,.86,-16,true],["spire_a",1210,.60,-17,true],["spire_a",40,.62,-17,false],["spire_a",690,.50,-18,false]]:
+		var s := w.prop(q[0],R+q[1],-1440.0+(18.0+q[3])*-14.0,q[2],q[3],q[4],0.0,.95)
+		w.emis(q[0],s,.9,.10)
 	strew(w,R+40,R+1880,91,170,STREET,INF,.95)
 	near(w,"roof",R-60,R+1960,"g_village",92,.34,NB+6.0,["rubble","rocks_b","rocks_a"])
+static func ice(w: World) -> void:
+	## the lake runs back into the night. What was frozen into it stands at every distance
+	yard(w,"g_ice",9760,16900,1.0,300.0,-4,34.0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 31
+	var K := ["rocks_a","log","tree_c","rocks_b","stump","tree_a","rocks_a","tree_e"]
+	var last := ""
+	var x := 10150.0
+	while x < 16200.0:
+		var n: String = K[r.randi()%K.size()]
+		if n == last:
+			n = K[(K.find(n)+3)%K.size()]
+		last = n
+		var t := r.randf_range(.16,.86)
+		var sc := lerpf(.62,.24,t)*r.randf_range(.8,1.15)
+		var y := -480.0+34.0-300.0*t
+		var s := w.prop(n,x,y,sc,-3,r.randf() < .5,.006 if n.begins_with("tree") else 0.0,.9,true)
+		s.material.set_shader_parameter("haze",.10+.38*t)
+		s.material.set_shader_parameter("bury",.10)
+		for q in [s,damp(w,x,y-6.0,float(w.meta(n).w)*absf(s.scale.x)*(.4 if n.begins_with("tree") else .8),.45,-3)]:
+			w.par.append([q,x,.012+.105*t])
+		x += r.randf_range(140,620)
 static func lake(w: World) -> void:
+	yard(w,"g_snow",8660,9990,1.0)
 	strew(w,8780,9860,95,170,STONES,INF,1.0)
