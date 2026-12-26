@@ -192,6 +192,8 @@ func music(n: String, t := 2.2) -> void:
 	p.play()
 	_fade(p, 0, t)
 func ambience(n: String, t := 2.5) -> void:
+	if n == "":
+		still(t)
 	if n == cur_amb:
 		return
 	cur_amb = n
@@ -226,16 +228,24 @@ func set_space(z: String) -> void:
 	dl.tap2_delay_ms = float(q[3])*1.37
 	t.tween_property(dl,"tap1_level_db",q[4],1.4)
 	t.tween_property(dl,"tap2_level_db",float(q[4])-4.0,1.4)
-	if q[5] != cur_bed:
+	if q[5] == "":
+		still(1.2)
+	elif q[5] != cur_bed:
 		cur_bed = q[5]
+		bed_n += 1
+		var my := bed_n
 		_fade(bed,-60.0,1.2)
 		get_tree().create_timer(1.3).timeout.connect(func():
-			if cur_bed == q[5] and q[5] != "" and st(q[5],true) != null:
+			if my == bed_n and st(q[5],true) != null:   # still the same place, and still in the game
 				bed.stream = st(q[5],true)
 				bed.play(randf()*20.0)
-				_fade(bed,-5.0,3.0)
-			elif cur_bed == "":
-				bed.stop())
+				_fade(bed,-5.0,3.0))
+var bed_n := 0
+func still(t := 1.2) -> void:
+	## the second layer of the air goes out, and one that was about to begin never does
+	bed_n += 1
+	cur_bed = ""
+	_fade(bed,-60.0,t,true)
 var hushed := 0.0
 func hush(db: float) -> void:
 	## the music and the wind hold their breath

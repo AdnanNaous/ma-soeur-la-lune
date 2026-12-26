@@ -222,6 +222,10 @@ func boot() -> void:
 				var pb = load("res://scripts/Play.gd").new()
 				add_child(pb)
 				pb.go(self)
+			if x.begins_with("--test=") or x == "--watch":
+				var te = load("res://scripts/%s.gd" % ("TestWatch" if x == "--watch" else "Test")).new()
+				add_child(te)
+				te.go(self)
 			if x.begins_with("--at="):
 				var sh = load("res://scripts/Shots.gd").new()
 				add_child(sh)
@@ -309,6 +313,8 @@ func start(cont: bool) -> void:
 		inkoff()
 		if G.flag("last"):
 			world.last_fight(true)
+		else:
+			world.resume()
 ## everything a scene shows is on the graphics chip before anybody sees it
 func gather(n: Node, say: String, from := 0.0, to := 1.0) -> void:
 	var L := {}
@@ -365,6 +371,7 @@ func warm_up(from: float, to: float) -> void:
 func load_world() -> void:
 	await warm_up(.02,.10)
 	world = World.new()
+	world.touring = true
 	world.view = lsize
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.visible = false
@@ -404,6 +411,12 @@ func load_world() -> void:
 		world.update_view(0)
 		await get_tree().process_frame
 	stream.wide = false
+	world.touring = false
+	if OS.get_cmdline_user_args().is_empty():
+		randomize()      # the world is always built the same; what happens in it is not
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--seed="):
+			seed(int(x.substr(7)))
 	world.snap_cam()
 	world.visible = false
 	if title:
@@ -443,13 +456,14 @@ func opening() -> void:
 	var pl = world.pl
 	pl.place(Vector2(Attic.BED.x,-2))
 	G.set_flag("woke")
+	G.d.cp = "attic"
 	pl.act.wear(0)
 	pl.act.lantern_on = false
 	world.zone = ""
 	world.set_zone("attic",true)
 	world.zoom_t = 1.75
 	world.cam_z = 2.0
-	world.snap_cam()
+	world.snap_cam(false)
 	playing = true
 	hud.shown = true
 	# she lies on the bed; her body is lifted off the floor until she puts her feet down
@@ -558,7 +572,11 @@ func pl_up() -> void:
 	pl.light = 1.0
 	lens.clear()
 	G.changed.emit()
+var leaving := false
 func to_title() -> void:
+	if leaving:      # two quick taps on Leave are one
+		return
+	leaving = true
 	await wipe_in()
 	paused = false
 	get_tree().paused = false
@@ -570,9 +588,18 @@ func to_title() -> void:
 		world.queue_free()
 		world = null
 		stream.clear()
+	# nothing of the night stays on the glass
 	lens.clear()
 	lens.frost_on = false
 	mem(0)
+	dark(0.0,.01)
+	for k in ["gaze","burn","xf"]:
+		pm.set_shader_parameter(k,0.0)
+	FX.fear = 0.0
+	FX.trauma = 0.0
+	hurtv = 0.0
+	Snd.hush(0.0)
+	Engine.time_scale = 1.0
 	if G.cfg.ended:
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":2.0})
 	else:
@@ -584,14 +611,16 @@ func to_title() -> void:
 		title.quality()
 		await gather(title,"")
 	Snd.cur = "x"
+	Snd.still(.8)
 	Snd.music("title")
 	Snd.ambience("amb_wood")
 	black(0,.01)
 	await get_tree().process_frame
 	inkoff()
+	leaving = false
 	show_title()
 func open_menu() -> void:
-	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead":
+	if paused or busy or not playing or qte_ui.live or world.pl.st == "dead" or not world.pl.ctl:
 		return
 	paused = true
 	hud.release_all()
@@ -600,8 +629,17 @@ func open_menu() -> void:
 	menu = Menu.new()
 	ui.add_child(menu)
 	menu.closed.connect(func(): paused = false; get_tree().paused = false; Snd.duck = 0.0)
+func unpaused() -> bool:
+	## no scene begins behind the open menu. False when the player has left the game in the meantime
+	if not paused:
+		return true
+	while paused:
+		await get_tree().process_frame
+	return playing
 # --------------------------------------------------------------- modal helpers
 func qte(n: int, label: String, w: float, p: Vector2, pat := "") -> bool:
+	if not await unpaused():
+		return false
 	hud.release_all()
 	world.pl.ctl = false
 	world.pl.velocity = Vector2.ZERO
@@ -670,16 +708,17 @@ func true_end() -> void:
 	hide_world(true)
 	inkoff()
 	await cine.play("end")
+	# the story is over here: whoever closes the game during the credits has finished it
+	G.set_flag("finished")
+	G.cfg["ended"] = true
+	G.save_cfg()
+	G.wipe_save()
 	var e := Epilogue.new()
 	cl(70).add_child(e)
 	await e.credits()
 	await e.crt()
 	await e.letter()
 	await e.last()
-	G.set_flag("finished")
-	G.cfg["ended"] = true
-	G.save_cfg()
-	G.wipe_save()
 	print("THE END")
 	black(1.0,.01)
 	await get_tree().create_timer(.05 if G.bot else .8).timeout
@@ -796,7 +835,7 @@ func settle(most := 48) -> void:
 			p.act.prev_pos = p.global_position
 			p.act.vel = Vector2.ZERO
 			if world.focus == null:
-				world.snap_cam()
+				world.snap_cam(false)
 		if cine and cine.st and is_instance_valid(cine.st) and cine.st.has_method("ready_now"):
 			firm = firm and cine.st.ready_now()
 		ok = ok+1 if calm and firm else 0
@@ -976,7 +1015,15 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu):
 			menu.close()
-		elif playing and not busy:
+			return
+		if tscreen and is_instance_valid(tscreen) and not tscreen.gone:
+			tscreen.back()
+			return
+		for c in ui.get_children():   # a puzzle one can walk away from
+			if c.has_method("back"):
+				c.back()
+				return
+		if playing and not busy:
 			open_menu()
 	elif w == NOTIFICATION_APPLICATION_PAUSED:
 		background(true)
@@ -1086,12 +1133,26 @@ class TitleUI extends Control:
 			home[i] = b[i].position
 	func out() -> void:
 		gone = true
+	func back() -> void:
+		## the back button: out of the page, out of the settings, out of the game
+		if reading:
+			if page and is_instance_valid(page) and page.sheet and is_instance_valid(page.sheet):
+				page.sheet.closing = true
+			return
+		for c in get_children():
+			if c is Menu:
+				c.close()
+				return
+		G.save_cfg()
+		get_tree().quit()
+	var page: Epilogue
 	func read() -> void:
 		## the page stays on the menu for whoever finished the story
 		if reading:
 			return
 		reading = true
 		var e := Epilogue.new()
+		page = e
 		var l: CanvasLayer = m.cl(70)
 		l.add_child(e)
 		await e.letter(true)

@@ -64,6 +64,9 @@ func right(i: int) -> bool:
 	return known(i) and posmod(roundi((m[i]-sun)/STEP),8) == GOAL[i]
 func pt(ang: float, r: float) -> Vector2:
 	return c+Vector2.from_angle(ang-PI/2)*r
+func back() -> void:
+	if not solved:
+		done.emit(false)
 func _gui_input(e: InputEvent) -> void:
 	if solved:
 		return

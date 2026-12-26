@@ -80,7 +80,7 @@ const ZN := {
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"keeper2","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"mill":{"n":"Under the Mill","x":[77000.0,84000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.33,.40,.56),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[78010.0,83690.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"mill":Vector2(78130,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
+const CP := {"attic":Vector2(42560,-4),"mill":Vector2(78130,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -2279,6 +2279,11 @@ func apply_state() -> void:
 		keeper = null
 	contact(pl.act,84.0)
 	pl.act.wear(G.outfit())
+	pl.act.lantern_on = G.flag("lan") or G.flag("attic") or not G.flag("woke")   # before that it still stands on the desk
+func resume() -> void:
+	## the phone closed the game in the middle of a scene that leads somewhere else: the story takes her there now
+	if G.has("feather") and not G.flag("spirit_in") and G.d.cp == "chapel":
+		await deep.enter_dark()
 func kill_y(p: Vector2) -> float:
 	return (-160.0 if p.x > 8800 and p.x < 17000 else 520.0)
 func is_safe(p: Vector2) -> bool:
@@ -2317,12 +2322,13 @@ func set_zone(z: String, instant := false) -> void:
 		rooms.wake(z)
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z)
+	if not touring:      # the loading screen walks through every room without a sound
+		Snd.set_space(z)
 	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","mill":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
-	if not (keeper and is_instance_valid(keeper) and keeper.active):
+	if not touring and not (keeper and is_instance_valid(keeper) and keeper.active):
 		Snd.music(q.mus)
 		Snd.ambience(q.am)
 	var tw := create_tween().set_parallel(true)
@@ -2354,11 +2360,25 @@ var shdir := .55
 var gobo_t := 0.0
 var gobo_v := 0.0
 # ------------------------------------------------------------------ frame
-func snap_cam() -> void:
+func zoom_want(z := "") -> float:
+	## how close the lens stands when it has arrived
+	if z == "":
+		z = zone
+	var base := maxf(maxf(1.76 if z == "attic" else (1.52 if z in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
+	return base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w)
+func snap_cam(near_too := true) -> void:
+	## the lens is where it belongs, at once. near_too: also as close as it belongs (not when a scene moves it on purpose)
+	if near_too and pl:
+		var z := zone_at(pl.position.x)
+		z_auto = .90 if z in ["keep","spirit"] else 1.0
+		if focus == null:
+			focus_w = 0.0
+		cam_z = zoom_want(z)
 	look = pl.face*90 if pl else 0.0
 	if pl:
 		foc = pl.ipos()
 		gfoc = foc.y
+	foc_v = 0.0
 	lead = 0.0
 	cam_v = Vector2.ZERO
 	z_v = 0.0
@@ -2370,6 +2390,7 @@ func snap_cam() -> void:
 ## it comes closer when she is still or fighting one, and steps back when there are many or the room is large.
 var foc := Vector2.ZERO
 var gfoc := 0.0
+var foc_v := 0.0
 var lead := 0.0
 var cam_v := Vector2.ZERO
 var z_v := 0.0
@@ -2398,7 +2419,12 @@ func watch(dt: float) -> void:
 		gfoc = p.y+170.0
 	elif p.y > gfoc+DEAD.y:
 		gfoc = p.y
-	foc.y = damp(foc.y,gfoc,0.0,.16 if p.y > foc.y+90.0 else .30,dt).x if absf(gfoc-foc.y) > .5 else gfoc
+	# down a stair or into a shaft the lens goes ahead of her, or she would walk out of the picture
+	var vy := pl.get_real_velocity().y if fl else v.y
+	var to := gfoc+(clampf(vy-160.0,0.0,900.0)*.24 if p.y > foc.y-20.0 else 0.0)
+	var fy := damp(foc.y,to,foc_v,.16 if p.y > foc.y+90.0 else .30,dt)
+	foc.y = fy.x
+	foc_v = fy.y
 	var going := absf(v.x) > 90.0 and signf(foc.x-was.x) == signf(v.x)
 	var want := pl.face*(70.0+clampf(absf(v.x),0,620)*.21) if going else pl.face*70.0
 	lead = lerpf(lead,1.0 if going else .35,1.0-exp(-dt*2.2))
@@ -2441,12 +2467,22 @@ func cam_target() -> Vector2:
 		t.y = minf(t.y,-172.0)
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
 	return t
+var was_at := Vector2.ZERO
 func _process(dt: float) -> void:
 	if pl == null or cam == null:
 		return
 	var pz := zone_at(pl.position.x)
 	if pz != zone and pl.st != "dead":
-		set_zone(pz)
+		set_zone(pz,pl.position.distance_to(was_at) > 700.0)   # through a door: the light of the new room is there with the first picture
+	was_at = pl.position
+	if use_t > 0.0:
+		use_t -= dt
+		if near.is_empty() or not pl.ctl:
+			use_t = 0.0
+		elif pl.is_on_floor() or use_t <= 0.0:
+			use_t = maxf(use_t,.001)
+			use_near()
+			use_t = 0.0
 	watch(dt)
 	var t := cam_target()
 	if focus != null:
@@ -2462,8 +2498,7 @@ func _process(dt: float) -> void:
 	var cy := damp(cam_pos.y,t.y,cam_v.y,clampf(.34-air*.0007,.12,.34),dt)
 	cam_pos = Vector2(cx.x,cy.x)
 	cam_v = Vector2(cx.y,cy.y)
-	var base := maxf(maxf(1.76 if zone == "attic" else (1.52 if zone in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
-	var zz := damp(cam_z,base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w),z_v,.48,dt)
+	var zz := damp(cam_z,zoom_want(),z_v,.48,dt)
 	cam_z = zz.x
 	z_v = zz.y
 	update_view(dt)
@@ -2598,8 +2633,12 @@ func update_trigs() -> void:
 			t.cb.call()
 			return
 # ------------------------------------------------------------------ actions
+var use_t := 0.0
 func use_near() -> void:
 	if near.is_empty() or G.main.busy:
+		return
+	if not pl.is_on_floor() and pl.st == "move" and use_t <= 0.0:
+		use_t = .5       # she lands first
 		return
 	var n := near
 	near = {}

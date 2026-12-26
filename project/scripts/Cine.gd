@@ -52,6 +52,8 @@ func shot(f: Callable, fade := .5) -> void:
 		var tw := create_tween()
 		tw.tween_method(func(v: float): m.pm.set_shader_parameter("xf",v),1.0,0.0,1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 func play(n: String) -> void:
+	if not await m.unpaused():
+		return
 	on = true
 	skip = false
 	m.skip_btn.visible = true

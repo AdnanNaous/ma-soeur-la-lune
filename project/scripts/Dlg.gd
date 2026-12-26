@@ -130,6 +130,8 @@ func adv() -> void:
 func play(id: String) -> void:
 	await run(Story.get_(id))
 func run(L: Array) -> void:
+	if not await G.main.unpaused():
+		return
 	live = true
 	for q in L:       # every face of this talk is fetched before its line comes
 		if q is Array and WHO.has(q[0]):

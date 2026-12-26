@@ -3,7 +3,7 @@ moon from behind, the lantern from below, and in the middle a hole with two ligh
 import fig3; from fig3 import *; from toonset import SETS,FR,fbm
 finer=None
 def shoot(name,mood,out,spp=56,scale=1.0):
-    fig3.TK=3; W,H=int(1350*scale),int(1650*scale); who,an,moods,flip=SETS[name]; kind,op,sz,pitch,yaw=moods[mood]; S=Stage(who,spp,per=300,rad=.00062); S.sub=1; F=S.fig; F.eye='many' if who=='keeper' else kind; F.esize*=sz
+    fig3.TK=2 if name=='keeper' else 3; W,H=int(1350*scale),int(1650*scale); who,an,moods,flip=SETS[name]; kind,op,sz,pitch,yaw=moods[mood]; S=Stage(who,spp,per=300,rad=.00062); S.sub=1; F=S.fig; F.eye='many' if who=='keeper' else kind; F.esize*=sz
     s=dict(acts.ACTS[who][an]); h=FR[name][0]*1.02; cz=FR[name][1]; mo=Motion(s['c'],s['f'],True,F.leg,F.head,yaw,pitch,3,None,F.sh,s.get('mods'),neck=F.neckup); mo.q=acts.ACTS[who][an]; par=dict(s['par']); par['eyes']=op; par['drag']=.20; ppm=H/h; V=View(ppm,W/ppm,h,0,46,3,1); V.oy=(cz+h/2)*ppm; V.W,V.H=W,H
     P=F.parts(mo,4,par); hd=mo.pos('Head',4)*.4+ap(mo.at('Head',4),HC)*.6; V.ox=W*.5-(hd@V.B[0])*ppm*.8; S.add(P,par,4)
     # camera: same axes, moved so that the head sits in the middle
@@ -26,7 +26,7 @@ def shoot(name,mood,out,spp=56,scale=1.0):
     if mood=='fear': im*=np.array([.86,.95,1.08])
     up=lambda s_,sd: cv2.resize(fbm(1650,1350,s_,sd),(W,H))
     dd=np.sqrt(((xx*W-hx)/(320*scale))**2+((yy*H-hy)/(400*scale))**2); sm=np.clip(1.62-dd+up(380,21)*.30,0,1)**1.4*.74; sm=cv2.GaussianBlur(sm.astype(np.float32),(0,0),5)
-    al=np.maximum(a,sm*(1-a)*.85); im=(im+np.array([.010,.012,.026])*(1-a)[...,None])/np.maximum(np.maximum(a,al),.02)[...,None]*np.where(a[...,None]>al[...,None],1,1); fd=np.clip((1.0-yy)/.20+up(240,40)*.16*np.clip((yy-.68)/.2,0,1),0,1); al*=np.where(yy>.66,fd**1.2,1); im*=(1-.45*np.clip((yy-.62)/.38,0,1))[...,None]; im=im.clip(0,1)
+    al=np.maximum(a,sm*(1-a)*.85); im=(im+np.array([.010,.012,.026])*(1-a)[...,None])/np.maximum(np.maximum(a,al),.02)[...,None]*np.where(a[...,None]>al[...,None],1,1); fd=np.clip((1.0-yy)/.20+up(240,40)*.16*np.clip((yy-.68)/.2,0,1),0,1); al*=np.where(yy>.66,fd**1.2,1); im*=(1-.55*np.clip((yy-.55)/.42,0,1))[...,None]; red=np.clip((im[...,0]-im[...,2]*1.6)*2.2,0,1)[...,None]*(1-np.clip(cv2.resize(e[...,0].astype(np.float32),(W,H)),0,1))[...,None]; im=im*(1-red*np.array([.30,.12,.12])); im=np.clip(im,0,1)**1.12
     o=np.dstack([im,al]).clip(0,1)
     if flip: o=o[:,::-1]; hr=None if hr is None else hr[:,::-1]
     base='po_'+name+('' if mood=='__' else '_'+mood); cv2.imwrite(f'{out}/{base}.png',(o[...,[2,1,0,3]]*255).astype(np.uint8))
