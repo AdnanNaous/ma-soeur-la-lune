@@ -74,6 +74,8 @@ func play(n: String) -> void:
 			await memory2()
 		"memory3":
 			await memory3()
+		"keeper2","keeper3":
+			await keeper(n)
 	m.pm.set_shader_parameter("xf",0.0)
 	m.dlg.caption("",0)
 	m.skip_btn.visible = false
@@ -89,12 +91,27 @@ func play(n: String) -> void:
 		return
 	if not n in ["intro","ice"]:
 		m.hide_world(false)
-		Snd.cur = "x"
-		Snd.music(World.ZN[m.world.zone].mus,2.0)
+		if not n.begins_with("keeper"):      # the fight has its own music and starts it itself
+			Snd.cur = "x"
+			Snd.music(World.ZN[m.world.zone].mus,2.0)
 	await m.settle()
 	m.black(0.0,.7)
 	on = false
 	await get_tree().create_timer(.3).timeout
+## is there a film of this name? (Keeper.gd asks)
+func has(n: String) -> bool:
+	return Pics.film(n) != ""
+## the Keeper between two rounds of the last fight: a film without words
+func keeper(n: String) -> void:
+	if Pics.film(n) == "":
+		return
+	pic(n,{"fade":.5})
+	Snd.play("ice_crack" if n == "keeper2" else "ice_break",2,.7)
+	if await wait(2.7 if n == "keeper2" else 1.2):
+		return
+	FX.buzz(260,1.0)
+	FX.shake(.4)
+	await wait(3.0 if n == "keeper2" else 4.4)
 func star(ci: CanvasItem, p: Vector2, r: float, a: float, c := Color(.86,.93,1.0)) -> void:
 	## a soul: a small hard light in a wide soft one
 	var tx := FX.tex("light")
@@ -114,7 +131,7 @@ func path(u: float) -> Vector2:
 func intro() -> void:
 	Snd.music("",1.0)
 	Snd.ambience("amb_wood",1.0)
-	var p := pic("s_fall",{"dur":15.0,"z0":1.34,"z1":1.06,"p0":Vector2(0,250),"p1":Vector2(0,0),"draw":func(ci: Control, q): fall_draw(ci,q)})
+	var p := pic("s_fall",{"dur":15.0,"z0":1.34,"z1":1.06,"p0":Vector2(0,250),"p1":Vector2(0,0),"draw":func(ci: Control, q): if not q.vid: fall_draw(ci,q)})
 	if await line("Nine nights ago the moon turned red, and stopped.",3.6):
 		return
 	Snd.play("fall",2)
@@ -169,7 +186,7 @@ func notes_draw(ci: Control, q) -> void:
 	var P := [1,2,3,4,6]
 	for i in notes.size():
 		var u: float = FX.t-notes[i][1]
-		var o: Vector2 = q.at(Vector2(1500-i*4+sin(u*1.3+i)*26.0,770-u*86.0-i*10.0))
+		var o: Vector2 = q.at((Vector2(1585,655) if q.vid else Vector2(1500,770))+Vector2(sin(u*1.3+i)*26.0-i*4,-u*86.0-i*10.0))
 		World.draw_moon(ci,o,19,P[notes[i][0]],Color(1,.90,.68,clampf(u*4.0,0,1)*clampf(3.4-u,0,1)))
 func memory2() -> void:
 	Snd.music("memory",1.0)
@@ -244,7 +261,7 @@ func end() -> void:
 	if await line("\"Then hold my hand until it is over.\"",4.2):
 		return
 	Snd.play("rise",2)
-	pic("s_rise",{"dur":18.0,"z0":1.04,"z1":1.26,"p0":Vector2(0,-90),"p1":Vector2(0,210),"fade":3.0,"draw":func(ci: Control, q): rise_draw(ci,q)})
+	pic("s_rise",{"dur":18.0,"z0":1.04,"z1":1.26,"p0":Vector2(0,-90),"p1":Vector2(0,210),"fade":3.0,"draw":func(ci: Control, q): if not q.vid: rise_draw(ci,q)})
 	if await wait(4.0):
 		return
 	if await line("On the ninth night, the red went out of the moon.",4.4):

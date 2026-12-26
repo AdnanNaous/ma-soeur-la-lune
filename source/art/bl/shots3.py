@@ -269,7 +269,7 @@ class Keeper3(KeeperShot):
 @film('key',1.)
 class Key(Shot):
     """Margaux in the wood with her lantern, red moon, room for the letters on the left"""
-    lens=30; fst=2.8; moon=unit(V(.235,1,.192)); gw=480; blood=5.6; amb=(.004,.007,.018)
+    lens=30; fst=2.8; moon=unit(V(.235,1,.180)); gw=480; blood=5.4; amb=(.004,.007,.018)
     def build(s,S):
         def h(x,y): return .16*fbm(x,y,.5,6,4)+.05*fbm(x,y,2.6,8,3)+.30*np.clip((np.abs(x-1.3-.25*np.sin(y*.5))-1.4)/3,0,1)
         s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-30,30,-8,46,480,420,pbr('forrest_ground_01',.45,(.34,.36,.44),.45,.95,1.4,.34,1.6,dist=.08),py=1.4)
@@ -287,9 +287,9 @@ class Key(Shot):
             def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.20,-.42,1.30)),M[:3,:3]@A3(-.6,.7,-.5),1)
             return dict(L=[('Walk_Loop',9,.6),('Idle_Loop',10,.4)],at=(x0,y0,gz(x0,y0)-.05),yaw=-44,lean=5,pitch=-8,hyaw=-6,mods=mods)
         s.cast('m','margaux',f,dict(drag=.30,wave=1,amp=1.4),150,.0017,extra=lambda mo,i,t:[tail(mo,i,t,k=1.35,wind=V(1.,.35,.10),L=1.15,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=1.1,wind=V(1.,.4,0),L=.8,ph=1.7,off=V(.0,.11,1.475),over=.12)]); S.lens(s.camera(0),6.,s.fst); s.people(0); mo=s.act['m'][1]; p=mo.pos('middle_01_r',0)+V(0,0,-.03); town.lantern(p,1.05,30); s.lt=p+V(0,0,-.28); S.point(s.lt+V(-.02,-.05,0),9.,(1.,.50,.18),.04,'lamp'); S.sm=[S.shade(unit(V(.30,1,.66)),(1,6,4),40,80,1024,blur=2.)]
-    def camera(s,t): return Cam((.05,-5.4,1.25),(-.02,2,1.76),s.lens,s.S.W,s.S.H)
+    def camera(s,t): return Cam((.05,-6.2,1.25),(-.02,2,1.60),s.lens,s.S.W,s.S.H)
     def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.40,.95,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.6,.24,.6,(.038,.046,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.10,.055)*.30,.93,.86,0),air.light_moon(unit(V(.26,1,.42)),V(.24,.33,.62),.85,.60,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
+        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.4,.17,.55,(.034,.044,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.08,.04)*.20,.94,.88,0),air.light_moon(unit(V(.26,1,.42)),V(.34,.47,.88),.88,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
         lit=lambda P: V(1.,.46,.15)[None]*.8/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
         return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-8,-4.8,0),(8,10,6),(.4,.05,-.42),.0046,(.6,.75,1.05),1,focus=6.,lit=lit))

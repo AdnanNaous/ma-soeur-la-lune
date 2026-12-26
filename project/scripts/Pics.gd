@@ -1,8 +1,16 @@
 class_name Pics extends Control
-## Painted cutscene pictures. Each is a stack of layers that drift apart as the lens moves; one picture melts into the next.
+## The films of the story (clip/NAME.ogv, made in Blender by source/art/bl/shots.py). One melts into the next, the last frame stays as long as the words need.
+## When a film is missing, the old painting stands in: a stack of layers that drift apart as the lens moves.
+const LOOP := ["s_last"]
 const N := {"s_fall":2,"s_bed":2,"s_quarrel":3,"s_ice":3,"s_grave":3,"s_two":3,"s_rise":2,"s_last":2}
 var cur: Pic
 var back: ColorRect
+static func film(n: String) -> String:
+	var f := "res://clip/%s.ogv" % n
+	return f if ResourceLoader.exists(f) else ""
+## one quiet frame of a film, for menus. null when there is none
+static func still(n: String) -> Texture2D:
+	return FX.tex("still_"+n) if ResourceLoader.exists("res://tex/still_%s.webp" % n) else null
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,6 +51,10 @@ class Pic extends Control:
 	var top: Control
 	var under: ColorRect
 	var air: Air
+	var vid: VideoStreamPlayer      # null: the old painting
+	var scr: TextureRect
+	var len := 0.0
+	var late := 0.0
 	const WET := ["s_ice","s_two"]
 	const AIR := {"s_fall":"snow","s_bed":"dust","s_quarrel":"snow","s_ice":"bubble","s_two":"bubble","s_grave":"snow","s_rise":"snow","s_last":"ember"}
 	func _ready() -> void:
@@ -55,7 +67,9 @@ class Pic extends Control:
 		b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(b)
-		for i in Pics.N[n]:
+		if Pics.film(n) != "":
+			roll()
+		for i in (0 if vid else int(Pics.N.get(n,0))):
 			var r := TextureRect.new()
 			r.texture = FX.tex("%s_%d" % [n,i])
 			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -66,6 +80,8 @@ class Pic extends Control:
 			L.append(r)
 		air = Air.new()
 		air.kind = AIR.get(n,"dust")
+		air.visible = vid == null      # a film has its own snow
+		air.set_process(vid == null)
 		add_child(air)
 		top = Control.new()
 		top.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -74,6 +90,27 @@ class Pic extends Control:
 		if o.has("draw"):
 			top.draw.connect(func(): o.draw.call(top,self))
 		place()
+	func roll() -> void:
+		vid = VideoStreamPlayer.new()
+		vid.stream = load(Pics.film(n))
+		vid.loop = n in Pics.LOOP
+		vid.visible = false
+		vid.volume_db = -80.0
+		add_child(vid)
+		scr = TextureRect.new()
+		scr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		scr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		scr.material = FX.mat("pic",{"film":1.0,"rv":0.0,"seed":randf()*9.0})
+		add_child(scr)
+		L.append(scr)
+		vid.play()
+		scr.texture = vid.get_video_texture()
+		len = vid.get_stream_length()
+	## a film stops on its last frame and waits for the words
+	func hold() -> void:
+		if vid and not vid.loop and len > 0.5 and not vid.paused and vid.stream_position > len-.10:
+			vid.paused = true
 	## where a point of the painting (1920x1080) lands on the screen, for a given layer
 	func at(p: Vector2, i := 1) -> Vector2:
 		var r: TextureRect = L[mini(i,L.size()-1)]
@@ -81,6 +118,12 @@ class Pic extends Control:
 	func k() -> float:
 		return L[0].size.x/1920.0
 	func place() -> void:
+		if vid:      # the camera moves inside the film; here it only fills the glass, and breathes a little while it waits
+			late += get_process_delta_time() if vid.paused else 0.0
+			var f := maxf(size.x/1920.0,size.y/1080.0)*(1.01+.03*(1.0-exp(-late*.12)))
+			scr.size = Vector2(1920,1080)*f
+			scr.position = (size-scr.size)*.5
+			return
 		var u := t/float(o.get("dur",9.0))
 		var e := u if u < 1.0 else 1.0+(u-1.0)*.35
 		var z: float = lerpf(o.get("z0",1.05),o.get("z1",1.13),e)
@@ -98,7 +141,12 @@ class Pic extends Control:
 			L[i].position = q
 	func _process(d: float) -> void:
 		# a painting begins when it is here, not before
-		if a <= 0.0 and not dying and not Stream.I.ready_for(range(L.size()).map(func(i): return "%s_%d" % [n,i])):
+		if vid:
+			if a <= 0.0 and not dying and vid.stream_position <= 0.0 and t < 1.0 and DisplayServer.get_name() != "headless":
+				t += d
+				return
+			hold()
+		elif a <= 0.0 and not dying and not Stream.I.ready_for(range(L.size()).map(func(i): return "%s_%d" % [n,i])):
 			return
 		t += d
 		a = move_toward(a,0.0 if dying else 1.0,d/maxf(.01,dt if dying else fade))
@@ -110,7 +158,7 @@ class Pic extends Control:
 		top.modulate.a = smoothstep(.3,1.0,a)
 		if not dying:
 			for i in L.size():   # the land first, then the people, then what is close to the glass
-				(L[i].material as ShaderMaterial).set_shader_parameter("rv",clampf(a*1.35-i*.17,0,1))
+				(L[i].material as ShaderMaterial).set_shader_parameter("rv",a if vid else clampf(a*1.35-i*.17,0,1))
 		if dying and a <= 0.0:
 			queue_free()
 			return
