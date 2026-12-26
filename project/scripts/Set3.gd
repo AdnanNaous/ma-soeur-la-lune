@@ -62,14 +62,18 @@ func flat(n: CanvasItem, k: float) -> void:
 			q[3].y *= k
 func unpin(n: CanvasItem) -> void:
 	pins = pins.filter(func(q): return q[0] != n)
+## the story takes away, moves or turns a piece of the room. It stays that way, also when the room has been taken down and put up again
+var told := {}
 func part(n: String, on: bool) -> void:
+	told[n+":there"] = part.bind(n,on)
 	if parts.has(n):
 		parts[n].visible = on
-## the story moves or turns a piece of the room. It stays that way until the room is taken down
 func shift(n: String, d: Vector3) -> void:
+	told[n+":place"] = shift.bind(n,d)
 	if parts.has(n):
 		parts[n].position = Vector3(x0/100.0,0,0)+d
 func turn(n: String, c: Vector3, a: float) -> void:
+	told[n+":place"] = turn.bind(n,c,a)
 	if parts.has(n):
 		var o := Vector3(x0/100.0,0,0)
 		parts[n].transform = Transform3D(Basis(Vector3(0,0,1),a),o+c)*Transform3D(Basis(),-c)
@@ -236,6 +240,8 @@ func raise() -> void:
 		body.add_child(m)
 	held.clear()
 	up = true
+	for k in told.keys():
+		told[k].call()
 func eye(v: SubViewport, layer: int) -> Camera3D:
 	var c := Camera3D.new()
 	c.fov = FOV

@@ -27,6 +27,7 @@ jobs:
           if [ -z "$B" ]; then echo "::error::BUILD is missing or empty. Put a version such as 1.1.0 in it."; exit 1; fi
           echo "VER=$B" >> "$GITHUB_ENV"
           sed -i "s#^version/name=.*#version/name=\"$B\"#; s#^version/code=.*#version/code=$((100 + GITHUB_RUN_NUMBER))#" project/export_presets.cfg
+          sed -i "s#^config/version=.*#config/version=\"$B\"#" project/project.godot      # what the game says about itself (Gauge.gd)
       - name: Already built?
         # the same files were built on a working branch: main only has to promote that release
         env: {GH_TOKEN: "${{ github.token }}"}

@@ -7,8 +7,9 @@ signal quest_changed
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
+var lent := false            # the night on the table is a borrowed one (Gauge.walk): the disk is neither read nor written
 ## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
-var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "tap_ms":0}
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "tap_ms":0, "measure":false}
 var main: Node = null
 var bot := false
 
@@ -102,6 +103,8 @@ func has_save() -> bool:
 	return not read_save(SAVE).is_empty() or not read_save(SAVE+".bak").is_empty()
 func save() -> void:
 	## written beside the old one first; the last good save is kept, so a dead battery costs one shrine at most
+	if lent:
+		return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return
@@ -170,6 +173,8 @@ func known(L: Array, D := {}) -> Array:
 			o.append(i)
 	return o
 func load_save() -> bool:
+	if lent:
+		return true
 	for p in [SAVE,SAVE+".bak"]:
 		var b := read_save(p)
 		if not b.is_empty():
@@ -179,6 +184,8 @@ func load_save() -> bool:
 			return true
 	return false
 func wipe_save() -> void:
+	if lent:
+		return
 	for p in [SAVE,SAVE+".bak"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)

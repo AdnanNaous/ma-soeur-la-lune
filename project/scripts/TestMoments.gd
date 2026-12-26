@@ -70,6 +70,35 @@ func disturb() -> Dictionary:
 		"thumbs held":func(): await held(),
 		"drumming":func(): await drum(),
 		"away with fingers down":func(): t.stick(1.0,7); t.finger(8,m.hud.B.jump.p,true); await t.frames(2); await t.away(.2); await t.secs(.1); t.finger(7,Vector2.ZERO,false); t.finger(8,Vector2.ZERO,false)}
+func through() -> void:
+	## the thumb stays on the stick through a fall and through a door, and she runs on as soon as the picture is open
+	for z in [["a fall",func(): t.put(35000.0,-4.0); await t.secs(.3)],["a door",func(): inter("home"); await t.secs(.1)]]:
+		if t.only != "" and not "thumb" in t.only:
+			return
+		t.look()
+		t.put(700.0 if z[0] == "a door" else 34600.0,-4.0 if z[0] != "a door" else INF)
+		await t.secs(.3)
+		t.stick(1.0,7)
+		await t.secs(.3)
+		if z[0] == "a door":
+			inter("home")
+		else:
+			t.p().position.y = t.w().kill_y(t.p().position)+4.0
+		await t.until(func(): return t.m.busy,2.0)
+		var worst := 0.0
+		var x0 := INF
+		while t.m.busy or not t.p().ctl or t.watch.curtain() > .97:
+			if t.watch.curtain() > .97 and not t.p().ctl == false:
+				worst = maxf(worst,absf(t.p().velocity.x))
+			await get_tree().process_frame
+		x0 = t.p().position.x
+		await t.secs(.7)
+		t.ok("thumb held through "+z[0]+": does not run in the dark",worst < 20.0,"%d px/s" % int(worst))
+		t.ok("thumb held through "+z[0]+": runs on afterwards",t.p().position.x > x0+60.0,"%d px" % int(t.p().position.x-x0))
+		t.finger(7,t.down.get(7,Vector2.ZERO),false)
+		await t.secs(.3)
+		t.ok("thumb held through "+z[0]+": stops when it is lifted",absf(t.p().velocity.x) < 20.0 or t.m.busy,int(t.p().velocity.x))
+		await t.calm(20.0)
 func five() -> void:
 	var s: Vector2 = t.m.hud.size
 	for i in 5:
@@ -106,6 +135,7 @@ func run() -> void:
 		t.ok("the evening begins",false,t.stuck())
 		return
 	t.quiet_world()
+	await through()
 	var M := moments()
 	var D := disturb()
 	var ox := ""

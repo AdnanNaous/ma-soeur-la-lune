@@ -1,6 +1,7 @@
 name: Look and play
 # runs the game on the build machines: takes pictures of places (software renderer) or lets the test player play. Starts when source/test/look.json changes.
 # look.json: {"n":1,"jobs":[{"tag":"house","pic":1,"args":"--bot --fast --at=27800:-4,28600:-4 --frames=5","res":"1200x540","q":3,"lim":900}, {"tag":"p8","args":"--pilot --bot --fast --skill=.8","lim":1800}]}
+# "fps":5 plays slowly, "cmd":"source/test/mobile.sh" runs a script instead (GODOT and OUT are set). The whole test list: source/test/run.sh --jobs long
 on:
   push:
     paths: ["source/test/look.json"]
@@ -45,11 +46,12 @@ jobs:
           grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" $RUNNER_TEMP/i2.log | head || true
       - name: Go
         run: |
-          J=$(jq -c ".jobs[${{ matrix.k }}]" source/test/look.json); T=$(jq -r .tag <<<"$J"); A=$(jq -r .args <<<"$J"); R=$(jq -r '.res // "1200x540"' <<<"$J"); Q=$(jq -r '.q // 3' <<<"$J"); L=$(jq -r '.lim // 900' <<<"$J"); P=$(jq -r '.pic // 0' <<<"$J")
+          J=$(jq -c ".jobs[${{ matrix.k }}]" source/test/look.json); T=$(jq -r .tag <<<"$J"); A=$(jq -r .args <<<"$J"); R=$(jq -r '.res // "1200x540"' <<<"$J"); Q=$(jq -r '.q // 3' <<<"$J"); L=$(jq -r '.lim // 900' <<<"$J"); P=$(jq -r '.pic // 0' <<<"$J"); F=$(jq -r '.fps // 60' <<<"$J"); C=$(jq -r '.cmd // ""' <<<"$J")
           export HOME=$RUNNER_TEMP/h; U="$HOME/.local/share/godot/app_userdata/Ma Sœur, la Lune"; mkdir -p "$U" $GITHUB_WORKSPACE/out; echo "{\"quality\":$Q,\"auto\":false}" > "$U/settings.json"
           read -ra ARGS <<<"$A"
-          if [ "$P" = 1 ]; then timeout $L xvfb-run -a -s "-screen 0 ${R}x24" $RUNNER_TEMP/godot --fixed-fps 60 --path project --rendering-driver opengl3 --audio-driver Dummy --resolution $R -- "${ARGS[@]}" > out/$T.log 2>&1 || true; mkdir -p out/$T; cp "$U"/shots/* out/$T/ 2>/dev/null || true
-          else timeout $L $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- "${ARGS[@]}" > out/$T.log 2>&1 || true; fi
+          if [ -n "$C" ]; then GODOT=$RUNNER_TEMP/godot OUT=$RUNNER_TEMP/o timeout $L bash -c "$C" > out/$T.log 2>&1 || true
+          elif [ "$P" = 1 ]; then timeout $L xvfb-run -a -s "-screen 0 ${R}x24" $RUNNER_TEMP/godot --fixed-fps 60 --path project --rendering-driver opengl3 --audio-driver Dummy --resolution $R -- "${ARGS[@]}" > out/$T.log 2>&1 || true; mkdir -p out/$T; cp "$U"/shots/* out/$T/ 2>/dev/null || true
+          else timeout $L $RUNNER_TEMP/godot --headless --fixed-fps $F --path project -- "${ARGS[@]}" > out/$T.log 2>&1 || true; cp "$U"/trail.jsonl out/$T.trail.jsonl 2>/dev/null || true; fi
           tail -5 out/$T.log; ls out
       - uses: actions/upload-artifact@v4
         if: always()

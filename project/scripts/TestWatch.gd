@@ -189,7 +189,7 @@ func always(c: float, rd: float) -> void:
 	if c >= SEEN:
 		if since("dark talk",m.dlg.live and maxf(m.blkv if m.blk.visible else 0.0,ink_v()) > .985,rd) > .6:
 			complain("words in the dark","'%s'" % m.dlg.tx.text.left(40))
-		if since("long dark",not waiting() and m.dlg.ct <= 0,rd) > 3.0:
+		if since("long dark",not waiting() and not m.loader.live and m.dlg.ct <= 0,rd) > 3.0:
 			complain("long dark","nothing to see for %.1f s" % n["long dark"])
 			n["long dark"] = 0.0
 		return

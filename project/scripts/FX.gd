@@ -42,7 +42,10 @@ func shake(a: float) -> void:
 func hitstop(s := 0.06, scale := 0.05) -> void:
 	Engine.time_scale = scale
 	stop_t = s
+var felt := 0               # milliseconds of vibration asked for (tests)
 func buzz(ms := 18, amp := 0.4) -> void:
+	if G.cfg.haptics:
+		felt += ms
 	if G.cfg.haptics and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms, amp)
 	if G.cfg.haptics:
