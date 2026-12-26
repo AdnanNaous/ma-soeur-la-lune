@@ -2088,10 +2088,6 @@ func touch_world(uv: Vector2) -> bool:
 	if pl == null or cam == null or not pl.ctl or G.main.busy:
 		return false
 	var p := cam.position+(uv-Vector2(.5,.5))*view/cam_z
-	# a tap on the thing itself, or on its word, is the same as the button
-	if not near.is_empty() and Rect2(near.p+Vector2(-150,-300),Vector2(300,330)).has_point(p):
-		use_near()
-		return true
 	if zone == "crypt" and not G.flag("beam"):
 		for i in 4:
 			if i != 1 and mirrors[i].p.distance_to(p) < 150 and pl.position.distance_to(mirrors[i].p) < 430:
@@ -2103,6 +2099,10 @@ func touch_world(uv: Vector2) -> bool:
 			if Vector2(bells[i].x,bells[i].y-215).distance_to(p) < 150 and pl.position.distance_to(Vector2(bells[i].x,bells[i].y)) < 260:
 				ring(i)
 				return true
+	# what the finger is on comes first (mirrors, bells). Otherwise a tap on the thing itself, or on its word, is the same as the button
+	if not near.is_empty() and Rect2(near.p+Vector2(-150,-300),Vector2(300,330)).has_point(p):
+		use_near()
+		return true
 	for f in flowers.size():
 		if flowers[f].position.distance_to(p) < 150 and not flowers[f].o:
 			FX.burst("petal",fxroot,flowers[f].position,20,6)

@@ -29,6 +29,7 @@ func go(m) -> void:
 	RenderingServer.render_loop_enabled = false
 	while not m.playing:
 		await get_tree().process_frame
+	print("PLAYING after ",Time.get_ticks_msec()," ms")
 	await w(3)
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
@@ -315,6 +316,9 @@ func go(m) -> void:
 			m.world.siege("t",x-420,x+420,[["shade","crawler"]])
 		elif ex == "strike":
 			m.world.enemy(x+150,x-300,x+400,"shade")
+		if ex.begins_with("cost"):     # what one drawn frame costs on every picture level, and which part of it (cost:3 only that level)
+			await cost(m,ex.substr(5))
+			continue
 		if ex == "go":     # she runs to the right by herself; a picture every few frames
 			G.bot = false
 			Input.action_press("right")
@@ -557,3 +561,44 @@ func bench(m, q: String) -> void:
 		for n in on:
 			n.visible = true
 	W.process_mode = Node.PROCESS_MODE_INHERIT
+func drawn(n := 2) -> float:
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var t := Time.get_ticks_usec()
+	for i in n:
+		await RenderingServer.frame_post_draw
+	var ms := (Time.get_ticks_usec()-t)/1000.0/n
+	RenderingServer.render_loop_enabled = false
+	return ms
+func cost(m, lv: String) -> void:
+	var L: Array = [int(lv)] if lv != "" else [0,1,2,3,4,5]
+	for q in L:
+		m.set_quality(q)
+		await w(4)
+		var all: float = await drawn()
+		print("COST level ",q," ",Q.NAMES[q]," all ",roundi(all)," ms  world ",m.vp.size)
+		if lv == "":
+			continue
+		var W: World = m.world
+		var groups := {}
+		for c in W.get_children():
+			if c is CanvasItem and c.visible:
+				var k: String = c.get_class()
+				if c is CanvasItem and c.material is ShaderMaterial and c.material.shader:
+					k = "sh:"+str(c.material.shader.resource_path.get_file())
+				groups[k] = groups.get(k,[])+[c]
+		for lay in W.layers:
+			if lay.n.visible:
+				groups["plane %s f%.2f" % [str(lay.z),lay.f]] = groups.get("plane %s f%.2f" % [str(lay.z),lay.f],[])+[lay.n]
+		for c in m.get_children():
+			if c is CanvasLayer and c.visible:
+				groups["layer %d" % c.layer] = [c]
+		for k in groups:
+			for c in groups[k]:
+				c.visible = false
+			var ms: float = await drawn(1)
+			for c in groups[k]:
+				c.visible = true
+			if all-ms > all*.02:
+				print("COST   without ",k," x",groups[k].size()," saves ",roundi(all-ms)," ms")

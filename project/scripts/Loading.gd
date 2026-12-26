@@ -17,6 +17,9 @@ func _ready() -> void:
 		var cp: String = str(G.d.get("cp","start"))
 		var pl := "start" if cp == "start" and not G.flag("woke") else Loader.place_for((World.CP.get(cp,World.CP.start) as Vector2).x)
 		m.loader.open(pl,func(): return g)
+func _exit_tree() -> void:
+	if full and m and is_instance_valid(m) and m.loader:
+		m.loader.progress = Callable()     # nobody is left who could say how far it is
 func goal(v: float, s: String) -> void:
 	g = maxf(g,v)
 	msg = s

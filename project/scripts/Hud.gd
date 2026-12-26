@@ -84,7 +84,7 @@ func _ready() -> void:
 	layout()
 func on_toast(k: String, t: String, s: String) -> void:
 	if k == "item":
-		picks.append([s,t])
+		picks.append([s if ResourceLoader.exists("res://tex/ic_%s.png" % s) else "feather",t])
 	elif k == "quest" and t == G.QUESTS.main.n:
 		pass                    # the goal line writes itself again: once is enough
 	else:
