@@ -66,59 +66,20 @@ func go_out() -> void:
 	G.save()
 # ------------------------------------------------------------------ the road
 func road() -> void:
-	w.lay_z = "under"
-	var F1 := Color(.050,.082,.120)
-	var F2 := Color(.036,.060,.095)
-	var F3 := Color(.022,.038,.066)
-	var bk := ColorRect.new()
-	bk.position = Vector2(R0-400,-1700)
-	bk.size = Vector2(6400,2600)
-	bk.color = Color(.016,.027,.048)
-	bk.z_index = -70
-	bk.light_mask = 0
-	bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.add_child(bk)
-	var mid := R0+2800.0
-	var L = w.layer(.26,-62,.4)
-	for q in [[-1500,"statue",3.4],[-300,"chapel",.8],[900,"statue",4.2],[1900,"mill",.9]]:
-		w.bgs(L,q[1],mid*.26+q[0],210,q[2],{"fog":.82,"bright":.16,"fog_col":F1,"rim":.35},int(q[0])%200==0)
-	w.fogq(L,mid*.26-2600,mid*.26+2600,60,520,.9,F1,Color(.10,.15,.23),.6)
-	L = w.layer(.46,-58,.55)
-	for q in [[-2100,"pillar",2.6],[-1200,"arch_street",1.1],[-200,"pillar",3.0],[700,"statue",2.6],[1500,"pillar",2.7],[2300,"arch_street",1.1]]:
-		w.bgs(L,q[1],mid*.46+q[0],240,q[2],{"fog":.60,"bright":.26,"fog_col":F2,"rim":.6},int(q[0])%300==0)
-	w.fogq(L,mid*.46-3000,mid*.46+3000,120,460,.85,F2,Color(.09,.14,.22),1.0)
-	L = w.layer(.70,-52,.75)
-	for q in [[-2500,"pillar",1.9],[-1500,"pillar",2.2],[-560,"pillar",2.0],[620,"pillar",2.3],[1700,"pillar",2.0],[2700,"pillar",2.1]]:
-		w.bgs(L,q[1],mid*.70+q[0],330,q[2],{"fog":.36,"fog_low":.4,"bright":.36,"fog_col":F3,"rim":.8},false)
-	w.fogq(L,mid*.70-3200,mid*.70+3200,200,420,.8,F3,Color(.07,.12,.19),1.3)
-	w.lay_z = ""
-	w.ground("crypt",[Vector2(R0-60,0),Vector2(R0+500,8),Vector2(R0+1060,0)],false,true,1.0)
-	w.ground("crypt",[Vector2(R0+3520,-140),Vector2(R0+4300,-132),Vector2(R0+5600,-140)],true,false,1.0)
-	for i in 2:
-		w.prop("wallcrypt",R0+300+i*1278.0-(700 if i else 0),-200,1.0,-20,i%2==1,0.0,.72)
-		w.prop("wallcrypt",R0+4300+i*1278.0,-340,1.0,-20,i%2==0,0.0,.70)
-		w.prop("wallcrypt",R0+4300+i*1278.0,-978,1.0,-21,i%2==1,0.0,.5)
-	for x in [R0+140,R0+620,R0+980]:
-		w.prop("pillar",x,-10,1.15,-12,false,0.0,.9)
-	for x in [R0+3600,R0+4040,R0+4760,R0+5320]:
-		w.prop("pillar",x,-150,1.15,-12,false,0.0,.9)
-	for q in [[1052,1.35,20],[3512,1.35,-120]]:
-		w.prop("pillar",R0+q[0],q[2],q[1],-13,false,0.0,.7,true)
-		w.prop("rocks_b",R0+q[0],q[2]+14,.9,-11,q[0] > 2000,0.0,.8,true)
-	w.prop("archway",R0+3800,-148,.9,-10,false,0.0,1.0)
+	# all of it is one model (Set3): a bridge that broke over black water, a drowned church behind it, and giants who will not look up
+	var V := Set3.put(w,"under",R0,5560.0)
+	V.wall_z = -15.0
+	V.air = Color(.012,.020,.036)
+	V.pools = [[-.4,56.0,-4.0,-17.0,7.5,.8]]
+	w.ground("crypt",[Vector2(R0-60,0),Vector2(R0+500,8),Vector2(R0+1060,0)],false,true,1.0,1500.0,true)
+	w.ground("crypt",[Vector2(R0+3520,-140),Vector2(R0+4300,-132),Vector2(R0+5600,-140)],true,false,1.0,1500.0,true)
 	w.wall(R0-10,-2200,300)
 	w.wall(R0+5580,-2200,300)
-	for i in 12:
-		var r = w.prop("rocks_b" if i%2 else "rocks_a",R0+1000+i*230.0,-860-(i*53)%90,1.3,-14,i%2==0,0.0,.6,true)
-		r.scale.y *= -1.0
-	for i in 9:
-		w.hang(w.prop("rootsv",R0+200+i*640,-760,w.rng_(i+9,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.7 if i%3 else .28,true),null,-760)
 	# stones that do not wait
 	stone(Crumble.new(),R0+1230,-14,88)
 	stone(World.Plat.new(),R0+1470,-74,88)      # somewhere to stand and watch the next one come
 	lift(Vector2(R0+1730,-96),Vector2(R0+2170,-96),4.6,.0,104)
 	w.plat("p_brick",R0+2380,-150,118)
-	w.column(R0+2380,-128,1.6,-8)
 	lift(Vector2(R0+2610,-140),Vector2(R0+2610,-440),4.8,.4,92)
 	stone(Crumble.new(),R0+2820,-452,80)
 	stone(World.Plat.new(),R0+3030,-430,80)
@@ -131,14 +92,19 @@ func road() -> void:
 	wt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wt.material = FX.mat("water")
 	w.add_child(wt)
-	for q in [[1300,330,.12],[2100,420,.10],[2900,300,.14]]:
-		w.shaft(w,R0+q[0],-1200,q[1],1700,q[2],.7,-4,Color(.50,.68,1.0))
-	for q in [[420,-250,560,.75],[2380,-420,620,.7],[3300,-560,560,.55],[4020,-420,760,1.0],[4900,-420,700,.7]]:
+	# the night looks in through six holes in the hill. The big one stands over the book
+	for q in [[500,300,-6.8,.55],[1450,280,-10.5,.55],[2340,460,-6.5,.9],[3300,380,-9.5,.65],[4020,330,-3.4,1.0],[4940,330,-6.2,.6]]:
+		w.shaft(w,R0+q[0]-q[1]*.75,-1130,q[1]*1.5,1330,.0,q[3],-7,Color(.50,.68,1.0))
+		V.pin(w.get_child(-1),q[2])
+	for q in [[500,-250,560,.65],[2340,-420,640,.75],[3300,-560,560,.55],[4020,-420,760,1.0],[4940,-420,640,.6]]:
 		w.lamp_light(R0+q[0],q[1],q[2],q[3],Color(.52,.70,1.0),false)
-	w.writing(R0+560,-250,"we did not look up",40,-.02)
-	w.writing(R0+4760,-430,"write it down   write it down   write it down",34,.015)
+	for q in [[490,-52,-2.05],[700,-50,-2.15],[3830,-190,-1.4],[4030,-190,-2.2],[4240,-190,-1.4],[4760,-190,-2.1],[4990,-190,-2.1]]:
+		V.light(R0+q[0],q[1],300,.42,q[2],Color(1,.56,.26))
+	w.writing(R0+462,-290,"we did not look up",36,-.02)
+	V.pin(w.get_child(-1),-2.32)
+	w.writing(R0+4640,-520,"write it down\nwrite it down\nwrite it down",34,.015)
+	V.pin(w.get_child(-1),-2.32)
 	w.shrine("under",R0+260)
-	Land.under(w,R0)
 	var lc = w.prop("pr_lectern",R0+4020,-138,1.0,-2,false,0.0,1.3,true)
 	lc.material.set_shader_parameter("cel",1.0)
 	w.lk["lect"] = lc
@@ -148,12 +114,10 @@ func road() -> void:
 	w.trig("road_mid",R0+2300,R0+2460,func(): G.shard("under1"),func(): return w.pl.is_on_floor())
 	w.trig("siege_under",R0+4560,R0+4760,func(): w.siege("under",R0+4420,R0+5380,[["shade","shade"],["listener","crawler"],["shade","crawler","shade"]]),func(): return G.has("book") and not G.flag("siege_under") and w.fight == null)
 	w.inter("roadout",Vector2(R0+5440,-140),110,"Climb out",func(): await go_out(),func(): return w.fight == null)
-	w.prop("bigdoor",R0+5470,-138,.8,-6,false,0.0,.9)
 func stone(p: World.Plat, x: float, y: float, hw: float) -> void:
 	p.position = Vector2(x,y)
 	p.hw = hw
 	w.add_child(p)
-	w.column(x,y+22.0,1.15*hw/92.0,-8,.9)   # what is left of the pillar it lies on
 	p.spr = w.prop("p_stone_s",0,0,1.0,-1,false,0.0,1.55,true,p)
 	p.spr.scale *= hw/92.0
 	p.spr.material.set_shader_parameter("rimk",.55)
