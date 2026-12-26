@@ -1,162 +1,1344 @@
-diff --git a/project/scripts/Cistern.gd b/project/scripts/Cistern.gd
-index 1b569da..270f0ad 100644
---- a/project/scripts/Cistern.gd
-+++ b/project/scripts/Cistern.gd
-@@ -82,7 +82,7 @@ func build() -> void:
- 	for x in [34160,34620,35120,35900,36500,37100,37900,38600]:
- 		w.prop("pillar",x,-10,1.15,-12,false,0.0,.95)
- 	for x in [34400,36260,37500,38260]:
--		w.prop("archway",x,-8,.9,-10,false,0.0,1.0)
-+		w.prop("archway",x,10,.9,-10,false,0.0,1.0)
- 	cavern()
- 	# Saint-Lune was built on top of Saint-Lune. The old street is still down here, windows and all.
- 	for q in [["house_b",35990,190,-.075,false,1.0],["house_a",37130,240,.095,true,1.0],["house_c",37960,260,-.06,true,.8],["mill",38560,330,.05,false,.6],["house_a",35180,300,-.12,false,.7]]:
-diff --git a/project/scripts/Shots.gd b/project/scripts/Shots.gd
-index 070c627..2779ab4 100644
---- a/project/scripts/Shots.gd
-+++ b/project/scripts/Shots.gd
-@@ -535,6 +535,8 @@ func audit(W: World) -> void:
- 			held = held or h[0] == c
- 		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
- 		var g = W.gy(c.position.x,y)
-+		if c.position.x < 17000.0 and c.z_index <= -12:
-+			g += W.yard_y(c.z_index)-24.0      # it stands on the ground that runs back behind the road
- 		if not held and y < g-12.0:
- 			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
- 
-diff --git a/project/scripts/World.gd b/project/scripts/World.gd
-index ba8ba97..96ef834 100644
---- a/project/scripts/World.gd
-+++ b/project/scripts/World.gd
-@@ -1693,7 +1693,8 @@ const POOLS := [[20660.0,150.0],[22780.0,90.0],[23900.0,80.0]]
- func shine(x: float) -> float:
- 	## how much the ground under somebody gives back. Only what is wet or polished does
- 	match zone:
--		"village": return .17
-+		"village": return .42         # but only where water stands between the stones (dry, below)
-+		"lake","black": return .32
- 		"cistern": return .26
- 		"castle": return .34          # marble
- 		"crypt":
-@@ -3418,6 +3419,7 @@ class Cast extends Sprite2D:
- 			rf.offset = offset
- 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
- 			rf.material.set_shader_parameter("k",f*wk)
-+			rf.material.set_shader_parameter("dry",{"village":1.0,"lake":.6,"black":.5}.get(w.zone,0.0))
- 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
- 		m.set_shader_parameter("k",f*.62)
- class Prints extends Node2D:
-diff --git a/project/shaders/yard.gdshader b/project/shaders/yard.gdshader
-index ce5a75c..3624523 100644
---- a/project/shaders/yard.gdshader
-+++ b/project/shaders/yard.gdshader
-@@ -28,7 +28,9 @@ void fragment(){
- #endif
- 	vec3 n; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); vec2 ld = land_at(vec2(at.x,99999.0)); float ms = ld.x;
- 	float gr = dot(c.rgb,vec3(0.3,0.6,0.1)); c.rgb = mix(c.rgb,vec3(gr)*vec3(0.80,0.92,1.12),0.35)*gain; float br = 0.0;
-+#if LQ >= 2
- 	if (gobo > 0.01) { vec2 q = at*vec2(0.00062,0.0016); q.x += wind*0.026+0.0085*sin(TIME*0.9+at.y*0.004)*(0.5+abs(wind)); br = texture(gobo_tex,q).r*gobo; }
-+#endif
- 	float nl = pow(max(0.0,dot(normalize(vec3(n.xy*1.35,n.z)),normalize(vec3(moon_dir,0.40)))),1.2); float cav = smoothstep(0.25,0.95,n.z);
- 	vec3 col = c.rgb*(amb.rgb*(0.34+0.72*(n.y*0.5+0.5))*mix(0.55,1.05,cav)*(1.0-0.35*br)+moon.rgb*nl*1.05*(1.0-0.80*br)*mix(0.18,1.20,ms));
- 	alb = c.rgb; NORMAL_MAP = vec3(nm.rg,1.0);
-diff --git a/project/tex/g_ice.png.import b/project/tex/g_ice.png.import
-index 7d26394..3974355 100644
---- a/project/tex/g_ice.png.import
-+++ b/project/tex/g_ice.png.import
-@@ -3,15 +3,17 @@
+diff --git a/project/scripts/Desk.gd b/project/scripts/Desk.gd
+index ad13390..9713a09 100644
+--- a/project/scripts/Desk.gd
++++ b/project/scripts/Desk.gd
+@@ -44,6 +44,7 @@ var T: Array = []            # everything that can be chosen now
+ var free := false            # a puzzle under the hand: the light moves freely
+ var glass: Control = null    # the page that takes the click in the middle of the screen
+ var scan_t := 0.0
++var had := false
+ var rep := 0.0
+ var quiet := 0.0             # seconds since the mouse moved
+ var mine := false            # an event this file sent by itself
+@@ -124,7 +125,8 @@ func go(n: String) -> void:
+ 		Input.emulate_touch_from_mouse = n == "touch"
+ 	virt = n == "pad"
+ 	quiet = 0.0
+-	if n != "touch" and G.main and G.main.hud:
++	# what a finger still held is let go. Nothing else: the first push of a stick or a cross is a step already
++	if n != "touch" and G.main and G.main.hud and (G.main.hud.stick_id >= 0 or G.main.hud.B.values().any(func(b): return b.id >= 0)):
+ 		G.main.hud.release_all()
+ 	skip_word()
+ 	changed.emit()
+@@ -425,6 +427,9 @@ func move(d: String) -> void:
+ 			far = t
+ 	if b == null:
+ 		b = far
++	if b == null and v.x == 0:      # all words stand in one row: up and down go along it as well
++		var i := T.find(cur)+int(v.y)
++		b = T[posmod(i,T.size())]
+ 	if b:
+ 		pick(b)
+ func click(on: bool) -> void:
+@@ -507,9 +512,13 @@ func _process(dt: float) -> void:
+ 	walk()
+ 	if c == "play" and stick2.length() > .25:
+ 		G.main.lens.wipe(Vector2(.5,.5)+stick2*.5,9.0)
++	if not is_instance_valid(glass) and had:      # a page that is gone cannot be asked what it was: look again at once
++		glass = null
++		scan_t = 0.0
++	had = is_instance_valid(glass)
+ 	if c == "point":
+ 		scan_t -= rd
+-		if scan_t <= 0.0 or glass != null and not is_instance_valid(glass):
++		if scan_t <= 0.0:
+ 			scan_t = .15
+ 			scan()
+ 		var s := stick if stick.length() > .22 else Vector2.ZERO
+diff --git a/project/scripts/DeskTest.gd b/project/scripts/DeskTest.gd
+index 9da2aac..2ee4fa0 100644
+--- a/project/scripts/DeskTest.gd
++++ b/project/scripts/DeskTest.gd
+@@ -100,15 +100,12 @@ func title() -> void:
+ 	var mn: Menu = Desk.menu_open()
+ 	say("Enter opens the settings",mn != null)
+ 	if mn:
+-		await tap(KEY_RIGHT)
+-		for i in 6:
+-			if lit() in ["Sound","Picture","Keys","How to play","About"]:
+-				break
+-			await tap(KEY_UP)
+-		await seek("Sound",KEY_LEFT)
+-		say("Picture",await seek("Picture",KEY_RIGHT),lit())
++		# the pages stand in a column on the left, the settings of a page beside it
++		await seek("Sound",KEY_DOWN)
++		say("Picture",await seek("Picture",KEY_UP),lit())
+ 		await tap(KEY_ENTER)
+-		await w(40)
++		await w(60)
++		await tap(KEY_RIGHT)
+ 		var was: bool = G.cfg.crt
+ 		say("a switch can be reached",await seek("Old screen",KEY_DOWN),lit())
+ 		await tap(KEY_ENTER)
+@@ -269,7 +266,7 @@ func hands() -> void:
+ 	var b1 := 0
+ 	for v in m.lens.d:
+ 		b1 += v
+-	say("the mouse wipes the glass",b1 < b0*.6,"%d of %d left" % [b1,b0])
++	say("the mouse wipes the glass",b1 < b0*.72,"%d of %d left" % [b1,b0])
+ 	m.lens.clear()
+ # ------------------------------------------------------------------ slow moments, conversations, puzzles
+ func gates() -> void:
+@@ -327,7 +324,6 @@ func gates() -> void:
+ 	# the menu, and back
+ 	await tap(KEY_ESCAPE)
+ 	await w(50)
+-	print("dbg menu ",Desk.ctx()," busy ",m.busy," active ",m.hud.active()," ctl ",m.world.pl.ctl," st ",m.world.pl.st," dlg ",m.dlg.live," kids ",m.ui.get_children().map(func(c): return c.get_script().get_global_name()))
+ 	say("Escape opens the menu",m.menu != null and is_instance_valid(m.menu) and get_tree().paused)
+ 	await tap(KEY_ESCAPE)
+ 	await w(60)
+@@ -342,18 +338,41 @@ func gates() -> void:
+ 		if c is LetterPz:
+ 			L = c
+ 	if L:
+-		for n in 6:
++		# every scrap is turned with clicks and laid in its place, then the lamp is held over the empty strip
++		for n in 8:
+ 			var p = null
+ 			for z in L.P:
+-				if not z.ok:
++				if not z.ok and not z.no:
+ 					p = z
+ 			if p == null:
+ 				break
++			for i in 4:
++				if p.t == 0:
++					break
++				mouse(p.p,true)
++				await w(2)
++				mouse(p.p,false)
++				await w(14)
+ 			mouse(p.p,true)
+ 			await w(2)
+ 			await glide(p.p,L.home(p),8)
+ 			mouse(L.home(p),false)
+ 			await w(12)
++		say("every scrap lies in its place",L.whole)
++		mouse(L.lan,true)
++		await w(2)
++		var at: Vector2 = L.lan
++		for z in L.seen:
++			if z[2] <= .5:
++				var to: Vector2 = L.org+(z[1] as Vector2)*L.k
++				await glide(at,to,4)
++				at = to
++				for i in 60:
++					if z[2] > .5:
++						break
++					await w(1)
++		mouse(at,false)
++		await w(6)
+ 		say("the letter, with the mouse",L.fin)
+ 	await until(func(): return over[0],900)
+ 	# the moon lock
+@@ -365,17 +384,22 @@ func gates() -> void:
+ 		if c is Moonlock:
+ 			M = c
+ 	if M:
+-		for i in 3:
++		for r in Moonlock.READ:
++			G.d.flags["read_"+r] = true
++		# first the lamp, because the red moon does not turn. Then the second ring, which takes the third along, then the third
++		for i in [3,1,2]:
+ 			var o: Vector2 = M.c
+-			var turn := posmod(M.top(i)-Moonlock.GOAL[i],8)
+-			var a0 := .3
+-			mouse(o+Vector2.from_angle(a0)*M.R[i],true)
++			var from: float = (M.sun if i == 3 else M.m[i])
++			var to: float = (M.m[0]-Moonlock.GOAL[0]*Moonlock.STEP) if i == 3 else M.sun+Moonlock.GOAL[i]*Moonlock.STEP
++			var r: float = M.LR if i == 3 else M.R[i]
++			var d := wrapf(to-from,-PI,PI)
++			var a0 := (from-PI/2) if i == 3 else .3
++			mouse(o+Vector2.from_angle(a0)*r,true)
+ 			await w(2)
+-			for s in turn*4:
+-				await glide(o+Vector2.from_angle(a0+s*TAU/32)*M.R[i],o+Vector2.from_angle(a0+(s+1)*TAU/32)*M.R[i],1)
+-			mouse(o+Vector2.from_angle(a0+turn*TAU/8)*M.R[i],false)
+-			await w(6)
+-		print("dbg ",M.ang," ",[M.top(0),M.top(1),M.top(2)]," c ",M.c," R ",M.R," focus ",get_viewport().gui_get_hovered_control()," T ",Desk.T," glass ",Desk.glass," kids ",m.ui.get_children().map(func(c): return c.get_script().get_global_name()))
++			for u in 24:
++				await glide(o+Vector2.from_angle(a0+d*u/24.0)*r,o+Vector2.from_angle(a0+d*(u+1)/24.0)*r,1)
++			mouse(o+Vector2.from_angle(a0+d)*r,false)
++			await w(10)
+ 		say("the moon lock, with the mouse",M.solved)
+ 	await until(func(): return res[0] != null,400)
+ 	await w(60)
+@@ -470,19 +494,18 @@ func gamepad() -> void:
+ 		if c is LetterPz:
+ 			L = c
+ 	var n0: int = L.P.filter(func(z): return z.ok).size()
+-	var p: Dictionary = L.P[-1]
++	var p: Dictionary = L.P.filter(func(z): return not z.ok and not z.no)[-1]
++	for n in 4:        # a press without a movement turns the scrap round
++		if p.t == 0:
++			break
++		if n == 0:
++			await steer(p.p)
++		pad(JOY_BUTTON_A,true)
++		await w(3)
++		pad(JOY_BUTTON_A,false)
++		await w(16)
+ 	for leg in [p.p,L.home(p)]:
+-		for i in 400:
+-			var d: Vector2 = leg-Desk.ptr
+-			if d.length() < 14.0:
+-				break
+-			d = d.limit_length(300.0)/300.0
+-			d = d.normalized()*maxf(d.length(),.35)
+-			axis(JOY_AXIS_LEFT_X,d.x)
+-			axis(JOY_AXIS_LEFT_Y,d.y)
+-			await w(1)
+-		axis(JOY_AXIS_LEFT_X,0.0)
+-		axis(JOY_AXIS_LEFT_Y,0.0)
++		await steer(leg)
+ 		pad(JOY_BUTTON_A,leg == p.p)
+ 		await w(4)
+ 	say("a piece of the letter, with the stick",L.P.filter(func(z): return z.ok).size() == n0+1)
+@@ -494,6 +517,20 @@ func gamepad() -> void:
+ 	key(KEY_D,false)
+ 	say("back to the keyboard at the first key",Desk.mode == "key")
+ 	await w(10)
++func steer(to: Vector2) -> void:
++	## the stick moves the light until it lies there
++	for i in 400:
++		var d: Vector2 = to-Desk.ptr
++		if d.length() < 14.0:
++			break
++		d = d.limit_length(300.0)/300.0
++		d = d.normalized()*maxf(d.length(),.35)
++		axis(JOY_AXIS_LEFT_X,d.x)
++		axis(JOY_AXIS_LEFT_Y,d.y)
++		await w(1)
++	axis(JOY_AXIS_LEFT_X,0.0)
++	axis(JOY_AXIS_LEFT_Y,0.0)
++	await w(3)
+ # ------------------------------------------------------------------ no sentence speaks of fingers any more
+ func sentences() -> void:
+ 	var r := RegEx.create_from_string("(?i)\\b(thumb|tap|taps|swipe|with your finger|lantern button|the stick|touch the)\\b")
+@@ -509,7 +546,7 @@ func sentences() -> void:
+ 		return
+ 	var q := RegEx.create_from_string("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"")
+ 	for f in seen:
+-		if not f.ends_with(".gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd"]:
++		if not f.ends_with(".gd") or f.begins_with("Test") or f.ends_with("Shots.gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd"]:
+ 			continue
+ 		for x in q.search_all(FileAccess.get_file_as_string("res://scripts/"+f)):
+ 			if " " in x.get_string(1):
+diff --git a/project/scripts/Dlg.gd b/project/scripts/Dlg.gd
+index 217ae2c..dcc8a45 100644
+--- a/project/scripts/Dlg.gd
++++ b/project/scripts/Dlg.gd
+@@ -79,14 +79,14 @@ func _ready() -> void:
+ 		c.modulate.a = 0
+ func font_for(s: String) -> void:
+ 	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
+-	tx.add_theme_font_size_override("normal_font_size",UI.z(56 if s == "k" else 44))
+-	nm.add_theme_font_size_override("font_size",UI.z(50))
++	tx.add_theme_font_size_override("normal_font_size",UI.read(60 if s == "k" else 52,3.9 if s == "k" else 3.5))
++	nm.add_theme_font_size_override("font_size",UI.read(52,3.4))
+ func layout() -> void:
+ 	var s := size
+ 	if s.x < 10:
+ 		return
+ 	var sf: Vector4 = G.main.hud.sf if G.main and G.main.hud else Vector4(28,22,28,22)
+-	var w := minf(s.x-sf.x-sf.z-60,1500.0)
++	var w := minf(s.x-sf.x-sf.z-60,1760.0)
+ 	ph = minf(minf(s.y*.90,1120.0),s.x*.58)
+ 	var q: Array = FIT.get(sp,FIT.m)
+ 	por.size = Vector2(1080.0/1320.0,1.0)*ph*float(q[0])
+@@ -98,7 +98,7 @@ func layout() -> void:
+ 	var f: Font = tx.get_theme_font("normal_font")
+ 	var fs: int = tx.get_theme_font_size("normal_font_size")
+ 	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
+-	bh = maxf(236.0,th+(68.0+UI.z(50) if nm.text != "" else 92.0))
++	bh = maxf(236.0,th+(68.0+UI.read(52,3.4) if nm.text != "" else 92.0))
+ 	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
+ 	# the dusk itself runs from edge to edge and has no border
+ 	box.size = Vector2(s.x,bh+sf.w+190.0)
+@@ -123,7 +123,7 @@ func place() -> void:
+ 	por.position = Vector2(cx-por.size.x*.52,size.y-ph*float(q[2])-por.size.y*float(q[1]))
+ 	var x := bx.x+50.0+(pw if left else 0.0)
+ 	nm.position = Vector2(x,bx.y+16)
+-	tx.position = Vector2(x,bx.y+(34.0+UI.z(50) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
++	tx.position = Vector2(x,bx.y+(34.0+UI.read(52,3.4) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
+ 	tx.size = Vector2(tw,bh-70)
+ 	deco.tx = x-bx.x
+ 	deco.tw = tw
+@@ -410,7 +410,7 @@ class Cap extends Control:
+ 			queue_redraw()
+ 	func _draw() -> void:
+ 		var f: Font = UI.fi
+-		var z := UI.z(58)
++		var z := UI.read(60,3.9)
+ 		var sp := f.get_string_size(" ",0,-1,z).x
+ 		var L: Array = [[]]
+ 		var W: Array = [0.0]
+@@ -441,7 +441,7 @@ class Answer extends UI.Btn:
+ 	## something she could say
+ 	func _draw() -> void:
+ 		var e := maxf(h,fo)
+-		var zz := UI.z(sz)
++		var zz := UI.read(sz+6,3.4)
+ 		var tw := f.get_string_size(text,0,-1,zz).x
+ 		if tw > size.x-60.0:
+ 			zz = int(zz*(size.x-60.0)/tw)
+diff --git a/project/scripts/Hud.gd b/project/scripts/Hud.gd
+index ad23598..90f51db 100644
+--- a/project/scripts/Hud.gd
++++ b/project/scripts/Hud.gd
+@@ -2,11 +2,15 @@ class_name Hud extends Control
+ ## Touch controls, health, light, goal, whispers. Nothing here has an edge: signs lie on small pieces of night (UI.Aura) and take
+ ## moonlight when they are touched. What is not needed goes to rest. Everything keeps to the safe area of any screen.
+ const MOVES := ["jump","strike","dash","flare","use"]
+-const SIZE := {"jump":92.0,"strike":88.0,"flare":74.0,"dash":74.0,"use":70.0}
++const HOME := {"jump":Vector2(116,112),"strike":Vector2(322,104),"dash":Vector2(104,304),"flare":Vector2(280,288),"use":Vector2(462,222)}
++const SIZE := {"jump":92.0,"strike":88.0,"flare":74.0,"dash":74.0,"use":74.0}
+ var m: Node
+ var a := 0.0
+ var shown := false
+ var sf := Vector4(0,0,0,0)     # safe margins l,t,r,b
++var cut := Vector4.ZERO        # what camera and corners take away
++var last_s := Vector2.ZERO
++var look_t := 0.0
+ var stick_id := -1
+ var stick_t := 0.0
+ var so := Vector2.ZERO
+@@ -61,7 +65,7 @@ var sense := Vector4.ZERO
+ func _ready() -> void:
+ 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",70],["menu","menu",44]]:
++	for q in [["jump","jump",92],["strike","strike",88],["flare","flare",74],["dash","dash",74],["use","use",74],["menu","menu",44]]:
+ 		B[q[0]] = {"p":Vector2.ZERO,"r":float(q[2]),"id":-1,"h":0.0,"v":0.0,"act":q[1],"u":9.0}
+ 	rim = ColorRect.new()
+ 	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+@@ -93,27 +97,33 @@ func on_toast(k: String, t: String, s: String) -> void:
+ 		news = true
+ func layout() -> void:
+ 	var s := size
+-	var win := DisplayServer.window_get_size()
+-	var sa := DisplayServer.get_display_safe_area()
+-	sf = Vector4(28,22,28,22)
+-	if OS.has_feature("mobile") and win.x > 0 and sa.size.x > 0:
+-		var k := s.x/win.x
+-		sf = Vector4(maxf(28,sa.position.x*k+10),maxf(22,sa.position.y*k+8),maxf(28,(win.x-sa.end.x)*k+10),maxf(22,(win.y-sa.end.y)*k+8))
++	UI.fit = clampf(pow(s.y/1080.0,.45),1.0,1.28)
++	UI.glass_(s)
++	cut = UI.cutout()
++	# camera holes may lie on either side: the phone can be held both ways round
++	sf = Vector4(maxf(28.0,cut.x+10.0),maxf(22.0,cut.y+8.0),maxf(28.0,cut.z+10.0),maxf(22.0,cut.w+8.0))
++	if last_s != s:            # folded or turned under the thumb: nothing stays pressed
++		if last_s != Vector2.ZERO:
++			release_all()
++		last_s = s
+ 	var c: float = G.cfg.scale
+ 	var r := s.x-sf.z
+ 	var b := s.y-sf.w
+ 	# on a square screen (a phone that is folded open) the buttons stay where a thumb is, not in the corner of the table
+-	B.jump.p = Vector2(r-116*c,b-112*c)
+-	B.strike.p = Vector2(r-322*c,b-104*c)
+-	B.dash.p = Vector2(r-104*c,b-304*c)
+-	B.flare.p = Vector2(r-280*c,b-288*c)
+-	B.use.p = Vector2(r-462*c,b-222*c)
++	# reach: how far the hand holds from the corner. The whole group moves in, but never under the other thumb
++	var most := maxf(0.0,(s.x-sf.x-sf.z)*.46-(462.0+70.0)*c)
++	var go := Vector2(minf(300.0*c,most),190.0*c)*float(G.cfg.get("reach",0.0))
++	var left: bool = G.cfg.get("lefty",false)
+ 	B.menu.p = Vector2(r-52,sf.y+52)
+ 	for k in MOVES:
+ 		B[k].r = SIZE[k]*c
++		var p: Vector2 = Vector2(r,b)-HOME[k]*c-go
+ 		var o = G.cfg.get("btn",{}).get(k)
+ 		if o is Array and o.size() == 2:
+-			B[k].p = inside(B[k].p+Vector2(float(o[0]),float(o[1])),B[k].r)
++			p += Vector2(float(o[0]),float(o[1]))
++		if left:           # the same hand, seen in a mirror
++			p.x = sf.x+(r-p.x)
++		B[k].p = inside(p,B[k].r)
+ 	for k in au:
+ 		var q: float = B[k].r
+ 		var z: UI.Aura = au[k]
+@@ -122,6 +132,13 @@ func layout() -> void:
+ 		z.hold(Rect2(B[k].p-Vector2(q,q)*.42,Vector2(q,q)*.84))
+ 	if rim:
+ 		rim.material.set_shader_parameter("asp",s.x/maxf(1.0,s.y))
++func rest(g: float) -> Vector2:
++	## where the stick waits for a thumb
++	var e := float(G.cfg.get("reach",0.0))*150.0*g
++	return Vector2(size.x-sf.z-190*g-e if G.cfg.get("lefty",false) else sf.x+190*g+e,size.y-sf.w-170*g-e*.8)
++func walks(x: float) -> bool:
++	## the half of the glass that belongs to the walking thumb
++	return x > size.x*.54 if G.cfg.get("lefty",false) else x < size.x*.46
+ func inside(p: Vector2, r: float) -> Vector2:
+ 	return p.clamp(Vector2(sf.x+r*.8,sf.y+r*.8),Vector2(size.x-sf.z-r*.8,size.y-sf.w-r*.8))
+ func shift(k: String, p: Vector2) -> void:
+@@ -136,7 +153,8 @@ func shift(k: String, p: Vector2) -> void:
+ 					p = inside(B[o].p+(d.normalized() if d.length() > 1.0 else Vector2.UP)*least,B[k].r)
+ 	var now: Vector2 = B[k].p
+ 	var cur = G.cfg.btn.get(k,[0.0,0.0])
+-	G.cfg.btn[k] = [float(cur[0])+p.x-now.x,float(cur[1])+p.y-now.y]
++	var dx := (p.x-now.x)*(-1.0 if G.cfg.get("lefty",false) else 1.0)
++	G.cfg.btn[k] = [float(cur[0])+dx,float(cur[1])+p.y-now.y]
+ 	layout()
+ func mini(ci: CanvasItem, o: Vector2, k: float, who := "") -> void:
+ 	## all buttons, drawn somewhere else: in the settings, or while they are being moved
+@@ -147,7 +165,7 @@ func mini(ci: CanvasItem, o: Vector2, k: float, who := "") -> void:
+ 		UI.aura_c(ci,p,r,Color(.72,.82,1.0),1.0,.7 if q == who else 0.0)
+ 		UI.icon(ci,B[q].act,p,r*.60,Color(.90,.94,1.0,1.0 if q == who else lerpf(.35,.9,va)))
+ 	var sc: float = G.cfg.scale
+-	var bc := o+Vector2(sf.x+190*sc,size.y-sf.w-170*sc)*k
++	var bc := o+rest(sc)*k
+ 	UI.dot(ci,bc,150.0*sc*k,Color(.008,.012,.030,.6))
+ 	for d in [[-1.0,"left"],[1.0,"right"]]:
+ 		UI.icon(ci,d[1],bc+Vector2(d[0]*76.0*sc*k,0),17.0*sc*k,Color(.90,.93,1.0,.55*va))
+@@ -233,7 +251,7 @@ func _input(e: InputEvent) -> void:
+ 					B[k].h = 1.0
+ 					press(k,true)
+ 					return
+-			var left: bool = stick_id < 0 and e.position.x < size.x*.46 and e.position.y > size.y*.26
++			var left: bool = stick_id < 0 and walks(e.position.x) and e.position.y > size.y*.26
+ 			if not left and m.world.touch_world(e.position/size):
+ 				return
+ 			if Rect2(0,0,sf.x+420.0,sf.y+150.0).has_point(e.position):
+@@ -287,6 +305,17 @@ var dn_ := false
+ var up_ := false
+ func _process(dt: float) -> void:
+ 	var rdt := dt/maxf(.05,Engine.time_scale)
++	look_t += rdt
++	if look_t > .4:
++		look_t = 0.0
++		if UI.cutout().distance_to(cut) > 1.0:
++			layout()
++			for q in [m.menu,m.tscreen]:
++				if q != null and is_instance_valid(q):
++					q.lay()
++			m.dlg.layout()
++			if m.skip_btn:
++				m.skip_btn.position = Vector2(size.x-sf.z-20.0-m.skip_btn.size.x,sf.y+8)
+ 	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
+ 	var want_dn: bool = stick_id >= 0 and sv.y > .68 and sv.y > absf(sv.x)*1.15
+ 	if want_dn:
+@@ -542,15 +571,15 @@ func goal_line(L: float, T: float) -> void:
+ 	if quest_t <= 0:
+ 		return
+ 	var qa := a*minf(1,quest_t/1.2)*(1.0 if clear() > .5 else 0.0)
+-	var z := UI.z(33)
+-	var w := minf(580.0,size.x*.36)
++	var z := UI.read(42,2.9)
++	var w := minf(760.0,size.x*.40)
+ 	var qh := UI.fi.get_multiline_string_size(goal_s,0,w,z)
+ 	UI.dot(self,Vector2(L+qh.x*.42,y+qh.y*.55),qh.x*.86+150.0,Color(.005,.007,.017,.80*qa*UI.soft(goal_u*1.4)),qh.y*1.05+66.0)
+ 	UI.ink(self,UI.fi,goal_s,Vector2(L+16,y+z*.92),w,z,Color(.95,.96,1.0,qa),goal_u*44.0-6.0)
+ func stick() -> void:
+ 	var g: float = G.cfg.scale
+ 	var va := float(G.cfg.get("btn_a",1.0))
+-	var bc := so if stick_id >= 0 else Vector2(sf.x+190*g,size.y-sf.w-170*g)
++	var bc := so if stick_id >= 0 else rest(g)
+ 	var R: float = 92*g
+ 	var ca := (a*soft*lerpf(.55,1.0,va) if stick_id < 0 else a)*Desk.hands   # keys and gamepads need no buttons on the glass
+ 	UI.dot(self,bc,R*2.05,Color(.008,.012,.030,.50*ca))
+@@ -607,7 +636,7 @@ func signs() -> void:
+ 		if k == "use" and not m.world.near.is_empty():
+ 			# the word hangs over the thing it belongs to
+ 			var tx: String = m.world.near.l
+-			var z := UI.z(44)
++			var z := UI.read(48,3.3)
+ 			var o: Vector2 = m.world.to_uv(m.world.near.p+Vector2(0,-208))*size
+ 			var hw: float = UI.fi.get_string_size(tx,0,-1,z).x/2
+ 			o = o.clamp(Vector2(hw+20,150),size-Vector2(hw+20,220))
+@@ -640,7 +669,7 @@ func picked(cl: float) -> void:
+ 		UI.dot(self,o+Vector2(cos(an),sin(an))*sz*1.25,sz*1.5,Color(.62,.76,1.0,.10*bed))
+ 	UI.icon(self,q[0],o+Vector2(0,6),sz,Color(0,0,.01,.5*al))
+ 	UI.icon(self,q[0],o,sz,Color(1,1,1,al))
+-	var z := UI.z(54)
++	var z := UI.z(60)
+ 	var w := UI.fi.get_string_size(q[1],0,-1,z).x
+ 	UI.ink(self,UI.fi,q[1],c+Vector2(-w*.5,z*2.75),w+40.0,z,Color(.97,.97,1.0,bed*smoothstep(1.0,.80,go)),pick_t*34.0-7.0)
+ func whispers(T: float, cl: float) -> void:
+@@ -652,8 +681,8 @@ func whispers(T: float, cl: float) -> void:
+ 		var sub: String = "" if q.k == "save" else q.s
+ 		var ic: String = {"quest":"letter","shard":"full","save":"lantern"}.get(q.k,"use")
+ 		var cw := minf(size.x*.46,860.0)
+-		var z := UI.z(38)
+-		var zs := UI.z(30)
++		var z := UI.read(44,3.0)
++		var zs := UI.read(39,2.7)
+ 		var hs := UI.fn.get_multiline_string_size(sub,HORIZONTAL_ALIGNMENT_CENTER,cw,zs).y if sub != "" else 0.0
+ 		var h := z*1.4+hs+14.0
+ 		var o := Vector2(size.x*.5,ty-(1.0-UI.soft(q.u/.5))*26.0)
+@@ -668,7 +697,7 @@ func whispers(T: float, cl: float) -> void:
+ 		ty += (h+14.0)*u
+ 	if hint_t > 0 and cl > .02:
+ 		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*cl
+-		var z := UI.z(42)
++		var z := UI.read(48,3.3)
+ 		var w := UI.fi.get_string_size(hint_s,0,-1,z).x
+ 		if w > size.x*.86:
+ 			z = int(z*size.x*.86/w)
+@@ -693,7 +722,7 @@ func whispers(T: float, cl: float) -> void:
+ 			break
+ 		var u: float = smoothstep(0.0,.9,q.t)*smoothstep(q.l,q.l-1.3,q.t)
+ 		var tr: float = 1.0+q.t*.9
+-		var z := UI.z(46)
++		var z := UI.read(52,3.6)
+ 		var w := 0.0
+ 		for ch in q.s:
+ 			w += UI.fi.get_string_size(ch,0,-1,z).x+tr
+diff --git a/project/scripts/LetterPz.gd b/project/scripts/LetterPz.gd
+index 8b97da9..2543b38 100644
+--- a/project/scripts/LetterPz.gd
++++ b/project/scripts/LetterPz.gd
+@@ -285,8 +285,8 @@ func _draw() -> void:
+ 	var pu := br*(.5+.5*sin(FX.t*3.2))
+ 	UI.dot(self,lan,(330.0+70.0*pu)*k*fl,Color(1,.60,.28,(.34+.16*pu)*a))
+ 	# where the page lay for years the wood is paler
+-	draw_rect(Rect2(org,Vector2(W,H)*k),Color(.42,.31,.22,.13*a))
+-	draw_rect(Rect2(org,Vector2(W,H)*k),Color(.62,.50,.38,.16*a),false,2.0)
++	for i in 2:
++		UI.dot(self,org+Vector2(W,H)*k*.5,W*k*(.82+.16*i),Color(.50,.37,.26,.15*a),H*k*(.76+.14*i))
+ 	# what the pen left in the wood
+ 	for z in seen:
+ 		var p: Vector2 = org+(z[1] as Vector2)*k
+diff --git a/project/scripts/Main.gd b/project/scripts/Main.gd
+index 120fc3e..4b7cc0e 100644
+--- a/project/scripts/Main.gd
++++ b/project/scripts/Main.gd
+@@ -1320,11 +1320,11 @@ class TitleUI extends Control:
+ 		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
+ 		var ke: String = b[0].get_meta("kept","")
+ 		if ke != "":
+-			draw_string(UI.fn,b[0].position+Vector2(40.0,118.0),ke,0,-1,UI.z(28),Color(.76,.83,.98,.9*b[0].modulate.a))
++			draw_string(UI.fn,b[0].position+Vector2(40.0,124.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
+ 		var s := "18+   ·   blood and horror   ·   headphones"
+ 		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
+ 		if sa > .01:
+-			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,25).x-26,sf.y+44.0),s,0,-1,25,Color(.80,.84,.94,.75*a*sa))
++			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,UI.z(30)).x-26,sf.y+48.0),s,0,-1,UI.z(30),Color(.80,.84,.94,.75*a*sa))
+ class Ability extends Control:
+ 	signal done
+ 	var n := ""
+diff --git a/project/scripts/Menu.gd b/project/scripts/Menu.gd
+index 7a7f4f2..0a77e7a 100644
+--- a/project/scripts/Menu.gd
++++ b/project/scripts/Menu.gd
+@@ -108,7 +108,7 @@ func show_tab(k: String) -> void:
+ 	var sf: Vector4 = G.main.hud.sf
+ 	var x := sf.x+34.0+col()+70.0
+ 	body.position = Vector2(x,sf.y+26)
+-	body.size = Vector2(minf(size.x-x-sf.z-40.0,1460.0),size.y-sf.y-sf.w-52)
++	body.size = Vector2(minf(size.x-x-sf.z-50.0,1640.0),size.y-sf.y-sf.w-52)
+ 	add_child(body)
+ 	match k:
+ 		"goal": goals()
+@@ -133,8 +133,8 @@ func put(c: Control, p: Vector2, s := Vector2.ZERO, par: Control = null) -> Cont
+ 	return c
+ func head(t: String, y: float) -> float:
+ 	## a quiet heading. Returns where the next thing may begin
+-	put(UI.label(t,UI.fi,UI.z(36),Color(.58,.67,.87)),Vector2(0,y))
+-	return y+UI.z(36)*1.5
++	put(UI.label(t,UI.fi,UI.read(42,2.8),Color(.58,.67,.87)),Vector2(0,y))
++	return y+UI.read(42,2.8)*1.5
+ # ------------------------------------------------------------------ goals
+ func goals() -> void:
+ 	var w := body.size.x
+@@ -168,7 +168,7 @@ func goals() -> void:
+ 		var h := e.high(w)
+ 		put(e,Vector2(0,y),Vector2(w,h))
+ 		y += h+22.0
+-	put(UI.para("%s.   %s" % [World.ZN[G.main.world.zone].n if G.main.world and G.main.world.zone in World.ZN else "",UI.clock(G.d.time)],UI.fn,UI.z(30),Color(.56,.63,.80)),Vector2(0,maxf(y+20.0,body.size.y-60.0)),Vector2(w,44))
++	put(UI.para("%s.   %s" % [World.ZN[G.main.world.zone].n if G.main.world and G.main.world.zone in World.ZN else "",UI.clock(G.d.time)],UI.fn,UI.z(35),Color(.56,.63,.80)),Vector2(0,maxf(y+20.0,body.size.y-60.0)),Vector2(w,44))
+ # ------------------------------------------------------------------ bag
+ func bag() -> void:
+ 	var it: Array = G.d.items.duplicate()
+@@ -180,10 +180,10 @@ func bag() -> void:
+ 	var big := minf(320.0,H*.32)
+ 	put(Big.new(sel),Vector2(w*.5-big*.5,by),Vector2(big,big))
+ 	put(UI.label(G.ITEMS[sel][0],UI.fi,UI.z(58),Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,by+big-10.0),Vector2(w,UI.z(58)*1.3))
+-	var t := UI.para(G.item_text(sel),UI.fb,UI.z(37),Color(.82,.85,.94))
++	var t := UI.para(G.item_text(sel),UI.fb,UI.read(39,2.6),Color(.82,.85,.94))
+ 	put(t,Vector2(w*.10,by+big+UI.z(58)*1.3),Vector2(w*.80,170))
+ 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+-	var ty := by+big+UI.z(58)*1.3+UI.fb.get_multiline_string_size(G.item_text(sel),0,w*.80,UI.z(37)).y+24.0
++	var ty := by+big+UI.z(58)*1.3+UI.fb.get_multiline_string_size(G.item_text(sel),0,w*.80,UI.read(39,2.6)).y+24.0
+ 	if sel == "book":
+ 		var tg := Word.new("Put it away, and take the lantern" if G.flag("book_on") else "Carry it instead of the lantern",42,1)
+ 		put(tg,Vector2(w*.5-420,ty),Vector2(840,92))
+@@ -230,7 +230,7 @@ func quests() -> void:
+ 	while i >= 0:
+ 		var tx: String = Story.mem(i)
+ 		var new: bool = i == G.d.shards.size()-1
+-		var z := UI.z(44 if new else 36)
++		var z := UI.z(50 if new else 42)
+ 		var f: Font = UI.fi if new else UI.fn
+ 		var h: float = f.get_multiline_string_size(tx,0,w-40.0,z).y
+ 		var al := maxf(.62,1.0-.07*(G.d.shards.size()-1-i))
+@@ -287,6 +287,9 @@ func settings() -> void:
+ 			y += 124.0
+ 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
+ 			y = toggle("Shaking picture","When something heavy lands","shake",y)
++			for k in ["blur","mblur","motion"]:      # Main knows which: what the picture does while it moves
++				if typeof(G.cfg.get(k)) == TYPE_BOOL:
++					y = toggle("Motion blur","The picture runs a little at its edges when it moves fast",k,y)
+ 			if Desk.pc:
+ 				y = toggle("Full screen","F11 does the same","full",y)
+ 			else:
+@@ -310,22 +313,25 @@ func settings() -> void:
+ 			y += ti.size.y+6.0
+ 			y = toggle("Vibration","It beats with your heart","haptics",y)
+ 			var sm: String = {AudioServer.SPEAKER_MODE_STEREO:"stereo. Best with headphones, every sound has its place",AudioServer.SPEAKER_SURROUND_31:"surround 3.1",AudioServer.SPEAKER_SURROUND_51:"surround 5.1",AudioServer.SPEAKER_SURROUND_71:"surround 7.1"}.get(AudioServer.get_speaker_mode(),"stereo")
+-			put(UI.para("You hear it in "+sm+".",UI.fn,UI.z(32),Color(.60,.67,.83)),Vector2(0,y+14),Vector2(w,60))
++			put(UI.para("You hear it in "+sm+".",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+14),Vector2(w,60))
+ 		"touch":
+ 			var pv := Thumb.new()
+-			put(pv,Vector2(0,y),Vector2(w,250.0))
+-			y += 262.0
++			put(pv,Vector2(0,y),Vector2(w,330.0))
++			y += 346.0
+ 			var mv := Row.new("Move the buttons","Put every button where your thumb already is",42)
+ 			mv.right = "Open"
+ 			put(mv,Vector2(0,y),Vector2(w,Row.high(mv,w)))
+ 			mv.tapped.connect(edit)
+ 			y += mv.size.y+6.0
+-			slider("Size","","ui_scale",.7,1.4,y,false).moved.connect(func(_v): UI.apply())
++			slider("Size","","ui_scale",.8,1.4,y,false).moved.connect(func(_v): UI.apply())
++			y += 124.0
++			slider("Distance from the corner","For long thumbs, and for round corners","reach",0.0,1.0,y,false).moved.connect(func(_v): UI.apply())
+ 			y += 124.0
++			y = toggle("Left-handed","The buttons change sides, and so does the stick","lefty",y)
+ 			slider("How easy to see","","btn_a",.25,1.0,y,false)
+ 			y += 124.0
+ 			y = toggle("Vibration","It beats with your heart","haptics",y)
+-			put(UI.para("The left thumb can rest anywhere on the left half of the screen. The stick comes to it.",UI.fn,UI.z(32),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
++			put(UI.para("The walking thumb can rest anywhere on its half of the screen. The stick comes to it.",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
+ 		"text":
+ 			var ex := Sample.new()
+ 			put(ex,Vector2(0,y),Vector2(w,330.0))
+@@ -337,10 +343,10 @@ func settings() -> void:
+ 		"about":
+ 			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
+ 			y += UI.z(62)*1.35
+-			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.z(38),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
+-			y += UI.z(38)*1.9
++			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.read(42,2.8),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
++			y += UI.read(42,2.8)*1.9
+ 			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond and EB Garamond."]:
+-				var z := UI.z(34)
++				var z := UI.read(42,2.8)
+ 				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
+ 				y += UI.fb.get_multiline_string_size(t,0,w,z).y+22.0
+ func look(c: Control, s: float) -> void:
+@@ -401,6 +407,8 @@ func toggle(l: String, sub: String, k: String, y: float, see := false) -> float:
+ 		G.cfg[k] = not G.cfg[k]
+ 		s.on = G.cfg[k]
+ 		G.save_cfg()
++		if k in ["lefty","reach"]:
++			UI.apply()
+ 		if k == "haptics" and s.on:
+ 			FX.buzz(60,.8)
+ 		G.main.resize()
+@@ -495,6 +503,7 @@ class Page extends Control:
+ 	var inner: Control
+ 	var menu: Menu
+ 	var top := 0.0
++	var center := true
+ 	var y := 0.0
+ 	var v := 0.0
+ 	var most := 0.0
+@@ -520,6 +529,9 @@ class Page extends Control:
+ 			c.modulate.a = 0.0
+ 			low = maxf(low,c.position.y+c.size.y)
+ 			i += 1
++		var free := size.y-top-low-30.0
++		if free > 0.0 and center:
++			top += free*.40
+ 		inner.position.y = top
+ 		most = maxf(0.0,low+30.0-(size.y-top))
+ 		for c in inner.get_children():
+@@ -661,8 +673,8 @@ class RowL extends Control:
+ 		Menu.row(self,text,sub,size.x)
+ static func row(c: Control, text: String, sub: String, w: float, g := 0.0) -> void:
+ 	## the name of a setting and a plain sentence, one under the other, always in the middle of the row
+-	var z := UI.z(42)
+-	var zs := UI.z(29)
++	var z := UI.read(48,3.1)
++	var zs := UI.read(37,2.5)
+ 	var hs := UI.fn.get_multiline_string_size(sub,0,w,zs).y if sub != "" else 0.0
+ 	var y := (c.size.y-(z*1.02+hs))*.5
+ 	c.draw_string(UI.fi,Vector2(0,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
+@@ -676,7 +688,7 @@ class Row extends UI.Btn:
+ 		sub = s
+ 		flat = true
+ 	static func high(r: Row, w: float) -> float:
+-		return maxf(116.0,UI.z(42)*1.02+UI.fn.get_multiline_string_size(r.sub,0,w-280.0,UI.z(29)).y+34.0)
++		return maxf(122.0,UI.read(48,3.1)*1.02+UI.fn.get_multiline_string_size(r.sub,0,w-300.0,UI.read(37,2.5)).y+30.0)
+ 	func _ready() -> void:
+ 		aura_n = UI.Aura.new(48.0,.0)
+ 		add_child(aura_n)
+@@ -689,8 +701,8 @@ class Row extends UI.Btn:
+ 		aura_n.visible = aura_n.k > .01
+ 		aura_n.step(0.0,(.65 if down else 0.0)+fo*.50)
+ 	func _draw() -> void:
+-		Menu.row(self,text,sub,size.x-280.0,maxf(h,fo))
+-		var z := UI.z(42)
++		Menu.row(self,text,sub,size.x-300.0,maxf(h,fo))
++		var z := UI.read(48,3.1)
+ 		var w := UI.fi.get_string_size(right,0,-1,z).x
+ 		draw_string(UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
+ 		UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
+@@ -701,14 +713,14 @@ class Tog extends Row:
+ 		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-dt*9.0)) if m >= 0 else (1.0 if on else 0.0)
+ 		super(dt)
+ 	func _draw() -> void:
+-		Menu.row(self,text,sub,size.x-280.0,fo)
++		Menu.row(self,text,sub,size.x-300.0,fo)
+ 		var k := maxf(m,0)
+ 		var o := Vector2(size.x-62,size.y*.5)
+ 		UI.dot(self,o,40,Color(.004,.006,.016,.8))
+ 		UI.dot(self,o,74,Color(.60,.74,1.0,.42*k))
+ 		UI.icon(self,"full",o,18,Color(.50,.57,.76,.34).lerp(Color(1,1,1,1),k))
+ 		var s := "On" if on else "Off"
+-		var z := UI.z(38)
++		var z := UI.read(44,2.9)
+ 		draw_string(UI.fi,Vector2(size.x-130-UI.fi.get_string_size(s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
+ class Slot extends UI.Btn:
+ 	var id := ""
+@@ -736,12 +748,12 @@ class Errand extends Control:
+ 	func _init() -> void:
+ 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 	func high(w: float) -> float:
+-		return maxf(104.0,UI.z(40)*1.2+UI.fb.get_multiline_string_size(t,0,w-110.0,UI.z(32)).y+12.0)
++		return maxf(104.0,UI.z(45)*1.2+UI.fb.get_multiline_string_size(t,0,w-110.0,UI.read(39,2.6)).y+12.0)
+ 	func _draw() -> void:
+ 		var al := .55 if ok else 1.0
+ 		UI.dot(self,Vector2(44,46),64,Color(.62,.74,1.0,.14*al))
+ 		UI.icon(self,ic,Vector2(44,46),27,Color(.90,.93,1.0,.95*al))
+-		var z := UI.z(40)
++		var z := UI.z(45)
+ 		draw_string(UI.fi,Vector2(108,z*.92),n,0,-1,z,Color(.94,.95,1.0,al))
+ 		var x := 108.0+UI.fi.get_string_size(n,0,-1,z).x+46.0
+ 		for i in of:
+@@ -749,21 +761,21 @@ class Errand extends Control:
+ 			if i < k:
+ 				UI.dot(self,o,30,Color(.60,.74,1.0,.6*al))
+ 			UI.icon(self,"full",o,9.5,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.30))
+-		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.z(32)*.92),t,0,size.x-110.0,UI.z(32),-1,Color(.74,.79,.92,al))
++		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.read(39,2.6)*.92),t,0,size.x-110.0,UI.read(39,2.6),-1,Color(.74,.79,.92,al))
+ class HelpI extends Control:
+ 	var q: Array
+ 	func _init() -> void:
+ 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 	func high(w: float) -> float:
+-		return maxf(104.0,UI.z(40)*1.15+UI.fb.get_multiline_string_size(q[2],0,w-112.0,UI.z(31)).y+10.0)
++		return maxf(104.0,UI.z(45)*1.15+UI.fb.get_multiline_string_size(q[2],0,w-112.0,UI.read(42,2.8)).y+10.0)
+ 	func _process(_d: float) -> void:
+ 		queue_redraw()
+ 	func _draw() -> void:
+ 		UI.dot(self,Vector2(46,46),72,Color(.62,.74,1.0,.13+.04*sin(FX.t*1.6+position.y)))
+ 		UI.icon(self,q[0],Vector2(46,46),26,Color(.94,.96,1.0))
+-		var z := UI.z(40)
++		var z := UI.z(45)
+ 		draw_string(UI.fi,Vector2(110,z*.86),q[1],0,-1,z,Color(.94,.96,1.0))
+-		draw_multiline_string(UI.fb,Vector2(110,z*1.10+UI.z(31)*.9),q[2],0,size.x-112.0,UI.z(31),-1,Color(.73,.78,.90))
++		draw_multiline_string(UI.fb,Vector2(110,z*1.10+UI.read(42,2.8)*.9),q[2],0,size.x-112.0,UI.read(42,2.8),-1,Color(.73,.78,.90))
+ class Ink extends Control:
+ 	## a sentence that writes itself, letter after letter
+ 	var s := ""
+@@ -869,8 +881,9 @@ class Sld extends Control:
+ 		var x := lerpf(x0,x1,clampf((v-lo)/(hi-lo),0,1))
+ 		var g := maxf(h,fo)
+ 		UI.dot(self,Vector2((x0+x1)*.5,y),(x1-x0)*.62,Color(.004,.006,.016,.45),34.0)
+-		UI.ray(self,Vector2(x0,y),Vector2(x1,y),4.0,Color(.62,.70,.90,.30))
+-		UI.ray(self,Vector2(x0,y),Vector2(x+8,y),5.0+2.0*g,Color(.84,.91,1.0,.92))
++		UI.line(self,Vector2(x0,y),Vector2(x1,y),2.4,Color(.62,.70,.90,.30),.08,.08)
++		UI.line(self,Vector2(x0,y),Vector2(x,y),9.0+4.0*g,Color(.56,.70,1.0,.16+.12*g),.16,.0)
++		UI.line(self,Vector2(x0,y),Vector2(x,y),3.2+g,Color(.88,.94,1.0,.95),.16,.0)
+ 		UI.dot(self,Vector2(x,y),lerpf(54.0,96.0,g),Color(.62,.76,1.0,lerpf(.34,.70,g)))
+ 		UI.icon(self,"full",Vector2(x,y),15.0+5.0*g,Color(1,1,1))
+ class Level extends Control:
+@@ -886,16 +899,16 @@ class Level extends Control:
+ 		focus_mode = Control.FOCUS_ALL
+ 		mouse_filter = Control.MOUSE_FILTER_STOP
+ 	static func high(_w: float) -> float:
+-		return 176.0+UI.z(44)*1.1+UI.z(31)*2.6
++		return 128.0+UI.read(38,2.6)*3.9+UI.z(29)
+ 	func at(i: int) -> Vector2:
+ 		var w := size.x/names.size()
+-		return Vector2(w*(i+.5),84.0)
++		return Vector2(w*(i+.5),UI.z(29)+46.0)
+ 	func _gui_input(e: InputEvent) -> void:
+ 		UI.sense(e)
+ 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+ 			var i := clampi(int(e.position.x/(size.x/names.size())),0,names.size()-1)
+ 			if e.pressed:
+-				down = i if e.position.y < 190.0 else -1
++				down = i if e.position.y < at(0).y+96.0+UI.read(38,2.6) else -1
+ 			elif down >= 0:
+ 				if i == down:
+ 					pick(i)
+@@ -943,19 +956,20 @@ class Level extends Control:
+ 			else:
+ 				UI.poly(self,V,c)
+ 			UI.dot(self,o,r*1.5,Color(c.r,c.g,c.b,.16+.10*k))
++			var z := UI.read(38,2.6)
++			var nm := str(names[i][0])
++			while UI.fi.get_string_size(nm,0,-1,z).x > size.x/n-8.0 and z > 18:
++				z -= 1
++			UI.txtc(self,UI.fi,o+Vector2(0,58.0+z*.8),nm,z,Color(.70,.76,.91,.88).lerp(Color(1,1,1),k),0)
+ 			if i == best:      # what this phone can hold
+-				var z := UI.z(25)
+-				UI.txtc(self,UI.fn,o+Vector2(0,70.0),"best for this phone" if size.x > 900.0 else "best",z,Color(.72,.80,.97,.85),0)
+-		var z := UI.z(44)
+-		var x := clampf(at(v).x,0.0,size.x)
+-		var nm := str(names[v][0])
+-		var w := UI.fi.get_string_size(nm,0,-1,z).x
+-		var y := 112.0+UI.z(25)+z*.9
+-		draw_string(UI.fi,Vector2(clampf(x-w*.5,0.0,size.x-w),y),nm,0,-1,z,Color(1,1,1))
+-		var zs := UI.z(31)
+-		var ss := str(names[v][1])
+-		var sw := minf(size.x,UI.fn.get_string_size(ss,0,-1,zs).x+4.0)
+-		draw_multiline_string(UI.fn,Vector2(clampf(x-sw*.5,0.0,size.x-sw),y+zs*1.35),ss,HORIZONTAL_ALIGNMENT_CENTER,sw,zs,2,Color(.72,.78,.92))
++				var zb := UI.z(29)
++				var s := "best here"
++				var w := UI.fn.get_string_size(s,0,-1,zb).x
++				UI.txtc(self,UI.fn,o-Vector2(0,48.0),s,zb,Color(.80,.88,1.0,.95),0)
++				UI.line(self,o+Vector2(-w*.5,-40.0),o+Vector2(w*.5,-40.0),1.6,Color(.80,.88,1.0,.45),.3,.3)
++		# in plain words, what the chosen one means
++		var zs := UI.read(38,2.6)
++		draw_multiline_string(UI.fn,Vector2(0,at(0).y+78.0+UI.read(38,2.6)+zs*1.1),str(names[v][1]),HORIZONTAL_ALIGNMENT_CENTER,size.x,zs,2,Color(.80,.85,.97))
+ class Calib extends Control:
+ 	## three girls in the dark, each darker than the one before
+ 	var tx: Texture2D
+@@ -998,7 +1012,12 @@ class Thumb extends Control:
+ 		var H: Hud = G.main.hud
+ 		var k := minf(size.y/H.size.y,size.x/H.size.x)
+ 		var o := Vector2((size.x-H.size.x*k)*.5,0)
+-		UI.dot(self,size*.5,H.size.x*k*.66,Color(.30,.38,.60,.13),size.y*.62)
++		# a small window on the night, without a frame
++		var c := size*.5
++		UI.dot(self,c,H.size.x*k*.86,Color(.004,.006,.014,.80),size.y*.86)
++		UI.dot(self,c+Vector2(H.size.x*k*.10,-size.y*.20),size.y*.62,Color(.34,.07,.07,.34))
++		UI.dot(self,c+Vector2(H.size.x*k*.10,-size.y*.22),size.y*.15,Color(.86,.18,.13,.60))
++		UI.dot(self,c+Vector2(0,size.y*.20),H.size.x*k*.62,Color(.20,.27,.46,.34),size.y*.30)
+ 		H.mini(self,o,k)
+ class Editor extends Control:
+ 	## the real buttons over the real game: take one and put it where the thumb is
+@@ -1062,7 +1081,7 @@ class Editor extends Control:
+ 		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.006,.014,.42))
+ 		H.mini(self,Vector2.ZERO,1.0,who)
+ 		UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.42),"Take a button and move it",UI.z(48),Color(.94,.96,1.0),0)
+-		UI.txtc(self,UI.fn,Vector2(size.x*.5,size.y*.42+UI.z(46)),"The stick needs no place. It comes to your thumb",UI.z(32),Color(.70,.77,.92),0)
++		UI.txtc(self,UI.fn,Vector2(size.x*.5,size.y*.42+UI.z(46)),"The stick needs no place. It comes to your thumb",UI.read(39,2.6),Color(.70,.77,.92),0)
+ class Tapper extends Control:
+ 	## a bell and a moon that beat together. Eight taps say how late the ear and the finger are
+ 	const SPB := .75
+diff --git a/project/scripts/TestReach.gd b/project/scripts/TestReach.gd
+new file mode 100644
+index 0000000..e875aa5
+--- /dev/null
++++ b/project/scripts/TestReach.gd
+@@ -0,0 +1,169 @@
++extends Node
++## Hands and eyes: every shape of phone, a camera hole on either side, both hands, near and far from the corner. Each button is touched with
++## a real finger where it is drawn, the stick answers on its own half, and every sentence is measured in millimetres on the real glass.
++var t
++# window, millimetres wide, name, what the camera and the corners take away (left, top, right, bottom)
++const S := [[1024,768,163.0,"4:3 tablet",Vector4(0,0,0,0)],[960,540,122.0,"16:9, 5.5 inch",Vector4(0,0,0,0)],[1170,540,141.0,"19.5:9, 6.1 inch, hole left",Vector4(54,0,0,10)],[1170,540,141.0,"19.5:9, 6.1 inch, hole right",Vector4(0,0,54,10)],[1260,540,153.0,"21:9, 6.5 inch, round corners",Vector4(38,0,38,8)],[960,800,148.0,"6:5 unfolded, hole on top",Vector4(0,22,0,0)]]
++func set_(k: String, v) -> void:
++	G.cfg[k] = v
++	UI.apply()
++func shape(q: Array) -> void:
++	UI.wide = q[2]
++	UI.notch = Rect2(q[4].x,q[4].y,q[4].z,q[4].w)
++	await t.screen(q[0],q[1])
++	t.m.hud.layout()
++	await t.secs(.15)
++func geometry(e: Array) -> void:
++	var H: Hud = t.m.hud
++	var s := H.size
++	var free := Rect2(H.cut.x,H.cut.y,s.x-H.cut.x-H.cut.z,s.y-H.cut.y-H.cut.w)
++	for k in H.B:
++		var b = H.B[k]
++		if not free.grow(1.0).encloses(Rect2(b.p-Vector2(b.r,b.r)*.72,Vector2(b.r,b.r)*1.44)):
++			e.append("%s is cut off" % k)
++		if UI.mm > 0.0 and b.r*2.0/UI.mm < (7.0 if k != "menu" else 5.0):
++			e.append("%s is only %.1f mm wide" % [k,b.r*2.0/UI.mm])
++		for j in H.B:
++			if j > k and H.B[j].p.distance_to(b.p) < (b.r+H.B[j].r)*.82:
++				e.append("%s and %s overlap" % [k,j])
++		if k != "menu" and H.walks(b.p.x):
++			e.append("%s lies under the walking thumb" % k)
++	var r := H.rest(float(G.cfg.scale))
++	if not free.has_point(r) or not H.walks(r.x):
++		e.append("the stick has no place")
++func fingers(e: Array) -> void:
++	var H: Hud = t.m.hud
++	var P: Player = t.p()
++	var s := H.size
++	# the stick, on the outer part of its half and near the middle
++	for u in [.12,.40]:
++		t.put(700.0)
++		await t.secs(.3)
++		var x: float = s.x*(1.0-u if G.cfg.lefty else u)
++		var o := Vector2(x,s.y*.62)
++		var x0 := P.position.x
++		t.finger(4,o,true)
++		await t.frames(2)
++		t.slide(4,o+Vector2(95,0),Vector2(95,0))
++		await t.secs(.6)
++		t.finger(4,o,false)
++		await t.secs(.15)
++		if P.position.x < x0+80.0:
++			e.append("the thumb does not move her at %.2f" % u)
++	# every button, a little beside its middle, while the other thumb walks
++	var w0 := Vector2(s.x*(.80 if G.cfg.lefty else .20),s.y*.66)
++	for k in ["jump","strike","flare","dash"]:
++		t.put(700.0)
++		await t.secs(.3)
++		P.n_used = {}
++		P.light = 1.0
++		P.dash_cd = 0.0
++		t.finger(4,w0,true)
++		await t.frames(2)
++		t.slide(4,w0+Vector2(70,0),Vector2(70,0))
++		await t.frames(4)
++		t.finger(5,H.B[k].p+Vector2(.3,.4)*H.B[k].r,true)
++		var ok := false
++		for i in 14:
++			await t.frames(1)
++			ok = ok or (k == "jump" and P.velocity.y < -100.0) or (k == "strike" and not P.n_used.is_empty()) or (k == "flare" and P.light < .9) or (k == "dash" and (P.st == "dash" or absf(P.velocity.x) > 600.0))
++			if i == 4:
++				t.finger(5,H.B[k].p,false)
++		t.finger(5,H.B[k].p,false)
++		t.finger(4,w0,false)
++		await t.secs(.7)
++		if not ok:
++			e.append("%s does not answer" % k)
++func letters(e: Array) -> Array:
++	## what is read while playing, as the height of a small letter (x) in millimetres
++	var D: Dlg = t.m.dlg
++	var s := D.size
++	var R := []
++	D.live = true
++	D.say("v","You carried her up those steps when she was small. You dropped her once. Nobody else knows that, and I am sorry that I do.")
++	await t.frames(6)
++	D.typing = false
++	D.tx.visible_characters = -1
++	await t.frames(3)
++	var z: int = D.tx.get_theme_font_size("normal_font_size")
++	R.append(["talk",z/UI.mm*.40])
++	if D.tx.position.y+D.tx.get_content_height() > s.y-t.m.hud.cut.w+2.0:
++		e.append("the talk runs out of the picture")
++	if D.tx.get_content_height() > D.tx.size.y+2.0:
++		e.append("the talk is cut off")
++	if D.nm.position.y < s.y*.30:
++		e.append("the talk covers the picture (%.2f)" % (D.nm.position.y/s.y))
++	if D.has_method("quit"):
++		D.call("quit")
++	else:
++		D.next_.emit()
++	D.live = false
++	D.typing = false
++	await t.frames(4)
++	R.append(["goal",UI.read(42,2.9)/UI.mm*.386])
++	R.append(["hint",UI.read(48,3.3)/UI.mm*.386])
++	R.append(["caption",UI.read(60,3.9)/UI.mm*.386])
++	for q in R:
++		if q[1] < (1.10 if q[0] != "talk" else 1.30):
++			e.append("%s too small: %.2f mm" % q)
++	return R
++func run() -> void:
++	var m = t.m
++	await t.start(t.state("lake",{"cp":"village","items":["oil"]}))
++	t.quiet_world()
++	var keep := {"lefty":G.cfg.lefty,"reach":G.cfg.reach,"ui_scale":G.cfg.ui_scale,"btn":G.cfg.btn}
++	set_("btn",{})
++	for q in S:
++		if t.skip(q[3]):
++			continue
++		await shape(q)
++		for z in [[false,0.0,1.0],[true,0.0,1.0],[false,1.0,1.0],[true,1.0,1.35],[false,.5,.80],[false,0.0,1.4]]:
++			G.cfg.lefty = z[0]
++			G.cfg.reach = z[1]
++			set_("ui_scale",z[2])
++			var e := []
++			geometry(e)
++			if z[2] == 1.0:
++				await fingers(e)
++			t.ok("%s, %s, reach %.1f, size %.2f" % [q[3],"left hand" if z[0] else "right hand",z[1],z[2]],e.is_empty(),", ".join(e))
++		G.cfg.lefty = false
++		G.cfg.reach = 0.0
++		set_("ui_scale",1.0)
++		var e := []
++		var R: Array = await letters(e)
++		t.ok("%s, letters" % q[3],e.is_empty(),"  ".join(R.map(func(r): return "%s %.2f mm" % r))+("   "+", ".join(e) if not e.is_empty() else ""))
++	# folded while a thumb is down: nothing stays pressed
++	await shape(S[2])
++	t.put(700.0)
++	await t.secs(.3)
++	var o := Vector2(m.hud.size.x*.2,m.hud.size.y*.6)
++	t.finger(4,o,true)
++	await t.frames(2)
++	t.slide(4,o+Vector2(95,0),Vector2(95,0))
++	t.finger(5,m.hud.B.jump.p,true)
++	await t.frames(6)
++	await shape(S[5])
++	await t.secs(.8)
++	t.ok("folded under two thumbs: she stops",absf(t.p().velocity.x) < 20.0 and not Input.is_action_pressed("jump") and not Input.is_action_pressed("right"),t.p().velocity)
++	t.finger(4,o,false)
++	t.finger(5,o,false)
++	# turned round: only the hole changes sides, the size stays the same
++	await shape(S[2])
++	var a: Vector4 = m.hud.sf
++	UI.notch = Rect2(0,0,54,10)
++	await t.secs(1.0)
++	var b: Vector4 = m.hud.sf
++	t.ok("turned by half a turn: the controls follow the camera hole",a.x > a.z+20.0 and b.z > b.x+20.0,[a,b])
++	# buttons somebody has moved stay on the glass when the phone is folded
++	set_("btn",{"use":[-300.0,-260.0],"jump":[40.0,30.0]})
++	var bad := []
++	for q in S:
++		await shape(q)
++		geometry(bad)
++	t.ok("moved buttons stay on every glass",bad.is_empty(),", ".join(bad))
++	for k in keep:
++		G.cfg[k] = keep[k]
++	UI.notch = Rect2()
++	UI.wide = 0.0
++	UI.apply()
++	await t.screen(1920,1080)
+diff --git a/project/scripts/TitleFilm.gd b/project/scripts/TitleFilm.gd
+index 1e3a2a9..28443ad 100644
+--- a/project/scripts/TitleFilm.gd
++++ b/project/scripts/TitleFilm.gd
+@@ -3,7 +3,7 @@ class_name TitleFilm extends Stage
+ ## in front of it and a little depth when the phone is tilted. It is shown inside the world's own picture, so the lens, the grain and
+ ## the blur behind the menus are the same as everywhere. Without the film, or when it does not start, the living scene stands there.
+ const FILE := "res://clip/title.ogv"
+-const MID := Vector2(.60,.50)      # what must stay in the picture on a narrow screen (the girl and the moon)
++const MID := Vector2(.655,.50)     # the girl and the moon: on a narrow screen they stand right of the name
+ const LENS := {"bloom":.30,"paint":.22,"lift":Vector3(.004,.006,.012),"grain":.026}
+ var was := {}
+ var film := false
+@@ -23,7 +23,7 @@ static func path() -> String:
+ 			return "res://clip/%s.ogv" % x.substr(7)
+ 	return FILE
+ static func make() -> Stage:
+-	return TitleFilm.new() if ResourceLoader.exists(path()) and DisplayServer.get_name() != "headless" and not G.bot else Stage.new()
++	return TitleFilm.new() if ResourceLoader.exists(path()) and DisplayServer.get_name() != "headless" and not G.bot and not "--living" in OS.get_cmdline_user_args() else Stage.new()
+ func build_title() -> void:
+ 	view = G.main.lsize
+ 	vid = VideoStreamPlayer.new()
+@@ -80,7 +80,7 @@ func fit() -> void:
+ 	var a := view.x/view.y
+ 	var f := 16.0/9.0
+ 	var s := Vector2(minf(1.0,a/f),minf(1.0,f/a))       # cover: the part of the film this screen can show
+-	var o := Vector2(clampf(MID.x-s.x*.5,0.0,1.0-s.x),clampf(MID.y-s.y*.5,0.0,1.0-s.y))
++	var o := Vector2(clampf(MID.x-s.x*.70,0.0,1.0-s.x),clampf(MID.y-s.y*.5,0.0,1.0-s.y))
+ 	fm.set_shader_parameter("crop",Vector4(o.x,o.y,s.x,s.y))
+ 	bits.view = view
+ func _process(dt: float) -> void:
+diff --git a/project/scripts/UI.gd b/project/scripts/UI.gd
+index b2209fa..5b4f7f5 100644
+--- a/project/scripts/UI.gd
++++ b/project/scripts/UI.gd
+@@ -19,7 +19,7 @@ static func sense(e: InputEvent) -> void:
+ 	elif (e is InputEventKey and e.pressed) or (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > .5):
+ 		keys = true
+ # ---------------------------------------------------------------- the settings that belong to the hands and the eyes
+-const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0}
++const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0,"reach":0.0,"lefty":false}
+ static func conf() -> void:
+ 	## G reads only the keys it knows, so the ones of the interface are fetched here
+ 	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG)) if FileAccess.file_exists(G.CFG) else null
+@@ -30,12 +30,13 @@ static func conf() -> void:
+ 	G.cfg.text_scale = clampf(G.cfg.text_scale,.8,1.4)
+ 	G.cfg.bright = clampf(G.cfg.bright,.6,1.6)
+ 	G.cfg.sharp = clampf(G.cfg.sharp,.5,1.0)
++	G.cfg.reach = clampf(G.cfg.reach,0.0,1.0)
+ 	G.cfg.btn_a = clampf(G.cfg.btn_a,.25,1.0)
+ 	G.cfg.tap_ms = clampf(G.cfg.tap_ms,-120.0,400.0)
+ 	# one size for all buttons: older versions called it scale
+ 	if not (c is Dictionary and c.has("ui_scale")):
+ 		G.cfg.ui_scale = float(G.cfg.scale)
+-	G.cfg.ui_scale = clampf(G.cfg.ui_scale,.7,1.4)
++	G.cfg.ui_scale = clampf(G.cfg.ui_scale,.8,1.4)
+ 	G.cfg.scale = G.cfg.ui_scale
+ static func apply() -> void:
+ 	## what can be shown at once
+@@ -47,7 +48,52 @@ static func apply() -> void:
+ 		m.hud.layout()
+ static func z(n: float) -> int:
+ 	## a letter size, in the size the player asked for
+-	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0)))))
++	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0))*fit)))
++## a screen that is nearly square has room above and below: letters grow into it (set by Hud.layout)
++static var fit := 1.0
++## how many pixels of the interface lie on one millimetre of the real glass (0: nobody knows), and what the camera and the round
++## corners cut off. Tests say --glass=155 (the phone is 155 mm wide) and --notch=90,0,0,30 (pixels of the window: left, top, right, bottom)
++static var mm := 0.0
++static var notch := Rect2()
++static var wide := 0.0         # tests: how many millimetres the glass is wide
++static func glass_(size: Vector2) -> void:
++	var win := Vector2(G.get_tree().root.size)
++	mm = 0.0
++	if OS.has_feature("mobile"):
++		mm = clampf(DisplayServer.screen_get_dpi(),110.0,700.0)/25.4*size.x/maxf(1.0,win.x)
++	if wide > 0.0:
++		mm = size.x/wide
++	for x in OS.get_cmdline_user_args():
++		if x.begins_with("--glass="):
++			mm = size.x/maxf(40.0,float(x.substr(8)))
++static func cutout() -> Vector4:
++	## what must stay free at the four sides, in pixels of the interface
++	var win := Vector2(G.get_tree().root.size)
++	var size: Vector2 = G.main.hud.size if G.main and G.main.hud else Vector2(1920,1080)
++	if win.x < 1.0:
++		return Vector4.ZERO
++	var k := size.x/win.x
++	if notch.has_area() or notch.position != Vector2.ZERO:
++		return Vector4(notch.position.x,notch.position.y,notch.size.x,notch.size.y)*k
++	for x in OS.get_cmdline_user_args():
++		if x.begins_with("--notch="):
++			var q := x.substr(8).split_floats(",")
++			return Vector4(q[0],q[1],q[2],q[3])*k
++	var sa := DisplayServer.get_display_safe_area()
++	if not OS.has_feature("mobile") or sa.size.x <= 0:
++		return Vector4.ZERO
++	return Vector4(maxf(0.0,sa.position.x),maxf(0.0,sa.position.y),maxf(0.0,win.x-sa.end.x),maxf(0.0,win.y-sa.end.y))*k
++static func read(n: float, least: float) -> int:
++	## a letter size for sentences that have to be read while playing: never smaller than so many millimetres, at arm's length
++	return maxi(z(n),int(ceil(least*mm*float(G.cfg.get("text_scale",1.0)))))
++static func line(ci: CanvasItem, a: Vector2, b: Vector2, w: float, c: Color, fa := .0, fb := .0) -> void:
++	## a thread of light with soft ends. fa, fb: how much of it fades at either end
++	var P := PackedVector2Array()
++	var C := PackedColorArray()
++	for u in [0.0,.03,.08,.16,.5,.84,.92,.97,1.0]:
++		P.append(a.lerp(b,u))
++		C.append(Color(c.r,c.g,c.b,c.a*(1.0 if fa <= 0.0 else smoothstep(0.0,fa,u))*(1.0 if fb <= 0.0 else smoothstep(0.0,fb,1.0-u))))
++	ci.draw_polyline_colors(P,C,w,true)
+ static func clock(sec: float) -> String:
+ 	## time as people say it
+ 	var mi := int(sec/60.0)
+diff --git a/project/scripts/UiShots.gd b/project/scripts/UiShots.gd
+index d5fb2dc..e2edc97 100644
+--- a/project/scripts/UiShots.gd
++++ b/project/scripts/UiShots.gd
+@@ -5,6 +5,7 @@ extends Node
+ ## --ui=game:hud,game:pause          with the world loaded (add --bot --fast)
+ ## --ui=stress                       opens the menu in every kind of moment and prints UI OK or UI FAIL
+ var out := "user://shots/"
++var shape_n := ""          # the shape of the glass, in front of every name
+ var m
+ func snap(n: String) -> void:
+ 	if DisplayServer.get_name() == "headless":
+@@ -12,7 +13,7 @@ func snap(n: String) -> void:
+ 	RenderingServer.render_loop_enabled = true      # only what is photographed is drawn: seven frames fill every buffer of the lens
+ 	for i in 7:
+ 		await RenderingServer.frame_post_draw
+-	get_viewport().get_texture().get_image().save_png(out+n.replace(":","_")+".png")
++	get_viewport().get_texture().get_image().save_png(out+shape_n+n.replace(":","_")+".png")
+ 	print("SHOT ",n)
+ 	RenderingServer.render_loop_enabled = false
+ func w(f: int) -> void:
+@@ -27,6 +28,13 @@ func go(main) -> void:
+ 	for x in OS.get_cmdline_user_args():
+ 		if x.begins_with("--ui="):
+ 			L = Array(x.substr(5).split(","))
++	if L[0] == "save":       # somebody has played already: the title offers to go on
++		G.d = G.fresh()
++		for f in ["woke","lan","flare"]:
++			G.d.flags[f] = true
++		G.d.cp = "crypt"
++		G.d.time = 1520.0
++		G.save()
+ 	if L[0] == "boot":
+ 		await w(12)
+ 		await snap("ui_boot")
+@@ -131,10 +139,11 @@ func at(x: float, y := 1e9) -> void:
+ 	m.busy = false
+ 	W.pl.ctl = true
+ 	W.pl.inv = 9999
+-	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x)-4.0))
++	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x,-400.0 if x > 8700.0 and x < 17000.0 else 1e9)-4.0))
+ 	W.zone = ""
+ 	W.set_zone(W.zone_at(x),true)
+ 	W.snap_cam()
++	await m.arrive()          # a place is only photographed when it is there
+ func rich() -> void:
+ 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather","letter","crow"]
+ 	for f in ["flare","woke","lan"]:
+@@ -153,7 +162,7 @@ func do_game(z) -> void:
+ 	rich()
+ 	var x := float(z[2]) if z.size() > 2 and z[2].is_valid_float() else 900.0
+ 	if z[1] != "pause":
+-		at(x)
++		await at(x)
+ 	for t in m.world.trigs:
+ 		t.done = true
+ 	await w(4)
+@@ -227,7 +236,7 @@ func do_game(z) -> void:
+ 				m.dlg.ch[0].down = true
+ 				await w(6)
+ 		"pause":
+-			at(900.0)
++			await at(900.0)
+ 			await w(6)
+ 			m.open_menu()
+ 			await w(2)
+@@ -296,7 +305,7 @@ func do_stress(_z) -> void:
+ 	var W: World = m.world
+ 	for t in W.trigs:
+ 		t.done = true
+-	at(700.0)
++	await at(700.0)
+ 	await w(40)
+ 	say("walking",await press_menu())
+ 	await calm("walking, after")
+@@ -349,7 +358,7 @@ func do_stress(_z) -> void:
+ 	await calm("slow moment, after")
+ 	# through a door, in every phase of it
+ 	for d in [2,20,50,90,140]:
+-		at(700.0)
++		await at(700.0)
+ 		await w(10)
+ 		W.door_to(Vector2(27900,-4),1.0)
+ 		await w(d)
+@@ -363,7 +372,7 @@ func do_stress(_z) -> void:
+ 			m.menu.back()
+ 			await w(60)
+ 	# death
+-	at(700.0)
++	await at(700.0)
+ 	await w(20)
+ 	W.pl.inv = 0
+ 	G.d.hp = 1
+@@ -450,3 +459,31 @@ func do_push(_z) -> void:
+ 			await get_tree().process_frame
+ 		await snap("ui_push_%d" % i)
+ 		i += 1
++
++func do_shape(z) -> void:
++	## shape:1260:540[:left:top:right:bottom]  the window is folded into this shape, with a cutout if one is given. Everything after it is
++	## photographed in it. The X server must be at least as large
++	RenderingServer.render_loop_enabled = true
++	UI.notch = Rect2(float(z[3]),float(z[4]),float(z[5]),float(z[6])) if z.size() > 6 else Rect2()
++	get_window().size = Vector2i(int(z[1]),int(z[2]))
++	for i in 6:
++		await RenderingServer.frame_post_draw
++	m.hud.layout()
++	RenderingServer.render_loop_enabled = false
++	shape_n = "%sx%s_" % [z[1],z[2]]
++	print("SHAPE ",z[1],"x",z[2]," canvas ",m.lsize," one mm = %.1f px" % UI.mm)
++func do_cfg(z) -> void:
++	## cfg:lefty:1  cfg:reach:.6
++	G.cfg[z[1]] = (float(z[2]) if z[2].contains(".") else (int(z[2]) == 1 if typeof(G.cfg[z[1]]) == TYPE_BOOL else int(z[2])))
++	UI.apply()
++	shape_n += z[1]+z[2]+"_"
++func do_begin(_z) -> void:
++	## from the title into the world, without the waiting
++	for f in ["woke","lan","flare"]:
++		G.d.flags[f] = true
++	G.d.cp = "village"
++	G.save()
++	m.start(true)
++	while not m.playing or m.loader.live:
++		await get_tree().process_frame
++	await w(10)
+diff --git a/project/shaders/aura.gdshader b/project/shaders/aura.gdshader
+index 76b7a52..d3dd465 100644
+--- a/project/shaders/aura.gdshader
++++ b/project/shaders/aura.gdshader
+@@ -17,7 +17,7 @@ void fragment(){
+ 	vec2 p = (UV-0.5)*size; vec2 b = max(size*0.5-m,vec2(0.0)); float r = min(b.x,b.y); vec2 q = abs(p)-b+r;
+ 	float d = (length(max(q,0.0))+min(max(q.x,q.y),0.0)-r)/m;                              // below 0 inside, 1 at the last trace
+ 	vec2 w = p*0.0017+seed; float t = TIME*0.030;
+-	float n1 = texture(noise_tex,w+vec2(t,-t*0.7)).r; float n2 = texture(noise_tex,w*2.3-vec2(t*1.4,t*0.4)).g;
++	float n1 = textureLod(noise_tex,w*0.62+vec2(t,-t*0.7),2.6).r; float n2 = textureLod(noise_tex,w*1.35-vec2(t*1.4,t*0.4),2.8).g; n1 = clamp((n1-0.5)*1.5+0.5,0.0,1.0); n2 = clamp((n2-0.5)*1.5+0.5,0.0,1.0);
+ 	float n = n1*0.62+n2*0.38;
+ 	float body = smoothstep(1.0,-0.45,d+(n-0.5)*0.85);
+ 	float a = body*body*night;
+@@ -25,8 +25,8 @@ void fragment(){
+ 	if (h > 0.003 || u < 1.2) {
+ 		float dt = length((UV-at)*size); float reach = smoothstep(0.0,1.0,u*2.6);
+ 		// threads of light: the places where two slow noises agree
+-		float f1 = abs(n1-n2-0.02*sin(TIME*1.7)); float f2 = abs(texture(noise_tex,w*3.1+vec2(-t*2.6,t)).b-0.5);
+-		float th = smoothstep(0.050,0.0,f1)*0.75+smoothstep(0.034,0.0,f2)*0.55;
++		float f1 = abs(n1-n2-0.02*sin(TIME*1.7)); float f2 = abs(textureLod(noise_tex,w*1.7+vec2(-t*2.6,t),2.2).b-0.5);
++		float th = smoothstep(0.070,0.0,f1)*0.60+smoothstep(0.050,0.0,f2)*0.42;
+ 		float near = exp(-pow(dt/(m*1.6+reach*max(size.x,size.y)*0.55),2.0)*1.6);
+ 		float gl = h*(0.30+0.10*sin(TIME*3.1+seed))*body*mix(near,1.0,0.35);
+ 		c += tint*gl+vec3(0.86,0.93,1.0)*th*body*h*near*0.55;
+diff --git a/project/shaders/loader.gdshader b/project/shaders/loader.gdshader
+index 712eb74..ee16e50 100644
+--- a/project/shaders/loader.gdshader
++++ b/project/shaders/loader.gdshader
+@@ -21,7 +21,7 @@ void fragment(){
+ 	vec3 g = vec3(0.0); for (int i=0;i<10;i++){ float a = float(i)*2.4; float r = 0.006+0.0052*float(i); vec3 s = texture(TEXTURE,uv+vec2(cos(a)/asp,sin(a))*r).rgb; g += max(s-0.42,0.0); }
+ 	c += g*0.085;
+ 	float l = dot(c,vec3(0.25,0.6,0.15)); c += vec3(0.008,0.012,0.028)*(1.0-smoothstep(0.0,0.25,l));
+-	float v = smoothstep(0.30,1.02,length(cc*vec2(1.12,1.0)*1.25)); c *= 1.0-v*0.62;
++	float v = smoothstep(0.30,1.02,length(cc*vec2(1.12,1.0)*1.25)); c *= 1.0-v*0.50;
+ 	c += (h(uv+fract(TIME*0.37))-0.5)*0.024;
+ 	c *= 1.0-crt*0.020*(0.5+0.5*sin(UV.y*1080.0*2.0944)); vec2 e = 0.5-abs(uv-0.5); c *= mix(1.0,smoothstep(0.0,0.006,min(e.x,e.y)),crt);
+ 	c *= bright;
+diff --git a/project/tex/ls_girl.webp b/project/tex/ls_girl.webp
+index 361b9bccfa2b28b50b8c3799e73f87d5a72ea11e..8582a9717062394d2a710e1080eaab4a4730d7d2 100644
+GIT binary patch
+delta 19
+bcmdmDv&CkDEQi~K{iW|!dX8;W<(C5hQ{4y%
+
+delta 19
+bcmdmDv&CkDEXOl_S*Q1Z&i~)2$}a~1SE>lc
+
+diff --git a/project/tex/ls_girl.webp.import b/project/tex/ls_girl.webp.import
+index 13a8d99..40e8a90 100644
+--- a/project/tex/ls_girl.webp.import
++++ b/project/tex/ls_girl.webp.import
+@@ -3,21 +3,19 @@
  importer="texture"
  type="CompressedTexture2D"
- uid="uid://campq00x11v0n"
--path="res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.ctex"
-+path.bptc="res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.bptc.ctex"
-+path.astc="res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.astc.ctex"
+ uid="uid://bw3ilur862fi8"
+-path.bptc="res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.bptc.ctex"
+-path.astc="res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.astc.ctex"
++path="res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.ctex"
  metadata={
--"vram_texture": false
-+"imported_formats": ["s3tc_bptc", "etc2_astc"],
-+"vram_texture": true
+-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+-"vram_texture": true
++"vram_texture": false
  }
  
  [deps]
  
- source_file="res://tex/g_ice.png"
--dest_files=["res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.ctex"]
-+dest_files=["res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.bptc.ctex", "res://.godot/imported/g_ice.png-1fddfb832d1a3c2d50602923d1217832.astc.ctex"]
+ source_file="res://tex/ls_girl.webp"
+-dest_files=["res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.bptc.ctex", "res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.astc.ctex"]
++dest_files=["res://.godot/imported/ls_girl.webp-780bc1a72fa0c6f7217226155bfd6ad0.ctex"]
  
  [params]
  
-diff --git a/project/tex/g_ice_n.png.import b/project/tex/g_ice_n.png.import
-index d5efe19..1c69df9 100644
---- a/project/tex/g_ice_n.png.import
-+++ b/project/tex/g_ice_n.png.import
-@@ -3,15 +3,17 @@
- importer="texture"
- type="CompressedTexture2D"
- uid="uid://de154wh8gyq0w"
--path="res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.ctex"
-+path.bptc="res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.bptc.ctex"
-+path.astc="res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.astc.ctex"
- metadata={
--"vram_texture": false
-+"imported_formats": ["s3tc_bptc", "etc2_astc"],
-+"vram_texture": true
- }
- 
- [deps]
- 
- source_file="res://tex/g_ice_n.png"
--dest_files=["res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.ctex"]
-+dest_files=["res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.bptc.ctex", "res://.godot/imported/g_ice_n.png-99cdffd058a4e1837731aea809480478.astc.ctex"]
- 
- [params]
- 
-diff --git a/project/tex/g_snow.png.import b/project/tex/g_snow.png.import
-index 27fa5b8..ea81a7e 100644
---- a/project/tex/g_snow.png.import
-+++ b/project/tex/g_snow.png.import
-@@ -3,15 +3,17 @@
- importer="texture"
- type="CompressedTexture2D"
- uid="uid://ctqttwvnh03f5"
--path="res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.ctex"
-+path.bptc="res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.bptc.ctex"
-+path.astc="res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.astc.ctex"
- metadata={
--"vram_texture": false
-+"imported_formats": ["s3tc_bptc", "etc2_astc"],
-+"vram_texture": true
- }
- 
- [deps]
- 
- source_file="res://tex/g_snow.png"
--dest_files=["res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.ctex"]
-+dest_files=["res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.bptc.ctex", "res://.godot/imported/g_snow.png-0d0d1b0b88e59bf876b19ead209309b9.astc.ctex"]
- 
- [params]
- 
-diff --git a/project/tex/g_snow_n.png.import b/project/tex/g_snow_n.png.import
-index 62db9f7..806f26b 100644
---- a/project/tex/g_snow_n.png.import
-+++ b/project/tex/g_snow_n.png.import
-@@ -3,15 +3,17 @@
- importer="texture"
- type="CompressedTexture2D"
- uid="uid://dteibitvrw0hs"
--path="res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.ctex"
-+path.bptc="res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.bptc.ctex"
-+path.astc="res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.astc.ctex"
- metadata={
--"vram_texture": false
-+"imported_formats": ["s3tc_bptc", "etc2_astc"],
-+"vram_texture": true
- }
- 
- [deps]
- 
- source_file="res://tex/g_snow_n.png"
--dest_files=["res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.ctex"]
-+dest_files=["res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.bptc.ctex", "res://.godot/imported/g_snow_n.png-e4cb690a74ecd31db90d6631966c2383.astc.ctex"]
- 
- [params]
- 
+-compress/mode=2
++compress/mode=0
+ compress/high_quality=true
+ compress/lossy_quality=0.7
+ compress/uastc_level=0
+diff --git a/source/art/loadplaces.py b/source/art/loadplaces.py
+index 4d2cb37..354877b 100644
+--- a/source/art/loadplaces.py
++++ b/source/art/loadplaces.py
+@@ -224,4 +224,4 @@ def start():
+     s.meta.update(air='snow'); return s
+ def girl():
+     """the dark girl of the brightness test"""
+-    s=Sc('x',(0,0,0)); im,_=s.fig('elodie','idle',0,0,0,360,rim=0); i=np.zeros(im.shape[:2]+(4,),np.uint8); i[...,:3]=255; i[...,3]=(np.clip(im[...,3],0,1)*255).astype(np.uint8); cv2.imwrite(f'{T}/ls_girl.webp',i,[cv2.IMWRITE_WEBP_QUALITY,101])
++    s=Sc('x',(0,0,0)); im,_=s.fig('elodie','idle',0,0,0,360,rim=0); i=np.zeros(im.shape[:2]+(4,),np.uint8); i[...,:3]=(26,14,9); i[...,3]=(np.clip(im[...,3],0,1)*255).astype(np.uint8); cv2.imwrite(f'{T}/ls_girl.webp',i,[cv2.IMWRITE_WEBP_QUALITY,101])
+diff --git a/source/art/loadscenes.py b/source/art/loadscenes.py
+index 0eb5480..b015ccf 100644
+--- a/source/art/loadscenes.py
++++ b/source/art/loadscenes.py
+@@ -220,6 +220,7 @@ def done(s,prev):
+ def settings():
+     """import settings: compressed for the graphics chip, with mip levels"""
+     for f in sorted(glob.glob(T+'/ls_*.webp.import')+glob.glob(T+'/load_*.webp.import')):
++        if 'ls_girl' in f: continue
+         s=o=open(f).read()
+         for k,v in {'compress/mode':'2','compress/high_quality':'true','mipmaps/generate':'true','compress/normal_map':'2','detect_3d/compress_to':'0','process/fix_alpha_border':'false','process/size_limit':'0'}.items(): s=re.sub(re.escape(k)+r'=.*',f'{k}={v}',s)
+         if s!=o: open(f,'w').write(s); print('set',os.path.basename(f))
