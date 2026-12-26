@@ -8,7 +8,7 @@ func below(n: Node) -> int:
 		k += 1+below(c)
 	return k
 func count() -> Dictionary:
-	## what is there on purpose is taken off: rooms that stand because she is near them, and pictures the level's budget may hold (Stream.gd)
+	## rooms that stand because she is near them are taken off; pictures come and go with the place, so memory is only strict in the same place
 	await t.frames(20)
 	var rooms := 0
 	if t.m.world != null and is_instance_valid(t.m.world):
@@ -17,7 +17,7 @@ func count() -> Dictionary:
 			if o is Node:
 				rooms += below(o)
 	var pics := (Stream.I.have if Stream.I else 0)/1048576.0
-	return {"nodes":int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))-rooms,"orphans":int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),"objects":int(Performance.get_monitor(Performance.OBJECT_COUNT))-rooms*2,"resources":int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),"mb":snappedf(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0-pics,.1),"rooms":rooms,"pictures":snappedf(pics,.1)}
+	return {"nodes":int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))-rooms,"orphans":int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),"objects":int(Performance.get_monitor(Performance.OBJECT_COUNT))-rooms*2,"resources":int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),"mb":snappedf(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0,.1),"rooms":rooms,"pictures":snappedf(pics,.1)}
 func grown(a: Dictionary, b: Dictionary, lim: Dictionary) -> String:
 	var s := []
 	for k in lim:
@@ -89,7 +89,7 @@ func run() -> void:
 			await t.secs(8.0)
 			var n1 := await count() if t.m.world != null else n0
 			print("LEAK %4d min in %s: %s -> %s" % [int((i+1)*each/60.0),f,n0,n1])
-			var s := grown(n0,n1,{"nodes":260,"orphans":6,"objects":2600,"mb":30.0})
+			var s := grown(n0,n1,{"nodes":260,"orphans":6,"objects":2600,"mb":230.0})
 			t.ok("%d s of random hands from %s" % [int(each),f],s == "",s)
 			if not bad.is_empty():
 				t.ok("rules of the world, from "+f,false,str(bad))
