@@ -2,6 +2,7 @@
 # All automatic tests of the game, without a window. One line for each test, OK or FAIL; the exit code is 1 when something failed.
 #   source/test/run.sh                 everything a change can break in a quarter of an hour
 #   source/test/run.sh loads moments   only these suites          source/test/run.sh long    pilots, random hands and two hours of play too
+#   after a change of the story: run pilot-.8-1, then copy OUT/home_pilot-.8-1/.../trail.jsonl to source/test/trail.jsonl (every state a save can have)
 #   GODOT=/path/to/godot  JOBS=2  SEED=3  SLOT="nice"  FULL=1 (load every picture as a phone does, slower)   OUT=/where/the/logs/go
 cd "$(dirname "$0")/../.." || exit 2
 GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ -x "$GODOT" ] || { echo "no godot: GODOT=/path/to/godot $0"; exit 2; }
@@ -17,7 +18,7 @@ one() {
 		medic) a=(--bot --frames=4 --at=900 --do=medic);;
 		slow) fps=5; a=(--test=moments --seed=$SEED "--only=e x p");;       # five pictures a second
 		quickframes) fps=240; a=(--test=moments --seed=$SEED "--only=e x p");;
-		pilot-*) lim=3000; IFS=- read -r _ k s <<< "$n"; FAST=; [ "$s" = 2 ] && fps=30; a=(--pilot --watch --skill=$k --seed=$s);;
+		pilot-*) lim=3000; IFS=- read -r _ k s <<< "$n"; FAST=; [ "$s" = 2 ] && fps=30; a=(--pilot --watch --trail --skill=$k --seed=$s);;
 		mash|pogo|corner) a=(--wrong=$n --watch --secs=400 --seed=$SEED);;
 		hands-*) lim=2400; IFS=- read -r _ z s <<< "$n"; [ $((s%2)) = 1 ] && fps=30; a=(--wrong=monkey --watch --secs=400 --seed=$s --from=$z);;
 		leak) lim=6000; a=(--test=leak --seed=$SEED);;
