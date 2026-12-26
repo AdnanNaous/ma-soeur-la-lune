@@ -24,16 +24,22 @@ varying vec2 wpos;
 void vertex(){ wpos = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; VERTEX.x += (camx-VERTEX.x)*(COLOR.g-0.5); }
 void fragment(){
 	// two pieces of the same ground, torn along a ragged line, so no stone is ever seen twice in a row
+#if LQ >= 2
 	float tn = texture(noise_tex,vec2(wpos.x*0.00083,wpos.y*0.0016)).b*0.7+texture(noise_tex,wpos*0.0061).g*0.3; float tk = smoothstep(0.485,0.515,tn); vec2 U2 = vec2(UV.x*0.93+0.437,UV.y);
 	vec4 c = texture(tex, UV); vec4 nm = texture(nrm, UV); if (tk > 0.0) { c = mix(c,texture(tex,U2),tk); nm = mix(nm,texture(nrm,U2),tk); }
+#else
+	vec4 c = texture(tex, UV); vec4 nm = texture(nrm, UV);
+#endif
 	NORMAL_MAP = nm.rgb;
 	vec3 n; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy)));
 	float macro = 0.78+0.44*texture(noise_tex, wpos*0.0007).r;
 	float gr = dot(c.rgb,vec3(0.3,0.6,0.1)); c.rgb = mix(c.rgb,vec3(gr)*vec3(0.80,0.92,1.12),0.45);
 	float pu = texture(noise_tex, wpos*vec2(0.0011,0.0046)+vec2(0.17,0.0)).r*0.7+texture(noise_tex, wpos*vec2(0.0037,0.013)).g*0.3; wk = smoothstep(0.52,0.62,pu)*COLOR.b*smoothstep(0.0,0.5,wet+0.35);
 	vec2 ld = land_at(wpos); float ms = ld.x; float back = clamp((ld.y-wpos.y)/95.0,0.0,1.0)*step(0.5,land_o.z);
+#if LQ >= 2
 	float dirt = smoothstep(0.50,0.72,texture(noise_tex,wpos*vec2(0.0021,0.0040)+0.31).r*0.6+texture(noise_tex,wpos*0.013).b*0.4); // earth and moss that have crept over the stones
 	c.rgb = mix(c.rgb,gr*vec3(0.42,0.50,0.40)+vec3(0.010,0.012,0.010),dirt*0.62);
+#endif
 	alb = c.rgb*COLOR.r*macro*mix(1.0,0.42,wk); float br = branch(wpos,wind,TIME);
 	float nl = max(0.0, dot(n, normalize(vec3(moon_dir,0.35)))); nl = pow(nl,1.2);
 	vec3 col = alb*(amb.rgb*(0.45+0.75*(n.y*0.5+0.5))*(1.0-0.35*br)*mix(0.78,1.05,ms) + moon.rgb*nl*0.82*(1.0-0.85*br)*mix(0.16,1.18,ms));

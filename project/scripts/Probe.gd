@@ -25,6 +25,9 @@ func settings() -> void:
 		var cfg := {"quality":int(q[0].get("quality",0)),"fps":int(q[0].get("fps",60)),"auto":false,"cv":int(q[0].get("cv",1))}
 		Q.migrate(q[0],cfg)
 		print("SETTINGS ","OK  " if cfg.quality == q[1] and cfg.fps == q[2] and cfg.cv == 3 else "FAIL",q[0]," -> ",cfg)
+	for q in [["Adreno (TM) 750",11.0,4],["Adreno (TM) 830",15.0,4],["Adreno (TM) 840",15.0,4],["Adreno (TM) 740",7.4,4],["Adreno (TM) 730",7.4,3],["Adreno (TM) 810",7.4,2],["Adreno (TM) 710",7.4,2],["Adreno (TM) 660",7.4,3],["Adreno (TM) 619",5.6,1],["Adreno (TM) 610",3.7,0],["Adreno (TM) 506",2.8,0],["Mali-G925-Immortalis MC12",15.0,4],["Mali-G715-Immortalis MC11",11.0,4],["Mali-G78",7.4,3],["Mali-G57 MC2",3.7,1],["Mali-G52",3.7,0],["Mali-T830",2.0,0],["Samsung Xclipse 940",11.0,4],["PowerVR Rogue GE8320",2.8,0],["PowerVR D-Series DXT-48-1536 MC1",11.0,3],["Something New",0.0,2]]:
+		var l := Q.rate(q[0],q[1])
+		print("SETTINGS ","OK  " if l == q[2] else "FAIL",q[0]," with ",q[1]," GB -> ",Q.NAMES[l])
 	print("SETTINGS here: level ",G.cfg.quality," fps ",G.cfg.fps," auto ",G.cfg.auto," cv ",G.cfg.cv)
 func go(m_) -> void:
 	m = m_
@@ -43,6 +46,22 @@ func go(m_) -> void:
 	var W: World = m.world
 	for t in W.trigs:
 		t.done = true
+	if "--memory" in OS.get_cmdline_user_args():
+		await memory(L)
+		get_tree().quit()
+		return
+	if "--cpu" in OS.get_cmdline_user_args():
+		for k in L:
+			dress(k)
+			await put(k)
+			m.busy = false
+			await cpu(k)
+		get_tree().quit()
+		return
+	if "--cross" in OS.get_cmdline_user_args():
+		await cross()
+		get_tree().quit()
+		return
 	if "--levels" in OS.get_cmdline_user_args():
 		await levels(L)
 		get_tree().quit()
@@ -165,3 +184,152 @@ func levels(L: Array) -> void:
 	m.background(false)
 	await w(8)
 	print("LEVEL awake: menu ",m.paused," scale ",Engine.time_scale," mute ",AudioServer.is_bus_mute(0)," time jumped ",snappedf(G.d.time-gt,.01))
+
+const WHITE := ["keep","castle","roof","lake"]
+func dress(k: String) -> void:
+	for f in [["woke",true],["attic",k != "attic"],["white",k in WHITE]]:
+		if f[1]:
+			G.d.flags[f[0]] = true
+		else:
+			G.d.flags.erase(f[0])
+	m.world.pl.act.wear(G.outfit())
+func mb(b: float) -> int:
+	return roundi(b/1048576.0)
+## --probe --memory: megabytes of pictures on every level in every place: what must be there, what is there after a while, the most at one time
+func memory(L: Array) -> void:
+	var lv := [0,1,2,3,4,5]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--level="):
+			lv = [int(a.substr(8))]
+	var st: Stream = m.stream
+	for q in lv:
+		m.set_quality(q)
+		await get_tree().create_timer(1.0,true,false,true).timeout
+		st.peak = 0
+		var row := ""
+		for k in L:
+			dress(k)
+			m.busy = true
+			var t := Time.get_ticks_msec()
+			await put(k)
+			t = Time.get_ticks_msec()-t
+			await get_tree().create_timer(1.5,true,false,true).timeout
+			await w(10)
+			var nb := 0.0
+			for p in st.need:
+				nb += p.bytes
+			var coats := 0
+			var keeper := 0.0
+			var big: Array = []
+			for n in st.P:
+				var p = st.P[n]
+				if p and p.cut >= 0 and p.bytes > 0:
+					if n in ["ch_margaux","ch_margaux_g","ch_margaux_w"]:
+						coats += 1
+					if n.begins_with("ch_keeper"):
+						keeper += p.bytes
+					big.append([p.bytes,n])
+			big.sort_custom(func(a,b): return a[0] > b[0])
+			print("MEMORY %-8s %-8s needs %4d  holds %4d  of %4d  most %4d MB  wait %4d ms  coats %d  keeper %3d MB  largest %s" % [Q.NAMES[q],k,mb(nb),mb(st.have),mb(st.limit()),mb(st.peak),t,coats,mb(keeper)," ".join(big.slice(0,5).map(func(b): return "%s:%d" % [b[1],mb(b[0])]))])
+			row += "%d/%d " % [mb(nb),mb(st.have)]
+## --probe --cross: she runs from the first house to the ice, and every frame that takes too long is named
+func cross() -> void:
+	var W: World = m.world
+	var st: Stream = m.stream
+	dress("village")
+	for e in W.enemies.duplicate():
+		if is_instance_valid(e):
+			e.queue_free()
+	W.enemies.clear()
+	for f in ["gate","siege_street","siege_clearing","siege_graves","bells"]:
+		G.d.flags[f] = true
+	for z in [["out",500.0,16000.0],["crypt",20100.0,24500.0],["cistern",34100.0,38700.0],["castle",52100.0,54600.0]]:
+		dress(z[0] if z[0] != "out" else "village")
+		W.pl.inv = 9999
+		m.busy = false
+		W.pl.place(Vector2(z[1],W.gy(z[1])-4))
+		W.zone = ""
+		W.set_zone(W.zone_at(z[1]),true)
+		await m.settle()
+		W.pl.set_physics_process(false)
+		var x: float = z[1]
+		var r0 := st.reads
+		var s0 := st.sync_
+		var T: Array = []
+		var slow: Array = []
+		var late := 0
+		var frames := 0
+		var last_ := Time.get_ticks_usec()
+		while x < z[2]:
+			x += 560.0/60.0
+			W.pl.position = Vector2(x,W.gy(x)-4.0)
+			W.pl.pc = W.pl.position
+			W.pl.pp = W.pl.position
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			var d := (now-last_)/1000.0
+			# at the pace of a real phone: a frame lasts at least a sixtieth of a second
+			if d < 16.6:
+				OS.delay_usec(int((16.6-d)*1000))
+			last_ = Time.get_ticks_usec()
+			T.append(d)
+			frames += 1
+			if d > 12.0:
+				slow.append("%d:%.0fms" % [int(x),d])
+			for q in st.around(W.cam_pos.x,1100.0):
+				if q.cut < 0:
+					late += 1
+					break
+		T.sort()
+		W.pl.set_physics_process(true)
+		print("CROSS %-8s %d frames, middle %.1f ms, 99 of 100 under %.1f, worst %.1f; %d pictures read, %d of them in the middle of a frame; %d frames with a picture missing in view; slow: %s" % [z[0],frames,T[T.size()/2],T[int(T.size()*.99)],T[-1],st.reads-r0,st.sync_-s0,late," ".join(slow.slice(0,14))])
+
+## --probe=village,crypt --cpu: what the thinking of one frame costs, and which script it is (headless, so nothing is drawn)
+func calm_ms(n := 60) -> float:
+	var T: Array = []
+	for i in n:
+		var t := Time.get_ticks_usec()
+		await get_tree().process_frame
+		T.append((Time.get_ticks_usec()-t)/1000.0)
+	T.sort()
+	return T[int(n*.25)]
+func each(n: Node, out: Dictionary) -> void:
+	if not n.can_process():
+		return
+	if (n.is_processing() or n.is_physics_processing()) and n != self:
+		var sc: Script = n.get_script()
+		var k := n.get_class() if sc == null else (sc.get_global_name() if sc.get_global_name() != &"" else sc.resource_path.get_file())
+		if sc and k == "":
+			for c in [World,Hunt,Deep,Road,Dread,Seek,Actor,Player,Keep,Cistern,Hud]:
+				for q in c.get_script_constant_map():
+					if c.get_script_constant_map()[q] == sc:
+						k = q
+			if k == "":
+				k = "in "+str(n.get_path()).get_file()
+		if not out.has(k):
+			out[k] = []
+		out[k].append(n)
+	for c in n.get_children():
+		each(c,out)
+func cpu(k: String) -> void:
+	await w(30)
+	var all := await calm_ms()
+	var g := {}
+	each(get_tree().root,g)
+	print("CPU %s: a frame %.2f ms, %d nodes think" % [k,all,g.values().reduce(func(a,b): return a+b.size(),0)])
+	var R: Array = []
+	for n in g:
+		var st: Array = []
+		for c in g[n]:
+			st.append([c.is_processing(),c.is_physics_processing()])
+			c.set_process(false)
+			c.set_physics_process(false)
+		var t := await calm_ms(40)
+		for i in g[n].size():
+			if is_instance_valid(g[n][i]):
+				g[n][i].set_process(st[i][0])
+				g[n][i].set_physics_process(st[i][1])
+		R.append([all-t,n,g[n].size()])
+	R.sort_custom(func(a,b): return a[0] > b[0])
+	for q in R.slice(0,14):
+		print("CPU    %.2f ms  %s x%d" % [q[0],q[1],q[2]])
