@@ -54,7 +54,8 @@ var z_to := 1.0
 ## what the sheet may not have learned yet
 const ALT := {"slam":"attack2","sweep":"attack","four":"cast","vanish":"cast","appear":"cast","kneel":"hit"}
 ## how far into a movement the hand arrives
-const HITS := {"attack":.50,"attack2":.55,"reach":.55,"slam":.36,"sweep":.45,"cast":.5,"hit":.3}
+const HITS := {"attack":.34,"attack2":.37,"reach":.50,"slam":.36,"sweep":.45,"cast":.5,"hit":.3}
+const SECOND := .61          # where the lower pair arrives in the slam
 ## the shortest honest warning of every blow, in seconds
 const TELL := {"sweep":.62,"slam":.70,"reach":.90,"charge":.90,"rain":.80,"summon":.90,"shrug":.52}
 func _ready() -> void:
@@ -71,6 +72,9 @@ func _ready() -> void:
 	add_child(ol)
 	beat = Beat.new()
 	add_child(beat)
+	var ey := Eyes.new()
+	ey.k = self
+	act.add_child(ey)
 	act.frame.connect(func(a,i): if active and a == "walk" and i in [4,16]: stomp())
 func mv(a: String, spd := 24.0, lp := true, from := 0.0) -> void:
 	act.play(ALT[a] if ALT.has(a) and not act.A.anims.has(a) else a,spd,lp,from)
@@ -146,13 +150,14 @@ func speak() -> void:
 	G.main.hud.say(VOICE[(vn+(3 if last else 0))%VOICE.size()],position+Vector2(0,-560),4.4,Color(.80,.88,1.0))
 	vn += 1
 func shoulder(i: int) -> Vector2:
-	## 0 1 the upper pair, 2 3 the lower. Taken from the sheet when it knows them
-	var b: String = ["shl","sh","shl2","sh2"][i]
-	var sd := -1.0 if i%2 == 0 else 1.0
-	if act.A.anims[act.anim].b[0].has(b):
-		return act.bone_g(b)
+	## 0 1 the upper pair, 2 3 the lower; the even ones on the left of the picture, whichever way he looks
+	var q: Array = ["sh","shl"] if i < 2 else ["sh2","shl2"]
+	if act.A.anims[act.anim].b[0].has(q[0]):
+		var u := act.bone_g(q[0])
+		var v := act.bone_g(q[1])
+		return u if (u.x < v.x) == (i%2 == 0) else v
 	var c := act.bone_g("chest")
-	return c+Vector2(sd*(40.0 if i < 2 else 30.0),-22.0 if i < 2 else 34.0)*gr
+	return c+Vector2((-1.0 if i%2 == 0 else 1.0)*(40.0 if i < 2 else 30.0),-22.0 if i < 2 else 34.0)*gr
 func _process(dt: float) -> void:
 	# no two pictures of him have the same bones: longer after every wound, and never quite still
 	var rd := dt/maxf(.001,Engine.time_scale)
@@ -292,9 +297,9 @@ func _physics_process(dt: float) -> void:
 				seq = 1
 				fall_on(x1,pl,190.0)
 				if act.A.anims.has("slam"):
-					act.speed = act.nframes()*.30/beat.spb
+					act.speed = act.nframes()*(SECOND-float(HITS.slam))/beat.spb
 				else:
-					act.play("attack2",act.nframes()*.38/beat.spb,false,act.nframes()*.17)
+					act.play("attack2",act.nframes()*.22/beat.spb,false,act.nframes()*.15)
 			elif seq == 1 and t > T+beat.spb:
 				seq = 2
 				fall_on(x2,pl,180.0)
@@ -718,7 +723,7 @@ func song() -> void:
 	edge = 0.0
 	if not st.hit.is_connected(on_note):
 		st.hit.connect(on_note)
-	cam_to = Vector2(clampf(pl.position.x,13380,14360),GY-322.0)
+	cam_to = Vector2(clampf(pl.position.x,13380,14360),GY-338.0)
 	z_to = .84
 	grow_arms(st,notes)
 	# out like a coal, and there again behind her with every arm he has
@@ -1020,9 +1025,8 @@ func blow() -> void:
 		return
 	turn()
 func clip(n: String) -> bool:
-	## is there a rendered or staged scene of this name? Cine answers in one of three ways
-	var c = G.main.cine
-	return c.has_method(n) or (c.has_method("has") and c.has(n)) or ResourceLoader.exists("res://video/%s.ogv" % n)
+	## a scene of this name: staged or shown by Cine (a function of that name), or rendered (res://clip/NAME.ogv)
+	return G.main.cine.has_method(n) or Film.there(n)
 func turn() -> void:
 	## a third of him is gone. What is left stands up again, and it is not smaller
 	mode = "turn"
@@ -1033,7 +1037,11 @@ func turn() -> void:
 	var n := "keeper%d" % (4-hp)
 	var s := 1.0 if pl.position.x < 13870 else -1.0
 	if last and clip(n):
-		await G.main.cine.play(n)
+		if G.main.cine.has_method(n):
+			await G.main.cine.play(n)
+		else:
+			Snd.music("",.8)
+			await Film.show_(n)
 		if not is_instance_valid(self) or not active:
 			return
 		w.lock()
@@ -1156,6 +1164,106 @@ func die() -> void:
 	else:
 		w.boss_done()
 	visible = false
+class Eyes extends Node2D:
+	## everybody who is in him looks out between the cloth. Never all at once, and more of them after every wound
+	var k: Keeper
+	var E: Array = []
+	func _ready() -> void:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		material = FX.add_mat()
+		light_mask = 0
+		z_index = 1
+		var r := RandomNumberGenerator.new()
+		r.seed = 41
+		for i in 17:
+			var u := r.randf_range(-.12,1.25)
+			E.append([u,r.randf_range(-1.0,1.0)*lerpf(26.0,58.0,clampf(u,0,1)),r.randf_range(2.6,5.4),r.randf()*9.0,r.randf_range(2.4,6.5),r.randf_range(5.0,10.0),r.randf_range(-.4,.4)])
+	func _process(_d: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		if k.away or not k.active:
+			return
+		var dis = k.act.mat.get_shader_parameter("dissolve")
+		var a := 1.0-clampf(float(dis if dis != null else 0.0)*2.5,0.0,1.0)
+		if a < .02:
+			return
+		var c := k.act.bone("chest")
+		var p := k.act.bone("pelvis")
+		var many := 6+5*k.phase() if k.mode != "chase" else 5
+		if k.mode in ["song","open"]:
+			many = E.size()
+		var to: Vector2 = (k.w.pl.position+Vector2(0,-100)-k.position).normalized() if k.w.pl else Vector2.ZERO
+		for i in mini(many,E.size()):
+			var q: Array = E[i]
+			var ph := fposmod(FX.t+q[3],float(q[4])+1.2)
+			var o := smoothstep(0.0,.35,ph)*(1.0-smoothstep(float(q[4]),float(q[4])+.25,ph))     # open, for a while
+			o *= 1.0-.9*float(fposmod(FX.t*.37+q[3],1.0) > .965)
+			if k.mode == "song":
+				o = maxf(o,.75)*(.55+.45*k.beat.pulse())
+			if o < .02:
+				continue
+			var z: Vector2 = c.lerp(p,q[0])+Vector2(q[1],0)
+			z.x *= k.act.face
+			var s: float = q[2]
+			for e in 2:
+				var w := z+Vector2((e-.5)*float(q[5])*1.5,float(q[6])*(e-.5)*6.0)
+				draw_set_transform(w,float(q[6])*.5,Vector2(1.0,.28+.42*o))
+				UI.dot(self,Vector2.ZERO,s*3.6,Color(1.0,.62,.30,.20*o*a))
+				UI.dot(self,to*1.2,s*1.15,Color(1.0,.90,.72,.85*o*a))
+		draw_set_transform(Vector2.ZERO)
+class Film extends Control:
+	## a rendered scene, over the whole picture, as wide as the glass. A tap on "Skip" ends it
+	signal done
+	var v: VideoStreamPlayer
+	var t := 0.0
+	var a := 0.0
+	var out := false
+	static func there(n: String) -> bool:
+		return ResourceLoader.exists("res://clip/%s.ogv" % n)
+	static func show_(n: String) -> void:
+		var m = G.main
+		var f := Film.new()
+		f.v = VideoStreamPlayer.new()
+		f.v.stream = load("res://clip/%s.ogv" % n)
+		m.cl(24).add_child(f)
+		await f.done
+		f.get_parent().queue_free()
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		v.expand = true
+		v.bus = "SFX"
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.modulate.a = 0.0
+		add_child(v)
+		v.finished.connect(func(): out = true)
+		G.main.cine.skip = false
+		G.main.cine.on = true
+		G.main.skip_btn.visible = true
+		v.play()
+	func _process(d: float) -> void:
+		t += d/maxf(.001,Engine.time_scale)
+		var T := v.get_stream_length() if v.get_stream_length() > 0 else 30.0
+		if G.main.cine.skip or t > T+4.0 or G.bot and t > .3:
+			out = true
+		var tx := v.get_video_texture()
+		var ar := 1.778
+		if tx != null and tx.get_height() > 0:
+			ar = float(tx.get_width())/tx.get_height()
+		var h := maxf(size.y,size.x/ar)
+		v.size = Vector2(h*ar,h)
+		v.position = (size-v.size)*.5
+		a = move_toward(a,0.0 if out else 1.0,d/maxf(.001,Engine.time_scale)*2.2)
+		v.modulate.a = a if t > .15 or out else 0.0
+		queue_redraw()
+		if out and a <= 0.0:
+			G.main.cine.on = false
+			G.main.skip_btn.visible = false
+			set_process(false)
+			done.emit()
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.005,.010,minf(1.0,a*1.6)))
 class Cinder extends Node2D:
 	## what he leaves behind: black flakes that still burn at the edge. They can also come together
 	var n := 40

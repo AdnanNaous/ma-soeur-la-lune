@@ -15,7 +15,7 @@ def draw(h,w,C,k=3.0,seed=1,claw=()):
     s=-k*np.log(low+1e-9); al=np.clip(.5-s/1.3,0,1); hgt=cv2.GaussianBlur(np.maximum(top,-20).astype(np.float32),(0,0),1.1*SS); gx=cv2.Sobel(hgt,cv2.CV_32F,1,0,ksize=3)/8*SS; gy=cv2.Sobel(hgt,cv2.CV_32F,0,1,ksize=3)/8*SS
     n=np.stack([-gx,-gy,np.ones_like(gx)*1.0],2); n/=np.linalg.norm(n,axis=2,keepdims=True)
     g=noise(H,W,5*SS,seed+3)*.5+noise(H,W,13*SS,seed+4)*.5; sc=np.clip(noise(H,W,3*SS,seed+7)-.80,0,1)*3.0; pale=cv2.GaussianBlur(pale.astype(np.float32),(0,0),1.6*SS)
-    base=np.array([.120,.092,.088],np.float32)[None,None]*(.55+.75*g)[...,None]; bone=np.array([.46,.50,.52],np.float32)[None,None]*(.6+.6*g)[...,None]; col=base+(bone-base)*np.clip(pale,0,1)[...,None]; col*=(.35+.65*np.clip(n[...,2],0,1))[...,None]; col+=np.array([.02,.02,.10],np.float32)*sc[...,None]*.5
+    base=np.array([.120,.092,.088],np.float32)[None,None]*(.55+.75*g)[...,None]; bone=np.array([.62,.66,.68],np.float32)[None,None]*(.6+.6*g)[...,None]; col=base+(bone-base)*np.clip(pale,0,1)[...,None]; col*=(.35+.65*np.clip(n[...,2],0,1))[...,None]; col+=np.array([.02,.02,.10],np.float32)*sc[...,None]*.5
     out=np.dstack([np.clip(col,0,1),al])*255; nm=np.dstack([np.full_like(al,1.0),-n[...,1]*.5+.5,n[...,0]*.5+.5])*255
     f=lambda z:cv2.resize(z.astype(np.float32),(w,h),interpolation=cv2.INTER_AREA); return f(out),f(nm)
 def hand(c):

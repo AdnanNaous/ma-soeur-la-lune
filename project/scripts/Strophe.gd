@@ -396,54 +396,6 @@ func light(n: Dictionary, k: float) -> void:
 	elif n.k == "hold" and hints.has("hold"):
 		UI.icon(self,"hand",o+Vector2(0,r*1.5),r*.72,Color(1,1,1,.70*on))
 var hints := {}
-static func shots(sh, m, ex: String) -> void:
-	## pictures of the phrase (Shots.gd, --do=song:THIRD:lake|last:BEATS[:miss])
-	var q := ex.split(":")
-	var W: World = m.world
-	var lst := q.size() > 2 and q[2] == "last"
-	G.bot = false
-	for f in ["chased","boss_seen","sung"]:
-		G.set_flag(f)
-	G.d["khp"] = 4-int(q[1])
-	G.d["lhp"] = 4-int(q[1])
-	W.pl.place(Vector2(13700,-484))
-	if lst:
-		W.last_fight(true)
-		while W.keeper.mode != "walk":
-			await sh.get_tree().process_frame
-	else:
-		W.zone = ""
-		W.set_zone("lake",true)
-		W.snap_cam()
-		W.keeper.appear(Vector2(14150,-480))
-		m.hud.boss(true)
-		W.keeper.fight()
-	var K: Keeper = W.keeper
-	var s: Strophe = m.qte_ui.st
-	K.tries = int(q[1])%2
-	K.lt = 99.0
-	K.vt = 99.0
-	await sh.w(10)
-	K.act.mat.set_shader_parameter("dissolve",0.0)
-	K.song()
-	var miss := q.size() > 4
-	var i := 0
-	for z in q[3].split(","):
-		var fin_ := z.begins_with("f")
-		while true:
-			await sh.get_tree().process_frame
-			for n in s.all_():
-				if n.q < 0 and not n.on and s.beat.pos >= float(n.t)-.02 and not (miss and int(n.i)%3 == 1) and not (fin_ and n.has("fin") and s.beat.pos < float(n.t)+.3):
-					s.poke(3)
-			if not s.live and not fin_ or fin_ and K.mode in ["blow","turn"] and z == "f3":
-				break
-			var b: float = (s.beat.pos-(float(s.N[0].t)-float(s.N[0].b)*s.beat.spb))/s.beat.spb
-			if not fin_ and b >= float(z) or fin_ and not s.fin.is_empty() and s.beat.pos-float(s.fin.t) >= {"f0":-1.0,"f1":-.25,"f2":.05,"f3":9.0}[z]*s.beat.spb:
-				break
-		if z == "f3":
-			await sh.w(5)
-		await sh.snap("at_song_%s_%d" % [q[1],i])
-		i += 1
 # ------------------------------------------------------------------ his arms
 class Limb extends Node2D:
 	## one arm out of the dark: two long bones and a hand, always long enough
