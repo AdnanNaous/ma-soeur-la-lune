@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crr55k7xymtut"
-path="res://.godot/imported/load_redhouse_0.webp-ed8b231f6cc40276b5a71bc666c99d98.ctex"
+path.bptc="res://.godot/imported/load_redhouse_0.webp-ed8b231f6cc40276b5a71bc666c99d98.bptc.ctex"
+path.astc="res://.godot/imported/load_redhouse_0.webp-ed8b231f6cc40276b5a71bc666c99d98.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/load_redhouse_0.webp"
-dest_files=["res://.godot/imported/load_redhouse_0.webp-ed8b231f6cc40276b5a71bc666c99d98.ctex"]
+dest_files=["res://.godot/imported/load_redhouse_0.webp-ed8b231f6cc40276b5a71bc666c99d98.bptc.ctex", "res://.godot/imported/load_redhouse_0.webp-ed8b231f6cc40276b5a71bc666c99d98.astc.ctex"]
 
 [params]
 

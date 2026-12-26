@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjt5k8c0vo5qn"
-path="res://.godot/imported/load_lake_0.webp-e4cbcd89df44514a0453edc821190404.ctex"
+path.bptc="res://.godot/imported/load_lake_0.webp-e4cbcd89df44514a0453edc821190404.bptc.ctex"
+path.astc="res://.godot/imported/load_lake_0.webp-e4cbcd89df44514a0453edc821190404.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/load_lake_0.webp"
-dest_files=["res://.godot/imported/load_lake_0.webp-e4cbcd89df44514a0453edc821190404.ctex"]
+dest_files=["res://.godot/imported/load_lake_0.webp-e4cbcd89df44514a0453edc821190404.bptc.ctex", "res://.godot/imported/load_lake_0.webp-e4cbcd89df44514a0453edc821190404.astc.ctex"]
 
 [params]
 
