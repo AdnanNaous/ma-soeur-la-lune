@@ -16,7 +16,7 @@ func feet(z: String) -> String:
 		return "between the floors at %s" % p.position
 	return ""
 func evening(more := {}) -> bool:
-	var f := ["woke","lan","attic","oil_ask","straw_on","straw","oil_done","home_in","flare","saw_mill"]+more.get("flags",[])
+	var f = ["woke","lan","attic","oil_ask","straw_on","straw","oil_done","home_in","flare","saw_mill"]+more.get("flags",[])
 	var d := {"flags":f,"items":["key","musicbox","ribbon","letter"],"q":5,"cp":"house"}
 	return await t.start(t.state("",d))
 func run() -> void:

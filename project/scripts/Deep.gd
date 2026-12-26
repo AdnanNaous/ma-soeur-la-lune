@@ -258,7 +258,7 @@ func build_castle() -> void:
 		bird(Vector2(C0+x,-400))
 	w.trig("siege_red",C0+2520,C0+2700,func(): w.siege("red",C0+2130,C0+3360,[["crawler","shade"],["shade","shade"],["listener","crawler","crawler"]]),func(): return G.flag("candles") and not G.flag("siege_red") and w.fight == null)
 	# the tower
-	var P := [[3150,-150],[2860,-290],[3190,-430],[2880,-580],[3180,-730],[2860,-880],[3170,-1030],[2880,-1180],[3180,-1320]]
+	var P := [[3150,-150],[2860,-290],[3190,-430],[2856,-580],[3180,-730],[2860,-880],[3170,-1030],[2856,-1180],[3180,-1320]]
 	for i in P.size():
 		w.plat("p_brick" if i%2 else "p_stone_s",C0+P[i][0],P[i][1],118.0 if i%2 else 92.0,i%2==0)
 		for s in [-1.0,1.0]:
