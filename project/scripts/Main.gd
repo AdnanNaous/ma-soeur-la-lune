@@ -302,6 +302,7 @@ func start(cont: bool) -> void:
 		inkoff()
 		hide_world(true)
 		await cine.play("intro")
+		black(1.0,.01)       # under the name there is only the dark: the next thing anybody sees is her bed
 		hide_world(false)
 		await titlecard()
 		await opening()

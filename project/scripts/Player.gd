@@ -692,6 +692,8 @@ func anims(dt: float) -> void:
 		return
 	var fl := is_on_floor()
 	var a := act.anim
+	if a == "wake" and not ctl:      # she lies there until the scene lets her stand up
+		return
 	if hide_ and fl and att <= 0:
 		act.play("kneel",20,false)
 		idle_t = 0

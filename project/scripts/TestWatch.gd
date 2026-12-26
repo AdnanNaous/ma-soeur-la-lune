@@ -190,7 +190,7 @@ func always(c: float, rd: float) -> void:
 	if lock_t >= 0.0:
 		if p.ctl and not m.busy:
 			lock_t = -1.0
-		elif waiting() or p.st == "dead" or w.focus != null:
+		elif waiting() or p.st == "dead" or w.focus != null or p.act.anim == "wake":
 			lock_t = 0.0
 		else:
 			lock_t += rd
