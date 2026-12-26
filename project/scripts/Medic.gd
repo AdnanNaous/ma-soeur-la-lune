@@ -28,6 +28,10 @@ func _process(dt: float) -> void:
 		return
 	var rd := minf(beat,1.0)
 	beat = 0.0
+	# the world stands still and no menu is there to explain it
+	if since("stopped world",get_tree().paused and not m.paused and not m.away,rd) > 1.4:
+		get_tree().paused = false
+		did("stopped world")
 	if not m.playing or m.world == null or m.world.pl == null or m.paused:
 		n.clear()
 		return

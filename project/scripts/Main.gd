@@ -1082,7 +1082,6 @@ func testing() -> bool:
 ## and what she has done is kept. When they come back the game stands in the menu, and no time has passed
 var away := false
 var was_scale := 1.0
-var was_paused := false
 var coming := 0
 func background(on: bool) -> void:
 	if on:
@@ -1096,7 +1095,6 @@ func background(on: bool) -> void:
 		hud.release_all()
 		if playing and not paused:
 			open_menu()
-		was_paused = get_tree().paused
 		get_tree().paused = true
 		was_scale = Engine.time_scale
 		Engine.time_scale = 0.0
@@ -1110,7 +1108,7 @@ func come_back() -> void:
 		Input.action_release(a)
 	hud.release_all()
 	Engine.time_scale = was_scale if was_scale > 0.0 else 1.0
-	get_tree().paused = was_paused or paused
+	get_tree().paused = paused      # the menu may have been closed in these few frames: then nothing else may hold the world
 	AudioServer.set_bus_mute(0,false)
 	wake(4)
 	pace()
