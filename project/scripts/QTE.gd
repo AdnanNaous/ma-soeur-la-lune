@@ -24,10 +24,26 @@ var bar := 0.0          # letterbox and drained colour, 0..1
 var face := 0.0         # her sister's face in the dark for a moment
 var tail := 0.0         # the slow second after a good blow
 const HOLD := .55
+var st: Strophe         # the long form: a whole phrase in time with the music
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	st = Strophe.new()
+	add_child(st)
+	st.over.connect(func(ok): sung(ok))
+func sing(w: World, b: Beat, notes: Array, t0: float, o := {}) -> void:
+	## starts a phrase; the answer comes with the signal done, as for every other moment
+	live = true
+	tail = 0.0
+	Snd.duck = 1.0
+	st.start(w,b,notes,t0,o)
+func sung(ok: bool) -> void:
+	live = false
+	Snd.duck = 0.0
+	if FX.stop_t <= 0:
+		Engine.time_scale = 1.0
+	done.emit(ok)
 func start(c: int, l: String, w: float, p: Vector2, pt := "") -> void:
 	n = c
 	i = 0
@@ -67,6 +83,9 @@ func next() -> void:
 		if i == n-1:
 			kind = "swipe"
 func hit() -> void:
+	if st.live:
+		st.poke()
+		return
 	good = 1.0
 	gp = o
 	Snd.play("qte_hit",-3,.92+i*.12)
@@ -81,6 +100,9 @@ func hit() -> void:
 	else:
 		next()
 func finish(ok: bool) -> void:
+	if st.live:
+		st.stop(ok)
+		return
 	live = false
 	Snd.duck = 0.0
 	Snd.hush(0.0)
@@ -94,8 +116,11 @@ func finish(ok: bool) -> void:
 		fail = 1.0
 		Snd.play("heartbeat",2,.7,0.0)
 	done.emit(ok)
-func touch(p: Vector2, down: bool) -> void:
+func touch(p: Vector2, down: bool, id := 0) -> void:
 	if not live:
+		return
+	if st.live:
+		st.touch(p,down,id)
 		return
 	if down:
 		acc = Vector2.ZERO
@@ -106,7 +131,10 @@ func touch(p: Vector2, down: bool) -> void:
 				held = 0.0
 	else:
 		held = -1.0
-func drag(_p: Vector2, rel: Vector2) -> void:
+func drag(p: Vector2, rel: Vector2, id := 0) -> void:
+	if live and st.live:
+		st.drag(p,rel,id)
+		return
 	if not live or kind != "swipe":
 		return
 	acc += rel
@@ -114,7 +142,7 @@ func drag(_p: Vector2, rel: Vector2) -> void:
 	if acc.dot(d) > 80 and absf(acc.dot(d.orthogonal())) < 150:
 		hit()
 func _unhandled_input(e: InputEvent) -> void:
-	if live and (e.is_action_pressed("jump") or e.is_action_pressed("use") or e.is_action_pressed("flare") or e.is_action_pressed("strike")):
+	if live and not st.live and (e.is_action_pressed("jump") or e.is_action_pressed("use") or e.is_action_pressed("flare") or e.is_action_pressed("strike")):
 		hit()
 func _process(dt: float) -> void:
 	var rd := dt/maxf(.05,Engine.time_scale)
@@ -126,7 +154,7 @@ func _process(dt: float) -> void:
 		tail -= rd
 		if tail <= 0 and not live and absf(Engine.time_scale-.34) < .01:
 			Engine.time_scale = 1.0
-	if live:
+	if live and not st.live:
 		t += rd
 		pop = lerpf(pop,1.0,1.0-exp(-rd*10))
 		if held >= 0:
@@ -140,7 +168,7 @@ func _process(dt: float) -> void:
 		if t > win and not (held >= 0 and t < win+HOLD):
 			finish(false)
 	G.main.pm.set_shader_parameter("drain",bar)
-	visible = bar > .004 or live or good > 0 or fail > 0
+	visible = bar > .004 or live or good > 0 or fail > 0 or st.visible
 	if visible:
 		queue_redraw()
 func _draw() -> void:
@@ -160,7 +188,7 @@ func _draw() -> void:
 		UI.dot(self,gp,r*(.7+.9*u),Color(1,1,1,good*.9))
 	if fail > 0:
 		UI.dot(self,s*.5,s.x*.9,Color(.35,.01,.01,fail*.45),s.y*.95)
-	if not live:
+	if not live or st.live:
 		return
 	var u := clampf(1.0-t/win,0,1)
 	var on := smoothstep(0,1,pop)
@@ -195,6 +223,6 @@ func _draw() -> void:
 			UI.dot(self,q,20,Color(.70,.80,1.0,.85*bar if k < i else .22*bar))
 			if k < i:
 				UI.dot(self,q,8,Color(1,1,1,bar))
-	var sw: String = {"tap":"tap","hold":"hold","swipe":"swipe"}[kind]
+	var sw: String = Desk.qte_word(kind,dir)
 	UI.dot(self,o+Vector2(0,r*1.42),130,Color(.004,.006,.016,.7*on),50)
 	UI.txtc(self,UI.fi,o+Vector2(0,r*1.42+14),sw,46,Color(.95,.96,1.0,on),0)

@@ -2,9 +2,21 @@ class_name Cistern extends Node2D
 ## The Drowned Stair: the road between the crypt and the wood. Dash over thorns, creep past the deaf, be watched from both sides, then climb faster than the water.
 const X0 := 34000.0
 const X1 := 40400.0
-const VALVES := [35980.0,37060.0]
+const LOW_X := 35980.0       # the wheel in the street
+const HIGH_X := 37060.0      # the wheel under the roofs
+const TOP := -250.0          # how high the water once stood, and stands again
+const LEDGE := -470.0
 var w: World
-var open_v := [false,false]
+var tank := 0                # 0 dry, 1 filling, 2 full, 3 running out
+var lv := 900.0              # where the surface is now
+var tk := 0.0
+var raft: Raft
+var pool: ColorRect
+var wet_ := false
+var mist_t := 0.0
+var help: Pz.Help
+var br_raft := 0.0
+var br_wheel := 0.0
 var gate: Node2D
 var gate_b: StaticBody2D
 var water: ColorRect
@@ -99,30 +111,54 @@ func build() -> void:
 	w.wall(39720,-2600,200)
 	w.wall(38800,-2600,-430,80)   # the shaft's west wall, open at the foot
 	w.shrine("cistern",34200)
+	Land.cistern(w)
 	w.lamp_light(36060,-300,720,.9,Color(.55,.72,1),false)
 	w.lamp_light(36620,-420,700,.8,Color(.55,.72,1),false)
 	w.lamp_light(37180,-300,720,.9,Color(.55,.72,1),false)
 	w.lamp_light(38260,-300,480,.45,Color(1,.45,.32),false)
 	w.shaft(w,36180,-900,260,900,.02,.55,-4,Color(.55,.70,1.0))
 	w.shaft(w,39300,-2500,420,2400,.0,.65,-4,Color(.62,.74,1.0))
-	# the gallery of the deaf: two valves, both loud
+	# the drowned street. One wheel lets the water in, the other lets it out and pulls up the gate, and between them lies a boat
 	w.enemy(36200,35760,36880,"listener")
 	w.enemy(37000,36420,37380,"listener")
 	for i in 2:
-		var x: float = VALVES[i]
-		var v = w.prop("wheel",x,-128,.20,-5,false,0.0,1.7,true)
+		var x: float = [LOW_X,HIGH_X][i]
+		var v = w.prop("wheel",x,-128.0+(LEDGE if i == 1 else 0.0),.20,-5,false,0.0,1.7,true)
 		v.offset = -Vector2(w.meta("wheel").w,w.meta("wheel").h)*.5
-		v.set_meta("i",i)
 		steps.append(v)
-		var ii := i
-		w.inter("valve%d" % i,Vector2(x,0),86,"Turn",func(): await turn(ii),func(): return not open_v[ii] and not G.flag("cist_gate"))
+	w.plat("p_brick",HIGH_X,LEDGE,118)
+	for s in [-1.0,1.0]:
+		w.chain(HIGH_X+s*96.0,LEDGE-1200.0,LEDGE+6.0,-3)
+	w.lamp_light(HIGH_X,LEDGE-190.0,420,.8,Color(1,.72,.42),false)
+	w.inter("valve0",Vector2(LOW_X,0),86,"Turn",func(): await let_in(),func(): return tank == 0 and not G.flag("cist_gate"))
+	w.inter("valve1",Vector2(HIGH_X,LEDGE),96,"Turn",func(): await let_out(),func(): return not G.flag("cist_gate"))
+	w.inter("chigh",Vector2(HIGH_X,0),90,"Look",func(): await Pz.note(w,"cist_high"),func(): return tank == 0 and not G.flag("cist_gate"))
+	raft = Raft.new()
+	raft.c = self
+	raft.w = w
+	raft.position = Vector2(36260,0)
+	w.add_child(raft)
+	var tm := Tide.new()
+	tm.z_index = -10
+	w.add_child(tm)
+	pool = ColorRect.new()
+	pool.position = Vector2(33980,900)
+	pool.size = Vector2(3446,1500)
+	pool.z_index = 6
+	pool.light_mask = 0
+	pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pool.material = FX.mat("water")
+	pool.visible = false
+	w.add_child(pool)
+	fresh()
 	gate = Node2D.new()
 	gate.position = Vector2(37440,0)
 	gate.z_index = -4
 	w.add_child(gate)
 	w.prop("gate_door",0,-4,1.0,0,false,0.0,1.1,false,gate)
-	gate_b = w.wall(37440,-420,30,36)
-	w.inter("cgate",Vector2(37360,0),80,"Look",func(): await w.read_note("cist_gate"),func(): return not G.flag("cist_gate"))
+	w.chain(37440,-1400.0,-320.0,-5)
+	gate_b = w.wall(37440,-1100,30,36)
+	w.inter("cgate",Vector2(37360,0),80,"Look",func(): await Pz.note(w,"cist_gate"),func(): return not G.flag("cist_gate"))
 	w.trap_at(36420,0)
 	w.trap_at(36760,0)
 	for x in [35250,36080,37260]:
@@ -150,6 +186,7 @@ func build() -> void:
 	w.inter("climbout",Vector2(39400,-1790),150,"Climb out",func(): await leave())
 	if G.flag("cist_gate"):
 		lift(true)
+		raft.position.x = 36900.0
 func bed(x: float, wd: float) -> void:
 	## a pit packed with thorn
 	for i in int(wd/40.0):
@@ -160,31 +197,166 @@ func bed(x: float, wd: float) -> void:
 	g.z_index = -2
 	w.add_child(g)
 	beds.append([x-wd*.5,x+wd*.5])
-func turn(i: int) -> void:
+func fresh() -> void:
+	help = Pz.Help.new([func(): (func(): br_raft = 1.0 if raft.position.x < HIGH_X-330.0 else 0.0; br_wheel = 1.0-br_raft).call(),
+		func(): G.main.hud.say("The water stood up here once.",Vector2(HIGH_X-120.0,-300),4.6),
+		func(): Pz.want("Push the boat under the high wheel, then let the water in." if raft.position.x < HIGH_X-330.0 else "Let the water in and climb into the boat.")],[26.0,52.0,85.0])
+func deep_at(p: Vector2) -> bool:
+	## over her chest
+	return p.x < 37424.0 and p.x > 33960.0 and p.y > lv+62.0
+func wheel_(i: int) -> void:
 	w.lock()
 	w.pl.act.play("interact",22,false)
 	Snd.play("mill",-4,1.3)
 	Snd.play("lever",0)
 	FX.buzz(80,.8)
+	br_raft = 0.0
+	br_wheel = 0.0
+	help.step()
 	var tw := create_tween()
-	tw.tween_property(steps[i],"rotation",steps[i].rotation+TAU*.75,.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(steps[i],"rotation",steps[i].rotation+TAU*.75,.05 if G.bot else .9).set_trans(Tween.TRANS_SINE)
 	await tw.finished
-	open_v[i] = true
 	w.lock(false)
-	w.noise(Vector2(VALVES[i],0),1700)
-	G.main.hud.hint("They heard that.","")
-	if open_v[0] and open_v[1]:
-		G.set_flag("cist_gate")
-		Snd.play("gate",0)
-		FX.shake(.3)
-		lift(false)
-		G.save()
+func let_in() -> void:
+	await wheel_(0)
+	tank = 1
+	lv = 60.0
+	tk = 0.0
+	Snd.play("rockfall",0,.7)
+	Snd.play("splash",2,.6)
+	FX.shake(.6)
+	w.noise(Vector2(LOW_X,0),1700)
+	Pz.want("")
+func let_out() -> void:
+	await wheel_(1)
+	G.set_flag("cist_gate")
+	Pz.want("")
+	tank = 3 if lv < 200.0 else 0
+	Snd.play("gate",0)
+	Snd.play("splash",0,.5)
+	FX.shake(.4)
+	lift(false)
+	G.shard("cist_water")
+	G.save()
 func lift(inst: bool) -> void:
 	gate_b.collision_layer = 0
 	if inst:
 		gate.position.y = -330
 	else:
 		create_tween().tween_property(gate,"position:y",-330.0,1.6).set_trans(Tween.TRANS_BACK)
+func water_(dt: float, p: Player) -> void:
+	## the street fills up, stands still for as long as a held breath, and runs out through the old walls again
+	if not G.flag("cist_gate"):
+		help.run(dt,p.position.x > 35700.0 and p.position.x < 37440.0 and tank != 1)
+		var g := 1.0+br_raft*(.4+.4*sin(FX.t*3.4))
+		raft.modulate = Color(g,g,g)
+		steps[0].modulate = Color.WHITE*(1.0+br_wheel*(.5+.5*sin(FX.t*3.4)))
+	match tank:
+		1:
+			lv = maxf(TOP,lv-62.0*dt)
+			if lv <= TOP:
+				tank = 2
+				tk = 34.0
+		2:
+			tk -= dt
+			if tk < 6.0 and fmod(tk,1.5) < dt:
+				Snd.play("rockfall",-14,1.2)
+				FX.shake(.12)
+			if tk <= 0:
+				tank = 3
+		3:
+			lv += 96.0*dt
+			if lv > 110.0:
+				lv = 900.0
+				tank = 0
+				if not G.flag("cist_gate"):
+					G.main.hud.hint("The street has swallowed the water again.","")
+	pool.visible = lv < 600.0
+	pool.position.y = lv+sin(FX.t*1.3)*3.0
+	if tank in [1,3]:
+		mist_t -= dt
+		if mist_t < 0:
+			mist_t = .5
+			Snd.at("splash",Vector2(LOW_X if tank == 1 else 37380.0,lv),-10,.55)
+	var in_ := deep_at(p.position)
+	if in_ != wet_:
+		wet_ = in_
+		Snd.play("splash",-3 if in_ else -9,.9 if in_ else 1.3)
+		FX.burst("splash",w.fxroot,Vector2(p.position.x,lv),8)
+		p.act.lantern_on = not in_
+		if in_ and not G.flag("swam") and p.ctl:
+			G.set_flag("swam")
+			await get_tree().create_timer(.05 if G.bot else .7).timeout
+			if deep_at(p.position) and not G.main.busy:
+				G.main.hud.say("The water is not cold.",p.position+Vector2(0,-260),4.2)
+	# the dead do not mind it. But they cannot hear through it
+	raft.float_(dt)
+class Tide extends Node2D:
+	## a ring of dry weed on the stone, as high as the water once stood
+	func _draw() -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 9
+		for x in range(35700,37420,14):
+			var h := r.randf_range(8,34)
+			var y := TOP+r.randf_range(-6,6)
+			draw_line(Vector2(x,y),Vector2(x+r.randf_range(-6,6),y+h),Color(.16,.24,.20,.55),r.randf_range(2,5),true)
+		for x in range(35690,37420,60):
+			draw_line(Vector2(x,TOP+r.randf_range(-3,3)),Vector2(x+62,TOP+r.randf_range(-3,3)),Color(.40,.48,.44,.30),3.0,true)
+class Raft extends AnimatableBody2D:
+	## a boat that was forgotten in the street when the lake went down
+	var w: World
+	var c: Cistern
+	var snd := 0.0
+	var s: Sprite2D
+	var tilt := 0.0
+	var on_ := false
+	const HW := 128.0
+	const H := 62.0
+	func _ready() -> void:
+		collision_layer = 1
+		collision_mask = 0
+		sync_to_physics = false
+		z_index = 3
+		var q := CollisionShape2D.new()
+		var r := RectangleShape2D.new()
+		r.size = Vector2(HW*2,H)
+		q.shape = r
+		q.position = Vector2(0,H*.5)
+		add_child(q)
+		position.y = -H
+		s = w.prop("boat",30,H+6,.86,0,false,0.0,1.5,true,self)
+	func shove(d: float, dt: float) -> void:
+		if position.y < -H-8.0:
+			return
+		position.x = clampf(position.x+d*118.0*dt,35860.0,37260.0)
+		snd -= dt
+		if snd < 0:
+			snd = .55
+			Snd.at("drag",position,-9,1.2)
+			FX.burst("step",w.fxroot,position+Vector2(-d*110.0,H-4),6)
+			w.noise(position,470)
+	func float_(dt: float) -> void:
+		var y0 := position.y
+		var to := minf(-H,c.lv-40.0) if c.lv < 600.0 else -H
+		position.y = to if absf(to-y0) < 6.0 else move_toward(y0,to,(170.0 if to < y0 else 150.0)*dt)
+		var up := position.y < -H-4.0
+		var p := w.pl
+		var over := absf(p.position.x-position.x) < HW+18.0 and absf(p.position.y-y0) < 12.0
+		if over and p.st == "move" and p.velocity.y > -100.0:
+			p.position.y += position.y-y0
+		tilt = lerpf(tilt,(sin(FX.t*1.4)*.022+(clampf((p.position.x-position.x)/HW,-1,1)*.045 if over else 0.0)) if up else 0.0,1.0-exp(-dt*3.0))
+		s.rotation = tilt
+		if position.y > y0+.2 and not over:
+			# coming down: nobody stays under a boat
+			var d := p.position.x-position.x
+			if absf(d) < HW+24.0 and p.position.y > position.y+20.0 and p.position.y-150.0 < position.y+H:
+				p.position.x += signf(d+.01)*260.0*dt
+			if position.y > -H-6.0 and y0 <= -H-6.0:
+				Snd.at("land_heavy",position,2,.6)
+				FX.shake(.5)
+				for e in w.enemies.duplicate():
+					if is_instance_valid(e) and e.alive and not e.hang and absf(e.position.x-position.x) < HW+10.0 and absf(e.position.y) < 60.0:
+						e.damage(4,position)
 func start_twins() -> void:
 	G.set_flag("cist_twins")
 	w.lock()
@@ -228,6 +400,13 @@ func calm() -> void:
 		Snd.cur = "x"
 	rising = false
 	wy = 900.0
+	tank = 0
+	lv = 900.0
+	raft.position.y = 0.0
+	fresh()
+	br_raft = 0.0
+	br_wheel = 0.0
+	Pz.want("")
 	twin_on = false
 	w.zoom_t = 1.12
 	if G.flag("cist_twins") and not G.flag("cist_out"):
@@ -242,9 +421,10 @@ func _process(dt: float) -> void:
 	if w.zone != "cistern" or w.pl == null:
 		return
 	var p = w.pl
+	water_(dt,p)
 	# thorn beds
 	for b in beds:
-		if p.position.x > b[0]-10 and p.position.x < b[1]+10 and p.position.y > 96 and p.st != "dead" and not G.main.busy:
+		if p.position.x > b[0]-10 and p.position.x < b[1]+10 and p.position.y > 96 and lv > 90.0 and p.st != "dead" and not G.main.busy:
 			Snd.play("gore",0)
 			w.gore(p.position+Vector2(0,-30),0,14)
 			p.fall_out()

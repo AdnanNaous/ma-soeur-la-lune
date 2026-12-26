@@ -1,9 +1,12 @@
 shader_type canvas_item;
-global uniform float wind;
+// the picture level 0..5 is written in front of this by Q.dress(): #define LQ 3
+#ifndef LQ
+#define LQ 3
+#endif
+#include "res://shaders/air.gdshaderinc"
 global uniform vec4 amb : source_color;
 global uniform vec4 moon : source_color;
 global uniform vec2 moon_dir;
-global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float sway = 0.0;
 uniform float gain = 1.0;
 uniform vec4 flash : source_color = vec4(1.0,1.0,1.0,0.0);
@@ -25,7 +28,11 @@ uniform vec4 dress = vec4(0.0); // rgb: colour of the cloth, a: how much it repl
 global uniform vec3 lan;
 global uniform float gobo;
 global uniform sampler2D gobo_tex : repeat_enable, filter_linear_mipmap;
+#if LQ >= 1
 float branch(vec2 p, float w, float t){ vec2 q = p*vec2(0.00062,0.00070)+vec2(p.y*0.00018,0.0); q.x += w*0.016+0.0045*sin(t*0.9+p.y*0.004)+0.0022*sin(t*2.3+p.x*0.006); float a = texture(gobo_tex,q).r; float b = texture(gobo_tex,q*0.55+vec2(0.31+w*0.010,0.2)).r; return clamp(a*0.75+b*0.55,0.0,1.0)*gobo; }
+#else
+float branch(vec2 p, float w, float t){ return clamp(texture(gobo_tex,p*vec2(0.00062,0.00070)+vec2(p.y*0.00018+w*0.016,0.0)).r*1.05+0.10,0.0,1.0)*gobo; }
+#endif
 varying float fx;
 varying vec3 alb;
 varying vec2 wpos;
@@ -56,7 +63,7 @@ void fragment(){
 	if (cel > 0.5) nl = 0.26+0.50*smoothstep(0.34,0.40,nl)+0.26*smoothstep(0.80,0.84,nl); // hard steps, like a printed page
 	float cav = smoothstep(0.30,0.97,n.z); // grooves, joints and turned-away faces sit in their own shade
 	float up = rn.y*0.5+0.5; up = mix(up, band(up,3.0), cel*0.7);
-	float br = branch(wpos,wind,TIME); vec3 col = alb*(amb.rgb*(0.26+0.86*up)*mix(0.46,1.06,cav)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br));
+	float br = branch(wpos,wind,TIME); vec2 ld = land_at(wpos); float ms = mix(0.42,1.12,ld.x); vec3 col = alb*(amb.rgb*(0.26+0.86*up)*mix(0.46,1.06,cav)*(1.0-0.30*br) + moon.rgb*nl*0.95*(1.0-0.80*br)*ms); // ms: the shadow of the roofs
 	if (ink > 0.0) { float rl = smoothstep(0.52,0.60, dot(n.xy, normalize(moon_dir)))*smoothstep(0.75,0.45,n.z); col += moon.rgb*rl*(0.35+0.5*alb)*(1.0-line); float hl = smoothstep(0.90,0.94,dot(n,normalize(vec3(moon_dir,0.9)))); col += (moon.rgb*0.5+amb.rgb*0.6)*hl*0.22*(1.0-line); }
 	if (cel > 0.5) { float rl = smoothstep(0.50,0.56,dot(n.xy,normalize(moon_dir)))*smoothstep(0.62,0.50,n.z)*smoothstep(0.06,0.14,max(c.r,max(c.g,c.b))); col += (moon.rgb*0.55+rimc.rgb*0.25)*rl*(0.30+0.9*alb); }
 	else { // moonlight glancing off varnish, slate and wet stone: strongest where the surface is smooth and pale edges face the light
@@ -86,6 +93,7 @@ void fragment(){
 	}
 	COLOR = vec4(col, a);
 }
+#if LQ >= 1
 void light(){
 	// lamps rake across the surface: low light, long relief, a tight highlight
 	vec3 L = normalize(vec3(LIGHT_DIRECTION.xy, max(LIGHT_DIRECTION.z,0.22)*0.85)); vec3 N = normalize(vec3(NORMAL.xy*relief,NORMAL.z));
@@ -93,3 +101,9 @@ void light(){
 	float sp = pow(max(0.0,dot(N,normalize(L+vec3(0.0,0.0,1.0)))),34.0)*0.55*min(wet,1.4);
 	LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*(alb*(0.07*cav+1.22*d)+sp*(0.10+0.35*dot(alb,vec3(0.4)))), LIGHT_COLOR.a);
 }
+#else
+void light(){
+	float nl = max(0.0,dot(normalize(vec3(NORMAL.xy*relief,NORMAL.z)),normalize(vec3(LIGHT_DIRECTION.xy,0.45))));
+	LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*alb*(cel > 0.5 ? 0.05+0.32*smoothstep(0.34,0.84,nl) : 0.05+1.20*nl), LIGHT_COLOR.a);
+}
+#endif

@@ -1,0 +1,389 @@
+extends Node
+## dev only, not exported: pictures and tests of everything that lies over the world.
+## --ui=load:crypt:1.4,load:lake     loading scenes, photographed after so many seconds (default 1.2)
+## --ui=boot,title,confirm,credits   --ui=set:pic,menu:bag        the title and what opens from it, without loading the world
+## --ui=game:hud,game:pause          with the world loaded (add --bot --fast)
+## --ui=stress                       opens the menu in every kind of moment and prints UI OK or UI FAIL
+var out := "user://shots/"
+var m
+func snap(n: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out+n.replace(":","_")+".png")
+	print("SHOT ",n)
+func w(f: int) -> void:
+	for i in f:
+		await get_tree().process_frame
+func go(main) -> void:
+	m = main
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	DirAccess.make_dir_recursive_absolute(out)
+	var L: Array = []
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--ui="):
+			L = Array(x.substr(5).split(","))
+	if L[0] == "boot":
+		await w(12)
+		await snap("ui_boot")
+	while m.tscreen == null and not m.playing:
+		await get_tree().process_frame
+	for k in L:
+		var z: PackedStringArray = k.split(":")
+		match z[0]:
+			"load":
+				m.loader.progress = Callable()
+				if m.loader.live:
+					m.loader.drop()
+				m.loader.seen.clear()
+				var stop := [float(z[2]) if z.size() > 2 else 1.2]
+				m.loader.open(z[1],func(): return clampf(m.loader.t/4.0,0.0,1.0))
+				while m.loader.t < stop[0]:
+					await get_tree().process_frame
+				await snap("ui_load_"+z[1])
+				if z.size() > 3:      # the end of it as well
+					m.loader.progress = Callable()
+					m.loader.p = 1.0
+					m.loader.going = true
+					m.loader.melt = float(z[3])
+					await w(2)
+					await snap("ui_melt_"+z[1])
+				m.loader.drop()
+			"wait":
+				await get_tree().create_timer(float(z[1])).timeout
+			_:
+				if has_method("do_"+z[0]):
+					await call("do_"+z[0],z)
+	get_tree().quit()
+func do_title(_z) -> void:
+	await until(4.2)
+	await snap("ui_title")
+func until(s: float) -> void:
+	## seconds of the title, however slow the pictures come
+	while m.tscreen and is_instance_valid(m.tscreen) and m.tscreen.t < s:
+		m.tscreen.t += .12
+		await get_tree().process_frame
+	if m.tscreen and m.tscreen.logo:
+		m.tscreen.logo.u = 1.0
+	m.tscreen.a = 1.0
+	await w(4)
+func do_confirm(_z) -> void:
+	m.tscreen.ask = Menu.Ask.new("Begin again? The night you are in will be lost.","Begin again","Keep it",func(): pass)
+	m.tscreen.add_child(m.tscreen.ask)
+	for i in 10:
+		m.tscreen.ask.a = minf(1.0,m.tscreen.ask.a+.2)
+		await w(1)
+	await snap("ui_confirm")
+	m.tscreen.ask.queue_free()
+	await w(2)
+func settle_menu(q: Menu) -> void:
+	for i in 10:
+		q.a = minf(1.0,q.a+.2)
+		q.bt = 3.0
+		if q.body:
+			q.body.t = 3.0
+		await w(1)
+	await w(3)
+func do_set(z) -> void:
+	await until(4.0)
+	var q := Menu.new()
+	q.title = true
+	q.part = z[1]
+	q.tab = "set"
+	m.tscreen.sub = q
+	m.tscreen.add_child(q)
+	await settle_menu(q)
+	if z.size() > 2:
+		q.body.y = float(z[2])
+		await w(4)
+	if "keys" in z:
+		UI.keys = true
+		q.focus_first()
+		await w(14)
+	await snap("ui_set_"+z[1]+("_"+z[2] if z.size() > 2 else ""))
+	if z[1] == "touch" and "edit" in z:
+		q.edit()
+		for i in 12:
+			q.editor.a = 1.0
+			await w(1)
+		await snap("ui_edit")
+	if z[1] == "sound" and "tap" in z:
+		q.tapper = Menu.Tapper.new()
+		q.tapper.menu = q
+		q.add_child(q.tapper)
+		for i in 8:
+			q.tapper.a = 1.0
+			await w(1)
+		await snap("ui_tapper")
+		q.tapper.queue_free()
+	UI.keys = false
+	q.queue_free()
+	m.tscreen.sub = null
+	await w(3)
+func at(x: float, y := 1e9) -> void:
+	var W: World = m.world
+	m.busy = false
+	W.pl.ctl = true
+	W.pl.inv = 9999
+	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x)-4.0))
+	W.zone = ""
+	W.set_zone(W.zone_at(x),true)
+	W.snap_cam()
+func rich() -> void:
+	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather","letter","crow"]
+	for f in ["flare","woke","lan"]:
+		G.d.flags[f] = true
+	G.d.time = 742.0
+	G.d.q = {"main":5,"lamps":0,"crows":0,"salt":0}
+	G.d.lamps = ["a","b"]
+	G.d.crows = 1
+	G.d.shards = ["a","b","c","d"]
+	G.changed.emit()
+func do_game(z) -> void:
+	## game:hud:x  game:pick:x  game:area:x  game:low:x  game:gaze:x  game:boss  game:dlg  game:choice  game:pause:tab
+	while not m.playing:
+		await get_tree().process_frame
+	G.bot = false
+	rich()
+	var x := float(z[2]) if z.size() > 2 and z[2].is_valid_float() else 900.0
+	if z[1] != "pause":
+		at(x)
+	for t in m.world.trigs:
+		t.done = true
+	await w(4)
+	var H: Hud = m.hud
+	H.tq.clear()
+	H.toasts.clear()
+	H.picks.clear()
+	match z[1]:
+		"hud":
+			H.goal_u = 9.0
+			H.quest_t = 9.0
+			await w(5)
+		"pick":
+			H.quest_t = 0.0
+			H.picks.append(["brooch","Moth Brooch"])
+			H.pick_t = 1.3
+			await w(3)
+		"area":
+			H.quest_t = 0.0
+			H.area_s = m.world.ZN[m.world.zone].n
+			H.area_t = 1.8
+			G.shard("zz")
+			await w(1)
+			for q in H.toasts:
+				q.u = 1.6
+			await w(3)
+		"low":
+			G.d.hp = 1
+			H.hp_show = 2.0
+			H.hurt = .8
+			H.quest_t = 0.0
+			H.weak = 1.0
+			await w(2)
+		"gaze":
+			H.quest_t = 0.0
+			m.world.gaze.ph = 2
+			m.world.gaze.v = 1.0
+			await w(5)
+		"press":
+			H.quest_t = 0.0
+			H.B.strike.id = 5
+			H.stick_id = 6
+			H.so = Vector2(H.size.x*.18,H.size.y*.70)
+			H.sv = Vector2(.8,-.2)
+			H.au.strike.touch(H.B.strike.p+Vector2(10,14))
+			for i in 7:
+				H.B.strike.h = 1.0
+				H.stick_a = 1.0
+				await w(1)
+		"boss":
+			H.quest_t = 0.0
+			H.boss(true)
+			H.bossv = 1.0
+			H.boss_u = 2.6
+			H.bhp = 2
+			H.bh = 2.0
+			await w(3)
+		"dlg","choice":
+			H.quest_t = 0.0
+			m.busy = true
+			m.dlg.live = true
+			m.dlg.say("v","Ah. There is still a light in it.")
+			for i in 14:
+				m.dlg.a = 1.0
+				m.dlg.typing = false
+				m.dlg.tx.visible_characters = -1
+				await w(1)
+			if z[1] == "choice":
+				m.dlg.choose([["Have you seen her?","a"],["Where are your faces?","b"]])
+				await get_tree().create_timer(.8).timeout
+				m.dlg.ch[0].down = true
+				await w(6)
+		"pause":
+			at(900.0)
+			await w(6)
+			m.open_menu()
+			await w(2)
+			m.menu.show_tab(z[2] if z.size() > 2 else "goal")
+			await settle_menu(m.menu)
+			for i in 8:
+				m.menu.body.t = 5.0
+				await w(1)
+	await snap("ui_game_"+"_".join(z.slice(1)))
+	H.release_all()
+	m.dlg.live = false
+	if m.menu and is_instance_valid(m.menu):
+		m.menu.queue_free()
+		m.paused = false
+		get_tree().paused = false
+		await w(3)
+func say(n: String, ok: bool, x = "") -> void:
+	print("UI ","OK   " if ok else "FAIL ",n,"  ",x)
+func calm(n: String) -> void:
+	## the menu is closed again: is everything as it was?
+	var t := 0.0
+	while t < 14.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if m.world and m.world.pl.ctl and not m.busy and not m.paused and not m.loader.live and not m.dlg.live and not m.qte_ui.live and absf(Engine.time_scale-1.0) < .02 and m.blkv < .2 and not get_tree().paused:
+			break
+	say(n,t < 14.0,"%.1f s  busy=%s ctl=%s paused=%s loader=%s dlg=%s" % [t,m.busy,m.world.pl.ctl if m.world else "-",m.paused,m.loader.live,m.dlg.live])
+func press_menu() -> bool:
+	## the way a thumb does it, and the way back
+	m.open_menu()
+	var t := 0.0
+	while t < 2.4 and not (m.menu and is_instance_valid(m.menu)):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	var ok: bool = m.menu != null and is_instance_valid(m.menu)
+	if ok:
+		await w(30)
+		for k in ["bag","quest","set","goal"]:
+			m.menu.show_tab(k)
+			await w(8)
+		m.menu.back()
+		while m.menu and is_instance_valid(m.menu):
+			await get_tree().process_frame
+	return ok
+func do_stress(_z) -> void:
+	while not m.playing:
+		await get_tree().process_frame
+	G.bot = false
+	rich()
+	G.d.q = {"main":0}
+	var W: World = m.world
+	for t in W.trigs:
+		t.done = true
+	at(700.0)
+	await w(40)
+	say("walking",await press_menu())
+	await calm("walking, after")
+	# a conversation
+	m.dlg.play("well")
+	await w(20)
+	say("in a conversation",await press_menu())
+	say("the conversation waited",m.dlg.live)
+	for i in 6:
+		m.dlg.adv()
+		await w(12)
+	await calm("conversation, after")
+	# a choice
+	var got := [-1]
+	(func(): m.dlg.live = true; got[0] = await m.dlg.choose([["One","a"],["Two","b"]]); m.dlg.live = false).call()
+	await w(20)
+	var o: bool = await press_menu()
+	if m.dlg.ch.size() > 1:
+		m.dlg.ch[1].hit()
+	await w(5)
+	say("in front of a choice",o and got[0] == 1,got[0])
+	await calm("choice, after")
+	# in the air
+	W.pl.place(Vector2(700,W.gy(700)-500))
+	await w(6)
+	say("falling",await press_menu())
+	await calm("falling, after")
+	# in a fight, right in the blow
+	W.pl.inv = 9999
+	W.siege("t",400,1100,[["shade","crawler"]])
+	await w(50)
+	W.pl.swing_now("one")
+	await w(3)
+	say("in a fight",await press_menu())
+	for e in W.enemies.duplicate():
+		if is_instance_valid(e) and e.temp:
+			e.die()
+	await w(200)
+	await calm("fight, after")
+	# the slow moment: the menu has to wait until it is over
+	m.qte_ui.start(1,"Test",1.2,W.pl.position,"tap")
+	await w(6)
+	m.open_menu()
+	say("the slow moment is not disturbed",not m.paused)
+	m.qte_ui.finish(true)
+	await w(150)
+	if m.menu and is_instance_valid(m.menu):
+		m.menu.back()
+		await w(60)
+	await calm("slow moment, after")
+	# through a door, in every phase of it
+	for d in [2,20,50,90,140]:
+		at(700.0)
+		await w(10)
+		W.door_to(Vector2(27900,-4),1.0)
+		await w(d)
+		m.open_menu()
+		await w(40)
+		if m.menu and is_instance_valid(m.menu):
+			m.menu.back()
+		await calm("a door, after %d frames" % d)
+		say("  she stands in the house",absf(W.pl.position.x-27900) < 200.0 and W.zone == "house",W.pl.position)
+		if m.menu and is_instance_valid(m.menu):
+			m.menu.back()
+			await w(60)
+	# death
+	at(700.0)
+	await w(20)
+	W.pl.inv = 0
+	G.d.hp = 1
+	W.pl.hurt(W.pl.position+Vector2(60,0))
+	await w(40)
+	m.open_menu()
+	await calm("death, after")
+	if m.menu and is_instance_valid(m.menu):
+		m.menu.back()
+	await w(120)
+	await calm("death, menu closed")
+	# a cutscene
+	(func(): m.busy = true; await m.cine.play("memory1"); m.busy = false).call()
+	await w(120)
+	m.open_menu()
+	say("a cutscene is not disturbed",not m.paused)
+	m.cine.skip = true
+	await calm("cutscene, after")
+	if m.menu and is_instance_valid(m.menu):
+		m.menu.back()
+		await w(60)
+	# keys only
+	m.open_menu()
+	await w(40)
+	var ok2: bool = m.menu != null and is_instance_valid(m.menu)
+	if ok2:
+		for k in [KEY_DOWN,KEY_DOWN,KEY_DOWN,KEY_DOWN,KEY_ENTER]:
+			key(k)
+			await w(6)
+		var f := get_viewport().gui_get_focus_owner()
+		say("keys move the light",f != null,f)
+		say("keys open a page",m.menu.tab != "goal" or m.menu.body != null,m.menu.tab)
+		key(KEY_ESCAPE)
+		await w(60)
+	say("Escape closes the menu",ok2 and not (m.menu and is_instance_valid(m.menu)))
+	await calm("keys, after")
+	print("UI DONE")
+func key(k: int) -> void:
+	for on in [true,false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = on
+		Input.parse_input_event(e)

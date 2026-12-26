@@ -2,6 +2,28 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 4.0: the big one
+- Everybody is new. All characters are now rendered in Blender: real hair, soft bodies, worn cloth, faces of pure dark with living eyes. The black outline is gone; the edge of a figure is light, and it follows the moon and your lantern. Twice as many drawings in every movement.
+- Black water runs off Margaux while she walks and runs. Nobody will tell you why.
+- The Keeper has four arms and three lives' worth of patience. Parts of the fight are played in time with the music.
+- One rule for the moon: white in every memory, red in all nine nights.
+- Every conversation, goal and memory was rewritten. Some answers come back later.
+- New places and puzzles: the mill race, the march in the fog, the flame on the roof; the moon door, the bells and the torn letter are real puzzles now.
+- A living world: one wind for trees, grass, fog and cloth, softer light, deeper fog.
+- A different loading scene for every place, and only the place you are in is kept in memory.
+- Six picture levels from Battery to Extreme, and 30, 60 or 120 pictures a second.
+- A new menu, a new display, buttons you can move, sharper text sizes.
+- Fixed: the best picture setting in the castle was not always applied; sounds of the last area no longer follow you to the title.
+
+New in 3.1: no cheap tricks
+- The Keeper reads you now. While he walks he is stone, and if you only hammer him he answers. Hit him while he draws back or right after his blow has missed. The Moon Flare cracks the light in his chest, your hand has to finish it. Nobody can hang in the air above him any more.
+- The Weeping Woman is stone while you look at her. Burn her first.
+- Enemies follow you if you hit them from outside their ground.
+- Fixed: leaving Bastien's lesson through a door could throw you out of the village.
+- Sound: every noise has a place around you, every area has its own echo and a second layer recorded for two ears, and the music makes room for a blow. Surround is used where the device offers it.
+- The painted scenes appear like ink, breathe, and have snow, dust or water in front of them. The eyes in conversations glow with the voice.
+- The best picture setting uses every pixel of the screen, also in the 3D castle, and "Full speed" lets the picture run as fast as the display.
+
 New in 3.0: everyone is new
 - Every character is drawn again: shapes in ink with hard light and shadow, and faces that are only darkness with two lights in it. Margaux has three outfits, and her hair, coat and scarf move with her.
 - New portraits, cutscene pictures, title lettering, icon, title screen and loading screen in the same style.

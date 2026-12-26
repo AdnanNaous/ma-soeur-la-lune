@@ -1,0 +1,109 @@
+class_name Q extends RefCounted
+## The six picture levels. One table says what each level does; everything that costs the phone something asks here.
+##   Q.v("rays")  the value for the level that is on now      Q.n()  the level itself, 0..5
+## In a shader: `#if LQ >= 3` (0..5, see dress()), or the global uniform `lq` with the same number.
+const NAMES := ["Battery","Low","Medium","High","Ultra","Extreme"]
+const SAY := ["For old phones, and for long evenings","For small phones","For most phones","For strong phones","For the newest phones","Everything there is. Very strong phones and computers"]
+const FPS := [30,60,120]
+const T := {
+	#              Battery Low    Medium High   Ultra  Extreme
+	"lines":      [500.0,  660.0, 840.0, 1080.0,1440.0,1800.0],   # the world is drawn with at most this many lines
+	"over":       [1.0,    1.0,   1.0,   1.0,   1.0,   1.25],     # and at most this many pixels for one pixel of the screen
+	"lights":     [5,      8,     12,    18,    32,    64],       # 2D lamps burning at the same time, the nearest first
+	"parts":      [.30,    .50,   .75,   1.0,   1.25,  1.6],      # leaves, snow, dust, sparks, blood
+	"fog":        [.34,    .50,   .75,   1.0,   1.0,   1.0],      # share of the fog sheets
+	"mist":       [.50,    .50,   1.0,   1.0,   1.0,   1.0],      # share of the ground mist
+	"shaft":      [.40,    .60,   1.0,   1.0,   1.0,   1.0],      # share of the light shafts
+	"front":      [1.30,   1.50,  9.0,   9.0,   9.0,   9.0],      # planes nearer to the lens than this are left out
+	"far":        [.60,    .75,   1.0,   1.0,   1.0,   1.0],      # share of the trees in the far planes
+	"grass":      [.50,    .70,   1.0,   1.0,   1.0,   1.0],      # share of the blades (when the world is built)
+	"casts":      [0,      1,     2,     2,     2,     2],        # 0 a dark spot under the feet, 1 thrown on the ground, 2 also on the walls of rooms
+	"glow":       [1,      1,     2,     2,     2,     2],        # bloom: 1 the narrow one, 2 the wide one too
+	"glow_h":     [180.0,  216.0, 270.0, 270.0, 300.0, 360.0],    # lines of the picture the glow is worked out on
+	"rays":       [0,      0,     1,     1,     1,     1],        # moonlight that fans out from the disc
+	"mblur":      [0.0,    0.0,   .55,   .80,   1.0,   1.15],     # how long the shutter stays open when the camera moves
+	"k3":         [.55,    .70,   .85,   1.0,   1.0,   1.0],      # the 3D castle: its picture against the picture of the world
+	"k3f":        [.45,    .50,   .60,   .80,   1.0,   1.0],      # the pillars in front of the lens
+	"k3aa":       [0,      0,     1,     1,     2,     3],        # MSAA of the castle: off, 2, 4, 8
+	"k3sh":       [512,    1024,  2048,  2048,  4096,  8192],     # its shadow picture
+	"k3l":        [.0,     .34,   1.0,   1.0,   1.0,   1.0],      # share of its small lights (candles, windows)
+	"texd":       [1,      1,     0,     0,     0,     0],        # colour pictures: how many times halved
+	"texn":       [2,      2,     1,     0,     0,     0],        # relief pictures: how many times halved
+	"mem":        [130,    210,   380,   620,   900,   1500]}     # megabytes of pictures kept at the same time
+static func n() -> int:
+	return clampi(int(G.cfg.quality),0,5)
+static func v(k: String):
+	return T[k][n()]
+## a list thinned out evenly: is number i one of the share that stays?
+static func keep(i: int, k: String) -> bool:
+	var s := float(v(k))
+	return s >= 1.0 or int((i+1)*s) > int(i*s)
+# ------------------------------------------------------------------ shaders: the level is compiled in, so what is off costs nothing
+static func dress(s: Shader) -> void:
+	if not s.has_meta("src"):
+		s.set_meta("src",s.code)
+	var src: String = s.get_meta("src")
+	if not "LQ" in src:
+		return
+	var i := src.find(";")
+	var c := src.substr(0,i+1)+"\n#define LQ %d\n" % n()+src.substr(i+1)
+	if s.code != c:
+		s.code = c
+# ------------------------------------------------------------------ settings of older versions
+static func migrate(c: Dictionary, cfg: Dictionary) -> void:
+	var cv := int(c.get("cv",1))
+	if cv >= 3:
+		return
+	# 1: the game lowered the picture by itself and saved that. 2: four levels, Low Medium High Best
+	cfg.quality = 4 if cv < 2 and bool(c.get("auto",true)) else [1,2,3,4][clampi(int(c.get("quality",3)),0,3)]
+	cfg.fps = 120 if bool(c.get("hz",true)) else 60
+	cfg.auto = false
+	cfg.cv = 3
+## the first evening: a level that should hold on this machine. From then on only the hand of the player changes it
+static func guess() -> int:
+	if not OS.has_feature("mobile"):
+		return 4
+	var g := RenderingServer.get_video_adapter_name().to_lower()
+	var ram := float(OS.get_memory_info().get("physical",0))/1073741824.0
+	var r := RegEx.create_from_string("(\\d+)").search(g)
+	var num := int(r.get_string()) if r else 0
+	var l := 2
+	if "adreno" in g:
+		l = 5 if num >= 830 else (4 if num >= 740 else (3 if num >= 650 else (2 if num >= 618 else (1 if num >= 610 else 0))))
+	elif "mali-g" in g or "immortalis" in g:
+		l = 4 if num >= 715 else (3 if num in [710,615,610,78] else (2 if num in [77,76,68,57] else (1 if num in [72,71,52] else 0)))
+	elif "mali" in g or "powervr" in g:
+		l = 0
+	elif "xclipse" in g:
+		l = 4 if num >= 940 else 3
+	if ram > 0.0:   # a strong chip with little memory cannot keep the pictures
+		l = mini(l,0 if ram < 2.6 else (1 if ram < 3.8 else (2 if ram < 5.6 else (4 if ram < 9.0 else 5))))
+	return l
+# ------------------------------------------------------------------ how many pictures a second
+static func pace() -> void:
+	## the setting is a promise about the most, never the least. When the screen itself runs at that speed the screen sets the beat
+	var want := int(G.cfg.fps)
+	var hz := DisplayServer.screen_get_refresh_rate()
+	Engine.max_fps = 0 if hz > 1.0 and absf(hz-want) < 3.0 else want
+static func screen(want: int) -> void:
+	## ask the phone for a screen that is fast enough (Android 11 and later). Every step may be missing on some phone, and then nothing happens
+	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+		return
+	var a = Engine.get_singleton("AndroidRuntime").getActivity()
+	if a == null:
+		return
+	var L := [a.getWindow().getDecorView()]
+	var c := 0
+	while not L.is_empty() and c < 60:
+		c += 1
+		var x = L.pop_front()
+		if x == null:
+			continue
+		if x.has_java_method("getHolder"):
+			var s = x.getHolder().getSurface()
+			if s != null and s.has_java_method("setFrameRate"):
+				s.setFrameRate(float(want),0)
+			return
+		if x.has_java_method("getChildCount"):
+			for i in x.getChildCount():
+				L.append(x.getChildAt(i))

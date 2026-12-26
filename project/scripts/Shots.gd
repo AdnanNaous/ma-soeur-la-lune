@@ -8,8 +8,11 @@ func snap(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png(out+n+".png")
 	print("SHOT ",n," draws=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
 func w(f: int) -> void:
+	# nothing is drawn while time passes, only the last frames before the picture. Many times faster without a graphics card
 	for i in f:
+		RenderingServer.render_loop_enabled = f-i <= 7
 		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
 func go(m) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DirAccess.make_dir_recursive_absolute(out)
@@ -23,8 +26,10 @@ func go(m) -> void:
 			N = int(x.substr(9))
 		elif x.begins_with("--do="):
 			ex = x.substr(5)
+	RenderingServer.render_loop_enabled = false
 	while not m.playing:
 		await get_tree().process_frame
+	print("PLAYING after ",Time.get_ticks_msec()," ms")
 	await w(3)
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
@@ -79,6 +84,12 @@ func go(m) -> void:
 		return
 	if ex == "medic":
 		await medic_test(m)
+		get_tree().quit()
+		return
+	if ex == "words":
+		var wd = load("res://scripts/Words.gd").new()
+		add_child(wd)
+		await wd.go(m,self)
 		get_tree().quit()
 		return
 	if ex == "touch":
@@ -164,6 +175,11 @@ func go(m) -> void:
 		await snap("at_keeper_2")
 		get_tree().quit()
 		return
+	if ex.begins_with("song"):
+		# --do=song:2:last:-.5,1.0,2.9  the rhythm moment of the second third; the numbers are beats of the phrase
+		await Strophe.shots(self,m,ex)
+		get_tree().quit()
+		return
 	if ex == "last":
 		m.world.last_fight()
 		for i in 3:
@@ -178,6 +194,11 @@ func go(m) -> void:
 			await w(N)
 			await snap("at_wake_%d" % i)
 		get_tree().quit()
+		return
+	if ex.begins_with("pz:"):
+		var z = load("res://scripts/PzShots.gd").new()
+		add_child(z)
+		await z.go(self,m,ex.substr(3),N)
 		return
 	if ex == "audit":
 		audit(m.world)
@@ -282,6 +303,12 @@ func go(m) -> void:
 		m.world.snap_cam()
 		if ex == "clean":
 			m.hud.visible = false   # pictures for the front page
+		if ex == "traces":   # late in the story, and with a flare in the Dark
+			G.set_flag("wood_in")
+			m.world.deep.reveal = 9.0
+			for e in m.world.enemies.duplicate():
+				e.queue_free()
+			m.world.enemies.clear()
 		if ex == "gaze":
 			m.world.gaze.ph = 2
 			m.world.gaze.v = 1.0
@@ -289,6 +316,19 @@ func go(m) -> void:
 			m.world.siege("t",x-420,x+420,[["shade","crawler"]])
 		elif ex == "strike":
 			m.world.enemy(x+150,x-300,x+400,"shade")
+		if ex.begins_with("cost"):     # what one drawn frame costs on every picture level, and which part of it (cost:3 only that level)
+			await cost(m,ex.substr(5))
+			continue
+		if ex == "go":     # she runs to the right by herself; a picture every few frames
+			G.bot = false
+			Input.action_press("right")
+			for i in 5:
+				await w(9 if i > 0 else 34)
+				await snap("at_%s_go%d" % [q.replace(":","_"),i])
+			Input.action_release("right")
+			await w(5)
+			await snap("at_%s_go5" % q.replace(":","_"))
+			continue
 		await w(N)
 		if ex == "bench":
 			await bench(m,q)
@@ -521,3 +561,44 @@ func bench(m, q: String) -> void:
 		for n in on:
 			n.visible = true
 	W.process_mode = Node.PROCESS_MODE_INHERIT
+func drawn(n := 2) -> float:
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var t := Time.get_ticks_usec()
+	for i in n:
+		await RenderingServer.frame_post_draw
+	var ms := (Time.get_ticks_usec()-t)/1000.0/n
+	RenderingServer.render_loop_enabled = false
+	return ms
+func cost(m, lv: String) -> void:
+	var L: Array = [int(lv)] if lv != "" else [0,1,2,3,4,5]
+	for q in L:
+		m.set_quality(q)
+		await w(4)
+		var all: float = await drawn()
+		print("COST level ",q," ",Q.NAMES[q]," all ",roundi(all)," ms  world ",m.vp.size)
+		if lv == "":
+			continue
+		var W: World = m.world
+		var groups := {}
+		for c in W.get_children():
+			if c is CanvasItem and c.visible:
+				var k: String = c.get_class()
+				if c is CanvasItem and c.material is ShaderMaterial and c.material.shader:
+					k = "sh:"+str(c.material.shader.resource_path.get_file())
+				groups[k] = groups.get(k,[])+[c]
+		for lay in W.layers:
+			if lay.n.visible:
+				groups["plane %s f%.2f" % [str(lay.z),lay.f]] = groups.get("plane %s f%.2f" % [str(lay.z),lay.f],[])+[lay.n]
+		for c in m.get_children():
+			if c is CanvasLayer and c.visible:
+				groups["layer %d" % c.layer] = [c]
+		for k in groups:
+			for c in groups[k]:
+				c.visible = false
+			var ms: float = await drawn(1)
+			for c in groups[k]:
+				c.visible = true
+			if all-ms > all*.02:
+				print("COST   without ",k," x",groups[k].size()," saves ",roundi(all-ms)," ms")

@@ -21,6 +21,10 @@ func build() -> void:
 	tome = Tome.new()
 	tome.w = w
 	w.add_child(tome)
+	var tr := Traces.new()
+	tr.w = w
+	w.add_child(tr)
+	tr.build()
 # ------------------------------------------------------------------ the wall that sounds hollow
 func strike(c: Vector2, half: Vector2, mv: String, wt: float) -> bool:
 	var got := false
@@ -111,13 +115,13 @@ func road() -> void:
 		w.hang(w.prop("rootsv",R0+200+i*640,-760,w.rng_(i+9,.8,1.2),(-11 if i%3 else 8),i%2==0,.012,.7 if i%3 else .28,true),null,-760)
 	# stones that do not wait
 	stone(Crumble.new(),R0+1230,-14,88)
-	stone(Crumble.new(),R0+1470,-74,88)
+	stone(World.Plat.new(),R0+1470,-74,88)      # somewhere to stand and watch the next one come
 	lift(Vector2(R0+1730,-96),Vector2(R0+2170,-96),4.6,.0,104)
 	w.plat("p_brick",R0+2380,-150,118)
 	w.column(R0+2380,-128,1.6,-8)
 	lift(Vector2(R0+2610,-140),Vector2(R0+2610,-440),4.8,.4,92)
 	stone(Crumble.new(),R0+2820,-452,80)
-	stone(Crumble.new(),R0+3030,-430,80)
+	stone(World.Plat.new(),R0+3030,-430,80)
 	lift(Vector2(R0+3190,-400),Vector2(R0+3400,-190),4.4,.0,96)
 	var wt := ColorRect.new()
 	wt.position = Vector2(R0+1040,400)
@@ -134,6 +138,7 @@ func road() -> void:
 	w.writing(R0+560,-250,"we did not look up",40,-.02)
 	w.writing(R0+4760,-430,"write it down   write it down   write it down",34,.015)
 	w.shrine("under",R0+260)
+	Land.under(w,R0)
 	var lc = w.prop("pr_lectern",R0+4020,-138,1.0,-2,false,0.0,1.3,true)
 	lc.material.set_shader_parameter("cel",1.0)
 	w.lk["lect"] = lc
@@ -223,18 +228,32 @@ func errands() -> void:
 	var l = w.lamp_light(bx-120,w.gy(bx)-34,240,0.0,Color(1,.62,.30))
 	w.lk["shl"] = l
 	w.inter("blast",Vector2(bx,w.gy(bx)),110,"Kneel",func(): await last_lamp(),func(): return gone() and not G.flag("b_note"))
+	for i in w.inters:
+		if i.id == "bastien":
+			i.c = func(): return not gone()
+	# he calls once, when she comes past with the letter in her pocket
+	w.trig("bcall",2300,2470,func(): G.main.hud.say("Mademoiselle Margaux?",Vector2(2560,w.gy(2560)-230),4.4),func(): return G.flag("letter_done") and not G.flag("b_told") and not gone())
 	village()
+	G.changed.connect(refresh)   # she can walk into the wood long after the world was built
+var was := false
+func refresh() -> void:
+	if gone() != was and w and is_instance_valid(w.pl):
+		village()
 func gone() -> bool:
 	return G.flag("wood_in")
 func village() -> void:
-	## after the wood he is not in the street any more
+	## after the wood he is not in the street any more: the body, the sheet, the lamp and the straw man change together
 	var g := gone()
+	was = g
 	w.lk.sheet.visible = g
 	w.lk.shl.energy = 1.0 if g else 0.0
 	w.lk.shl.get_meta("g").visible = g
 	if w.npcs.has("bastien"):
 		w.npcs.bastien.visible = not g
-	if g and not "chapel" in G.d.lamps:
+	if g:
+		# he has lit it himself, so it counts, and no flare is needed any more
+		if not "chapel" in G.d.lamps:
+			G.d.lamps.append("chapel")
 		w.lamps.chapel.e.visible = true
 		w.lamps.chapel.l.energy = 1.2
 		w.lamps.chapel.l.get_meta("g").visible = true
@@ -247,8 +266,6 @@ func last_lamp() -> void:
 	await get_tree().create_timer(.05 if G.bot else 1.6).timeout
 	await G.main.dlg.play("b_last")
 	G.set_flag("b_note")
-	if not "chapel" in G.d.lamps:
-		G.d.lamps.append("chapel")
 	G.d.q["lamps"] = 2
 	G.quest_changed.emit()
 	G.shard("lamps_a")
@@ -379,6 +396,7 @@ class Lift extends World.Plat:
 	func _ready() -> void:
 		super()
 		sync_to_physics = true
+		disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE    # a body that was taken out of the physics comes back in the wrong place
 		tt = ph*per
 	func _physics_process(dt: float) -> void:
 		if G.main and G.main.world and absf(position.x-G.main.world.pl.position.x) > 2600:
@@ -431,8 +449,8 @@ class Straw extends Node2D:
 		if live:
 			tell()
 	func _process(d: float) -> void:
-		if live and absf(w.pl.position.x-position.x) > 900:
-			w.pl.position.x = clampf(w.pl.position.x,position.x-900,position.x+900)
+		if live and absf(w.pl.position.x-position.x) > 900:   # she walked away: he waits until she asks Bastien again
+			live = false
 		v += (-a*60.0-v*2.6)*d
 		a += v*d
 		if is_visible_in_tree():
@@ -451,7 +469,16 @@ class Straw extends Node2D:
 		for i in 7:
 			draw_line(Vector2(-50+i*3.0-(8 if i%2 else 0),-64),Vector2(-62-(i%3)*6,-64+(i-3)*5),Color(.55,.47,.32),2,true)
 			draw_line(Vector2(50-i*3.0+(8 if i%2 else 0),-64),Vector2(62+(i%3)*6,-64+(i-3)*5),Color(.55,.47,.32),2,true)
-		for y in [-14,-40]:
+		if G.flag("wood_in"):   # Bastien's coat, buttoned to the top
+			for q in [[K,3.0],[Color(.10,.17,.19),0.0]]:
+				var g: float = q[1]
+				draw_colored_polygon(PackedVector2Array([Vector2(-33-g,20+g),Vector2(-29-g,-66),Vector2(-13,-79-g),Vector2(13,-79-g),Vector2(29+g,-66),Vector2(33+g,20+g)]),q[0])
+				draw_line(Vector2(-27,-62),Vector2(-60,-56),q[0],17+g*2,true)
+				draw_line(Vector2(27,-62),Vector2(60,-56),q[0],17+g*2,true)
+			draw_line(Vector2(0,-76),Vector2(0,18),Color(.04,.06,.07),2.0,true)
+			for i in 5:
+				draw_circle(Vector2(5,-66+i*18),2.6,Color(.50,.44,.30),true,-1,true)
+		for y in ([-14,-40] if not G.flag("wood_in") else []):
 			draw_line(Vector2(-25,y),Vector2(25,y+3),Color(.20,.14,.12),4,true)
 		for s in [-1.0,1.0]:   # somebody gave him eyes
 			draw_line(Vector2(s*8-4,-104),Vector2(s*8+4,-96),K,2.6,true)

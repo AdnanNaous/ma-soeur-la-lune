@@ -52,6 +52,8 @@ func shot(f: Callable, fade := .5) -> void:
 		var tw := create_tween()
 		tw.tween_method(func(v: float): m.pm.set_shader_parameter("xf",v),1.0,0.0,1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 func play(n: String) -> void:
+	if not await m.unpaused():
+		return
 	on = true
 	skip = false
 	m.skip_btn.visible = true
@@ -113,7 +115,7 @@ func intro() -> void:
 	Snd.music("",1.0)
 	Snd.ambience("amb_wood",1.0)
 	var p := pic("s_fall",{"dur":15.0,"z0":1.34,"z1":1.06,"p0":Vector2(0,250),"p1":Vector2(0,0),"draw":func(ci: Control, q): fall_draw(ci,q)})
-	if await line("Nine nights ago, the moon stopped moving.",3.6):
+	if await line("Nine nights ago the moon turned red, and stopped.",3.6):
 		return
 	Snd.play("fall",2)
 	if await line("That night, something fell out of the sky.",4.6):
@@ -171,7 +173,7 @@ func notes_draw(ci: Control, q) -> void:
 		World.draw_moon(ci,o,19,P[notes[i][0]],Color(1,.90,.68,clampf(u*4.0,0,1)*clampf(3.4-u,0,1)))
 func memory2() -> void:
 	Snd.music("memory",1.0)
-	pic("s_quarrel",{"dur":15.0,"z0":1.03,"z1":1.16,"p0":Vector2(40,0),"p1":Vector2(-20,-10)})
+	pic("s_quarrel",{"dur":15.0,"z0":1.02,"z1":1.10,"p0":Vector2(40,96),"p1":Vector2(-20,70)})
 	if await line("\"You were going to leave me. You wrote it down.\"",3.6):
 		return
 	if await line("\"I wanted to tell you tonight. At the lake.\"",3.4):
@@ -190,7 +192,7 @@ func memory3() -> void:
 	if await line("The bell rang nine times.",2.8):
 		return
 	Snd.play("bell_1",2,.8,0)
-	if await line("Everyone in the village was there.",3.0):
+	if await line("Everyone was there. Nobody looked up.",3.0):
 		return
 	Snd.play("bell_1",3,.8,0)
 	if await line("Élodie was there. I saw her cry.",3.0):
@@ -203,13 +205,17 @@ func ice() -> void:
 	## the truth, seen from below
 	Snd.music("memory",1.0)
 	Snd.play("splash",2,.8)
-	pic("s_ice",{"dur":17.0,"z0":1.24,"z1":1.02,"p0":Vector2(0,110),"p1":Vector2(0,-40)})
+	pic("s_ice",{"dur":23.0,"z0":1.24,"z1":1.02,"p0":Vector2(0,110),"p1":Vector2(0,-40)})
 	if await line("She ran out on the ice. It broke.",3.2):
 		return
 	if await line("I jumped in after her.",2.8):
 		return
 	Snd.play("ice_crack",-4,.7)
 	if await line("I found her in the dark. I pushed her up.",3.4):
+		return
+	if await line("The moon was in the hole. It was white.",3.0):
+		return
+	if await line("Then it was red.",2.4):
 		return
 	if await line("I did not come up.",3.6):
 		return
@@ -241,7 +247,9 @@ func end() -> void:
 	pic("s_rise",{"dur":18.0,"z0":1.04,"z1":1.26,"p0":Vector2(0,-90),"p1":Vector2(0,210),"fade":3.0,"draw":func(ci: Control, q): rise_draw(ci,q)})
 	if await wait(4.0):
 		return
-	if await line("On the ninth night, the moon began to move again.",4.6):
+	if await line("On the ninth night, the red went out of the moon.",4.4):
+		return
+	if await line("It was white, and it moved.",3.4):
 		return
 	if await line("Two lights went up, where one had come down.",5.2):
 		return

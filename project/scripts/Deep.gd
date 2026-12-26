@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 	birds = birds.filter(func(b): return is_instance_valid(b))
 	if w.zone != "spirit":
 		return
-	reveal = maxf(0.0,reveal-dt*.27)
+	reveal = maxf(0.0,reveal-dt*(.27 if not G.flag("c_up") else .19))   # Madame Corbeau said: when it is darkest, look up
 	var k := smoothstep(0.0,.55,reveal)
 	RenderingServer.global_shader_parameter_set("amb",DARK.lerp(SEEN,k))
 	RenderingServer.global_shader_parameter_set("moon",Color(.03,.04,.07).lerp(Color(.52,.68,1.0),k))
@@ -228,6 +228,7 @@ func build_castle() -> void:
 	w.wall(C0+3440,-1420,200)
 	w.wall(C0+2700,-2600,-330,60)
 	w.shrine("castle",C0+240)
+	Land.redhouse(w,C0)
 	w.fogq(w,C0-100,C0+3500,60,230,.6,Color(.10,.045,.065),Color(.22,.06,.07),1.0,6)
 	# four candle stands: each one also wakes or kills its neighbours
 	for i in 4:
@@ -284,11 +285,12 @@ func build_castle() -> void:
 		w.prop("p_brick",R+40+i*74.0,-1452,.20,-1,i%2==0,0.0,1.1)
 	w.wall(R+1930,-3000,0)
 	w.shrine("roof",R+180)
+	Land.roof(w,R)
 	w.fogq(w,R-200,R+2000,-1380,300,.8,Color(.09,.05,.075),Color(.24,.07,.08),1.6,6)
 	for i in 7:
 		bird(Vector2(R+520+i*190.0,-1700.0-(i%3)*60.0))
 	w.trig("roof",R+700,R+900,func(): await birds_come(R),func(): return not G.flag("birds"))
-	w.trig("roof2",R+1500,R+1640,func(): await see_light(),func(): return not G.flag("see_light"))
+	w.trig("roof2",R+1400,R+1920,func(): await see_light(),func(): return not G.flag("see_light") and G.flag("tower_lamp"),false)
 	w.prop("bigdoor",R+1790,-1464,.70,-9,false,0.0,1.3)
 	w.inter("roof_out",Vector2(R+1790,-1460),100,"Leave",func(): await leave(),func(): return G.flag("see_light"))
 	paint()
@@ -333,7 +335,7 @@ func birds_come(R: float) -> void:
 	Snd.music("boss",.6)
 	G.main.hud.big("Black wings.")
 	FX.shake(.5)
-	for i in 9:
+	for i in 6:
 		var b := bird(Vector2(R+randf_range(300,1700),-2000.0-randf()*200.0))
 		b.angry = true
 		b.cd = 1.0+i*.55
@@ -383,6 +385,7 @@ class Bird extends Node2D:
 	var hit := false
 	var flap := randf()*9.0
 	var aim := Vector2.ZERO
+	var blown := 0.0         # the wind on the roof has it (Flame)
 	func _ready() -> void:
 		z_index = 6
 		light_mask = 0
@@ -406,6 +409,13 @@ class Bird extends Node2D:
 		t += dt
 		flap += dt*(26.0 if st in ["dive","tell","flee"] else 11.0)
 		if pl == null or absf(position.x-d.w.cam_pos.x) > 1700:
+			return
+		if blown > 0 and st != "gone":
+			blown -= dt
+			position += Vector2(-760.0,-90.0+sin(t*9.0)*160.0)*dt
+			st = "back"
+			t = 0
+			queue_redraw()
 			return
 		var to = pl.position+Vector2(0,-86)-position
 		match st:

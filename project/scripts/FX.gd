@@ -45,7 +45,18 @@ func hitstop(s := 0.06, scale := 0.05) -> void:
 func buzz(ms := 18, amp := 0.4) -> void:
 	if G.cfg.haptics and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms, amp)
+	if G.cfg.haptics:
+		Desk.rumble(ms,amp)
 func tex(n: String) -> Texture2D:
+	var t0 = tex_cache.get(n)
+	if t0 != null:
+		if Stream.I:
+			Stream.I.hot[n] = true
+		return t0
+	if Stream.I:      # most pictures are shells whose pixels come and go (Stream.gd)
+		t0 = Stream.I.tex(n)
+		if t0 != null:
+			return t0
 	if tex_cache.get(n) == null:
 		var p := "res://tex/%s.png" % n
 		if ResourceLoader.exists(p):
@@ -63,6 +74,7 @@ func blank() -> Texture2D:
 func shader(n: String) -> Shader:
 	if not tex_cache.has("s_"+n):
 		tex_cache["s_"+n] = load("res://shaders/%s.gdshader" % n)
+		Q.dress(tex_cache["s_"+n])
 	return tex_cache["s_"+n]
 func mat(n: String, u := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -270,8 +282,8 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.initial_velocity_max = 540
 			p.angular_velocity_min = -700
 			p.angular_velocity_max = 700
-			p.scale_amount_min = .12
-			p.scale_amount_max = .42
+			p.scale_amount_min = 0.050
+			p.scale_amount_max = 0.210
 			p.color = Color(.85,.82,.88)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,1),Color(1,1,1,0)],[0,.7,1])
 		"wisp":
@@ -358,8 +370,8 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.initial_velocity_max = 900
 			p.angular_velocity_min = -600
 			p.angular_velocity_max = 600
-			p.scale_amount_min = .1
-			p.scale_amount_max = .55
+			p.scale_amount_min = 0.042
+			p.scale_amount_max = 0.275
 			p.color = Color(.72,.70,.82,.95)
 			p.color_ramp = ramp([Color(1,1,1,1),Color(1,1,1,0)],[.5,1])
 		"beam":
@@ -418,6 +430,8 @@ func parts(kind: String, amount := 0) -> CPUParticles2D:
 			p.material = add_mat()
 	if amount > 0:
 		p.amount = amount
+	p.set_meta("base",p.amount)
+	p.amount = maxi(1,int(p.amount*float(Q.v("parts"))))
 	return p
 func gparts(kind: String, amount := 0) -> GPUParticles2D:
 	## ambient emitters simulated on the GPU: same look as parts(), no per-frame CPU cost
@@ -428,6 +442,7 @@ func gparts(kind: String, amount := 0) -> GPUParticles2D:
 	p.texture = c.texture
 	p.material = c.material
 	p.amount = c.amount
+	p.set_meta("base",c.get_meta("base",c.amount))
 	p.lifetime = c.lifetime
 	p.preprocess = 0.0
 	p.randomness = .4

@@ -18,6 +18,7 @@ var coyote := 0.0
 var buf := 0.0
 var dash_buf := 0.0
 var dash_cd := 0.0
+var dash_n := 0.0
 var can_dash := true
 var can_dj := true
 var face := 1.0
@@ -48,6 +49,8 @@ var att_hit := false
 var att_buf := 0.0
 var root := 0.0              # held fast by a trap
 var air_hit := false
+var hide_ := false           # she has made herself small behind something (March)
+var wind := 0.0              # how hard the air pushes her (Flame)
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
@@ -122,9 +125,11 @@ func phys(dt: float) -> void:
 	buf = maxf(0, buf-dt)
 	dash_buf = maxf(0, dash_buf-dt)
 	coyote = maxf(0, coyote-dt)
+	dash_n = maxf(0.0,dash_n-dt*1.05)
 	att_buf = maxf(0, att_buf-dt)
 	root = maxf(0, root-dt)
-	light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08))
+	if w.zone != "roof" or G.flag("tower_lamp"):
+		light = minf(1.0, light + dt*(0.16 if is_on_floor() else 0.08)*(1.2 if G.flag("v_up") else 1.0))   # v_up: Monsieur Vautrin gave some of the oil back
 	RenderingServer.global_shader_parameter_set("push", Vector4(position.x, position.y-10, clampf(velocity.x/900.0,-1,1), 70.0))
 	inp = 0.0
 	if ctl:
@@ -152,11 +157,16 @@ func phys(dt: float) -> void:
 			velocity.y += G_DN*dt
 			velocity.x = move_toward(velocity.x, 0, 900*dt)
 			move_and_slide()
-			if stt > 0.32:
+			# a quick hand gets out of it sooner
+			if stt > .15 and dash_buf > 0 and G.has("brooch") and can_dash and dash_cd <= 0 and root <= 0:
+				start_dash()
+			elif stt > 0.32 or (stt > .20 and buf > 0 and is_on_floor()):
 				set_state("move")
 		"dead","hold":
 			velocity.y = minf(velocity.y+G_DN*dt, MAXF)
 			velocity.x = move_toward(velocity.x, 0, 2400*dt)
+			if position.y > w.kill_y(position)+60.0:   # nobody follows her further down than this
+				velocity = Vector2.ZERO
 			move_and_slide()
 	act.face = lerpf(act.face, face, 1.0-exp(-dt*26.0)) if absf(act.face-face) > 0.02 else face
 	if absf(act.face) < 0.12:
@@ -168,7 +178,32 @@ func phys(dt: float) -> void:
 	if position.y > w.kill_y(position) and st != "dead":
 		fall_out()
 	was_floor = is_on_floor()
+func swim(dt: float) -> void:
+	## the drowned street holds her up to the chest. She cannot fight in it, and it does not hurt her
+	var to: float = w.cist.lv+96.0+sin(FX.t*1.9)*4.0
+	drop_charge()
+	att = 0
+	mv = ""
+	att_buf = 0
+	dash_buf = 0
+	velocity.x = move_toward(velocity.x,signf(inp)*210.0 if inp != 0 else 0.0,900.0*dt)
+	velocity.y = move_toward(velocity.y,clampf((to-position.y)*4.0,-330.0,240.0),2600.0*dt)
+	if inp != 0:
+		face = signf(inp)
+	if buf > 0 and position.y < to+40.0:
+		velocity.y = -720.0
+		buf = 0
+		Snd.play("splash",-8,1.4)
+	can_dash = true
+	coyote = 0
+	fall_v = 0
+	move_and_slide()
+	if inp != 0:
+		try_ledge()
 func move(dt: float) -> void:
+	if w.zone == "cistern" and w.cist.deep_at(position) and velocity.y > -500.0:
+		swim(dt)
+		return
 	var fl := is_on_floor()
 	if fl:
 		coyote = 0.12
@@ -189,6 +224,7 @@ func move(dt: float) -> void:
 		buf = 0
 		dash_buf = 0
 	strikes(dt)
+	target += wind
 	if fl:
 		velocity.x = move_toward(velocity.x, target, (ACC if inp != 0 and signf(inp)==signf(velocity.x+inp*.01) else DEC)*dt)
 	else:
@@ -202,6 +238,9 @@ func move(dt: float) -> void:
 		gr *= 2.1
 	velocity.y = minf(velocity.y + gr*dt, MAXF)
 	if buf > 0:
+		if att > 0 and mv != "" and mv != "plunge" and (att_hit or Blade.of(mv).T-att > Blade.of(mv).off):
+			att = 0      # the blow has done its work: the jump may have the rest of it
+			mv = ""
 		if coyote > 0:
 			jump(JUMP)
 			act.play("jump", 30, false)
@@ -285,6 +324,7 @@ func swing_now(id: String) -> void:
 	FX.buzz(int(6+4*m.wt),.25)
 	w.noise(position,360)
 func strikes(dt: float) -> void:
+	slid = maxf(0.0,slid-dt)
 	att_w = maxf(0,att_w-dt)
 	var fl := is_on_floor()
 	if att > 0:
@@ -297,9 +337,10 @@ func strikes(dt: float) -> void:
 			velocity.x *= .90
 			if not att_hit and w.strike(self,position+Vector2(face*m.x,-20),Vector2(m.hw,m.hh),m.d,true,mv):
 				att_hit = true
-				velocity.y = -720
-				can_dash = true
-				can_dj = true
+				if slid <= 0.0:
+					velocity.y = -720
+					can_dash = true
+					can_dj = true
 				att = 0
 				mv = ""
 			elif fl:
@@ -357,6 +398,12 @@ func strikes(dt: float) -> void:
 			swing_now(["one","two","three"][att_n])
 var slammed := false
 var n_used := {}
+var slid := 0.0
+func slip(d: float) -> void:
+	## there is no standing on him: she slides off his shoulder and lands on her feet, some way off
+	slid = .6
+	velocity = Vector2(d*560.0,-360.0)
+	can_dj = false
 func drop_charge() -> void:
 	ch = -1.0
 	if gat:
@@ -405,7 +452,9 @@ func start_dash() -> void:
 	act.lan_over = null
 	dash_buf = 0
 	can_dash = false
-	dash_cd = 0.42
+	# one step, and another. After the third she needs a breath
+	dash_n = dash_n+1.0
+	dash_cd = .42+.50*maxf(0.0,dash_n-1.7)
 	if inp != 0:
 		face = signf(inp)
 	velocity = Vector2(face*1180.0, 0)
@@ -417,7 +466,7 @@ func start_dash() -> void:
 	FX.burst("moth", w.fxroot, position+Vector2(0,-80), 6, 22)
 	act.hide_lantern = false
 	if G.skill("o3"):
-		inv = maxf(inv, .34)
+		inv = maxf(inv, .30)
 func dash(dt: float) -> void:
 	var T := .30 if G.skill("o2") else .235
 	velocity = Vector2(face*1180.0*(1.0 - .25*stt/T), 0)
@@ -449,7 +498,7 @@ func ghost() -> void:
 	var g := Sprite2D.new()
 	g.centered = false
 	g.region_enabled = true
-	g.texture = act.A.tex.diffuse_texture
+	g.texture = act.spr.texture.diffuse_texture
 	g.region_rect = act.spr.region_rect
 	g.offset = act.spr.offset
 	g.scale = act.spr.scale
@@ -505,6 +554,13 @@ func flare(free := false) -> void:
 	if not G.flag("flare") and not free:
 		return
 	var cost := .24 if G.skill("l2") else .34
+	if light < cost and not free and int(G.d.get("matches",0)) > 0:   # one of Bastien's matches
+		G.d["matches"] = int(G.d.matches)-1
+		light = 1.0
+		Snd.play("lamp",-4,1.3)
+		G.main.hud.hint("One of Bastien's matches. %s" % ["None left.","One left.","Two left."][mini(2,int(G.d.matches))],"")
+		if int(G.d.matches) <= 0:
+			G.d.items.erase("matches")
 	if light < cost and not free:
 		Snd.play("flare_empty", -4)
 		G.main.hud.flash_light()
@@ -545,6 +601,12 @@ func hurt(from: Vector2, dmg := 1) -> void:
 			G.d.hp = 2
 			G.changed.emit()
 			G.toast.emit("shard","Her hand in mine","Élodie would not let you fall")
+			FX.burst("moth", w.fxroot, position+Vector2(0,-80), 20, 40)
+		elif G.has("thread"):   # Madame Corbeau's thread, once in the whole story
+			G.d.items.erase("thread")
+			G.d.hp = 2
+			G.changed.emit()
+			G.toast.emit("save","The black thread breaks","It held you once")
 			FX.burst("moth", w.fxroot, position+Vector2(0,-80), 20, 40)
 		else:
 			die()
@@ -630,9 +692,17 @@ func anims(dt: float) -> void:
 		return
 	var fl := is_on_floor()
 	var a := act.anim
+	if hide_ and fl and att <= 0:
+		act.play("kneel",20,false)
+		idle_t = 0
+		return
 	if att > 0:
 		return
 	if a in ["cast"] and not act.finished:
+		return
+	if w.zone == "cistern" and w.cist.wet_:
+		act.play("air" if absf(velocity.x) > 60.0 else "idle",7)
+		idle_t = 0
 		return
 	if not fl:
 		if a in ["jump","djump","dash"] and not act.finished:

@@ -17,6 +17,7 @@ var sk := 1.0
 const INSTEAD := {"sprint":"run","push":"walk","dash":"run","climb":"jump","djump":"jump","atk1":"cast","atk2":"cast","atk3":"cast","heavy":"cast","execute":"cast","thrust":"cast","airatk":"cast","plunge":"air","knock":"hit","getup":"idle","run":"walk","walk":"talk","talk":"idle","attack2":"attack","reach":"attack","lantern":"idle","hit":"idle","attack":"talk"}
 var cloth := false
 var aura: Aura
+var drip: Drip
 var cape: Cloth
 var lantern_on := false
 var lan: Node2D
@@ -48,9 +49,16 @@ static func data(w: String) -> Dictionary:
 	if not atlases.has(w):
 		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/ch_%s.json" % w))
 		var ct := CanvasTexture.new()
-		ct.diffuse_texture = load("res://tex/ch_%s.png" % w)
-		ct.normal_texture = load("res://tex/ch_%s_n.png" % w)
+		ct.diffuse_texture = FX.tex("ch_%s" % w)
+		ct.normal_texture = FX.tex("ch_%s_n" % w)
 		j["tex"] = ct
+		# a large figure may need more than one sheet: no picture is larger than a phone can hold
+		j["page"] = [ct]
+		for i in range(1,int(j.get("pages",1))):
+			var c2 := CanvasTexture.new()
+			c2.diffuse_texture = FX.tex("ch_%s_p%d" % [w,i])
+			c2.normal_texture = FX.tex("ch_%s_p%d_n" % [w,i])
+			j.page.append(c2)
 		if w.begins_with("margaux"):
 			# in the air she leaps like a runner instead of hanging with her arms out
 			var r = j.anims.run
@@ -58,7 +66,16 @@ static func data(w: String) -> Dictionary:
 			for q in [["jump",r,[18,19,20,21,22,23,24,25]],["air",r,[25,26,27,0,1,0,27,26]],["djump",c,[4,5,6,7,8,9,10]]]:
 				var n := {}
 				for key in q[1]:
-					n[key] = q[1][key] if not q[1][key] is Array else q[2].map(func(i): return q[1][key][i])
+					if not q[1][key] is Array:
+						n[key] = q[1][key]
+						continue
+					var src: Array = q[1][key]
+					var out := []
+					var su: int = j.get("sub",1) if key == "f" else 1
+					for i in q[2]:
+						for h in su:
+							out.append(src[mini(i*su+h,src.size()-1)])
+					n[key] = out
 				j.anims[q[0]] = n
 		atlases[w] = j
 	return atlases[w]
@@ -77,7 +94,7 @@ func _ready() -> void:
 	spr.centered = false
 	spr.region_enabled = true
 	spr.texture = A.tex
-	mat = FX.mat("lit", {"gain":1.30,"cel":1.0,"relief":1.0,"rimk":1.0 if who == "margaux" else .55,"rimc":Color(.62,.74,1.0) if who in ["margaux","elodie"] else Color(1.0,.42,.36)})
+	mat = FX.mat("soul" if A.has("sub") else "lit", {"gain":1.30,"cel":1.0,"relief":1.0,"rimk":1.0 if who == "margaux" else .55,"rimc":Color(.62,.74,1.0) if who in ["margaux","elodie"] else Color(1.0,.42,.36)})
 	spr.material = mat
 	spr.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if who == "margaux":
@@ -91,6 +108,9 @@ func _ready() -> void:
 		cape.front = Cloth.Front.new()
 		cape.front.c = cape
 		add_child(cape.front)
+	if who.begins_with("margaux"):
+		drip = Drip.new(self)
+		add_child(drip)
 	prev_pos = global_position
 	play("idle")
 ## 0 the nightgown she wakes in, 1 the coat and the scarf, 2 the white dress they buried in an empty box
@@ -156,7 +176,7 @@ func play(a: String, spd := 24.0, lp := true, from := 0.0) -> void:
 	_li = -1
 	_show()
 func nframes(a := "") -> int:
-	return A.anims[a if a != "" else anim].f.size()
+	return A.anims[a if a != "" else anim].f.size()/int(A.get("sub",1))
 var ip: Node2D = null
 func xf() -> Transform2D:
 	var x := global_transform
@@ -165,14 +185,20 @@ func xf() -> Transform2D:
 	return x
 func _show() -> void:
 	var F = A.anims[anim].f
-	var i := clampi(int(fi), 0, F.size()-1)
+	var su: int = A.get("sub",1)          # drawings per beat of the movement: events count beats, the eye sees every drawing
+	var i := clampi(int(fi*su), 0, F.size()-1)
 	if i == _li:
 		return
+	var lb := _li/su if _li >= 0 else -1
 	_li = i
 	var f = F[i]
 	spr.region_rect = Rect2(f[0], f[1], f[2], f[3])
 	spr.offset = Vector2(f[4], f[5])
-	frame.emit(anim, i)
+	var pg: int = f[6] if f.size() > 6 else 0
+	if spr.texture != A.page[pg]:
+		spr.texture = A.page[pg]
+	if i/su != lb or su == 1:
+		frame.emit(anim, i/su)
 func bone(b: String) -> Vector2:
 	var B = A.anims[anim].b
 	var n: int = B.size()
@@ -323,8 +349,7 @@ class Cloth extends Node2D:
 		a = ac
 	func _ready() -> void:
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		material = FX.mat("lit", {"gain":1.0,"own":.16,"cel":1.0,"use_nrm":0.0})
-		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		material = FX.mat("ribbon",{})
 		for i in 2:
 			S.append({"n":12-i*0 if i == 1 else 9,"seg":9.6-i*1.0,"w0":10.5-i*1.5,"w1":13.5-i*2.0,"c":Color(.80,.055,.075),"c2":Color(.40,.020,.040),"k":"neck","off":Vector2(-3-i*4,2+i*3),"front":i==0,"drag":2.7,"g":.62})
 		for s in S:
@@ -359,6 +384,7 @@ class Cloth extends Node2D:
 			acc -= h
 			step(h)
 		inv = a.xf().affine_inverse()
+		(material as ShaderMaterial).set_shader_parameter("fade",fade)
 		queue_redraw()
 		if front:
 			front.queue_redraw()
@@ -401,56 +427,38 @@ class Cloth extends Node2D:
 			s.p = sp
 			s.q = sq
 	var inv := Transform2D()
+	const X := [0.0,.22,.5,.78,1.0]
 	func ribbon(ci: RID, s: Dictionary) -> void:
-		band(ci,s,true)
-		band(ci,s,false)
-	func band(ci: RID, s: Dictionary, line: bool) -> void:
+		# a soft curve through the joints, five threads wide. The colour carries how far it is turned, how far along, and which way is across
 		var n: int = s.n
+		var pts: PackedVector2Array = inv*(s.p as PackedVector2Array)
 		var v := PackedVector2Array()
 		var c := PackedColorArray()
 		var idx := PackedInt32Array()
 		var uv := PackedVector2Array()
-		var pts: PackedVector2Array = inv*(s.p as PackedVector2Array)
-		var hair: bool = s.k == "skull"
-		var len := 0.0
-		for j in n:
-			var d := (pts[mini(j+1,n-1)]-pts[maxi(j-1,0)]).normalized()
+		var m := (n-1)*3+1
+		for j in m:
+			var u := float(j)/(m-1)
+			var f := u*(n-1)
+			var k := mini(int(f),n-2)
+			var h := f-k
+			var p0 := pts[maxi(k-1,0)]
+			var p3 := pts[mini(k+2,n-1)]
+			var p := pts[k].cubic_interpolate(pts[k+1],p0,p3,h)
+			var q := pts[k].cubic_interpolate(pts[k+1],p0,p3,minf(h+.12,1.0))
+			var d := (q-p if h < .88 else p-pts[k].cubic_interpolate(pts[k+1],p0,p3,h-.12)).normalized()
 			var nr := Vector2(-d.y,d.x)
-			var u := float(j)/(n-1)
-			var tw := 1.0 if hair else 0.62+0.38*cos(u*7.0-FX.t*3.4+s.seg)
-			var w: float = lerpf(s.w0, s.w1, u)*0.5*tw
-			if hair:
-				w *= sin(minf(1.0,(1.0-u)*1.6+0.05)*PI*0.5)
-			if line:
-				w = w*signf(w+.001)+1.25
-			var sh := (0.70+0.45*absf(nr.y))*(1.0 if hair else 0.62+0.55*tw)
-			var c0: Color = s.c*sh
-			var c1: Color = s.c2*sh
-			var cm: Color = (c0+c1)*0.62
-			if line:
-				c0 = Color(.02,.022,.04)
-				c1 = c0
-				cm = c0
-			else:   # two flat tones and a hard step between them
-				cm = c0 if tw > .60 else c1
-				c1 = s.c2*(1.0 if tw > .60 else .8)
-			c0.a = fade
-			c1.a = fade
-			cm.a = fade
-			v.append(pts[j]+nr*w)
-			v.append(pts[j])
-			v.append(pts[j]-nr*w)
-			c.append(c0)
-			c.append(cm)
-			c.append(c1)
-			uv.append(Vector2(0.0,len))
-			uv.append(Vector2(0.11,len))
-			uv.append(Vector2(0.22,len))
-			len += s.seg/62.0
-			if j < n-1:
-				var b := j*3
-				idx.append_array([b,b+1,b+3,b+1,b+4,b+3,b+1,b+2,b+4,b+2,b+5,b+4])
-		RenderingServer.canvas_item_add_triangle_array(ci, idx, v, c, uv, PackedInt32Array(), PackedFloat32Array(), RID())
+			var tw := .60+.40*cos(u*7.0-FX.t*2.6+s.seg)
+			var w: float = lerpf(s.w0,s.w1,u)*.62*tw*(1.0+.10*sin(u*19.0+s.seg))
+			for x in X:
+				v.append(p+nr*w*(x*2.0-1.0))
+				c.append(Color(tw,u,nr.x*.5+.5,nr.y*.5+.5))
+				uv.append(Vector2(x,f*s.seg/62.0+s.seg))
+			if j < m-1:
+				for x in 4:
+					var b := j*5+x
+					idx.append_array([b,b+1,b+5,b+1,b+6,b+5])
+		RenderingServer.canvas_item_add_triangle_array(ci,idx,v,c,uv,PackedInt32Array(),PackedFloat32Array(),RID())
 	func _draw() -> void:
 		if not ready_ or fade <= 0.02:
 			return
@@ -462,8 +470,7 @@ class Cloth extends Node2D:
 		var c: Cloth
 		func _ready() -> void:
 			physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			material = FX.mat("lit", {"gain":1.0,"own":.16,"cel":1.0,"use_nrm":0.0})
-			texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			material = c.material
 		func _draw() -> void:
 			if c == null or not c.ready_ or c.fade <= 0.02:
 				return

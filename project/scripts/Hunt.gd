@@ -63,7 +63,7 @@ class Gaze extends Node2D:
 				t += dt
 				tg = .32*minf(1,t/2.0)
 				FX.fear = maxf(FX.fear,.18)
-				if t > 3.4:
+				if t > (4.8 if G.flag("v_down") else 3.4):   # she kept her face down for Monsieur Vautrin: the moon needs longer
 					ph = 2
 					t = 0
 					hit = false
@@ -104,7 +104,7 @@ class Gaze extends Node2D:
 					if not hit:
 						w.pl.light = 1.0
 						G.d["unseen"] = int(G.d.get("unseen",0))+1
-						G.toast.emit("save","The moon looks away","Unlearned. Your flame is whole again")
+						G.toast.emit("save","The moon looks away","It has not learned your face. Your flame is whole again")
 						if G.d.unseen == 3:
 							G.shard("unseen3")
 					stop()
@@ -150,8 +150,9 @@ class Siege extends Node2D:
 	var done := false
 	var fin := Callable()
 	var warned := false
+	var rest := 0.0
 	var zoom0 := 1.12
-	const TEACH := {"street":"Hold the lantern button until it shines, then let go.","ossuary":"Push the stick up and tap: it throws them into the air.","clearing":"In the air, pull down and tap: fall on them.","graves":"Step through them with the moth, and strike as you come out."}
+	const TEACH := {"street":"The flare drives them back. Hold the lantern button for a heavy blow.","ossuary":"Push the stick up and tap: it throws them into the air.","clearing":"Let one of them strike at you, and step aside: they hit each other.","graves":"Step through them with the moth, and strike as you come out."}
 	var hy := 0.0
 	func _ready() -> void:
 		w.fight = self
@@ -197,7 +198,11 @@ class Siege extends Node2D:
 			if i >= waves.size()-1:
 				win()
 			else:
-				next()
+				# a breath between two waves: long enough to look round, too short to feel safe
+				rest += dt
+				if rest > 1.3:
+					rest = 0.0
+					next()
 	func next() -> void:
 		i += 1
 		t = 0
@@ -289,7 +294,7 @@ class Trap extends Node2D:
 			p.root = .55
 			return
 		for e in w.enemies:
-			if is_instance_valid(e) and e.alive and e.st in ["chase","attack","hunt"] and absf(e.position.x-position.x) < 24 and absf(e.position.y-position.y) < 40:
+			if is_instance_valid(e) and e.alive and e.st in ["chase","attack","hunt","flee","stun"] and e.up <= 0 and absf(e.position.x-position.x) < 24 and absf(e.position.y-position.y) < 40:
 				snap()
 				e.damage(3,position)
 				return

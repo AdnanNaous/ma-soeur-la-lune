@@ -41,12 +41,16 @@ class Pic extends Control:
 	var dt := 1.0
 	var L: Array = []
 	var top: Control
+	var under: ColorRect
+	var air: Air
+	const WET := ["s_ice","s_two"]
+	const AIR := {"s_fall":"snow","s_bed":"dust","s_quarrel":"snow","s_ice":"bubble","s_two":"bubble","s_grave":"snow","s_rise":"snow","s_last":"ember"}
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		clip_contents = true
-		modulate.a = 0.0
 		var b := ColorRect.new()
+		under = b
 		b.color = Color(.004,.005,.012)
 		b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,8 +61,12 @@ class Pic extends Control:
 			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			r.material = FX.mat("pic",{"idx":float(i),"rv":0.0,"water":1.0 if n in WET else 0.0,"seed":randf()*9.0+i})
 			add_child(r)
 			L.append(r)
+		air = Air.new()
+		air.kind = AIR.get(n,"dust")
+		add_child(air)
 		top = Control.new()
 		top.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,12 +97,61 @@ class Pic extends Control:
 			q.y = clampf(q.y,size.y-sz.y,0.0) if i == 0 else q.y
 			L[i].position = q
 	func _process(d: float) -> void:
+		# a painting begins when it is here, not before
+		if a <= 0.0 and not dying and not Stream.I.ready_for(range(L.size()).map(func(i): return "%s_%d" % [n,i])):
+			return
 		t += d
 		a = move_toward(a,0.0 if dying else 1.0,d/maxf(.01,dt if dying else fade))
 		# the old picture stays whole underneath while the new one comes through it
-		modulate.a = smoothstep(0,1,a) if not dying or G.main.cine.pics.cur == null else 1.0
+		var leaving: bool = dying and G.main.cine.pics.cur == null
+		modulate.a = smoothstep(0,1,a) if leaving else 1.0
+		under.color.a = smoothstep(.55,1.0,a) if not dying else 1.0
+		air.modulate.a = a
+		top.modulate.a = smoothstep(.3,1.0,a)
+		if not dying:
+			for i in L.size():   # the land first, then the people, then what is close to the glass
+				(L[i].material as ShaderMaterial).set_shader_parameter("rv",clampf(a*1.35-i*.17,0,1))
 		if dying and a <= 0.0:
 			queue_free()
 			return
 		place()
 		top.queue_redraw()
+
+class Air extends Control:
+	## what hangs between the picture and the lens
+	var kind := "dust"
+	var P: Array = []
+	var t := 0.0
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in (54 if kind == "snow" else 34):
+			P.append([randf(),randf(),randf_range(.3,1.0),randf()*TAU])
+	func _process(d: float) -> void:
+		t += d
+		queue_redraw()
+	func _draw() -> void:
+		var k := size.y/1080.0
+		for q in P:
+			var z: float = q[2]
+			var x: float = q[0]
+			var y: float = q[1]
+			match kind:
+				"snow":
+					y = fposmod(y+t*.035*z,1.0)
+					x = fposmod(x-t*.012*z+sin(t*.6+q[3])*.012,1.0)
+					UI.dot(self,Vector2(x*size.x,y*size.y),(3.0+7.0*z*z)*k,Color(.86,.91,1.0,.30+.35*z))
+				"bubble":
+					y = fposmod(y-t*.05*z,1.0)
+					x += sin(t*1.1+q[3]+y*9.0)*.006
+					var o := Vector2(x*size.x,y*size.y)
+					UI.dot(self,o,(7.0+12.0*z)*k,Color(.60,.76,1.0,.10+.10*z))
+					UI.dot(self,o+Vector2(-2,-3)*z*k,(2.0+2.2*z)*k,Color(.92,.97,1.0,.45*z))
+				"ember":
+					y = fposmod(y-t*.022*z,1.0)
+					x = fposmod(x+sin(t*.5+q[3])*.02,1.0)
+					UI.dot(self,Vector2(x*size.x,y*size.y),(3.0+4.0*z)*k,Color(1.0,.42,.26,.5*z*(.6+.4*sin(t*3.0+q[3]))))
+				_:
+					y = fposmod(y+sin(t*.2+q[3])*.02-t*.006*z,1.0)
+					x = fposmod(x+t*.005*z,1.0)
+					UI.dot(self,Vector2(x*size.x,y*size.y),(2.5+4.0*z)*k,Color(1.0,.86,.66,.22*z*(.7+.3*sin(t+q[3]))))
