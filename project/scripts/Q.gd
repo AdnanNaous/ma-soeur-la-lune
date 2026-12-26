@@ -26,8 +26,8 @@ const T := {
 	"mblur":      [0.0,    0.0,   .55,   .80,   1.0,   1.15],     # how long the shutter stays open when the camera moves
 	"k3":         [.55,    .70,   .85,   1.0,   1.0,   1.0],      # the 3D castle: its picture against the picture of the world
 	"k3f":        [.45,    .50,   .60,   .80,   1.0,   1.0],      # the pillars in front of the lens
-	"k3aa":       [0,      0,     1,     1,     2,     3],        # MSAA of the castle: off, 2, 4, 8
-	"k3sh":       [512,    1024,  2048,  2048,  4096,  8192],     # its shadow picture
+	"k3aa":       [0,      0,     1,     1,     2,     2],        # MSAA of the castle and the rooms: off, 2, 4
+	"k3sh":       [0,      0,     2048,  2048,  4096,  4096],     # the picture of the shadows her lantern throws in them; 0: none
 	"k3l":        [.0,     .34,   1.0,   1.0,   1.0,   1.0],      # share of its small lights (candles, windows)
 	"texd":       [1,      1,     0,     0,     0,     0],        # colour pictures: how many times halved
 	"texn":       [2,      2,     1,     0,     0,     0],        # relief pictures: how many times halved

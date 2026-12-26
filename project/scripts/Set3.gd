@@ -229,9 +229,8 @@ func raise() -> void:
 		mat.set_shader_parameter("alb_tex",held[2])
 	mat.set_shader_parameter("back",wall_z)
 	var names: Array = M.get_meta("parts")
-	for i in M.get_surface_count():
-		var one := ArrayMesh.new()
-		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,M.surface_get_arrays(i))
+	for i in names.size():
+		var one: ArrayMesh = M.get_meta("pieces")[i] if M.has_meta("pieces") else M
 		var m := MeshInstance3D.new()
 		m.mesh = one
 		m.material_override = mat
@@ -244,7 +243,8 @@ func raise() -> void:
 		if names[i] == "front":
 			m.layers = 2
 		root.add_child(m)
-		parts[names[i]] = m
+		if not parts.has(names[i]):      # the room itself comes in several pieces, all called "room"
+			parts[names[i]] = m
 		await w.rooms.breath(id)
 	mats.append(mat)
 	# she throws a shadow on the walls too: nobody sees the shape itself, only what it takes from the light
@@ -342,7 +342,7 @@ func _process(dt: float) -> void:
 		vb.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
 		vf.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
 		vb.positional_shadow_atlas_size = int(Q.v("k3sh"))
-		lamp.shadow_enabled = ql >= 2
+		lamp.shadow_enabled = int(Q.v("k3sh")) > 0
 		lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID if ql < 4 else OmniLight3D.SHADOW_CUBE
 	var z: float = w.cam.zoom.x
 	var s := w.view/z

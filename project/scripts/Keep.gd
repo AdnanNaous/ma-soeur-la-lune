@@ -85,6 +85,8 @@ func mi(mesh: Mesh, m: Material, p: Vector3, par: Node3D = null, near := false) 
 	o.position = p
 	o.layers = 2 if near else 1
 	(par if par else root).add_child(o)
+	if near:
+		near_x.append(p.x)
 	return o
 func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, m: Material, par: Node3D = null, near := false) -> MeshInstance3D:
 	var b := BoxMesh.new()
@@ -221,7 +223,7 @@ func raze() -> void:
 		q.queue_free()
 	tb = null
 	tf = null
-	for L in [wins,candles,glow,sta,held]:
+	for L in [wins,candles,glow,sta,held,near_x]:
 		L.clear()
 	mats.clear()
 	hull = null
@@ -537,9 +539,13 @@ func worn(i: int) -> ArrayMesh:
 			st.generate_normals()
 			worn_.append(st.commit())
 	return worn_[i%4]
-var heap := {}               # material -> [transforms per shape]
+const CHUNK := 8.0
+var near_x: Array = []       # where something stands between her and the lens
+var heap := {}               # material, side, part of the building -> [transforms per shape]
 func block_at(m: Material, t: Transform3D, near := false) -> void:
-	var k := [m,near]
+	if near:
+		near_x.append(t.origin.x)
+	var k := [m,near,int(floorf(t.origin.x/CHUNK))]     # every eight metres a heap of its own: what the lens and the lamp do not reach is not drawn
 	if not heap.has(k):
 		heap[k] = [[],[],[],[]]
 	heap[k][rn.randi()%4].append(t)
@@ -1026,6 +1032,7 @@ func enter() -> void:
 	w.pl.place(Vector2(K0+150,-4))
 	w.pl.face = 1.0
 var ql_ := -1
+var at_ := -1
 func _process(dt: float) -> void:
 	if not ready_:
 		return
@@ -1033,9 +1040,19 @@ func _process(dt: float) -> void:
 	var md := SubViewport.UPDATE_ALWAYS if here else SubViewport.UPDATE_DISABLED
 	if vb.render_target_update_mode != md:
 		vb.render_target_update_mode = md
-		vf.render_target_update_mode = md
 		tb.visible = here
-		tf.visible = here
+	# the second eye only opens where something really stands between her and the lens: four pillars and five heaps in the whole building
+	var cl := false
+	if here:
+		var reach: float = w.view.x/w.cam.zoom.x/200.0+1.6
+		for x in near_x:
+			if absf(x-w.cam.position.x/100.0) < reach:
+				cl = true
+				break
+	var mf := SubViewport.UPDATE_ALWAYS if cl else SubViewport.UPDATE_DISABLED
+	if vf.render_target_update_mode != mf:
+		vf.render_target_update_mode = mf
+	tf.visible = cl
 	if not here:
 		return
 	t += dt
@@ -1049,10 +1066,20 @@ func _process(dt: float) -> void:
 		vf.size = Vector2i((Vector2(sz)*float(Q.v("k3f"))).max(Vector2(32,32)))
 		vb.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
 		vf.msaa_3d = int(Q.v("k3aa")) as Viewport.MSAA
-		vb.positional_shadow_atlas_size = int(Q.v("k3sh"))
+		lamp.shadow_enabled = int(Q.v("k3sh")) > 0
+		lamp.omni_shadow_mode = OmniLight3D.SHADOW_CUBE if ql >= 4 else OmniLight3D.SHADOW_DUAL_PARABOLOID      # six pictures of the room, or two
+		cartl.omni_shadow_mode = lamp.omni_shadow_mode
+		at_ = -1
 		for i in candles.size():
 			if candles[i][2]:
 				candles[i][2].visible = Q.keep(i,"k3l")
+	# the lamp on the rail throws the shadows of the riddle. Everywhere else it need not burn
+	var by := absf(w.cam.position.x-cart.position.x) < 2100.0
+	cartl.visible = by
+	var at := maxi(int(Q.v("k3sh")),1024 if by else 0)
+	if at != at_:
+		at_ = at
+		vb.positional_shadow_atlas_size = at
 	var z: float = w.cam.zoom.x
 	var s = w.view/z
 	var c: Vector2 = w.cam.position

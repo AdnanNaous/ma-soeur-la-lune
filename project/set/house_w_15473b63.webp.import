@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b138wl82bkjds"
-path="res://.godot/imported/house_w_15473b63.webp-2028d72884bd904d666dbbc4a93e15b5.ctex"
+path.bptc="res://.godot/imported/house_w_15473b63.webp-2028d72884bd904d666dbbc4a93e15b5.bptc.ctex"
+path.astc="res://.godot/imported/house_w_15473b63.webp-2028d72884bd904d666dbbc4a93e15b5.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://set/house_w_15473b63.webp"
-dest_files=["res://.godot/imported/house_w_15473b63.webp-2028d72884bd904d666dbbc4a93e15b5.ctex"]
+dest_files=["res://.godot/imported/house_w_15473b63.webp-2028d72884bd904d666dbbc4a93e15b5.bptc.ctex", "res://.godot/imported/house_w_15473b63.webp-2028d72884bd904d666dbbc4a93e15b5.astc.ctex"]
 
 [params]
 

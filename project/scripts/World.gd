@@ -2487,8 +2487,9 @@ func update_view(_dt: float) -> void:
 	for k in chunks:
 		chunks[k].visible = absf(k*1200.0+600.0-c.x) < 600.0+view.x/cam_z*.5+500.0
 	sky.visible = not ins
+	var solid3 := Set3.here(self) != null       # behind the picture of a 3D room nothing can be seen: it is not painted
 	for L in layers:
-		L.n.visible = not L.get("off",false) and (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
+		L.n.visible = not L.get("off",false) and not (solid3 and L.n.z_index < -45) and (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
 		L.n.position = Vector2(c.x*(1.0-L.f) - G.main.tilt.x*46.0*(1.0-L.f), (c.y+200.0)*(1.0-L.fy))
 	var vs := view/cam_z
 	sky.position = c-vs*.55
