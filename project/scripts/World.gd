@@ -67,7 +67,7 @@ const ZN := {
 	"village":{"n":"Saint-Lune","x":[-9000.0,3500.0],"sky":[Color(.006,.010,.024),Color(.018,.030,.062),Color(.052,.074,.118)],"amb":Color(0.300,0.375,0.540),"moon":Color(.600,.690,.980),"mus":"village","am":"amb_village","moon_s":470.0,"muv":Vector2(.43,.17),"md":Vector2(.5,.75),"gobo":.85,"cam":[-330.0,16150.0]},
 	"wood":{"n":"The Hollow Wood","x":[3500.0,6700.0],"sky":[Color(.004,.009,.020),Color(.013,.027,.050),Color(.040,.066,.096)],"amb":Color(0.232,0.315,0.450),"moon":Color(.520,.680,.950),"mus":"wood","am":"amb_wood","moon_s":520.0,"muv":Vector2(.66,.24),"md":Vector2(.5,.75),"gobo":1.0,"cam":[-330.0,16150.0]},
 	"chapel":{"n":"The Drowned Chapel","x":[6700.0,8640.0],"sky":[Color(.006,.009,.024),Color(.020,.030,.064),Color(.060,.076,.122)],"amb":Color(0.285,0.345,0.510),"moon":Color(.660,.720,1.020),"mus":"chapel","am":"amb_village","moon_s":560.0,"muv":Vector2(.36,.24),"md":Vector2(-.4,.75),"gobo":.8,"cam":[-330.0,16150.0]},
-	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.010,.010,.024),Color(.036,.024,.050),Color(.150,.066,.088)],"amb":Color(0.300,0.330,0.495),"moon":Color(1.100,.500,.480),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
+	"lake":{"n":"Lac des Oubliés","x":[8640.0,17000.0],"sky":[Color(.007,.009,.022),Color(.022,.024,.052),Color(.076,.060,.098)],"amb":Color(0.300,0.330,0.495),"moon":Color(.640,.690,1.000),"mus":"wood","am":"amb_lake","moon_s":860.0,"muv":Vector2(.62,.28),"md":Vector2(.3,.85),"gobo":.25,"cam":[-330.0,16150.0]},
 	"crypt":{"n":"Beneath Saint-Lune","x":[19000.0,26000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.40,.56),"moon":Color(.330,.400,.580),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[19930.0,24610.0]},
 	"house":{"n":"Maison Aubert","x":[26000.0,29500.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.34,.31,.42),"moon":Color(.460,.560,.860),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(-.5,.6),"gobo":.35,"cam":[27000.0,29000.0]},
 	"cistern":{"n":"The Drowned Stair","x":[33500.0,40600.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.36,.44,.60),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[34010.0,39710.0]},
@@ -76,7 +76,7 @@ const ZN := {
 	"castle":{"n":"The Red House","x":[51500.0,55440.0],"sky":[Color(.010,.004,.010),Color(.014,.006,.012),Color(.030,.010,.018)],"amb":Color(.34,.27,.38),"moon":Color(.70,.40,.46),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[52000.0,55420.0]},
 	"keep":{"n":"The Stair of Nine Nights","x":[59900.0,67700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.40,.38,.52),"moon":Color(.62,.50,.62),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[59960.0,67540.0]},
 	"under":{"n":"The Road Under the Road","x":[69900.0,75700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.46,.64),"moon":Color(.38,.52,.80),"mus":"memory","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.2,.9),"gobo":.0,"cam":[70010.0,75560.0]},
-	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.007,.008,.020),Color(.020,.022,.050),Color(.074,.054,.084)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
+	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.007,.008,.020),Color(.020,.022,.050),Color(.074,.054,.084)],"amb":Color(.27,.29,.44),"moon":Color(.640,.620,.900),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"keeper2","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"mill":{"n":"Under the Mill","x":[77000.0,84000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.33,.40,.56),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[78010.0,83690.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
@@ -365,8 +365,13 @@ func ground(kind: String, pts: Array, cut0 := true, cut1 := true, wet := 0.4, de
 	var pp := PackedVector2Array()
 	for v in p:
 		pp.append(Vector2(v.x, v.y+(24 if bare else 235)))   # tucked well under the textured strip, whose depth varies
-	pp.append(Vector2(p[n-1].x, 2600))
-	pp.append(Vector2(p[0].x, 2600))
+	var bite := clampf((p[n-1].x-p[0].x)/420.0,0.0,1.0)      # a narrow floe loses less, or the two sides would meet
+	for k in 9:      # it breaks off in steps, never along a ruler
+		pp.append(Vector2(p[n-1].x-((12.0+34.0*absf(sin(k*2.7+p[0].x*.01))+k*7.0)*bite if cut1 else 0.0),p[n-1].y+260.0+k*150.0))
+	pp.append(Vector2(p[n-1].x-(90.0*bite if cut1 else 0.0),2600))
+	pp.append(Vector2(p[0].x+(90.0*bite if cut0 else 0.0),2600))
+	for k in range(8,-1,-1):
+		pp.append(Vector2(p[0].x+((12.0+34.0*absf(sin(k*2.1+p[0].x*.013))+k*7.0)*bite if cut0 else 0.0),p[0].y+260.0+k*150.0))
 	poly.polygon = pp
 	poly.color = Color(.006,.007,.013)
 	poly.z_index = -3
@@ -901,6 +906,8 @@ func build_ground() -> void:
 	# the cliff under the lake road: boulders stacked from the foot to the lip
 	for q in [[8960,90,1.5,true],[8800,120,1.35,false],[8900,-70,1.35,false],[8770,-40,1.15,true],[8880,-210,1.25,true],[8765,-180,1.05,false],[8860,-340,1.1,false],[8775,-310,1.0,true],[8760,-430,.9,false],[9060,-190,1.3,false],[9080,10,1.5,true]]:
 		prop("rocks_b", q[0]+20, q[1]+30, q[2], -1, q[3],0.0,1.15 if q[0] < 8850 else .7)
+	cliff(5000,-1.0,418.0)
+	cliff(5900,1.0,410.0)
 	prop("rootsv", 8700, -545, .8, -1,false,0.0,1.15,true).material.set_shader_parameter("topf",.34)
 	for e in [[5000,1],[5900,-1],[22000,1],[22270,-1]]:
 		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0,0.0,1.15,true).material.set_shader_parameter("topf",.34)
@@ -1034,19 +1041,19 @@ func build_village() -> void:
 	gprop("fence",70,-10,1.0,-8,true)
 	gprop("tree_c",250,-14,.86,-15,true,.010)
 	gprop("house_a",1010,-14,1.0,-14,false,0.0,1.45)
-	emis("house_a",get_child(-1),1.0)
+	emis("house_a",get_child(-1),1.75)
 	lamp_light(1182,-200,330,.55,Color(1,.66,.36),false)
 	gprop("house_b",1760,-16,1.0,-14,false,0.0,1.45)
-	emis("house_b",get_child(-1),1.0)
+	emis("house_b",get_child(-1),1.75)
 	lamp_light(1564,-240,330,.5,Color(1,.66,.36),false)
 	gprop("house_c",2690,6,1.0,-14,false,0.0,1.45)
-	emis("house_c",get_child(-1),1.0)
+	emis("house_c",get_child(-1),1.75)
 	lamp_light(2651,-290,330,.5,Color(1,.66,.36),false)
 	gprop("tree_a",2210,-20,.82,-16,false,.010)
 	gprop("tree_e",3130,-18,.86,-16,true,.010)
 	gprop("tree_d",520,-20,.72,-17,false,.010)
 	gprop("arch_street",3330,-10,1.0,-9)
-	gprop("well",2300,-4,1.0,-6)
+	gprop("well",2300,-4,.86,-6)
 	gprop("barrels",1420,-6,1.0,-6)
 	gprop("crate",1330,-4,.7,-6)
 	gprop("shrub",330,4,.7,-7,false,.012)
@@ -1377,7 +1384,7 @@ func build_wood() -> void:
 	enemy(6350,6110,6620)
 	enemy(6180,6110,6620,"crawler",true)
 	gprop("tent",6560,-8,.9,-9)
-	emis("tent",get_child(-1),1.3,.25)
+	emis("tent",get_child(-1),.62,.25)
 	lamp_light(6560,gy(6560)-110,380,.8,Color(1,.5,.25),false)
 	npc("corbeau","corbeau",6450,1,"idle")
 	inter("corbeau", Vector2(6450,gy(6450)), 110, "Speak", func(): await talk("corbeau"))
@@ -1510,8 +1517,8 @@ func build_lake() -> void:
 	wt.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	add_child(wt)
 	Land.ice(self)
-	fogq(self,9150,16800,-330,420,.75,Color(.13,.080,.105),Color(.30,.080,.090),2.2,-7)
-	fogq(self,9150,16800,-250,300,.5,Color(.12,.075,.10),Color(.27,.075,.085),2.6,11)
+	fogq(self,9150,16800,-330,420,.75,Color(.078,.092,.142),Color(.15,.080,.115),2.2,-7)
+	fogq(self,9150,16800,-250,300,.5,Color(.078,.090,.135),Color(.14,.076,.108),2.6,11)
 	for x in [9400,10600,11700,12900,14000,15100]:
 		shaft(self,x,-1650,640,1500,.24,.55,-9)
 	wall(16200,-1600,0)
@@ -1525,12 +1532,14 @@ func build_lake() -> void:
 	trig("chase",10330,10700,func(): await start_chase(),func(): return not G.flag("chased"))
 	trig("arena",13250,13600,func(): await start_boss(),func(): return G.flag("chased") and not G.flag("boss"))
 	trig("end",15380,15700,func(): await ending(),func(): return G.flag("boss"))
-func cliff(x: float, d: float) -> void:
+func cliff(x: float, d: float, dy := 0.0) -> void:
 	## the broken edge of solid ground: boulders wedged into it, all the way down
 	for i in 9:
 		var sc: float = [.26,.34,.30,.38,.34,.42,.38,.44,.46][i]
-		prop("rocks_b",x+d*(sc*250.0-16.0+18.0*(i%2)),-408.0+i*66.0,sc,-1,(i%2 == 0) == (d > 0),0.0,1.15-.09*i)
-	prop("rocks_a",x+d*66.0,-452,.24,-1,d > 0,0.0,1.4)
+		var s := prop("rocks_b",x+d*(sc*250.0-16.0+18.0*(i%2)),dy-408.0+i*66.0,sc,-1,(i%2 == 0) == (d > 0),0.0,1.15-.09*i)
+		if dy == 0.0:      # out on the lake every stone has a skin of ice
+			s.modulate = Color(.66,.82,1.12)
+	prop("rocks_a",x+d*66.0,dy-452,.24,-1,d > 0,0.0,1.4)
 func chasm(x0: float, x1: float) -> void:
 	## what you see when you look down: the far wall of the rift, wet rock going down into mist
 	var c := (x0+x1)*.5
@@ -1610,7 +1619,7 @@ func build_front() -> void:
 		if x < 4850 or x > 6060:
 			var n: String = ["fern","rocks_a","shrub","stump","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
 			var sc: float = rg.randf_range(.55,.85)*{"rocks_a":.42,"stump":.60,"rubble":.62}.get(n,1.0)
-			root(N,1.10,n,x,bank_y(x,Land.NB,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.40,"lod":.3,"rim":.40,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
+			root(N,1.10,n,x,bank_y(x,Land.NB,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.38,"lod":.3,"rim":.35,"tint":Vector3(.84,.90,1.06),"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
 	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4930.0,"g_forest"],[5990.0,8600.0,"g_forest"]]:
 		bank(N,1.10,q[0],q[1],Land.NB,1.06,q[2],.34,1.0)
 	Land.front(self,N,L)
@@ -3425,6 +3434,8 @@ class Prints extends Node2D:
 	var P: Array = []
 	var side := 1.0
 	func add(p: Vector2, f: float, surf: String) -> void:
+		if w.zone == "village" and Wind.pool(p+Vector2(f*4,2)) > .55:
+			Water.drop(p+Vector2(f*4,4),.26,110.0,1.0,10.0)      # a step into standing water
 		side = -side
 		P.append({"p":p+Vector2(f*4,6+side*5),"f":f,"t":FX.t,"s":surf})
 		if P.size() > 46:
@@ -3698,7 +3709,7 @@ class Swing extends Node2D:
 			draw_rect(Rect2(-47,-14,8,62),iron,true,-1,true)
 			draw_line(Vector2(-42,0),Vector2(7,0),iron,5.0,true)
 			draw_line(Vector2(-42,40),Vector2(-8,2),iron,3.6,true)
-			draw_arc(Vector2(7,-6),6.0,-1.2,PI*.5,12,iron,3.0,true)
+			draw_polyline(PackedVector2Array([Vector2(9,-12),Vector2(13,-7),Vector2(11,-1),Vector2(7,0)]),iron,3.0,true)
 			for y in [-8.0,42.0]:
 				draw_circle(Vector2(-43,y),2.4,Color(.09,.095,.12),true,-1,true)
 		var e := Vector2(sin(a),cos(a))

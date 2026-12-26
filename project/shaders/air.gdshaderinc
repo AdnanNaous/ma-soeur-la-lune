@@ -24,7 +24,7 @@ vec2 land_at(vec2 p){ vec2 a = textureLod(land_tex,vec2((p.x-land_o.x)*land_o.y,
 vec2 land_at(vec2 p){ vec2 a = textureLod(land_tex,vec2((p.x-land_o.x)*land_o.y,0.5),0.0).rg; float d = clamp(p.y-a.y,-60.0,320.0); a.x = textureLod(land_tex,vec2((p.x+d*0.55-land_o.x)*land_o.y,0.5),0.0).r; return mix(vec2(1.0,99999.0),a,step(0.5,land_o.z)); }
 #endif
 // the air is not the same everywhere: it lies thick in some places and leaves others clear, and she walks through both
-float air_at(float x){ return 0.42+1.25*smoothstep(0.30,0.72,textureLod(noise_tex,vec2(x*0.00019+0.13,0.53),0.0).b); }
+float air_at(float x){ return 0.74+1.16*smoothstep(0.30,0.72,textureLod(noise_tex,vec2(x*0.00019+0.13,0.53),0.0).b); }
 // where water stands on stone. The same places for the ground and for what is mirrored in it; everything else is dry
 float pool_at(vec2 p){ return smoothstep(0.52,0.62,texture(noise_tex,p*vec2(0.0011,0.0046)+vec2(0.17,0.0)).r*0.7+texture(noise_tex,p*vec2(0.0037,0.013)).g*0.3); }
 // where a piece of a tree has been blown to, in world units: the trunk gives a little, boughs swing around their own time, twigs shiver.
