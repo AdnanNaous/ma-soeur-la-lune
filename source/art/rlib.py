@@ -1,6 +1,6 @@
 import bpy, math, os, sys, random, mathutils
 from mathutils import Vector, Matrix
-W='/home/claude/work/'
+W=os.environ.get('WORK','/home/claude/work/').rstrip('/')+'/'      # where the Poly Haven models (ph/) and textures (tex/) lie; vol.py fetch fills it
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s=bpy.context.scene

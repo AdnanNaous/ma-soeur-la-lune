@@ -9,6 +9,7 @@ global uniform vec4 amb : source_color;
 global uniform vec4 moon : source_color;
 global uniform vec2 moon_dir;
 global uniform vec3 lan;
+global uniform float camx;
 global uniform float gobo;
 global uniform sampler2D gobo_tex : repeat_enable, filter_linear_mipmap;
 uniform float sway = 0.0;
@@ -25,11 +26,13 @@ uniform vec4 rimc : source_color = vec4(0.58,0.80,1.0,1.0);
 uniform float own = 0.0;
 uniform float aged = 1.0;   // 0 for things that move about
 uniform float bury = 0.0;   // how much of it is under the earth, as a part of its height
+uniform vec3 deep = vec3(0.0); // a thing with a body: x where the eye stood when it was drawn (world units beside its foot), y how far it stood in metres, z how much of the turn is shown
 uniform float haze = 0.0;   // how much air lies between it and the lens
 varying float fx;
 varying vec3 alb;
 varying vec2 wpos;
 varying vec2 lpos;
+varying flat float turn;     // what the walls behind the front have to slide by, in uv
 varying flat vec4 inst;     // seed, scale to world, wind that reaches it, height of the drawing in world units
 float branch(vec2 p, float w){ if (gobo < 0.01) return 0.0; vec2 q = p*vec2(0.00062,0.00070)+vec2(p.y*0.00018,0.0); float t = TIME; q += vec2(w*0.026+0.0085*sin(t*0.9+p.y*0.004)*(0.5+abs(w))+0.0040*sin(t*2.3+p.x*0.006),0.0050*sin(t*1.3+p.x*0.003)*(0.4+abs(w))); float a = texture(gobo_tex,q).r; 
 #if LQ >= 3
@@ -41,6 +44,7 @@ float branch(vec2 p, float w){ if (gobo < 0.01) return 0.0; vec2 q = p*vec2(0.00
 void vertex(){
 	fx = sign(MODEL_MATRIX[0][0]+0.00001); lpos = VERTEX; vec2 o = MODEL_MATRIX[3].xy; float sc = max(0.001,length(MODEL_MATRIX[1].xy)); vec2 px = TEXTURE_PIXEL_SIZE;
 	inst = vec4(fract(o.x*0.0137+o.y*0.0071)*7.0, sc, 0.0, sc/max(px.y,1e-5));
+	turn = deep.z > 0.0 ? (camx-o.x-deep.x)*deep.z*fx/sc*px.x : 0.0;
 	if (sway > 0.0) { // room for the twigs to swing past the edge of the picture
 		vec2 m = min(vec2(46.0/sc),0.16/px); vec2 s = sign(UV-0.5); VERTEX += s*m; UV += s*m*px; lpos = VERTEX;
 		inst.z = wind*(0.42+1.15*gust_at(o.x));
@@ -50,6 +54,12 @@ void vertex(){
 void fragment(){
 	vec2 uv = UV; float cutout = 1.0;
 	if (sway > 0.0) { uv -= blown(uv,lpos,inst.y,inst.w,inst.x,inst.z,sway,fx)/inst.y*TEXTURE_PIXEL_SIZE; vec2 q = step(vec2(0.0),uv)*step(uv,vec2(1.0)); cutout = q.x*q.y; }
+#if LQ >= 1
+	if (deep.z > 0.0) { // she walks past, and the flank opens or closes: every point slides by how far behind the front it lies
+		vec2 s0 = uv; for (int i = 0; i < 3; i++) { float dp = max(0.0,(textureLod(NORMAL_TEXTURE,s0,1.0).b-0.125)*8.0); s0.x = uv.x-turn*dp/(deep.y+dp); }
+		uv = s0;
+	}
+#endif
 	vec4 c = texture(TEXTURE, uv); c.a *= cutout;
 	vec3 n = vec3(0.0,0.0,1.0);
 	if (use_nrm > 0.5) { vec4 nm = texture(NORMAL_TEXTURE, uv); NORMAL_MAP = nm.rgb; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); n.x *= fx; }

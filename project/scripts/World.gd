@@ -76,7 +76,7 @@ const ZN := {
 	"castle":{"n":"The Red House","x":[51500.0,55440.0],"sky":[Color(.010,.004,.010),Color(.014,.006,.012),Color(.030,.010,.018)],"amb":Color(.34,.27,.38),"moon":Color(.70,.40,.46),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[52000.0,55420.0]},
 	"keep":{"n":"The Stair of Nine Nights","x":[59900.0,67700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.40,.38,.52),"moon":Color(.62,.50,.62),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.4,.7),"gobo":.0,"cam":[59960.0,67540.0]},
 	"under":{"n":"The Road Under the Road","x":[69900.0,75700.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.34,.46,.64),"moon":Color(.38,.52,.80),"mus":"memory","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.2,.9),"gobo":.0,"cam":[70010.0,75560.0]},
-	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.012,.006,.018),Color(.040,.014,.026),Color(.130,.040,.052)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
+	"roof":{"n":"Above the Red House","x":[55440.0,58500.0],"sky":[Color(.007,.008,.020),Color(.020,.022,.050),Color(.074,.054,.084)],"amb":Color(.30,.27,.40),"moon":Color(1.0,.46,.44),"mus":"crypt","am":"amb_lake","moon_s":760.0,"muv":Vector2(.60,.30),"md":Vector2(.3,.8),"gobo":.0,"cam":[55470.0,57400.0]},
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"keeper2","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"mill":{"n":"Under the Mill","x":[77000.0,84000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.33,.40,.56),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[78010.0,83690.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
@@ -143,9 +143,11 @@ func prop(n: String, x: float, y: float, sc := 1.0, z := -10, flip := false, swa
 		if z <= -12 and x < 17000:
 			shades(n,x,sc)
 	s.material = FX.mat("env",{"sway":sway,"gain":gain,"wet":1.0,"haze":hz}) if own else litm(sway,gain,hz)
+	if float(m.get("deep",0.0)) > 0.0 and parent == null:
+		s.material = FX.mat("env",{"sway":0.0,"gain":gain,"wet":1.0,"haze":hz,"aged":.35,"deep":Vector3(float(m.get("ex",0.0))*100.0*sc*(-1.0 if flip else 1.0),float(m.deep),.24)})
 	(parent if parent else self).add_child(s)
 	if parent == null and z <= -12 and x < 17000 and x > -9000 and not (self is Stage):
-		par.append([s,x,.05 if z > -16 else .075])
+		par.append([s,x,yard_par(z)])
 	elif parent == null and z > -12 and m.has("fl") and not (self is Stage):
 		Land.stand(self,s,n,x,y,z)
 	return s
@@ -721,8 +723,9 @@ func build_hunt() -> void:
 		var sh := Hunt.Shape.new()
 		sh.w = self
 		sh.sheet = q[3]
-		sh.position = Vector2(q[0],gy(q[0])-14)+q[2]
+		sh.position = Vector2(q[0],gy(q[0])-14+yard_y(-14))+q[2]
 		add_child(sh)
+		par.append([sh,sh.position.x,yard_par(-14)])
 	if not G.flag("siege_clearing"):
 		ghost(4980,"elodie",620)
 	enemy(31250,30760,31840,"listener").place_on(-470.0)
@@ -908,19 +911,19 @@ func build_back() -> void:
 	lay_z = "out"
 	var L := layer(.03,-90,.02)
 	for i in range(-1,3):
-		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.86,"bright":.14,"fog_col":Color(.158,.209,.303)})
+		bgs(L,"mount",i*2040.0,150,1.0,{"fog":.66,"bright":.62,"fog_col":Color(.110,.150,.235)})
 	L = layer(.07,-84,.04)
 	for i in range(-1,3):
-		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.80,"bright":.12,"fog_col":Color(.131,.173,.251),"sway":.002})
+		bgs(L,"conif_b",i*2044.0-300,140,1.0,{"fog":.56,"bright":.55,"fog_col":Color(.098,.134,.206),"sway":.002})
 	fogq(L,-3000,5200,240,620,.80,Color(.132,.175,.254),Color(.105,.135,.205),.6)
 	L = layer(.13,-78,.08)
 	for i in range(-1,4):
-		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.70,"bright":.12,"fog_col":Color(.106,.140,.203),"sway":.004})
+		bgs(L,"conif_a",i*2040.0-700,170,1.0,{"fog":.42,"bright":.52,"fog_col":Color(.080,.110,.170),"sway":.004})
 	fogq(L,-3000,6000,300,680,.78,Color(.111,.147,.212),Color(.105,.135,.205),.8)
 	# village roofs + houses in depth
 	L = layer(.24,-72,.16)
 	for i in range(0,2):
-		bgs(L,"roofs",-900+i*2040.0,360,.95,{"fog":.60,"bright":.14,"fog_col":Color(.090,.119,.173)})
+		bgs(L,"roofs",-900+i*2040.0,360,.95,{"fog":.34,"bright":.60,"fog_col":Color(.072,.098,.150)})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var firs := ["fir_a","fir_b","fir_c","fir_a","tree_d","fir_b"]
@@ -1014,7 +1017,14 @@ func mist_mid() -> void:
 	## the thin sheet of mist that lies between the houses and the street
 	for q in [[-400,3500],[3500,5000],[5900,8700]]:
 		fogq(self,q[0],q[1],gy((q[0]+q[1])/2.0)+40,300,.46,Color(.075,.099,.143),Color(.105,.135,.205),1.3,-12)
+## how far up the picture the ground lies for things that stand behind the road (Land.yard)
+func yard_y(z: int) -> float:
+	return -[0.0,16.0,44.0,54.0,68.0,86.0,104.0,118.0][clampi(-11-z,0,7)]
+func yard_par(z: int) -> float:
+	## and how much of the way of the camera it goes along with, so that it keeps standing on its own piece of ground
+	return .012+.105*clampf((-yard_y(z)-12.0)/150.0,0.0,1.0)
 func gprop(n: String, x: float, dy := -6.0, sc := 1.0, z := -8, flip := false, sway := 0.0, gain := 1.15) -> Sprite2D:
+	dy += yard_y(z)
 	return prop(n,x,gy(x)+dy,sc,z,flip,sway,gain)
 func build_village() -> void:
 	# barricade at the west end
@@ -1026,13 +1036,13 @@ func build_village() -> void:
 	gprop("tree_c",250,-14,.86,-15,true,.010)
 	gprop("house_a",1010,-14,1.0,-14)
 	emis("house_a",get_child(-1),1.0)
-	lamp_light(1130,-140,330,.55,Color(1,.66,.36),false)
+	lamp_light(1182,-200,330,.55,Color(1,.66,.36),false)
 	gprop("house_b",1760,-16,1.0,-14)
 	emis("house_b",get_child(-1),1.0)
-	lamp_light(1600,-180,330,.5,Color(1,.66,.36),false)
+	lamp_light(1564,-240,330,.5,Color(1,.66,.36),false)
 	gprop("house_c",2690,6,1.0,-14)
 	emis("house_c",get_child(-1),1.0)
-	lamp_light(2610,-240,330,.5,Color(1,.66,.36),false)
+	lamp_light(2651,-290,330,.5,Color(1,.66,.36),false)
 	gprop("tree_a",2210,-20,.82,-16,false,.010)
 	gprop("tree_e",3130,-18,.86,-16,true,.010)
 	gprop("tree_d",520,-20,.72,-17,false,.010)
@@ -1429,13 +1439,7 @@ func build_chapel() -> void:
 	emis("chapel",get_child(-1),.62,.06)
 	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0),false)
 	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0),false)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in 12:
-		var x := 6700.0+i*118.0+rng.randf_range(-30,30)
-		gprop(["grave_a","grave_b","grave_c","grave_a"][rng.randi()%4],x,-14+rng.randf_range(-12,6),rng.randf_range(.72,.98),-9,rng.randf()<.5)
-	gprop("grave_d",6862,seat("grave_d",.92),.92,-9)         # stone angels keep the graves
-	gprop("grave_d",7545,seat("grave_d",1.0),1.0,-9,true)
+	Land.graves(self)
 	gprop("statue",8010,-8,.95,-8)
 	gprop("statue",8560,-8,.9,-8,true)
 	gprop("tree_b",7180,-16,.86,-16,false,.009)
@@ -1640,7 +1644,7 @@ func build_lake() -> void:
 	shrine("lake",8990)
 	Land.lake(self)
 	for q in [["fir_a",8900,.8],["tree_c",9180,.85],["tree_a",9480,.8],["fir_c",9700,.7]]:
-		prop(q[0],q[1],gy(q[1])-14,q[2],-16,false,.010,.95)
+		prop(q[0],q[1],gy(q[1])-14+yard_y(-16),q[2],-16,false,.010,.95)
 	prop("rocks_b",9760,-470,.9,-8)
 	prop("boat",9560,gy(9560)-4,1.0,-6)
 	prop("pier",10060,-486,1.0,-6)
@@ -1668,20 +1672,7 @@ func build_lake() -> void:
 	wt.material = CanvasItemMaterial.new()
 	wt.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	add_child(wt)
-	var wg := ColorRect.new()   # the far edge of the rift melts into the haze, no ruled horizon
-	wg.position = Vector2(9800,-625)
-	wg.size = Vector2(7000,171)
-	wg.material = FX.mat("grad",{"dir":Vector2(0,1),"col":Color(.016,.024,.042,1.0)})
-	wg.z_index = -4
-	wg.light_mask = 0
-	add_child(wg)
-	for i in 13:
-		var x := 10250.0+i*430.0
-		# only where there is ice to stand on, never over open water
-		for s in seg.size()-1:
-			if x > seg[s][1]-190.0 and x < seg[s+1][0]+190.0:
-				x = seg[s][1]-190.0 if x < (seg[s][1]+seg[s+1][0])*.5 else seg[s+1][0]+190.0
-		prop(["rocks_a","log","tree_c","rocks_b","stump"][i%5],x,-522,rng_(i,.4,.62),-8,i%2==0,0.0,.8)
+	Land.ice(self)
 	fogq(self,9150,16800,-330,420,.75,Color(.13,.080,.105),Color(.30,.080,.090),2.2,-7)
 	fogq(self,9150,16800,-250,300,.5,Color(.12,.075,.10),Color(.27,.075,.085),2.6,11)
 	for x in [9400,10600,11700,12900,14000,15100]:
@@ -1780,7 +1771,7 @@ func build_front() -> void:
 	for i in 62:
 		var x := -380.0+i*150.0+rg.randf_range(-60,60)
 		if x < 4850 or x > 6060:
-			var n: String = ["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
+			var n: String = ["fern","rocks_a","shrub","stump","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
 			var sc := rg.randf_range(.55,.85)
 			root(N,1.10,n,x,bank_y(x,Land.NB,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.34,"lod":.3,"rim":.7,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
 	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4930.0,"g_forest"],[5990.0,8600.0,"g_forest"]]:
@@ -1930,14 +1921,14 @@ func far_sound() -> void:
 		"crypt","cistern":
 			Snd.at(["drip","drip","stone","whisper"][randi()%4],p,-8,randf_range(.7,1.0))
 func build_physics() -> void:
-	for q in [[1030,-318,46,1],[1226,-318,40,0],[2490,-422,44,1],[2690,-422,40,0],[905,-262,30,1],[2765,-262,30,1],[1849,-262,28,0],[3330,-420,90,1],[4180,-1500,1130,1],[6560,-1500,1090,0]]:
+	for q in [[1030,-318,46,1],[1226,-318,40,0],[2490,-422,44,1],[2690,-422,40,0],[1035,-318,30,1],[2738,-318,30,1],[1772,-318,28,0],[3330,-420,90,1],[4180,-1500,1130,1],[6560,-1500,1090,0]]:
 		var y: float = q[1] if q[0] != 4180 and q[0] < 3300 and q[1] < -300 else gy(q[0])+q[1]
 		var s := Swing.new()
 		s.w = self
 		s.position = Vector2(q[0],y)
 		s.len = q[2]
 		s.lit = q[3] == 1
-		s.arm = q[0] in [905,1849,2765]
+		s.arm = q[0] in [1035,1772,2738]
 		s.z_index = -3
 		add_child(s)
 	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",20900,.48],["crate",22900,.46],["crate",30980,.42],["crate",27680,.38],["crate",4620,.42]]:
@@ -1955,7 +1946,7 @@ func build_physics() -> void:
 		add_child(p)
 func build_threats() -> void:
 	build_physics()
-	for q in [[1142,-474,62,102,1],[2609,-218,87,108,-1],[1789,-457,52,102,1],[1142,-220,84,108,-1]]:
+	for q in [[1142,-472,60,100,1],[2613,-213,76,102,-1],[1792,-463,60,98,1],[1140,-215,84,106,-1]]:
 		if q[1] > -300:
 			threat_n += 1
 			continue
@@ -1967,11 +1958,12 @@ func build_threats() -> void:
 		threat_n += 1
 		f.z_index = -13
 		var h: Array = [[1010,-14],[2690,6],[1760,-16],[1010,-14]][threat_n-1]
-		f.base = Vector2(h[0],gy(h[0])+h[1])
+		f.base = Vector2(h[0],gy(h[0])+h[1]+yard_y(-14))
 		add_child(f)
 	var d := SlowDoor.new()
 	d.w = self
-	d.position = Vector2(1849,gy(1760)-16+4)
+	d.position = Vector2(1846,gy(1760)-16-42+yard_y(-14))
+	par.append([d,1846.0,yard_par(-14)])
 	d.z_index = -12
 	add_child(d)
 	for q in [[-60,-12,4],[640,-12,3],[1560,-404,4],[2660,-12,3],[4460,-12,4],[7060,-12,4],[8130,-12,4]]:
@@ -3637,7 +3629,7 @@ class WinFig extends Node2D:
 		if w.pl == null:
 			return
 		position = base
-		position.x += (w.cam_pos.x-base.x)*.05
+		position.x += (w.cam_pos.x-base.x)*w.yard_par(-14)
 		r.position.x = r.position.x
 		var d := absf(w.pl.position.x-(r.position.x+r.size.x/2))
 		var want := 1.0 if d < wake and d > 130 and not gone else 0.0
