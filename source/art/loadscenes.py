@@ -148,14 +148,18 @@ class Sc:
         return s
     def fig(s,ch,an,fr,x,y,h,flip=False,c=(.010,.013,.026),eyes=0.,a=1.,rim=.25,crop=None,melt=0.):
         """somebody, as a dark shape"""
-        J=json.load(open(f'{PR}/data/ch_{ch}.json')); f=J['anims'][an]['f']; f=f[fr%len(f)]; im=rd('ch_'+ch)[f[1]:f[1]+f[3],f[0]:f[0]+f[2]]
-        if crop: im=im[int(im.shape[0]*crop[0]):int(im.shape[0]*crop[1])]
-        k=h/im.shape[0]; im=cv2.resize(np.concatenate([im[...,:3]*im[...,3:],im[...,3:]],-1),(max(2,int(im.shape[1]*k)),int(h)),interpolation=cv2.INTER_AREA)
-        if flip: im=im[:,::-1]
-        A=np.clip(im[...,3:],0,1); l=(im[...,:3]/np.maximum(A,.01)).min(-1,keepdims=True); E=ss(.80,.95,l)*eyes; sh=np.roll(A[...,0],(2,int(-2*np.sign(s.kd[0]))),(0,1)); r=np.clip(A[...,0]-cv2.GaussianBlur(sh,(0,0),1.2),0,1)[...,None]*rim
-        C=np.array(c)+im[...,:3]*.035+r*s.key+E*np.array([1.,.95,.85]); Q=np.concatenate([C*A,A],-1).astype(np.float32)*a
+        J=json.load(open(f'{PR}/data/ch_{ch}.json')); f=J['anims'][an]['f']; f=[int(round(v)) for v in f[fr%len(f)][:4]]; im=rd('ch_'+ch); g=im.shape[0]/rd('ch_'+ch+'_n').shape[0]; im=im[f[1]:f[1]+f[3],f[0]:f[0]+f[2]]; nm=rd('ch_'+ch+'_n')[int(f[1]/g):int((f[1]+f[3])/g),int(f[0]/g):int((f[0]+f[2])/g),:3]; nm=cv2.resize(nm,(f[2],f[3]),interpolation=cv2.INTER_LINEAR)   # the relief is kept at half size
+        if crop: y0,y1=int(im.shape[0]*crop[0]),int(im.shape[0]*crop[1]); im=im[y0:y1]; nm=nm[y0:y1]
+        k=h/im.shape[0]; sz=(max(2,int(im.shape[1]*k)),int(h)); R=lambda i: cv2.resize(i,sz,interpolation=cv2.INTER_AREA if k<1 else cv2.INTER_CUBIC)
+        A=np.clip(R(im[...,3:]).reshape(sz[1],sz[0],1),0,1); alb=np.clip(R(im[...,:3]*im[...,3:])/np.maximum(A,.02),0,1); nm=R(nm*im[...,3:])/np.maximum(A,.02)
+        if flip: A,alb,nm=A[:,::-1],alb[:,::-1],nm[:,::-1].copy(); nm[...,0]=1-nm[...,0]
+        # the blue of the normal map tells what shines by itself. The rest is nearly black, and the night only touches its edges
+        shine=ss(.25,.85,1-nm[...,2:3])*(A>.5); xy=(nm[...,:2]*2-1)*(1-shine); z=np.sqrt(np.clip(1-(xy**2).sum(-1,keepdims=True),0,1)); L=s.kd/np.linalg.norm(s.kd)
+        nl=np.clip((xy*L[:2]).sum(-1,keepdims=True)*1.15+z*L[2]*.25,0,1)**2.2; edge=np.clip(1-z,0,1)**1.5
+        C=np.array(c)+alb*(.030+s.key*nl*rim*1.5+s.amb*edge*rim*.35)*(1-shine)+shine*alb*eyes*1.6
+        C=C.astype(np.float32); Q=np.concatenate([C*A,A],-1).astype(np.float32)*a
         if melt: Q=Q*ss(1.,1-melt,np.linspace(0,1,Q.shape[0],dtype=np.float32))[:,None,None]
-        return Q,(x-im.shape[1]/2,y-im.shape[0])
+        return Q,(x-sz[0]/2,y-sz[1])
     def put(s,q): s.over(q[0],*q[1]); return s
     # ---- things that live: they are pictures of their own
     def extra(s,kind,q,**k):

@@ -387,3 +387,32 @@ func key(k: int) -> void:
 		e.physical_keycode = k
 		e.pressed = on
 		Input.parse_input_event(e)
+func do_face(z) -> void:
+	## face:v  face:m:fear  : one speaker with a long line, over the title scene
+	const T := {"m":"I tied the ribbon in her hair that morning. I remember it. So who is wearing it now, out there on the ice?","e":"You always said there was nothing in the dark. You never once came in to look.","v":"You carried her up those steps when she was small. You dropped her once. Nobody else knows that, and I am sorry that I do.","b":"But his lamp went out, and when a lamp goes out they come closer. You have to be ready, Mademoiselle. Hit my straw man. He does not mind.","c":"Three graves by the chapel are standing open. The song will wake what is in them. Take this salt, one hand of it for each grave.","k":"IF SHE HOLDS ON, SHE FALLS IN. EVERY ONE OF US WAS HELD BY SOMEBODY."}
+	while m.title == null and not m.playing:
+		await get_tree().process_frame
+	if m.tscreen:
+		m.tscreen.visible = false
+	m.dlg.live = true
+	m.dlg.sp = ""
+	m.dlg.expr.clear()
+	m.dlg.say(z[1],T[z[1]],z[2] if z.size() > 2 else "")
+	for i in 26:
+		m.dlg.a = 1.0
+		m.dlg.pa = 1.0
+		m.dlg.px = 0.0
+		m.dlg.vt = minf(m.dlg.vt,40.0)
+		m.dlg.syl = 1.0
+		await w(1)
+		if i > 12 and Stream.I and Stream.I.ready_now():
+			break
+	m.dlg.tx.visible_characters = -1
+	await w(3)
+	await snap("ui_face_"+"_".join(z.slice(1)))
+	m.dlg.live = false
+	m.dlg.typing = false
+	m.dlg.next_.emit()
+	if m.tscreen:
+		m.tscreen.visible = true
+	await w(2)
