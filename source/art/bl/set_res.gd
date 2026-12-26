@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path project --script source/art/bl/set_res.gd -- house.bin res://set/house.res     the model of a room, in the form the game loads
+## godot --headless --path project --script source/art/bl/set_res.gd -- house.bin res://set/house.res house.json     the model of a room, in the form the game loads. Called by put_set.py
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var f := FileAccess.open(a[0],FileAccess.READ)
@@ -16,6 +16,11 @@ func _init() -> void:
 		arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(q.i)*4).to_int32_array()
 		M.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 		names.append(q.name)
+	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[2]))
 	M.set_meta("parts",names)
+	M.set_meta("stamp",J.stamp)
+	M.set_meta("size",int(J.size))
+	M.set_meta("pics",J.pics)
+	M.set_meta("probe",J.probe)
 	print("saved ",ResourceSaver.save(M,a[1],ResourceSaver.FLAG_COMPRESS)," ",names)
 	quit()
