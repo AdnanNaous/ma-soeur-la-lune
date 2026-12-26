@@ -171,25 +171,30 @@ static func heat() -> Dictionary:
 	var act = Engine.get_singleton("AndroidRuntime").getActivity()
 	if act == null:
 		return o
-	var sdk := int(JavaClassWrapper.wrap("android.os.Build$VERSION").SDK_INT)
+	var android := int(OS.get_version())      # 10 tells its heat, 11 how much room is left
 	var pm = act.getSystemService("power")
-	if pm != null and sdk >= 29:
-		o.state = int(pm.getCurrentThermalStatus())
-	if pm != null and sdk >= 30:
+	if pm != null and android >= 10:
+		var s = pm.getCurrentThermalStatus()
+		o.state = int(s) if G.num(s) else -1
+	if pm != null and android >= 11:
 		var h = pm.getThermalHeadroom(10)
-		if h != null and not is_nan(float(h)):
-			o.headroom = float(h)
+		o.headroom = float(h) if G.num(h) and not is_nan(float(h)) else -1.0
 	var bm = act.getSystemService("batterymanager")
 	if bm != null:
-		o.battery = int(bm.getIntProperty(4))
+		var b = bm.getIntProperty(4)
+		o.battery = int(b) if G.num(b) else -1
 	return o
+static func warm() -> Dictionary:
+	## a phone that answers something unheard of must not stop the measuring
+	var h = heat()
+	return h if h is Dictionary and h.size() == 3 else {"state":-1,"headroom":-1.0,"battery":-1}
 const WARM := ["cool","light","moderate","severe","critical","emergency","shutdown"]
 func minute() -> void:
 	var r := ram()
 	var tx := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.0
 	peak_tex = maxf(peak_tex,tx)
 	peak_ram = maxf(peak_ram,r.y)
-	var h := heat()
+	var h := warm()
 	hot = maxi(hot,int(h.state))
 	mins.append("%4d  %-8s %5.1f  %5.1f %5.1f %5.1f %6.1f  %5.1f%%  %5d %5d  %-9s %5s %4s" % [mins.size()+1,zone(),n_min/maxf(.001,t_min),at(cur,50),at(cur,95),at(cur,99),wmin,100.0*lmin/maxi(1,n_min),int(r.x),int(tx),WARM[h.state] if h.state >= 0 else "-","%.2f" % h.headroom if h.headroom >= 0.0 else "-","%d%%" % h.battery if h.battery >= 0 else "-"])
 	cur.fill(0)
@@ -211,7 +216,7 @@ func text() -> String:
 		L.append("pictures %.1f a second   median %.1f ms   p95 %.1f ms   p99 %.1f ms   worst %.0f ms (%s)" % [n_all/maxf(.001,t_play),at(all,50),at(all,95),at(all,99),worst,worst_at])
 		L.append("late     %.2f%% of all pictures, %d longer than 50 ms" % [100.0*late/maxi(1,n_all),hitch])
 		L.append("memory   at most %d MB, pictures on the graphics chip at most %d MB" % [int(maxf(peak_ram,r.y)),int(maxf(peak_tex,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.0))])
-		L.append("heat     %s" % (WARM[hot]+" at most" if heat().state >= 0 or hot > 0 else "this device does not tell"))
+		L.append("heat     %s" % (WARM[hot]+" at most" if warm().state >= 0 or hot > 0 else "this device does not tell"))
 	if falls > 0:
 		L.append("falls    %d" % falls)
 	if not ways.is_empty():
