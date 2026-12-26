@@ -19,7 +19,7 @@ static func sense(e: InputEvent) -> void:
 	elif (e is InputEventKey and e.pressed) or (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > .5):
 		keys = true
 # ---------------------------------------------------------------- the settings that belong to the hands and the eyes
-const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0}
+const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0,"reach":0.0,"lefty":false}
 static func conf() -> void:
 	## G reads only the keys it knows, so the ones of the interface are fetched here
 	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG)) if FileAccess.file_exists(G.CFG) else null
@@ -30,12 +30,13 @@ static func conf() -> void:
 	G.cfg.text_scale = clampf(G.cfg.text_scale,.8,1.4)
 	G.cfg.bright = clampf(G.cfg.bright,.6,1.6)
 	G.cfg.sharp = clampf(G.cfg.sharp,.5,1.0)
+	G.cfg.reach = clampf(G.cfg.reach,0.0,1.0)
 	G.cfg.btn_a = clampf(G.cfg.btn_a,.25,1.0)
 	G.cfg.tap_ms = clampf(G.cfg.tap_ms,-120.0,400.0)
 	# one size for all buttons: older versions called it scale
 	if not (c is Dictionary and c.has("ui_scale")):
 		G.cfg.ui_scale = float(G.cfg.scale)
-	G.cfg.ui_scale = clampf(G.cfg.ui_scale,.7,1.4)
+	G.cfg.ui_scale = clampf(G.cfg.ui_scale,.8,1.4)
 	G.cfg.scale = G.cfg.ui_scale
 static func apply() -> void:
 	## what can be shown at once
@@ -50,6 +51,41 @@ static func z(n: float) -> int:
 	return maxi(9,int(round(n*float(G.cfg.get("text_scale",1.0))*fit)))
 ## a screen that is nearly square has room above and below: letters grow into it (set by Hud.layout)
 static var fit := 1.0
+## how many pixels of the interface lie on one millimetre of the real glass (0: nobody knows), and what the camera and the round
+## corners cut off. Tests say --glass=155 (the phone is 155 mm wide) and --notch=90,0,0,30 (pixels of the window: left, top, right, bottom)
+static var mm := 0.0
+static var notch := Rect2()
+static var wide := 0.0         # tests: how many millimetres the glass is wide
+static func glass_(size: Vector2) -> void:
+	var win := Vector2(G.get_tree().root.size)
+	mm = 0.0
+	if OS.has_feature("mobile"):
+		mm = clampf(DisplayServer.screen_get_dpi(),110.0,700.0)/25.4*size.x/maxf(1.0,win.x)
+	if wide > 0.0:
+		mm = size.x/wide
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--glass="):
+			mm = size.x/maxf(40.0,float(x.substr(8)))
+static func cutout() -> Vector4:
+	## what must stay free at the four sides, in pixels of the interface
+	var win := Vector2(G.get_tree().root.size)
+	var size: Vector2 = G.main.hud.size if G.main and G.main.hud else Vector2(1920,1080)
+	if win.x < 1.0:
+		return Vector4.ZERO
+	var k := size.x/win.x
+	if notch.has_area() or notch.position != Vector2.ZERO:
+		return Vector4(notch.position.x,notch.position.y,notch.size.x,notch.size.y)*k
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--notch="):
+			var q := x.substr(8).split_floats(",")
+			return Vector4(q[0],q[1],q[2],q[3])*k
+	var sa := DisplayServer.get_display_safe_area()
+	if not OS.has_feature("mobile") or sa.size.x <= 0:
+		return Vector4.ZERO
+	return Vector4(maxf(0.0,sa.position.x),maxf(0.0,sa.position.y),maxf(0.0,win.x-sa.end.x),maxf(0.0,win.y-sa.end.y))*k
+static func read(n: float, least: float) -> int:
+	## a letter size for sentences that have to be read while playing: never smaller than so many millimetres, at arm's length
+	return maxi(z(n),int(ceil(least*mm*float(G.cfg.get("text_scale",1.0)))))
 static func line(ci: CanvasItem, a: Vector2, b: Vector2, w: float, c: Color, fa := .0, fb := .0) -> void:
 	## a thread of light with soft ends. fa, fb: how much of it fades at either end
 	var P := PackedVector2Array()

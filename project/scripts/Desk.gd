@@ -44,6 +44,7 @@ var T: Array = []            # everything that can be chosen now
 var free := false            # a puzzle under the hand: the light moves freely
 var glass: Control = null    # the page that takes the click in the middle of the screen
 var scan_t := 0.0
+var had := false
 var rep := 0.0
 var quiet := 0.0             # seconds since the mouse moved
 var mine := false            # an event this file sent by itself
@@ -511,11 +512,13 @@ func _process(dt: float) -> void:
 	walk()
 	if c == "play" and stick2.length() > .25:
 		G.main.lens.wipe(Vector2(.5,.5)+stick2*.5,9.0)
-	if not is_instance_valid(glass):      # a page that is gone cannot be asked what it was
+	if not is_instance_valid(glass) and had:      # a page that is gone cannot be asked what it was: look again at once
 		glass = null
+		scan_t = 0.0
+	had = is_instance_valid(glass)
 	if c == "point":
 		scan_t -= rd
-		if scan_t <= 0.0 or glass == null:
+		if scan_t <= 0.0:
 			scan_t = .15
 			scan()
 		var s := stick if stick.length() > .22 else Vector2.ZERO

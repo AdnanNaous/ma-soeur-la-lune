@@ -133,8 +133,8 @@ func put(c: Control, p: Vector2, s := Vector2.ZERO, par: Control = null) -> Cont
 	return c
 func head(t: String, y: float) -> float:
 	## a quiet heading. Returns where the next thing may begin
-	put(UI.label(t,UI.fi,UI.z(41),Color(.58,.67,.87)),Vector2(0,y))
-	return y+UI.z(41)*1.5
+	put(UI.label(t,UI.fi,UI.read(42,2.8),Color(.58,.67,.87)),Vector2(0,y))
+	return y+UI.read(42,2.8)*1.5
 # ------------------------------------------------------------------ goals
 func goals() -> void:
 	var w := body.size.x
@@ -180,10 +180,10 @@ func bag() -> void:
 	var big := minf(320.0,H*.32)
 	put(Big.new(sel),Vector2(w*.5-big*.5,by),Vector2(big,big))
 	put(UI.label(G.ITEMS[sel][0],UI.fi,UI.z(58),Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,by+big-10.0),Vector2(w,UI.z(58)*1.3))
-	var t := UI.para(G.item_text(sel),UI.fb,UI.z(37),Color(.82,.85,.94))
+	var t := UI.para(G.item_text(sel),UI.fb,UI.read(39,2.6),Color(.82,.85,.94))
 	put(t,Vector2(w*.10,by+big+UI.z(58)*1.3),Vector2(w*.80,170))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var ty := by+big+UI.z(58)*1.3+UI.fb.get_multiline_string_size(G.item_text(sel),0,w*.80,UI.z(37)).y+24.0
+	var ty := by+big+UI.z(58)*1.3+UI.fb.get_multiline_string_size(G.item_text(sel),0,w*.80,UI.read(39,2.6)).y+24.0
 	if sel == "book":
 		var tg := Word.new("Put it away, and take the lantern" if G.flag("book_on") else "Carry it instead of the lantern",42,1)
 		put(tg,Vector2(w*.5-420,ty),Vector2(840,92))
@@ -287,6 +287,9 @@ func settings() -> void:
 			y += 124.0
 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
 			y = toggle("Shaking picture","When something heavy lands","shake",y)
+			for k in ["blur","mblur","motion"]:      # Main knows which: what the picture does while it moves
+				if typeof(G.cfg.get(k)) == TYPE_BOOL:
+					y = toggle("Motion blur","The picture runs a little at its edges when it moves fast",k,y)
 			if Desk.pc:
 				y = toggle("Full screen","F11 does the same","full",y)
 			else:
@@ -310,7 +313,7 @@ func settings() -> void:
 			y += ti.size.y+6.0
 			y = toggle("Vibration","It beats with your heart","haptics",y)
 			var sm: String = {AudioServer.SPEAKER_MODE_STEREO:"stereo. Best with headphones, every sound has its place",AudioServer.SPEAKER_SURROUND_31:"surround 3.1",AudioServer.SPEAKER_SURROUND_51:"surround 5.1",AudioServer.SPEAKER_SURROUND_71:"surround 7.1"}.get(AudioServer.get_speaker_mode(),"stereo")
-			put(UI.para("You hear it in "+sm+".",UI.fn,UI.z(37),Color(.60,.67,.83)),Vector2(0,y+14),Vector2(w,60))
+			put(UI.para("You hear it in "+sm+".",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+14),Vector2(w,60))
 		"touch":
 			var pv := Thumb.new()
 			put(pv,Vector2(0,y),Vector2(w,330.0))
@@ -320,12 +323,15 @@ func settings() -> void:
 			put(mv,Vector2(0,y),Vector2(w,Row.high(mv,w)))
 			mv.tapped.connect(edit)
 			y += mv.size.y+6.0
-			slider("Size","","ui_scale",.7,1.4,y,false).moved.connect(func(_v): UI.apply())
+			slider("Size","","ui_scale",.8,1.4,y,false).moved.connect(func(_v): UI.apply())
 			y += 124.0
+			slider("Distance from the corner","For long thumbs, and for round corners","reach",0.0,1.0,y,false).moved.connect(func(_v): UI.apply())
+			y += 124.0
+			y = toggle("Left-handed","The buttons change sides, and so does the stick","lefty",y)
 			slider("How easy to see","","btn_a",.25,1.0,y,false)
 			y += 124.0
 			y = toggle("Vibration","It beats with your heart","haptics",y)
-			put(UI.para("The left thumb can rest anywhere on the left half of the screen. The stick comes to it.",UI.fn,UI.z(37),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
+			put(UI.para("The walking thumb can rest anywhere on its half of the screen. The stick comes to it.",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
 		"text":
 			var ex := Sample.new()
 			put(ex,Vector2(0,y),Vector2(w,330.0))
@@ -337,10 +343,10 @@ func settings() -> void:
 		"about":
 			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
 			y += UI.z(62)*1.35
-			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.z(41),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
-			y += UI.z(41)*1.9
+			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.read(42,2.8),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
+			y += UI.read(42,2.8)*1.9
 			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond and EB Garamond."]:
-				var z := UI.z(41)
+				var z := UI.read(42,2.8)
 				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
 				y += UI.fb.get_multiline_string_size(t,0,w,z).y+22.0
 func look(c: Control, s: float) -> void:
@@ -401,6 +407,8 @@ func toggle(l: String, sub: String, k: String, y: float, see := false) -> float:
 		G.cfg[k] = not G.cfg[k]
 		s.on = G.cfg[k]
 		G.save_cfg()
+		if k in ["lefty","reach"]:
+			UI.apply()
 		if k == "haptics" and s.on:
 			FX.buzz(60,.8)
 		G.main.resize()
@@ -665,8 +673,8 @@ class RowL extends Control:
 		Menu.row(self,text,sub,size.x)
 static func row(c: Control, text: String, sub: String, w: float, g := 0.0) -> void:
 	## the name of a setting and a plain sentence, one under the other, always in the middle of the row
-	var z := UI.z(47)
-	var zs := UI.z(34)
+	var z := UI.read(48,3.1)
+	var zs := UI.read(37,2.5)
 	var hs := UI.fn.get_multiline_string_size(sub,0,w,zs).y if sub != "" else 0.0
 	var y := (c.size.y-(z*1.02+hs))*.5
 	c.draw_string(UI.fi,Vector2(0,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
@@ -680,7 +688,7 @@ class Row extends UI.Btn:
 		sub = s
 		flat = true
 	static func high(r: Row, w: float) -> float:
-		return maxf(122.0,UI.z(47)*1.02+UI.fn.get_multiline_string_size(r.sub,0,w-300.0,UI.z(34)).y+30.0)
+		return maxf(122.0,UI.read(48,3.1)*1.02+UI.fn.get_multiline_string_size(r.sub,0,w-300.0,UI.read(37,2.5)).y+30.0)
 	func _ready() -> void:
 		aura_n = UI.Aura.new(48.0,.0)
 		add_child(aura_n)
@@ -694,7 +702,7 @@ class Row extends UI.Btn:
 		aura_n.step(0.0,(.65 if down else 0.0)+fo*.50)
 	func _draw() -> void:
 		Menu.row(self,text,sub,size.x-300.0,maxf(h,fo))
-		var z := UI.z(47)
+		var z := UI.read(48,3.1)
 		var w := UI.fi.get_string_size(right,0,-1,z).x
 		draw_string(UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
 		UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
@@ -712,7 +720,7 @@ class Tog extends Row:
 		UI.dot(self,o,74,Color(.60,.74,1.0,.42*k))
 		UI.icon(self,"full",o,18,Color(.50,.57,.76,.34).lerp(Color(1,1,1,1),k))
 		var s := "On" if on else "Off"
-		var z := UI.z(43)
+		var z := UI.read(44,2.9)
 		draw_string(UI.fi,Vector2(size.x-130-UI.fi.get_string_size(s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
 class Slot extends UI.Btn:
 	var id := ""
@@ -740,7 +748,7 @@ class Errand extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func high(w: float) -> float:
-		return maxf(104.0,UI.z(45)*1.2+UI.fb.get_multiline_string_size(t,0,w-110.0,UI.z(37)).y+12.0)
+		return maxf(104.0,UI.z(45)*1.2+UI.fb.get_multiline_string_size(t,0,w-110.0,UI.read(39,2.6)).y+12.0)
 	func _draw() -> void:
 		var al := .55 if ok else 1.0
 		UI.dot(self,Vector2(44,46),64,Color(.62,.74,1.0,.14*al))
@@ -753,13 +761,13 @@ class Errand extends Control:
 			if i < k:
 				UI.dot(self,o,30,Color(.60,.74,1.0,.6*al))
 			UI.icon(self,"full",o,9.5,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.30))
-		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.z(37)*.92),t,0,size.x-110.0,UI.z(37),-1,Color(.74,.79,.92,al))
+		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.read(39,2.6)*.92),t,0,size.x-110.0,UI.read(39,2.6),-1,Color(.74,.79,.92,al))
 class HelpI extends Control:
 	var q: Array
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func high(w: float) -> float:
-		return maxf(104.0,UI.z(45)*1.15+UI.fb.get_multiline_string_size(q[2],0,w-112.0,UI.z(41)).y+10.0)
+		return maxf(104.0,UI.z(45)*1.15+UI.fb.get_multiline_string_size(q[2],0,w-112.0,UI.read(42,2.8)).y+10.0)
 	func _process(_d: float) -> void:
 		queue_redraw()
 	func _draw() -> void:
@@ -767,7 +775,7 @@ class HelpI extends Control:
 		UI.icon(self,q[0],Vector2(46,46),26,Color(.94,.96,1.0))
 		var z := UI.z(45)
 		draw_string(UI.fi,Vector2(110,z*.86),q[1],0,-1,z,Color(.94,.96,1.0))
-		draw_multiline_string(UI.fb,Vector2(110,z*1.10+UI.z(41)*.9),q[2],0,size.x-112.0,UI.z(41),-1,Color(.73,.78,.90))
+		draw_multiline_string(UI.fb,Vector2(110,z*1.10+UI.read(42,2.8)*.9),q[2],0,size.x-112.0,UI.read(42,2.8),-1,Color(.73,.78,.90))
 class Ink extends Control:
 	## a sentence that writes itself, letter after letter
 	var s := ""
@@ -891,7 +899,7 @@ class Level extends Control:
 		focus_mode = Control.FOCUS_ALL
 		mouse_filter = Control.MOUSE_FILTER_STOP
 	static func high(_w: float) -> float:
-		return 128.0+UI.z(36)*3.9+UI.z(29)
+		return 128.0+UI.read(38,2.6)*3.9+UI.z(29)
 	func at(i: int) -> Vector2:
 		var w := size.x/names.size()
 		return Vector2(w*(i+.5),UI.z(29)+46.0)
@@ -900,7 +908,7 @@ class Level extends Control:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			var i := clampi(int(e.position.x/(size.x/names.size())),0,names.size()-1)
 			if e.pressed:
-				down = i if e.position.y < at(0).y+96.0+UI.z(36) else -1
+				down = i if e.position.y < at(0).y+96.0+UI.read(38,2.6) else -1
 			elif down >= 0:
 				if i == down:
 					pick(i)
@@ -948,7 +956,7 @@ class Level extends Control:
 			else:
 				UI.poly(self,V,c)
 			UI.dot(self,o,r*1.5,Color(c.r,c.g,c.b,.16+.10*k))
-			var z := UI.z(36)
+			var z := UI.read(38,2.6)
 			var nm := str(names[i][0])
 			while UI.fi.get_string_size(nm,0,-1,z).x > size.x/n-8.0 and z > 18:
 				z -= 1
@@ -960,8 +968,8 @@ class Level extends Control:
 				UI.txtc(self,UI.fn,o-Vector2(0,48.0),s,zb,Color(.80,.88,1.0,.95),0)
 				UI.line(self,o+Vector2(-w*.5,-40.0),o+Vector2(w*.5,-40.0),1.6,Color(.80,.88,1.0,.45),.3,.3)
 		# in plain words, what the chosen one means
-		var zs := UI.z(36)
-		draw_multiline_string(UI.fn,Vector2(0,at(0).y+78.0+UI.z(36)+zs*1.1),str(names[v][1]),HORIZONTAL_ALIGNMENT_CENTER,size.x,zs,2,Color(.80,.85,.97))
+		var zs := UI.read(38,2.6)
+		draw_multiline_string(UI.fn,Vector2(0,at(0).y+78.0+UI.read(38,2.6)+zs*1.1),str(names[v][1]),HORIZONTAL_ALIGNMENT_CENTER,size.x,zs,2,Color(.80,.85,.97))
 class Calib extends Control:
 	## three girls in the dark, each darker than the one before
 	var tx: Texture2D
@@ -1073,7 +1081,7 @@ class Editor extends Control:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.006,.014,.42))
 		H.mini(self,Vector2.ZERO,1.0,who)
 		UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.42),"Take a button and move it",UI.z(48),Color(.94,.96,1.0),0)
-		UI.txtc(self,UI.fn,Vector2(size.x*.5,size.y*.42+UI.z(46)),"The stick needs no place. It comes to your thumb",UI.z(37),Color(.70,.77,.92),0)
+		UI.txtc(self,UI.fn,Vector2(size.x*.5,size.y*.42+UI.z(46)),"The stick needs no place. It comes to your thumb",UI.read(39,2.6),Color(.70,.77,.92),0)
 class Tapper extends Control:
 	## a bell and a moon that beat together. Eight taps say how late the ear and the finger are
 	const SPB := .75
