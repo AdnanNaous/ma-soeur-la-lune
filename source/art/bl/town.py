@@ -31,7 +31,7 @@ def roof(K,w,d,z,rh,over=.42,sag=.16,rows=13,seed=0,snow=.16,xc=0.,yc=0.,hip=0.)
         for j in range(rows):
             a,b=j/rows,(j+1.25)/rows; b=min(b,1.); ed=R.uniform(-.012,.012,n+1); G=np.stack([P(sd,u,np.full(n+1,a)+ed,.075),P(sd,u,np.full(n+1,b),.02),P(sd,u,np.full(n+1,a)+ed,.030)]); i=np.arange(n); f=np.concatenate([np.stack([i,i+1,i+n+2,i+n+1],1),np.stack([i+2*(n+1),i+2*(n+1)+1,i+1,i],1)]); K['slate'].add(G.reshape(-1,3),f if sd>0 else f[:,::-1])
         G=np.stack([P(sd,u,np.zeros(n+1)),P(sd,u,np.ones(n+1))]); i=np.arange(n); K['wood'].add(G.reshape(-1,3),np.stack([i,i+1,i+n+2,i+n+1],1))
-        nu,nt=46,26; U,TT=np.meshgrid(np.linspace(0,1,nu),np.linspace(-.035,1.,nt)); q=fbm(U*d*1.1+seed*3.1,TT*S*1.1+sd*7,.9,seed,4); e=np.minimum(np.minimum(U,1-U)*d*1.4,(TT+.035)*S*1.5); th=snow*(.75+1.0*q)*np.clip(e/.35,0,1)**.5+.05-.10*np.clip(1-e/.12,0,1)-.35*np.clip(-q-.18,0,1); G=P(sd,U,TT,th); j,i=np.meshgrid(np.arange(nt-1),np.arange(nu-1),indexing='ij'); a=(j*nu+i).ravel(); f=np.stack([a,a+1,a+nu+1,a+nu],-1); K['snow'].add(G.reshape(-1,3),f if sd>0 else f[:,::-1])
+        nu,nt=46,26; U,TT=np.meshgrid(np.linspace(0,1,nu),np.linspace(-.035,1.,nt)); q=fbm(U*d*1.1+seed*3.1,TT*S*1.1+sd*7,.9,seed,4); e=np.minimum(np.minimum(U,1-U)*d*1.4,(TT+.035)*S*1.5); th=snow*(.75+1.0*q)*np.clip(e/.35,0,1)**.5+.05-.10*np.clip(1-e/.12,0,1)-.35*np.clip(-q-.18,0,1); th=np.maximum(th,.0); G=P(sd,U,TT,th); j,i=np.meshgrid(np.arange(nt-1),np.arange(nu-1),indexing='ij'); a=(j*nu+i).ravel(); f=np.stack([a,a+1,a+nu+1,a+nu],-1); K['snow'].add(G.reshape(-1,3),f if sd>0 else f[:,::-1])
         for k in range(int(d*5)):   # icicles under the eave
             uu=R.uniform(.02,.98); p=P(sd,np.array(uu),np.array(0.),.02); l=R.uniform(.04,.34)*R.uniform(.3,1); K['ice'if False else 'snow'].tube([p,p+V(0,0,-l*.6),p+V(.01,0,-l)],[.018,.011,.001],5)
         for y in(yc-d/2-over,yc+d/2+over): p=P(sd,np.array((y-yc+d/2+over)/(d+2*over)),np.array(0.)); q=P(sd,np.array((y-yc+d/2+over)/(d+2*over)),np.array(1.)); K['wood'].tube([p,(p+q)/2-V(0,0,sag*.9),q],[.085,.085,.085],4)
@@ -65,7 +65,7 @@ def house(w=4.4,d=5.,h1=2.3,h2=2.3,rh=4.,seed=1,lit=(),chim=1,door=-1.,bend=(.05
     H=zt+rh; lx,tw=bend
     def warp(v): z=np.maximum(v[:,2],0)/H; a=tw*z*1.2; c,s_=np.cos(a),np.sin(a); x=v[:,0]*c-v[:,1]*s_+lx*H*z**1.6+.05*np.sin(v[:,2]*1.3+seed); y=v[:,0]*s_+v[:,1]*c+.04*np.sin(v[:,2]*1.1+seed*2)+lx*.35*H*z**2; return np.stack([x,y,v[:,2]+.035*np.sin(v[:,0]*1.1+seed)+.03*np.sin(v[:,1]*1.3)],1)
     R_=dict(chim=warp(np.array([[chim*W2*.27,.5,zt+rh*1.30]]))[0],g=warp(np.array([[0,yb,zt+rh*.21]]))[0],a0=warp(np.array([[-W2*.245,yb,z1+h2*.52]]))[0],a1=warp(np.array([[W2*.245,yb,z1+h2*.52]]))[0],b0=warp(np.array([[wx,y0,1.72]]))[0]); return K.out(warp),R_
-MATS['glow']=lambda: glowpane('glow',(1.,.50,.17),3.2)
+MATS['glow']=lambda: glowpane('glow',(1.,.50,.17),8.)
 def glowpane(name,c,e):
     """an old pane with a warm room behind it: brighter below, curtains at the sides, bubbles in the glass"""
     k=('pane',name)
