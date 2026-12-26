@@ -121,7 +121,7 @@ func flat(x: float) -> float:
 ## what a player would do next, from the state of the story alone
 func goal() -> Dictionary:
 	# in the air she finishes the jump she began
-	if not p.is_on_floor() and lhop.has("hop") and w.zone in ["crypt","chapel","cistern"] and p.st == "move" and not (w.zone == "cistern" and w.cist.wet_):
+	if not p.is_on_floor() and lhop.has("hop") and w.zone in ["crypt","chapel","cistern","under"] and p.st == "move" and not (w.zone == "cistern" and w.cist.wet_):
 		return lhop
 	lhop = goal_()
 	return lhop

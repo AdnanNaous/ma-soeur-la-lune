@@ -8,10 +8,9 @@ global uniform vec3 lan;
 global uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying vec2 wpos;
 void vertex(){ wpos = (MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy; }
-float f(sampler2D t, vec2 u){ return texture(t,u).r; }
 void fragment(){
-	vec2 px = TEXTURE_PIXEL_SIZE; float c = f(TEXTURE,UV);
-	vec2 g = vec2(f(TEXTURE,UV+vec2(px.x*1.5,0.0))-f(TEXTURE,UV-vec2(px.x*1.5,0.0)), f(TEXTURE,UV+vec2(0.0,px.y*1.5))-f(TEXTURE,UV-vec2(0.0,px.y*1.5)));
+	vec2 px = TEXTURE_PIXEL_SIZE; float c = texture(TEXTURE,UV).r;
+	vec2 g = vec2(texture(TEXTURE,UV+vec2(px.x*1.5,0.0)).r-texture(TEXTURE,UV-vec2(px.x*1.5,0.0)).r, texture(TEXTURE,UV+vec2(0.0,px.y*1.5)).r-texture(TEXTURE,UV-vec2(0.0,px.y*1.5)).r);
 	float a = smoothstep(0.30,0.40,c); float deep = smoothstep(0.34,0.95,c);
 	vec3 n = normalize(vec3(-g*2.6,0.16+deep*0.9)); n.xy = -n.xy*-1.0;
 	vec3 m = normalize(vec3(moon_dir.x,-moon_dir.y,0.55));

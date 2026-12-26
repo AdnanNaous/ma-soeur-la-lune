@@ -259,8 +259,9 @@ func place(w: World, c: Node) -> void:
 				lo = -9000.0
 				hi = 17000.0
 			elif L.z != "":
-				lo = World.ZN[L.z].x[0]
-				hi = World.ZN[L.z].x[1]
+				var zn: Dictionary = World.ZN.get(L.z,World.ZN.mill)     # the race lies under the mill
+				lo = zn.x[0]
+				hi = zn.x[1]
 			for s in c.get_children():
 				var o := {}
 				pics_of(s,o)

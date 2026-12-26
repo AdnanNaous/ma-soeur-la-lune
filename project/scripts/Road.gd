@@ -396,6 +396,7 @@ class Lift extends World.Plat:
 	func _ready() -> void:
 		super()
 		sync_to_physics = true
+		disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE    # a body that was taken out of the physics comes back in the wrong place
 		tt = ph*per
 	func _physics_process(dt: float) -> void:
 		if G.main and G.main.world and absf(position.x-G.main.world.pl.position.x) > 2600:
