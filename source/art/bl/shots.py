@@ -44,11 +44,13 @@ def snowfall(cam,t,n,lo,hi,vel,size,col,seed=1,shut=1/110.,sway=.12,focus=8.,fst
 def many(*F): return lambda *a: [f(*a) for f in F] and None
 def lamp_on(p,col,r=.5): return lambda P: np.asarray(col,float)[None]/((P-np.asarray(p))**2).sum(1,keepdims=True).clip(r*r)
 # ------------------------------------------------------------------ the frozen lake, used by several shots
-def lake(S,shore=1.6,moon=V(.10,1,.16),patch=.5,seed=0,relief=.30,edge=None,reeds=True,x=(-26,26),fir_n=70,far_y=46.,front=-9.,bankmat=None,holes=(),gap=(0,0)):
+def lake(S,shore=1.6,moon=V(.10,1,.16),patch=.5,seed=0,relief=.30,edge=None,reeds=True,x=(-26,26),fir_n=70,far_y=46.,front=-9.,bankmat=None,holes=(),gap=(0,0),deco=None):
     """bank of snow in front, ice behind it, a wood in the fog on the other side"""
     ed=edge or (lambda x: shore+.9*fbm(x,x*0+3.1,.35,seed+1,3)*2+.25*np.sin(x*1.3+seed))
     def h(x,y):
         e=ed(x); u=np.clip((e-y)/2.2,0,1); b=-.42+.42*u*u*(3-2*u); return b+relief*u**.7*(fbm(x,y,.5,seed,4)*.9+.10*fbm(x,y,2.6,seed+5,3))
+    S.h0=h
+    if deco: h=deco(h)
     S.h=h; S.edge=ed; terrain(h,x[0],x[1],front,shore+4,420,330,bankmat or snowmat(),py=1.25); ice=mesh(*plane(-70,70,shore-3,90,-.30),icemat(patch,seed=seed)); 
     R=np.random.RandomState(seed+9); L=[fir(k+1,8.5+k,link=False,dense=.55) for k in range(3)]; S.firs=L
     for i in range(fir_n):
@@ -141,23 +143,23 @@ def paper():
 @film('s_grave',15.5)
 class Grave(Shot):
     """nine rings of the bell. Everybody looks down. The scarf moves on the cross. At the end they all look up at us"""
-    moon=unit(V(-.012,1,.152)); lens=42; fst=2.6; amb=(.012,.019,.042); blood=4.7
-    ring=[(-1.62,1.05,'watchman',62,0),(-1.05,1.95,'corbeau',30,2),(1.86,1.95,'watchman',-40,4),(2.20,.85,'bastien',-68,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
+    moon=unit(V(.020,1,.205)); lens=40; fst=2.6; amb=(.012,.019,.042); blood=4.7
+    ring=[(-1.78,.95,'watchman',58,0),(-1.32,1.75,'corbeau',34,2),(2.02,1.65,'watchman',-42,4),(2.25,.62,'bastien',-66,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
     near=[(-1.95,-3.10,'watchman',152,3),(2.02,-2.75,'watchman',-150,7)]
     def build(s,S):
         def h(x,y): r=np.hypot(x,(y-.15)*1.0); hill=.55*np.exp(-(x*x+(y-.6)**2)/16.)-.05*np.abs(x)*.2; m=.17*np.exp(-((x/.42)**2+((y+.45)/.78)**2)**1.6); return hill+m+.10*fbm(x,y,.7,5,4)+.05*fbm(x,y,2.6,8,3)
-        s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); s.gz=gz; terrain(h,-24,24,-9,40,420,360,snowmat(),py=1.4)
+        s.ax,s.ay=0.,2.05; h0=h; s.kids=((-3.55,3.9,20,.95),(3.75,4.6,-16,1.),(-1.75,7.2,8,1.05),(5.6,8.4,-20,.95),(-6.2,8.8,18,1.)); R=np.random.RandomState(8); s.old=[]
+        for i in range(44):
+            x=R.uniform(-13,13); y=R.uniform(2.9,20) if i>9 else R.uniform(-1.2,3)
+            if abs(x)<3.0 and y<5.4 or abs(x)<1.3 and y<10 or any((x-a)**2+(y-b)**2<1.6 for a,b,*_ in s.kids) or any((x-a)**2+(y-b)**2<.9 for a,b,*_ in s.old): continue
+            s.old.append((x,y,i,R.uniform(-22,22),R.uniform(.78,1.12),R.uniform(-5,5),R.uniform(-6,6)))
+        h=town.drift(h0,[(s.ax,s.ay,.52,.16)]+[(x,y+.05,.33*k,.15) for x,y,_,k in s.kids]+[(x,y,.30,.13) for x,y,*_ in s.old]); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); g0=lambda x,y: float(h0(np.array(float(x)),np.array(float(y)))); s.gz=gz; terrain(h,-24,24,-9,40,520,430,snowmat(),py=1.4)
         md=lambda x,y: ((x/.46)**2+((y+.40)/.80)**2)+.30*fbm(x,y,2.6,3,3); terrain(lambda x,y: h(x,y)+.05-.16*np.clip(md(x,y)-.35,0,1.2)+.035*fbm(x,y,9.,4,3)*np.clip(1.4-md(x,y),0,1),-.85,.85,-1.6,.75,150,190,pbr('forrest_ground_01',2.4,(.34,.27,.26),.55,.95,1.2,.30,9.,dist=.03))
         R=np.random.RandomState(5); cl=MB()
         for k in range(70): x,y=R.normal(0,.33),R.normal(-.42,.45); u=R.uniform(.012,.05); q=core.ball((x,y,gz(x,y)+.03),(u,u*R.uniform(.7,1.2),u*.7),None,8,6); cl.add(q[0]+R.normal(0,u*.18,q[0].shape),np.concatenate([q[1],q[1][:,2:]],1))
         cl.obj(pbr('forrest_ground_01',2.4,(.30,.24,.24),.55,.95,1.2,.12,9.,dist=.03)); sp=town.Kit(); sp['wood'].tube([(0,0,-.1),(.02,0,1.15)],.017,8); sp['wood'].box((.022,0,1.16),(.15,.03,.03)); sp['iron'].box((0,0,.05),(.20,.02,.30),None,.004); [setattr(o,'matrix_world',M4((-.62,-.25,gz(-.62,-.25)),20,1.,-9,-13)) for o in sp.out(link=True)]
-        c=town.wcross(1.62,.98,3); [setattr(o,'matrix_world',M4((0,.42,gz(0,.42)-.02),4,1.)) for o in c]; s.cz=gz(0,.42)
-        R=np.random.RandomState(8); K=[town.stone(k%3,k) for k in range(6)]
-        for i in range(44):
-            x=R.uniform(-13,13); y=R.uniform(2.9,20) if i>9 else R.uniform(-1.5,3); 
-            if abs(x)<3.2 and y<4.2: continue
-            if abs(x)<1.2 and y<9: continue
-            for me in K[i%6]: put(me,(x,y,gz(x,y)-.06),R.uniform(-22,22),R.uniform(.75,1.15),R.uniform(-6,6),R.uniform(-8,8))
+        M,red=town.setangel(h0,s.ax,s.ay,0,.94,'weep','AUBERT',.13); s.scw=ap(M,red[0][0]),red[0][1],red[0][2]; s.neck=ap(M,red[1][0][:18].mean(0)); [town.setangel(h0,x,y,rz,k,'pray','',.12,(-1.2 if x<0 else 1.6)) for x,y,rz,k in s.kids]
+        for x,y,i,rz,k,rx,ry in s.old: [put(me,(x,y,g0(x,y)-.10),rz,k,rx,ry) for me in town.oldstone(i,i%7)]
         for j,(x,y,H,r,l,sd) in enumerate(((-6.2,5.6,9.5,.33,.14,21),(6.6,6.6,9.,.30,-.18,33),(-10.5,12,10.,.3,.05,8),(11.2,13.5,10.,.3,-.04,14),(3.9,15,8.,.22,.1,27))): [setattr(o,'location',(x,y,gz(x,y)-.1)) for o in tree(sd,H,r,l,4,1.1)]
         F=[fir(k+1,8.5+k,link=False,dense=.5) for k in range(3)]
         for i in range(46):
@@ -184,12 +186,12 @@ class Grave(Shot):
         s.held=[]
         for i in(0,3,5): L=town.lantern((0,0,0),.92,26); s.held.append((i,L))
         def child(m,t): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; j=.008*math.sin(t*9)*max(0,math.sin(t*1.1)); ik(m,'r',ap(M,A3(-.045,-.19,1.47+j)),M[:3,:3]@A3(-.8,-.1,-.6),1); ik(m,'l',ap(M,A3(.045,-.195,1.45+j)),M[:3,:3]@A3(.8,-.1,-.6),1)
-        ex,ey=1.02,2.75; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-9,lean=13+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
+        ex,ey=1.16,1.95; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-24,lean=9+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
         s.bone=Actor('margaux',10); m0=Take(s.bone.fig,lambda t: dict(L=[('Idle_Loop',0,1)]),1,24); s.m0=m0
         S.lens(s.camera(0),5.5,s.fst); s.people(0); s.step(0); S.sm=[S.shade(unit(V(.02,1,.34)),(0,3,3),30,70,768)]
-    def camera(s,t): u=core.sst(0,1,t/15.); v=core.sst(8.,13.5,t); return Cam((.55-.42*u,-6.9+1.5*u+.5*v,1.32+.06*u),(.02,.4,1.28+.10*u+.05*v),s.lens+4*v,s.S.W,s.S.H)
+    def camera(s,t): u=core.sst(0,1,t/15.); v=core.sst(8.,13.5,t); return Cam((.55-.42*u,-6.9+1.2*u+.4*v,1.22+.06*u),(.04,.9,1.66+.06*u+.06*v),s.lens+2.5*v,s.S.W,s.S.H)
     def step(s,t):
-        S=s.S; cam=s.camera(t); f=np.linalg.norm(V(0,.4,1.4)-cam.C); S.lens(cam,f,s.fst); S.wind.blow(t,(-1,.2),.5); i=t*24; fl=1+.10*math.sin(t*11)+.07*math.sin(t*17.3+1); s.fl=fl; s.hl=[]
+        S=s.S; cam=s.camera(t); f=np.linalg.norm(V(0,1.4,1.4)-cam.C); S.lens(cam,f,s.fst); S.wind.blow(t,(-1,.2),.5); i=t*24; fl=1+.10*math.sin(t*11)+.07*math.sin(t*17.3+1); s.fl=fl; s.hl=[]
         for k,(j,L) in enumerate(s.held):
             mo=s.act['p%d'%j][1]; p=mo.pos('middle_01_r',i)+V(0,0,-.03); sw=2.5*math.sin(t*1.5+k); 
             for o in L: o.matrix_world=M4(p,30*k,1.,sw,sw*.6)
@@ -197,10 +199,11 @@ class Grave(Shot):
         # the red scarf round the cross
         if hasattr(s,'sc'): 
             for o in s.sc: d=o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
-        z=s.cz+1.62*.70; P=[knot(V(0,.40,z),t)]; w=V(-1,-.10,.05); g=.55+.25*math.sin(t*.9)+.25*key(t,(8.5,0),(10,1)); mo=s.m0; P+=[ribbon(V(.06,.30,z-.02),t,.82,.062,w,g),ribbon(V(-.05,.30,z-.03),t,.62,.055,w,g*.8,2.1)]
+        w=V(-1,-.22,.05); g=.50+.22*math.sin(t*.9)+.22*key(t,(8.5,0),(10,1)); P=[ribbon(s.neck,t,1.05,.068,w,g),ribbon(s.neck+V(.03,.01,-.02),t,.74,.058,w,g*.8,2.1)]
         s.sc=[mesh(*q['g'][:2],None,q['g'][2],True,'scarf') for q in P]
         if not hasattr(s,'smat'): s.smat=surf('scarfm',dict(c=RED,kind='cloth',part='scarf'),3,'margaux')
         for o in s.sc: o.data.materials.append(s.smat)
+        if not hasattr(s,'wound'): s.wound=mesh(s.scw[0],s.scw[1],s.smat,s.scw[2],True,'wound')
     def post(s,t,c,a,d):
         cam=s.S.cam; w=V(-.22,.06,-.01)*t; sky=air.sky(cam,(.008,.012,.032),(.050,.060,.115),s.moon,V(1.,.085,.040),4.7,.20,.55,(.036,.048,.10),t,.8,.55,drift=.003,moonk=1.25)
         L=[air.light_moon(s.moon,V(.80,.10,.06)*.24,.95,.90,0),air.light_moon(unit(V(-.2,1,.4)),V(.085,.13,.25),.70,.45,0)]+[air.light_point(p,V(1.,.46,.15)*.055*s.fl,.02) for p in s.lamps+s.hl]
