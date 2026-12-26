@@ -22,11 +22,6 @@ def bubbles(t,src,n,life,rise,spread,size,col,seed=0,start=None,stop=None):
         fo=np.minimum(1,(life-age)/.6)*np.minimum(1,age*6); C=np.asarray(col,float)[None]*fo[:,None]*R.uniform(.5,1.4,(n,1)); X0=cam_.px(P); pr=sz/np.maximum(X0[:,2],.05)/cam_.tx*.5*cam_.W
         air.motes(im,cam_,P[ok],P[ok],sz[ok]*.95,C[ok]*.10,dep,4.,8.,1.,.5); hi=P+cam_.B[1]*sz[:,None]*.45-cam_.B[0]*sz[:,None]*.3; air.motes(im,cam_,hi[ok],hi[ok],sz[ok]*.30,C[ok]*2.2,dep,4.,8.,1.,.5)
     return f
-def grip(m,sd,palm,curl):
-    """turns a hand so that the palm lies at a place and the fingers close round it"""
-    H=m[BI['hand_'+sd],:3,3].copy(); K=m[BI['middle_01_'+sd],:3,3].copy(); a=unit(K-H); b=unit(np.asarray(palm,float)-H); v=np.cross(a,b); c=a@b; X=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); R=np.eye(3)+X+X@X/(1+c+1e-6)
-    for q in KIDS['hand_'+sd]: m[BI[q],:3,3]=H+R@(m[BI[q],:3,3]-H); m[BI[q],:3,:3]=R@m[BI[q],:3,:3]
-    l=np.linalg.norm(m[BI['middle_03_'+sd],:3,3]-m[BI['middle_01_'+sd],:3,3]); m[BI['middle_03_'+sd],:3,3]=m[BI['middle_01_'+sd],:3,3]+unit(np.asarray(curl,float)*.75+b*.6)*l
 class Under(Shot):
     """what all the pictures under water share: weeds, hanging dust, light from the hole"""
     amb=(.0035,.009,.017); blo=.30; far=26.; haze=.10; softk=.45; sat=1.02; shadow=(.0,.0012,.0032); far0=.4
@@ -165,7 +160,7 @@ class Rise(Shot):
         fog=[air.fog_row(.009,0,14,.35,9,9.),air.fog_row(.070,-.35,.75,.95,3.4,5.),air.fog_row(.017,-.3,3.2,.85,7,11.)]
         def souls(im,cam_,dep,G):
             for j in(0,1):
-                n=300; R=np.random.RandomState(4+j); q=R.uniform(0,2.6,n); T=t-q; ok=T>8.8+.35*j; P=np.array([s.soul(x,j)[0] for x in T])+R.normal(0,1,(n,3))*(.015+.09*q[:,None])-V(0,0,.12)*q[:,None]; f=(1-q/2.6)**1.8; z=np.linalg.norm(P-cam_.C,axis=1); air.motes(im,cam_,P[ok],P[ok],(.010+.0010*z)[ok],(cs[j][None]*f[:,None]*5.)[ok],dep,12,8.); p,u=s.soul(t,j)
+                n=1100; R=np.random.RandomState(4+j); q=R.uniform(0,1,n)**1.5*2.8; T=t-q; ok=T>8.8+.35*j; P=np.array([s.soul(x,j)[0] for x in T])+R.normal(0,1,(n,3))*(.015+.09*q[:,None])-V(0,0,.12)*q[:,None]; f=(1-q/2.8)**1.6*R.uniform(.2,1.3,n); z=np.linalg.norm(P-cam_.C,axis=1); air.motes(im,cam_,P[ok],P[ok],(.006+.00055*z)[ok],(cs[j][None]*f[:,None]*4.2)[ok],dep,12,8.); p,u=s.soul(t,j)
                 if u>0: z=np.linalg.norm(p-cam_.C); air.motes(im,cam_,p[None],p[None],np.array([.022+.0030*z]),cs[j][None]*34*min(1,u*16),dep,12,8.)
             n=int(240*1); R=np.random.RandomState(9); q=R.uniform(0,4.,n); age=(t+q)%4.; P=s.hp+np.stack([R.normal(0,.55,n),R.normal(0,.5,n),age*R.uniform(.12,.5,n)],1); air.motes(im,cam_,P,P,np.full(n,.010),V(1.6,2.4,3.2)[None]*(s.gl*np.minimum(1,age*2)*(1-age/4))[:,None],dep,12,8.)
         lit=lambda P: sum(cs[j][None]*1.6*min(1,u*16)/((P-p)**2).sum(1,keepdims=True).clip(.06) for j,(p,u) in enumerate(Q))+V(1.,.46,.15)[None]*.35/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
@@ -273,7 +268,7 @@ class Keeper3(KeeperShot):
 @film('key',1.)
 class Key(Shot):
     """Margaux in the wood with her lantern, red moon, room for the letters on the left"""
-    lens=30; fst=2.8; moon=unit(V(.225,1,.200)); gw=480; amb=(.006,.010,.024)
+    lens=30; fst=2.8; moon=unit(V(.235,1,.192)); gw=480; amb=(.004,.007,.018)
     def build(s,S):
         def h(x,y): return .16*fbm(x,y,.5,6,4)+.05*fbm(x,y,2.6,8,3)+.30*np.clip((np.abs(x-1.3-.25*np.sin(y*.5))-1.4)/3,0,1)
         s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); terrain(h,-30,30,-8,46,480,420,pbr('forrest_ground_01',.45,(.34,.36,.44),.45,.95,1.4,.34,1.6,dist=.08),py=1.4)
@@ -285,14 +280,14 @@ class Key(Shot):
         rk=model('rock_moss_set_02'); [put(rk[i%len(rk)],(x,y,gz(x,y)-.10),i*63,k,cen=True) for i,(x,y,k) in enumerate(((-1.2,1.2,.7),(3.3,1.7,.9),(-2.8,-.8,.6),(4.1,-.6,.7),(-.2,4.2,.8),(2.9,5.,.6),(-4.2,2.8,1.)))]; [ [put(me,(x,y,gz(x,y)-.06),rz,1.) for me in town.stone(k,i)] for i,(x,y,k,rz) in enumerate(((-2.2,3.4,0,14),(3.9,4.4,1,-18),(-3.6,4.6,2,8)))]
         grass(S,h,-10,10,-4.8,10,60000,.34,2,snow=.35,lean=.6); grass(S,h,-6,6,-4.4,-2.2,6500,.66,5,lambda x,y: np.clip(.3+2.2*fbm(x,y,1.1,4,3),0,1)*(np.abs(x-1.1)>.8),name='grass',snow=.3)
         S.world((.040,.055,.12),1.,s.moon,(1.,.25,.15),1.); S.sun(unit(V(.34,1,.50)),2.2,(.55,.68,1.),1.8,'moon'); S.sun(unit(V(.22,1,.26)),.5,(1.,.2,.1),4.); S.only(S.sun(unit(V(.5,1,.7)),7.,(.66,.80,1.),5.)); S.only(S.sun(unit(V(-.9,.7,.4)),2.6,(.62,.76,1.),8.)); S.area((-5,-6,4.5),(0,0,1),70,(.48,.62,1.),4.)
-        x0,y0=1.28,.35
+        x0,y0=1.40,.95
         def f(t): 
             def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.20,-.42,1.30)),M[:3,:3]@A3(-.6,.7,-.5),1)
             return dict(L=[('Walk_Loop',9,.6),('Idle_Loop',10,.4)],at=(x0,y0,gz(x0,y0)-.05),yaw=-44,lean=5,pitch=-8,hyaw=-6,mods=mods)
-        s.cast('m','margaux',f,dict(drag=.30,wave=1,amp=1.4),150,.0017,extra=lambda mo,i,t:[tail(mo,i,t,k=1.35,wind=V(1.,.35,.10),L=1.15,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=1.1,wind=V(1.,.4,0),L=.8,ph=1.7,off=V(.0,.11,1.475),over=.12)]); S.lens(s.camera(0),6.,s.fst); s.people(0); mo=s.act['m'][1]; p=mo.pos('middle_01_r',0)+V(0,0,-.03); town.lantern(p,1.05,30); s.lt=p+V(0,0,-.28); S.point(s.lt+V(-.02,-.05,0),16.,(1.,.50,.18),.04,'lamp'); S.sm=[S.shade(unit(V(.225,1,.36)),(1,6,4),40,80,1024)]
-    def camera(s,t): return Cam((.05,-5.4,1.25),(-.02,2,1.72),s.lens,s.S.W,s.S.H)
-    def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.28,.35,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
+        s.cast('m','margaux',f,dict(drag=.30,wave=1,amp=1.4),150,.0017,extra=lambda mo,i,t:[tail(mo,i,t,k=1.35,wind=V(1.,.35,.10),L=1.15,off=V(.05,.105,1.485),over=.13),tail(mo,i,t,k=1.1,wind=V(1.,.4,0),L=.8,ph=1.7,off=V(.0,.11,1.475),over=.12)]); S.lens(s.camera(0),6.,s.fst); s.people(0); mo=s.act['m'][1]; p=mo.pos('middle_01_r',0)+V(0,0,-.03); town.lantern(p,1.05,30); s.lt=p+V(0,0,-.28); S.point(s.lt+V(-.02,-.05,0),9.,(1.,.50,.18),.04,'lamp'); S.sm=[S.shade(unit(V(.225,1,.36)),(1,6,4),40,80,1024)]
+    def camera(s,t): return Cam((.05,-5.4,1.25),(-.02,2,1.76),s.lens,s.S.W,s.S.H)
+    def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.40,.95,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.6,.24,.6,(.038,.046,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.10,.055)*.30,.93,.86,0),air.light_moon(unit(V(.225,1,.36)),V(.10,.14,.28),.72,.45,0),air.light_point(s.lt,V(1.,.46,.15)*.085,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
+        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.6,.24,.6,(.038,.046,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.10,.055)*.30,.93,.86,0),air.light_moon(unit(V(.225,1,.36)),V(.17,.235,.45),.80,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
         lit=lambda P: V(1.,.46,.15)[None]*.8/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
         return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-8,-4.8,0),(8,10,6),(.4,.05,-.42),.0046,(.6,.75,1.05),1,focus=6.,lit=lit))

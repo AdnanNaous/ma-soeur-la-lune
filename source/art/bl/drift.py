@@ -35,3 +35,8 @@ def swimtail(p0,t,flow,L=1.2,w=.06,n=36,seed=0.,amp=1.,k=1.,c=RED):
 def rx(a): return core.rot('X',a)[:3,:3]
 def ry(a): return core.rot('Y',a)[:3,:3]
 def face_at(mo,i,q=(0,-.93,.30)): return ap(mo.at('Head',i),HC+SK*np.asarray(q,float))
+def grip(m,sd,palm,curl):
+    """turns a hand so that the palm lies at a place and the fingers close round it"""
+    H=m[BI['hand_'+sd],:3,3].copy(); K=m[BI['middle_01_'+sd],:3,3].copy(); a=unit(K-H); b=unit(np.asarray(palm,float)-H); v=np.cross(a,b); c=a@b; X=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); R=np.eye(3)+X+X@X/(1+c+1e-6)
+    for q in KIDS['hand_'+sd]: m[BI[q],:3,3]=H+R@(m[BI[q],:3,3]-H); m[BI[q],:3,:3]=R@m[BI[q],:3,:3]
+    l=np.linalg.norm(m[BI['middle_03_'+sd],:3,3]-m[BI['middle_01_'+sd],:3,3]); m[BI['middle_03_'+sd],:3,3]=m[BI['middle_01_'+sd],:3,3]+unit(np.asarray(curl,float)*.75+b*.6)*l

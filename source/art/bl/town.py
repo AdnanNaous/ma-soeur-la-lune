@@ -16,9 +16,9 @@ class Kit:
 def window(K,x,y,z,w,h,lit=None,R=None,o=None,shut=0,seed=0):
     """frame, cross, sill with snow, shutters. (x,y,z) middle; faces -y. R,o: turns with its wall"""
     Q=np.eye(3) if R is None else R; o=V(0,0,0) if o is None else o; b=lambda k,c,d,jit=.004: K[k].box(o+Q@V(*c),d,Q,jit,seed+int(abs(c[0]*97+c[2]*31)))
-    b(lit or 'dark',(x,y+.05,z),(w,.02,h)); f=.07
+    b(lit or 'dark',(x,y,z),(w,.02,h)); f=.07
     for sx in(-1,1): b('wood',(x+sx*(w/2+f/2),y-.02,z),(f,.12,h+2*f))
-    b('wood',(x,y-.02,z+h/2+f/2),(w+3*f,.13,f*1.2)); b('wood',(x,y-.05,z-h/2-f/2),(w+4*f,.20,f)); b('snow',(x,y-.07,z-h/2+.015),(w+3.4*f,.16,.05),.012); b('wood',(x,y,z),(.035,.05,h)); b('wood',(x,y,z+h*.12),(w,.05,.032))
+    b('wood',(x,y-.02,z+h/2+f/2),(w+3*f,.13,f*1.2)); b('wood',(x,y-.05,z-h/2-f/2),(w+4*f,.20,f)); b('snow',(x,y-.07,z-h/2+.015),(w+3.4*f,.16,.05),.012); b('wood',(x,y-.03,z),(.035,.05,h)); b('wood',(x,y-.03,z+h*.12),(w,.05,.032))
     if shut:
         for sx in(-1,1): b('planks',(x+sx*(w/2+f+w*.24),y-.05,z),(w*.46,.035,h+.06))
 def roof(K,w,d,z,rh,over=.42,sag=.16,rows=13,seed=0,snow=.16,xc=0.,yc=0.,hip=0.):
@@ -52,8 +52,8 @@ def house(w=4.4,d=5.,h1=2.3,h2=2.3,rh=4.,seed=1,lit=(),chim=1,door=-1.,bend=(.05
     # door, steps, windows
     K['planks'].box((door,y0-.02,1.42),(.95,.10,1.85),None,.01,seed); [K['wood'].box((door+sx*.55,y0-.06,1.45),(.15,.2,2.0),None,.01,seed+5) for sx in(-1,1)]; K['wood'].box((door,y0-.10,2.48),(1.5,.34,.16),None,.012,seed); K['snow'].box((door,y0-.13,2.60),(1.42,.38,.10),None,.03,seed); K['stone'].box((door,y0-.45,.34),(1.5,.8,.28),None,.04,seed); K['snow'].box((door,y0-.47,.50),(1.35,.7,.06),None,.03,seed); K['iron'].tube([(door+.32,y0-.09,1.4),(door+.32,y0-.13,1.4)],.03,8)
     wx=-door*1.05; window(K,wx,y0-.02,1.72,.80,.95,L('b0'),shut=shut,seed=seed)
-    for i,sx in enumerate((-1,1)): window(K,sx*W2*.245,yb+.05,z1+h2*.52,.60,.95,L('a%d'%i),shut=0,seed=seed+i)
-    window(K,0,yb+.05,zt+rh*.21,.62,.82,L('g'),seed=seed+7)
+    for i,sx in enumerate((-1,1)): window(K,sx*W2*.245,yb+.02,z1+h2*.52,.60,.95,L('a%d'%i),shut=0,seed=seed+i)
+    window(K,0,yb+.02,zt+rh*.21,.62,.82,L('g'),seed=seed+7)
     if side:
         for sd in(-1,1):
             Q=Rz(90*sd); 
@@ -65,7 +65,7 @@ def house(w=4.4,d=5.,h1=2.3,h2=2.3,rh=4.,seed=1,lit=(),chim=1,door=-1.,bend=(.05
     H=zt+rh; lx,tw=bend
     def warp(v): z=np.maximum(v[:,2],0)/H; a=tw*z*1.2; c,s_=np.cos(a),np.sin(a); x=v[:,0]*c-v[:,1]*s_+lx*H*z**1.6+.05*np.sin(v[:,2]*1.3+seed); y=v[:,0]*s_+v[:,1]*c+.04*np.sin(v[:,2]*1.1+seed*2)+lx*.35*H*z**2; return np.stack([x,y,v[:,2]+.035*np.sin(v[:,0]*1.1+seed)+.03*np.sin(v[:,1]*1.3)],1)
     R_=dict(chim=warp(np.array([[chim*W2*.27,.5,zt+rh*1.30]]))[0],g=warp(np.array([[0,yb,zt+rh*.21]]))[0],a0=warp(np.array([[-W2*.245,yb,z1+h2*.52]]))[0],a1=warp(np.array([[W2*.245,yb,z1+h2*.52]]))[0],b0=warp(np.array([[wx,y0,1.72]]))[0]); return K.out(warp),R_
-MATS['glow']=lambda: glowpane('glow',(1.,.50,.17),8.)
+MATS['glow']=lambda: glowpane('glow',(1.,.50,.17),2.6)
 def glowpane(name,c,e):
     """an old pane with a warm room behind it: brighter below, curtains at the sides, bubbles in the glass"""
     k=('pane',name)
