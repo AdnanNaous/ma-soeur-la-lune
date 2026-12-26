@@ -49,8 +49,12 @@ func breath(z: String) -> void:
 			return
 		await w.get_tree().process_frame
 		mark = Time.get_ticks_usec()
+## places one walks into without a door: they stay up, and come back up, while she is next door
+const NEXT := {"roof":["castle"]}
 func look() -> void:
 	var t := Time.get_ticks_msec()
+	for z in NEXT.get(w.zone,[]):
+		keep_up(z)
 	for z in R:
 		var q: Dictionary = R[z]
 		if z == w.zone:

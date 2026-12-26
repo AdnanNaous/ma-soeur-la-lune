@@ -75,7 +75,7 @@ func road() -> void:
 	V.pools = [[-.4,56.0,-4.0,-17.0,7.5,.8]]
 	w.ground("crypt",[Vector2(R0-60,0),Vector2(R0+500,8),Vector2(R0+1060,0)],false,true,1.0,1500.0,true)
 	w.ground("crypt",[Vector2(R0+3520,-140),Vector2(R0+4300,-132),Vector2(R0+5600,-140)],true,false,1.0,1500.0,true)
-	w.wall(R0-10,-2200,300)
+	w.wall(R0+30,-2200,300)      # not closer to the edge of the picture than her own width
 	w.wall(R0+5580,-2200,300)
 	# stones that do not wait
 	stone(Crumble.new(),R0+1230,-14,88)

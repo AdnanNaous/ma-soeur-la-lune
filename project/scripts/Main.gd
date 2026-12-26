@@ -848,7 +848,8 @@ func arrive() -> void:
 	arriving = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
-	while not (world.rooms.ready(z) and stream.ready_now()):
+	var here := world
+	while world == here and is_instance_valid(here) and not (world.rooms.ready(z) and stream.ready_now()):      # the player may leave the game while it comes
 		var ms := Time.get_ticks_msec()-t0
 		if ms > 350 and not loader.live and not shown:
 			shown = true

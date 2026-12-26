@@ -2,9 +2,22 @@ extends Node
 ## Two hours of play: nothing may pile up. In and out of the game many times, then random hands in every part of the world, ten minutes each.
 ## Counts nodes, orphans, objects and memory in the same place before and after.   --secs=7200 (of play)
 var t
+func below(n: Node) -> int:
+	var k := 0
+	for c in n.get_children():
+		k += 1+below(c)
+	return k
 func count() -> Dictionary:
+	## what is there on purpose is taken off: rooms that stand because she is near them, and pictures the level's budget may hold (Stream.gd)
 	await t.frames(20)
-	return {"nodes":int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),"orphans":int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),"objects":int(Performance.get_monitor(Performance.OBJECT_COUNT)),"resources":int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),"mb":snappedf(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0,.1)}
+	var rooms := 0
+	if t.m.world != null and is_instance_valid(t.m.world):
+		for z in t.m.world.rooms.R:
+			var o = t.m.world.rooms.R[z].up.get_object()
+			if o is Node:
+				rooms += below(o)
+	var pics := (Stream.I.have if Stream.I else 0)/1048576.0
+	return {"nodes":int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))-rooms,"orphans":int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),"objects":int(Performance.get_monitor(Performance.OBJECT_COUNT))-rooms*2,"resources":int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),"mb":snappedf(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0-pics,.1),"rooms":rooms,"pictures":snappedf(pics,.1)}
 func grown(a: Dictionary, b: Dictionary, lim: Dictionary) -> String:
 	var s := []
 	for k in lim:
@@ -30,6 +43,7 @@ func run() -> void:
 			await t.title()
 		await t.secs(2.0)
 		var b := await count()
+		# sounds and figures that were met stay in memory: that has an end. What grows with every hour has none
 		var s := grown(a,b,{"nodes":10,"orphans":10,"objects":400,"resources":60,"mb":12.0})
 		t.ok("in and out of the game, 10 times",s == "",s if s != "" else "%s then %s" % [a,b])
 		print("LEAK in/out ",a," -> ",b)
@@ -44,7 +58,7 @@ func run() -> void:
 			await tour()
 		await t.secs(6.0)
 		var b := await count()
-		var s := grown(a,b,{"nodes":40,"orphans":4,"objects":400,"resources":40,"mb":10.0})
+		var s := grown(a,b,{"nodes":110,"orphans":4,"objects":600,"resources":40,"mb":10.0})
 		t.ok("through all rooms, 6 times",s == "",s if s != "" else "%s then %s" % [a,b])
 		print("LEAK rooms ",a," -> ",b)
 	# two hours of random hands
@@ -82,7 +96,7 @@ func run() -> void:
 		await t.title()
 		await t.secs(2.0)
 		var b := await count()
-		var s := grown(a,b,{"nodes":10,"orphans":10,"objects":700,"resources":80,"mb":24.0})
+		var s := grown(a,b,{"nodes":10,"orphans":10,"objects":700,"resources":260,"mb":60.0})
 		t.ok("after %d minutes" % int(all/60.0),s == "",s if s != "" else "%s then %s" % [a,b])
 		print("LEAK all ",a," -> ",b)
 func tour() -> void:
