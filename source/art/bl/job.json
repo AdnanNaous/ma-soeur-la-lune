@@ -1,1 +1,1 @@
-{"sets":["crypt"],"spp":36,"ppm":140,"shards":18,"n":5}
+{"vol": ["chapel", "house_a", "house_b", "house_c", "tomb", "battle", "tent", "gate", "g_ice", "g_snow", "conif_a", "conif_b", "wall_low", "fence_iron", "grave_a", "grave_c", "rocks_b", "altar", "gate_door"], "shards": 14, "spp": 36, "ppm": 192}
