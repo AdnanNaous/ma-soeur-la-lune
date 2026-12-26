@@ -1,1 +1,1 @@
-{"shots":[],"test":{"s_grave":[2,11],"s_last":[6],"title":[2,12],"key":[0]},"shards":6,"res":[1280,720],"spp":21}
+{"shots":["s_grave","s_last","s_bed"],"shards":12,"res":[1280,720],"spp":22}

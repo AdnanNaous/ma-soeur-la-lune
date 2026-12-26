@@ -36,7 +36,7 @@ RED1=V(1.,.085,.040)
 # ------------------------------------------------------------------ out of doors: the sets of the films without their people
 @place('village')
 class Village(Place,Fall):
-    at=(.3,-4.2,1.75); to=(-.35,12,4.1); lens=26; cuts=(9.,19.); T0=1.; blood=4.6; focus=15.
+    at=(.3,-4.2,1.75); to=(-.35,12,4.1); lens=26; cuts=(9.,19.); T0=1.; blood=4.6; focus=15.; expo=1.35
     camera=Place.camera
     def build(s,S): Fall.build(s,S)
 @place('roof')
@@ -64,12 +64,23 @@ class Death(Place,Ice):
     def build(s,S):
         Ice.build(s,S)
         for a,*_ in s.act.values(): a.clear()
-        s.act={}; q=swimtail(V(.15,-.2,17.2),3.,V(.15,.05,.9),1.9,.07,60,1.4); o=mesh(q['g'][0]-V(0,0,20.),q['g'][1],surf('scarfd',dict(c=RED,kind='cloth',part='scarf'),3,'margaux'),q['g'][2],True,'scarf'); s.S.col=None; bpy.data.collections['cast'].objects.link(o)
+        s.act={}; q=swimtail(V(.15,-.2,17.2),3.,V(.55,.05,.75),2.0,.15,60,1.4,1.3); o=mesh(q['g'][0]-V(0,0,20.),q['g'][1],surf('scarfd',dict(c=RED,kind='cloth',part='scarf'),3,'margaux'),q['g'][2],True,'scarf'); s.S.col=None; bpy.data.collections['cast'].objects.link(o)
     def post(s,t,c,a,d): return Ice.post(s,t,c,a,d)
+@place('chapel')
+class Churchyard(Place,Grave):
+    """the angel, the children of stone, the church in the fog"""
+    at=(.75,-6.6,1.45); to=(-.35,2.,2.05); lens=27; cuts=(7.4,13.); T0=5.; blood=4.7; focus=9.
+    camera=Place.camera
+    def build(s,S):
+        Grave.build(s,S)
+        for a,*_ in s.act.values(): a.clear()
+        s.act={}; [setattr(o,'hide_render',True) for _,L in s.held for o in L]; s.held=[]
+        K=town.Kit(); K['stone'].box((0,0,5.),(3.6,3.6,11.),None,.05,1); K['stone'].box((0,0,10.6),(4.,4.,.4),None,.05,2); K['slate'].add(np.array([(-2,-2,10.8),(2,-2,10.8),(2,2,10.8),(-2,2,10.8),(.15,0,19.)]),[(0,1,4,4),(1,2,4,4),(2,3,4,4),(3,0,4,4)]); K['stone'].box((3.6,6.,3.),(5.4,11.,7.),None,.05,4); K['slate'].add(np.array([(.7,.3,6.4),(6.5,.3,6.4),(3.6,.3,10.2),(.7,11.7,6.4),(6.5,11.7,6.4),(3.6,11.7,10.2)]),[(0,3,5,2),(1,2,5,4),(0,2,1,1),(3,4,5,5)]); K['dark'].box((0,-1.82,8.4),(1.1,.1,1.9)); K[town.glowpane('cold',(.55,.75,1.),.9)].box((3.6,.46,4.),(1.0,.05,2.6)); [put(m,(-9.5,21,-.4),14,1.05) for m in K.out()]
+    def step(s,t): Grave.step(s,t)
 # ------------------------------------------------------------------ rooms
 class Room(Place):
     """a room with one window or none; walls, floor, beams. The moon comes in where there is a hole"""
-    win=(1.7,1.75,1.0,1.5); W_=(-4.4,4.4); yb=3.2; hz=3.3; moon=unit(V(.95,.90,.75)); far=26.; amb=(.004,.006,.014); blood=0.; wallt='worn_mossy_plasterwall'; wtint=(.26,.28,.36); floort='wood_floor_worn'; ftint=(.30,.24,.22); fogk=.10; sun_=(12.,(.95,.42,.34)); shaft=V(.85,.22,.15)*.55; cuts=(4.2,6.9); focus=7.; lamps=(); at=(0,-5.2,1.55); to=(.1,3,1.45); lens=24; skyc=RED1
+    win=(1.7,1.75,1.0,1.5); W_=(-4.4,4.4); yb=3.2; hz=3.3; moon=unit(V(.95,.90,.75)); far=26.; amb=(.004,.006,.014); blood=0.; wallt='worn_mossy_plasterwall'; wtint=(.26,.28,.36); floort='wood_floor_worn'; ftint=(.30,.24,.22); fogk=.10; sun_=(12.,(.95,.42,.34)); shaft=V(.85,.22,.15)*.55; cuts=(4.2,6.9); focus=7.; lamps=(); at=(0,-5.2,1.55); to=(.1,3,1.45); lens=24; skyc=RED1; fillk=300
     def build(s,S):
         P=pbr; s.wall=P(s.wallt,.55,s.wtint,.45,.92,.8,key='rw'); s.wd=P('medieval_wood',.8,(.24,.19,.19),.6,.6,.8,key='rwd',wet=.1); s.fl=P(s.floort,.6,s.ftint,.5,.55,.8,key='rf',wet=.12); K=MB(); x0,x1=s.W_; y=s.yb
         if s.win:
@@ -86,14 +97,16 @@ class Room(Place):
             B.box((wx,y-.03,wz+wh/2+.06),(ww+.3,.15,.12)); B.box((wx,y-.08,wz-wh/2-.04),(ww+.36,.28,.07)); B.box((wx,y+.05,wz),(.04,.05,wh)); [B.box((wx,y+.05,wz-wh/2+wh*q),(ww,.05,.035)) for q in(.34,.67)]
         bevel(B.obj(s.wd,False),.008); s.lit=[]; s.furnish(S,R); S.world((.05,.07,.14),.5)
         if s.win: S.sun(s.moon,*s.sun_,1.2,'moon')
-        S.area((-2.5,-5.,2.8),(0,1,1.),70,(.40,.54,1.),2.4); S.lens(s.camera(0),s.focus,s.fst); s.S.sm=[S.shade(s.moon,(0,.5,1.4),13.,24.,1024,blur=1.5,hard=20.,out=0.)] if s.win else []
+        S.area((-2.5,-5.,2.8),(0,1,1.),s.fillk,(.44,.57,1.),2.8); S.area((.4*s.W_[1],s.yb*.45,s.hz-.25),(0,s.yb*.45,0),s.fillk*.35,(.55,.62,1.),2.2); S.lens(s.camera(0),s.focus,s.fst); s.S.sm=[S.shade(s.moon,(0,.5,1.4),13.,24.,1024,blur=1.5,hard=20.,out=0.)] if s.win else []
     def furnish(s,S,R): pass
     def candle(s,S,p,h=.12,e=9.):
+        e=e*1.9
         p=V(*p); m=MB(); m.tube([p,p+V(0,0,h*.6),p+V(.002,0,h)],[.024,.022,.015],10); m.obj(plain('wax',(.75,.66,.50),.4,sss=.6)); f=MB(); u=np.linspace(0,1,9); f.tube([p+V(.002*math.sin(v*5),0,h+.004+.055*v) for v in u],.009*np.sin(np.pi*(u*.86+.10))**.8+.0004,8); f.obj(plain('flameb',(1,.8,.5),.5,(1.,.55,.20),14.)); S.point(p+V(0,-.02,h+.06),e,(1.,.52,.20),.02); s.lit.append(p+V(0,0,h+.04))
-    def lamp(s,S,p,e=16.,k=1.): town.lantern(p,k,26); q=V(*p)+V(0,0,-.28*k); S.point(q+V(0,-.03,.0),e,(1.,.50,.18),.04); s.lit.append(q)
+    def lamp(s,S,p,e=16.,k=1.): e=e*2.; town.lantern(p,k,26); q=V(*p)+V(0,0,-.28*k); S.point(q+V(0,-.03,.0),e,(1.,.50,.18),.04); s.lit.append(q)
+    def done(s,t,x): return air.seas(x,s.S.cam,s.mdir,3.2) if s.win and s.skyc is RED1 else x
     def dsky(s,cam): D=cam.rays(); return np.clip((s.yb-cam.C[1])/np.maximum(D[...,1],.05),.5,s.far).astype(np.float32)
     def post(s,t,c,a,d):
-        cam=s.S.cam; m=unit(V(s.win[0]-.1,s.yb,s.win[1]+.15)-cam.C) if s.win else V(0,1,.2); red=s.skyc is RED1; sky=air.sky(cam,(.010,.014,.035),(.06,.06,.12),m,s.skyc,3.2,.40,.5,(.05,.05,.10),3.,.8,.6,moonk=1.3 if red else 2.)
+        cam=s.S.cam; m=unit(V(s.win[0]-.1,s.yb,s.win[1]+.15)-cam.C) if s.win else V(0,1,.2); s.mdir=m; red=s.skyc is RED1; sky=air.sky(cam,(.010,.014,.035),(.06,.06,.12),m,s.skyc,3.2,.40,.5,(.05,.05,.10),3.,.8,.6,moonk=1.3 if red else 2.)
         L=([air.light_moon(s.moon,s.shaft,.45,.5,0)] if s.win else [])+[air.light_point(p,V(1.,.48,.17)*.034,.02) for p in s.lit]; fog=[air.fog_row(s.fogk,0,9,.45,2.2,1.),air.fog_row(s.fogk*1.2,0,.35,.9,1.6,1.5)]
         def dust(im,cam_,dep,G):
             P,R=air.box_flow(900,(-3,-4,.2),(3,3,3),(.02,0,-.01),2.,3,.05,.06); wm=sum(.10/((P-q)**2).sum(1).clip(.05) for q in s.lit) if s.lit else 0*P[:,0]; air.motes(im,cam_,P,P,.0022*R.uniform(.6,1.6,900),(wm[:,None]*V(3.,1.6,.7)+.10*V(1.,1.2,1.6))*R.uniform(.3,1.4,(900,1)),dep,s.focus,s.fst,.6,.6)
@@ -134,7 +147,7 @@ class Vault(Room):
         Room.build(s,S); 
         if s.water is not None:
             t=newmat('pool'); g=t.n('ShaderNodeNewGeometry'); w=t.n('ShaderNodeTexNoise',{'Vector':g.outputs['Position'],'Scale':3.,'Detail':3.}); b=t.n('ShaderNodeBump',{'Strength':.12,'Distance':.03,'Height':w.outputs[0]}); e=t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.004,.010,.014,1),'Roughness':.04,'Normal':b.outputs[0],'Specular IOR Level':.6}); t.n('ShaderNodeOutputMaterial',{'Surface':e.outputs[0]}); mesh(*plane(-9,9,-9,17,s.water),t.m)
-        S.area((0,14.5,3.2),(0,4,1.2),240,(.42,.62,1.),1.6)
+        S.area((0,14.5,3.2),(0,4,1.2),420,(.42,.62,1.),3.2)
     def furnish(s,S,R):
         m=pbr('medieval_blocks_02',.7,(.34,.38,.46),.4,.8,1.2,moss=.2,key='pil',dist=.05); K=MB(); st=3.0
         for i in range(7):
