@@ -165,7 +165,7 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	var l := FX.light(col, en, r)
 	l.position = Vector2(x,y)
 	add_child(l)
-	var g := FX.glow(Color(col.r,col.g,col.b,.50 if orb else 0.0), r*.15)
+	var g := FX.glow(Color(col.r,col.g,col.b,.34 if orb else 0.0), r*.13)
 	g.position = l.position
 	g.z_index = 7
 	add_child(g)
@@ -174,7 +174,7 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	l.set_meta("r", r)
 	amb_l.append(l)
 	if orb or col.r > col.b*1.3:   # cold light that comes from nowhere has no lamp, so it has no glow in the air either
-		halo(l,r*(.95 if orb else .80),en*(.42 if orb else .24),col,6 if orb else 4)
+		halo(l,r*(.95 if orb else .80),en*(.27 if orb else .20),col,6 if orb else 4)
 	return l
 func halo(par_: Node, r: float, pw: float, col := Color(1,.56,.26), z := 6) -> ColorRect:
 	## fog that hangs round a lamp and drifts through its light
@@ -1034,13 +1034,13 @@ func build_village() -> void:
 	gprop("tree_e",-210,-20,.9,-16,false,.010)
 	gprop("fence",70,-10,1.0,-8,true)
 	gprop("tree_c",250,-14,.86,-15,true,.010)
-	gprop("house_a",1010,-14,1.0,-14)
+	gprop("house_a",1010,-14,1.0,-14,false,0.0,1.45)
 	emis("house_a",get_child(-1),1.0)
 	lamp_light(1182,-200,330,.55,Color(1,.66,.36),false)
-	gprop("house_b",1760,-16,1.0,-14)
+	gprop("house_b",1760,-16,1.0,-14,false,0.0,1.45)
 	emis("house_b",get_child(-1),1.0)
 	lamp_light(1564,-240,330,.5,Color(1,.66,.36),false)
-	gprop("house_c",2690,6,1.0,-14)
+	gprop("house_c",2690,6,1.0,-14,false,0.0,1.45)
 	emis("house_c",get_child(-1),1.0)
 	lamp_light(2651,-290,330,.5,Color(1,.66,.36),false)
 	gprop("tree_a",2210,-20,.82,-16,false,.010)
@@ -1435,7 +1435,7 @@ func build_houses() -> void:
 var watchers: Array = []
 var shr := {}
 func build_chapel() -> void:
-	gprop("chapel",8290,-12,.94,-15)
+	gprop("chapel",8290,-12,.94,-15,false,0.0,1.4)
 	emis("chapel",get_child(-1),.62,.06)
 	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0),false)
 	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0),false)
@@ -1772,8 +1772,8 @@ func build_front() -> void:
 		var x := -380.0+i*150.0+rg.randf_range(-60,60)
 		if x < 4850 or x > 6060:
 			var n: String = ["fern","rocks_a","shrub","stump","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
-			var sc := rg.randf_range(.55,.85)
-			root(N,1.10,n,x,bank_y(x,Land.NB,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.34,"lod":.3,"rim":.7,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
+			var sc: float = rg.randf_range(.55,.85)*{"rocks_a":.42,"stump":.60,"rubble":.62}.get(n,1.0)
+			root(N,1.10,n,x,bank_y(x,Land.NB,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.40,"lod":.3,"rim":.40,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
 	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4930.0,"g_forest"],[5990.0,8600.0,"g_forest"]]:
 		bank(N,1.10,q[0],q[1],Land.NB,1.06,q[2],.34,1.0)
 	Land.front(self,N,L)
@@ -2657,6 +2657,9 @@ func update_view(_dt: float) -> void:
 	moon_g.visible = moon_s.visible
 	moon_g.modulate = Color(.34,.46,.80,.16).lerp(Color(.80,.14,.09,.06),moon_red)
 	skym.set_shader_parameter("red",moon_red)
+	if lk.has("icem"):
+		lk.icem.set_shader_parameter("moonx",mp.x)
+		lk.icem.set_shader_parameter("mooncol",Color(.62,.74,1.0).lerp(Color(1.0,.30,.14),moon_red))
 	skym.set_shader_parameter("disc",moon_size*1.1*.952*.5/maxf(1.0,view.y*1.1))
 	moon_s.material.set_shader_parameter("red",moon_red)
 	if follow:
@@ -3575,13 +3578,14 @@ class Cast extends Sprite2D:
 			rf.light_mask = 0
 			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			get_parent().add_child(rf)
-		rf.visible = w.casts > 1 and w.zone in ["village","crypt","cistern"]
+		rf.visible = w.casts > 1 and w.zone in ["village","lake","black","crypt","cistern"]
 		if rf.visible:
 			rf.texture = texture
 			rf.region_rect = region_rect
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
-			rf.material.set_shader_parameter("k",f*{"village":.17,"crypt":.22,"cistern":.26}[w.zone])
+			rf.material.set_shader_parameter("dry",{"crypt":0.0,"cistern":0.0,"lake":.55,"black":.45}.get(w.zone,1.0))
+			rf.material.set_shader_parameter("k",f*{"village":.36,"lake":.30,"black":.34,"crypt":.22,"cistern":.26}[w.zone])
 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
 		m.set_shader_parameter("k",f*.62)
 class Prints extends Node2D:

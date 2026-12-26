@@ -30,6 +30,7 @@ uniform vec3 deep = vec3(0.0); // a thing with a body: x where the eye stood whe
 uniform float haze = 0.0;   // how much air lies between it and the lens
 varying float fx;
 varying vec3 alb;
+varying float back;   // how far behind the front of the thing this point lies, in metres
 varying vec2 wpos;
 varying vec2 lpos;
 varying flat float turn;     // what the walls behind the front have to slide by, in uv
@@ -61,8 +62,8 @@ void fragment(){
 	}
 #endif
 	vec4 c = texture(TEXTURE, uv); c.a *= cutout;
-	vec3 n = vec3(0.0,0.0,1.0);
-	if (use_nrm > 0.5) { vec4 nm = texture(NORMAL_TEXTURE, uv); NORMAL_MAP = nm.rgb; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); n.x *= fx; }
+	vec3 n = vec3(0.0,0.0,1.0); back = 0.0;
+	if (use_nrm > 0.5) { vec4 nm = texture(NORMAL_TEXTURE, uv); if (deep.z > 0.0) back = max(0.0,(nm.b-0.125)*8.0); NORMAL_MAP = nm.rgb; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy))); n.x *= fx; }
 	else { NORMAL_MAP = vec3(0.5,0.5,1.0); }
 	vec4 vc = COLOR; alb = c.rgb*gain*vc.rgb;
 #if LQ >= 2
@@ -85,7 +86,7 @@ void fragment(){
 		vec2 l2 = lan.xy-wpos; float dl = length(l2); float lnn = max(0.0,dot(n,normalize(vec3(l2.x,-l2.y,46.0)))); col += alb*vec3(0.85,0.40,0.16)*rimk*lan.z*exp(-dl*dl/9000.0)*(0.35+0.9*lnn);
 	}
 	// air: it lies on the ground, breathes, and thickens with distance
-	if (land_o.z > 0.5) { float br2 = LQ >= 3 ? texture(noise_tex,vec2(wpos.x*0.0011+TIME*0.012,wpos.y*0.0017-TIME*0.004)).g : 0.5; float f = clamp((exp(-max(0.0,up_-10.0)/(90.0+130.0*br2))*(0.25+haze*1.3)+haze)*(0.55+0.9*br2),0.0,0.85)*hazec.a; col = mix(col,hazec.rgb*(0.75+0.5*ld.x),f); }
+	if (land_o.z > 0.5) { float br2 = LQ >= 3 ? texture(noise_tex,vec2(wpos.x*0.0011+TIME*0.012,wpos.y*0.0017-TIME*0.004)).g : 0.5; float f = clamp((exp(-max(0.0,up_-10.0)/(90.0+130.0*br2))*(0.25+haze*1.3)+haze+back*0.030)*(0.55+0.9*br2)*air_at(wpos.x),0.0,0.85)*hazec.a; col = mix(col,hazec.rgb*(0.75+0.5*ld.x),f); }
 	col = mix(col, flash.rgb, flash.a);
 	float a = c.a*vc.a;
 	if (bury > 0.0) { // earth lies against it along a ragged line, and it is damp and dark down there
@@ -106,5 +107,6 @@ void light(){
 	vec3 L = normalize(vec3(LIGHT_DIRECTION.xy, max(LIGHT_DIRECTION.z,0.22)*0.85)); vec3 N = normalize(vec3(NORMAL.xy*relief,NORMAL.z));
 	float nl = max(0.0,dot(N,L)); float d = pow(nl,1.15); float cav = smoothstep(0.30,0.95,NORMAL.z);
 	float sp = pow(max(0.0,dot(N,normalize(L+vec3(0.0,0.0,1.0)))),34.0)*0.55*min(wet,1.4);
+	d *= 1.0/(1.0+back*0.42);   // light comes to the front first and only a part of it gets round the corner
 	LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*(alb*(0.07*cav+1.22*d)+sp*(0.10+0.35*dot(alb,vec3(0.4)))), LIGHT_COLOR.a);
 }

@@ -142,9 +142,11 @@ static func yard(w: World, tx: String, x0: float, x1: float, gain := 1.0, h := 1
 	mi.mesh = me
 	mi.material = FX.mat("yard",{"tex":FX.tex(tx),"nrm":FX.tex(tx+"_n"),"gain":gain})
 	mi.z_index = z
-	mi.light_mask = 0
 	w.add_child(mi)
 	w.move_child(mi,0)
+	if tx == "g_ice":
+		mi.material.set_shader_parameter("ice",1.0)
+		w.lk["icem"] = mi.material
 static func footing(w: World, x: float, wd: float, sd: int, y := INF) -> void:
 	## the stones a house stands on. Some have come out, earth and rubble lie against the wall
 	var r := RandomNumberGenerator.new()
@@ -335,7 +337,7 @@ static func near(w: World, zone: String, x0: float, x1: float, tx: String, sd: i
 			n = things[(things.find(n)+1)%things.size()]
 		last = n
 		var sc: float = {"rubble":r.randf_range(.5,1.1),"rocks_a":r.randf_range(.2,.6),"rocks_b":r.randf_range(.16,.42)}.get(n,r.randf_range(.5,.8))
-		var s := w.root(N,1.10,n,x,w.bank_y(x,off,1.05)+r.randf_range(4,26),sc,{"fog":.06,"fog_col":Color(.030,.040,.062),"bright":.34,"lod":.4,"rim":.7},r.randf() < .5)
+		var s := w.root(N,1.10,n,x,w.bank_y(x,off,1.05)+r.randf_range(4,26),sc,{"fog":.06,"fog_col":Color(.030,.040,.062),"bright":.38,"lod":.4,"rim":.40},r.randf() < .5)
 		s.rotation = r.randf_range(-.16,.16)
 		x += r.randf_range(90,340)
 	w.bank(N,1.10,x0,x1,off,1.05,tx,dark,1.0)

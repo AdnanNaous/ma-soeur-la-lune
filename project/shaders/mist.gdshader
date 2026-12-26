@@ -32,7 +32,7 @@ void fragment(){
 	float sh = clamp(0.5+(a0-texture(noise_tex,(q+vec2(moon_dir.x,-moon_dir.y)*34.0)*vec2(0.0009,0.0036)+w+vec2(t*1.7,t*0.2)).r)*1.7,0.0,1.0);
 #endif
 	float body = smoothstep(0.0,0.62,UV.y)*smoothstep(1.0,0.70,UV.y)*smoothstep(0.0,0.22,UV.x)*smoothstep(1.0,0.78,UV.x);
-	float a = smoothstep(0.34-0.20*UV.y,0.80,n)*body*density*(1.0-0.80*near)*(1.0-0.45*abs(wk)); vec2 ld = land_at(wpos);
+	float a = smoothstep(0.34-0.20*UV.y,0.80,n)*body*density*min(1.5,0.35+0.65*air_at(wpos.x))*(1.0-0.80*near)*(1.0-0.45*abs(wk)); vec2 ld = land_at(wpos);
 	float l = distance(wpos,lan.xy); vec3 c = col.rgb*(0.50+0.45*n+0.55*sh)*mix(0.72,1.10,ld.x)+moon.rgb*0.10*sh*n*ld.x+vec3(1.0,0.50,0.20)*lan.z*(exp(-l*l/60000.0)*0.26+exp(-l*l/9000.0)*0.18);
 	COLOR = vec4(c,clamp(a,0.0,1.0));
 }

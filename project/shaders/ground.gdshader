@@ -32,7 +32,7 @@ void fragment(){
 	vec3 n; n.xy = nm.rg*2.0-1.0; n.z = sqrt(max(0.0,1.0-dot(n.xy,n.xy)));
 	float macro = 0.78+0.44*na.r;
 	float gr = dot(c.rgb,vec3(0.3,0.6,0.1)); c.rgb = mix(c.rgb,vec3(gr)*vec3(0.80,0.92,1.12),0.45);
-	float pu = texture(noise_tex, wpos*vec2(0.0011,0.0046)+vec2(0.17,0.0)).r*0.7+texture(noise_tex, wpos*vec2(0.0037,0.013)).g*0.3; wk = smoothstep(0.52,0.62,pu)*COLOR.b*smoothstep(0.0,0.5,wet+0.35);
+	wk = pool_at(wpos)*COLOR.b*smoothstep(0.0,0.5,wet+0.35);
 	vec2 ld = land_at(wpos); float ms = ld.x; float back = clamp((ld.y-wpos.y)/95.0,0.0,1.0)*step(0.5,land_o.z);
 #if LQ >= 2
 	float dirt = smoothstep(0.50,0.72,texture(noise_tex,wpos*vec2(0.0021,0.0040)+0.31).r*0.6+nb.b*0.4); // earth and moss that have crept over the stones
@@ -51,5 +51,7 @@ void fragment(){
 void light(){
 	vec3 L = normalize(vec3(LIGHT_DIRECTION.xy, max(LIGHT_DIRECTION.z,0.20)*0.8)); vec3 N = normalize(vec3(NORMAL.xy*1.45,NORMAL.z));
 	float nl = pow(max(0.0,dot(N,L)),1.2); float sp = pow(max(0.0,dot(N,normalize(L+vec3(0.0,0.0,1.0)))),30.0)*wet;
-	LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*(alb*(0.05+0.80*nl)+sp*(0.05+0.42*wk)), LIGHT_COLOR.a);
+	// standing water draws every lamp out into a trembling line under it; dry stone does not
+	float st = 0.0; if (wk > 0.01) { float dx = LIGHT_DIRECTION.x/max(0.05,abs(LIGHT_DIRECTION.y))+NORMAL.x*0.16; st = exp(-dx*dx*26.0)*wk*0.85; }
+	LIGHT = vec4(LIGHT_COLOR.rgb*LIGHT_ENERGY*(alb*(0.05+0.80*nl)*(1.0-0.5*wk)+sp*(0.05+0.42*wk)+vec3(st)), LIGHT_COLOR.a);
 }
