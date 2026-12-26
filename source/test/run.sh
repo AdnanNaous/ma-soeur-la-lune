@@ -11,7 +11,7 @@ MODE=run; [ "$1" = --jobs ] && { MODE=jobs; shift; }; [ "$1" = --judge ] && { MO
 GODOT=${GODOT:-$(command -v godot || command -v godot4)}; [ $MODE != run ] || [ -x "$GODOT" ] || { echo "no godot: GODOT=/path/to/godot $0"; exit 2; }
 OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT"; SEED=${SEED:-1}; JOBS=${JOBS:-1}
 FAST=--fast; [ -n "$FULL" ] && FAST=
-BASE="params rooms inside touch medic title levels stream sound loads broken cuts fold phone edges moments keeper slow quickframes trail"
+BASE="params rooms inside touch medic title levels stream sound loads broken cuts fold reach phone levels stream edges moments keeper slow quickframes trail"
 PLAY="fingers-.8-1 pilot-1-1 pilot-.8-1 pilot-.6-1 pilot-.45-1 pilot-1-2 pilot-.8-2 pilot-.6-2 pilot-.45-2 mash pogo corner"
 HANDS="$(for z in mill crypt under cistern wood chapel spirit keep castle roof cliff lake; do for s in 1 2 3 4 5; do echo hands-$z-$s; done; done)"
 L=${*:-$BASE}; [ "$L" = long ] && L="$BASE $PLAY $HANDS leak"; [ "$L" = onlylong ] && L="$PLAY $HANDS leak"; [ "$L" = play ] && L=$PLAY; [ "$L" = hands ] && L=$HANDS

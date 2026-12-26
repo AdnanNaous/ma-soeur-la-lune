@@ -12,6 +12,8 @@ inside: stairs, floors, hide and seek, unload, levels|inside
 every control answers a finger|touch
 many fingers, calls, pocket, vibration, no memory|phone
 20:9 to 1.1:1, folded while playing|fold
+notches, both hands, buttons and words in millimetres|reach
+six picture levels, pictures that come and go and fail|levels stream
 every line of text fits and can be read|words
 45 moments x 9 disturbances|moments
 the same at 5 and at 240 pictures a second|slow quickframes
