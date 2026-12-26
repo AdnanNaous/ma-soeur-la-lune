@@ -293,3 +293,36 @@ class Key(Shot):
         cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.4,.17,.55,(.034,.044,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.08,.04)*.20,.94,.88,0),air.light_moon(unit(V(.26,1,.42)),V(.22,.31,.60),.88,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
         lit=lambda P: V(1.,.46,.15)[None]*.8/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
         return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-8,-4.8,0),(8,10,6),(.4,.05,-.42),.0046,(.6,.75,1.05),1,focus=6.,lit=lit))
+# ------------------------------------------------------------------ behind the title
+@film('title',26.)
+class Title(Shot):
+    """she stands at the lake with her lantern and does not go. Red moon with all its seas, fog, the wind, a stone angel. The left third stays quiet for the words. Goes round: the last two seconds melt into the first"""
+    lens=36; fst=3.2; moon=unit(V(.165,1,.150)); T=24.; every=3; blood=5.0; amb=(.005,.008,.020); cost=1.
+    def build(s,S):
+        s.pa=(2.75,.35,-26,.80); h=lake(S,2.6,s.moon,.40,5,far_y=50.,gap=(8.,10.),deco=lambda h: town.drift(h,[(s.pa[0],s.pa[1],.44,.16)])); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); s.gz=gz
+        M,red=town.setangel(S.h0,*s.pa[:4],'weep','AUBERT',.14,1.); 
+        for x,y,H,r,l,sd,rz in((-3.9,1.6,9.2,.34,.12,5,25),(5.6,3.2,8.6,.27,-.16,12,0),(-7.2,6.5,9.5,.32,.06,8,0),(-10.5,12.,10.,.34,.04,33,0),(9.6,11,9.,.28,-.08,14,60)): [setattr(o,'matrix_world',M4((x,y,(gz(x,y) if y<4 else -.4)-.12),rz)) for o in tree(sd,H,r,l,4,1.1)]
+        for x,y,k,i in((-5.6,8.,.8,0),(-8.6,14.,1.,1),(10.6,9.,.85,2),(14,17,1.1,0),(-12,22,1.1,2),(-4.2,30,.9,1)): [put(me,(x,y,-.45),x*77%360,k) for me in S.firs[i]]
+        for i,(x,y,k) in enumerate(((-1.9,1.5,.7),(3.9,1.4,.6),(-3.0,-.4,.6),(4.4,-.2,.5))): r=model('rock_moss_set_02'); put(r[i%len(r)],(x,y,gz(x,y)-.10),i*70,k,cen=True)
+        grass(S,h,-8,8,-5.2,2.6,52000,.28,2,snow=.7); grass(S,h,.2,1.8,.4,1.7,1500,.22,6,lambda x,y: np.exp(-((x-1.02)**2+(y-.95)**2)/.16)); grass(S,h,-3.6,3.8,-4.5,-2.8,3600,.52,5,lambda x,y: np.clip(.25+2.2*fbm(x,y,1.3,4,3),0,1),name='grass')
+        S.world((.040,.058,.12),1.,s.moon,(1.,.20,.12),1.8); S.sun(unit(V(.22,1,.42)),2.1,(.58,.70,1.),1.8,'moon'); S.sun(unit(V(.165,1,.21)),.55,(1.,.18,.09),4.,'red'); S.only(S.sun(unit(V(.45,1,.55)),6.5,(.66,.80,1.),5.)); S.only(S.sun(unit(V(-.8,.8,.35)),2.2,(1.,.34,.22),7.)); S.area((-5,-6,4.2),(0,0,1),70,(.48,.62,1.),3.5)
+        w=2*math.pi/s.T; s.w=w; x0,y0=1.02,.95
+        def f(t):
+            def mods(m): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; ik(m,'r',ap(M,A3(-.27,-.20,1.12+.006*math.sin(6*w*t))),M[:3,:3]@A3(-.7,.6,-.5),1)
+            return dict(L=[('Idle_Loop',(15+3*math.sin(6*w*t))%60,1)],at=(x0,y0,gz(x0,y0)-.07),yaw=196,lean=2+.6*math.sin(6*w*t),side=.4*math.sin(w*2*t),pitch=-8+2*math.sin(w*t),hyaw=6*math.sin(w*t),mods=mods)
+        g=lambda t: .62+.16*math.sin(w*3*t)+.10*math.sin(w*7*t+1); s.g=g
+        s.cast('m','margaux',f,lambda t: dict(drag=.05+.07*g(t),wave=round((s.dur+1)*24/(s.T*24)*10),amp=1.3),110,.0021,extra=lambda mo,i,t:[tail(mo,i,t,k=g(t)*1.15,wind=V(-1.,.10,.05),L=.98,off=V(.05,.105,1.485),over=.13,freq=10/s.T*2.),tail(mo,i,t,k=g(t),wind=V(-1.,.10,0),L=.68,ph=1.7,off=V(.0,.11,1.475),over=.12,freq=10/s.T*2.)])
+        s.la=town.lantern((0,0,0),.95,24); s.lp=S.point((0,0,0),9.,(1.,.50,.18),.04,'lamp'); dk=plain('blackwater',(.004,.005,.008),.06,spec=.9); s.dr=[mesh(*core.ball((0,0,0),(.0065,.0065,.012),None,10,8)[:2],dk,name='drop') for _ in range(9)]; pd=core.ball((0,0,0),(.22,.16,.006),None,24,6); mesh(np.asarray(pd[0])*(1+.25*np.sin(np.arctan2(pd[0][:,1:2],pd[0][:,:1])*3))+V(x0-.02,y0-.04,gz(x0,y0)+.004),pd[1],dk,name='pool'); s.p0=(x0,y0)
+        S.lens(s.camera(0),6.,s.fst); s.people(0); s.step(0); S.sm=[S.shade(unit(V(.165,1,.36)),(1,4,3),34,72,900)]
+    def camera(s,t): a=2*math.pi*t/s.T; return Cam((.10+.22*math.sin(a),-5.15+.14*math.cos(a),1.24+.04*math.sin(a+1)),(.18+.05*math.sin(a),2,1.62),s.lens,s.S.W,s.S.H)
+    def step(s,t):
+        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(1.02,.95,1.1)-cam.C),s.fst); S.wind.blow(t,(-1,.15),.42+.12*s.g(t)); mo=s.act['m'][1]; i=t*24; p=mo.pos('middle_01_r',i)+V(0,0,-.03); [setattr(o,'matrix_world',M4(p,20,1.,2*math.sin(s.w*5*t),1.5*math.sin(s.w*4*t))) for o in s.la]; s.lt=p+V(0,0,-.255); s.lp.location=s.lt+V(0,.03,0); s.lp.data.energy=9*(1+.05*math.sin(s.w*40*t)+.04*math.sin(s.w*61*t))
+        R=np.random.RandomState(2); z0=s.gz(*s.p0)
+        for k,o in enumerate(s.dr):      # black water that will not leave her
+            u=(t/ (s.T/11)+k/9)%1; a=R.uniform(0,6.28); q=V(s.p0[0]+.22*math.cos(a),s.p0[1]+.16*math.sin(a),0); fall=u*1.2*(s.T/11); z=z0+.50-4.6*fall*fall*.5 if fall<.46 else -9; o.location=(q[0],q[1],z)
+    def lensonly(s,t): s.S.cam=s.camera(t)
+    def post(s,t,c,a,d):
+        cam=s.S.cam; w=V(-.22,.05,.004)*t; sky=air.sky(cam,(.006,.010,.027),(.040,.050,.105),s.moon,V(1.,.085,.040),5.0,.20,.60,(.036,.047,.10),t,.9,.45,drift=.002,moonk=1.25)
+        L=[air.light_moon(s.moon,V(.80,.09,.05)*.22,.94,.88,0),air.light_moon(unit(V(.165,1,.36)),V(.13,.185,.36),.78,.52,0),air.light_point(s.lt,V(1.,.46,.15)*.048,.02)]
+        fog=[air.fog_row(.011,0,14,.35,9,8.),air.fog_row(.085,-.34,.70,.95,3.2,3.5),air.fog_row(.022,-.3,3.2,.88,7,8.)]; lit=lambda P: V(1.,.46,.15)[None]*.45/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
+        return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-7,-4.8,-.3),(7,9,5),(-.30,.05,-.34),.0044,(.7,.85,1.15),1,focus=6.,lit=lit))
