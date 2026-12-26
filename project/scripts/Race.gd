@@ -8,7 +8,10 @@ const WATER := 250.0
 const PIER := [[0.0,560.0],[2150.0,2470.0],[5060.0,5700.0]]      # where the ground is stone
 # a run: from which pier, first and last board, how fast it falls apart behind her
 const RUN := [[0,900.0,2150.0,330.0],[1,2470.0,5060.0,366.0]]
+# boards that belong together: where they begin, how many, how high
+const SPAN := [[556.0,4,-3.0],[1581.0,2,-3.0],[2466.0,4,-3.0],[3490.0,2,-58.0],[4058.0,2,-108.0],[4626.0,2,-40.0]]
 var w: World
+var alone := 0.0              # the whole stretch has fallen, and she is still on this side
 var boards: Array = []
 var run_ := -1                # which stretch is falling right now
 var fx_ := 0.0                # how far it has fallen
@@ -55,21 +58,19 @@ func build() -> void:
 		var x := X0+180+i*400.0
 		var c = w.prop("chains",x,-760,1.1,-9 if i%3 else 8,i%2==0,.012,.8 if i%3 else .3)
 		w.hang(c,null,-760)
-	var x := 560.0+118.0
-	var H := [0.0,-40.0,-96.0,-60.0,-10.0,-70.0,-130.0,-84.0,-30.0,-10.0]
-	while x < 5060.0-60.0:
-		if x > 2150.0-90.0 and x < 2470.0+118.0:
-			x = 2470.0+118.0
-		var b := Board.new()
-		b.r = self
-		b.hw = 112.0
-		b.k = boards.size()
-		b.position = Vector2(X0+x,-8.0+[0.0,-10.0,6.0,-16.0,2.0][boards.size()%5]+(H[int((x-2588.0)/250.0)%H.size()] if x > 2500.0 and x < 4860.0 else 0.0))
-		w.add_child(b)
-		boards.append(b)
-		if boards.size()%2 == 0:
-			w.post(X0+x+104,b.position.y+14,WATER+260,-3,.62)
-		x += 232.0 if not (boards.size() in [4,6,9,12,14,16]) else 372.0      # here a board is already missing
+	# what lies side by side lies level: she can run over it without a thought. Where a board is missing the next ones may be higher or lower,
+	# and a full jump from the edge always finds wood
+	for q in SPAN:
+		for i in int(q[1]):
+			var b := Board.new()
+			b.r = self
+			b.hw = 114.0
+			b.k = boards.size()
+			b.position = Vector2(X0+q[0]+114.0+i*228.0,q[2])
+			w.add_child(b)
+			boards.append(b)
+			if boards.size()%2 == 0:
+				w.post(X0+q[0]+i*228.0+214.0,q[2]+14.0,WATER+260,-3,.62)
 	var wt := ColorRect.new()
 	wt.position = Vector2(X0-60,WATER)
 	wt.size = Vector2(5860,900)
@@ -157,6 +158,18 @@ func _process(dt: float) -> void:
 		if b.st == 0 and b.position.x+b.hw*.4 < fx_:
 			b.go()
 	if fx_ > X0+R[2]+40.0 or px > X0+R[2]+110.0:
+		if px < X0+R[2]-30.0 and p.is_on_floor() and p.position.y < 60.0:
+			# she went back to the stone and watched it fall. The water gives the wood back, and she may try again
+			alone += dt
+			if alone > 2.0:
+				alone = 0.0
+				Snd.at("splash",Vector2(px+300.0,WATER),-2,.6)
+				reset()
+				for q in boards:
+					if q.position.x > px-40.0:
+						q.rise()
+			return
+		alone = 0.0
 		if px > X0+R[2]-30.0 and p.is_on_floor():
 			var i := run_
 			run_ = -1
@@ -179,6 +192,7 @@ class Board extends World.Plat:
 	var a := 0.0
 	var load__ := 0.0
 	var bent := 0.0
+	var up_ := 0.0
 	func _ready() -> void:
 		super()
 		spr = r.w.prop("p_wood",0,2,.82,0,k%2 == 0,0.0,1.5,true,self)
@@ -193,6 +207,9 @@ class Board extends World.Plat:
 		spr.rotation = 0.0
 		spr.modulate.a = 1.0
 		(get_child(0) as CollisionShape2D).set_deferred("disabled",false)
+	func rise() -> void:
+		spr.position.y = WATER+20.0-position.y
+		up_ = 1.0
 	func go() -> void:
 		if st != 0:
 			return
@@ -216,7 +233,8 @@ class Board extends World.Plat:
 				go()
 		match st:
 			0:
-				spr.position = Vector2(0,bent*7.0+sin(FX.t*1.1+k)*1.0)
+				up_ = maxf(0.0,up_-dt*.9)
+				spr.position = Vector2(0,([0.0,2.0,-2.0,3.0,-1.0][k%5])+bent*7.0+sin(FX.t*1.1+k)*1.0+(WATER+20.0-position.y)*smoothstep(0.0,1.0,up_))
 				# rotten: nobody stands on one of these for long
 				if load__ > (3.2 if r.run_ < 0 else 1.6):
 					go()

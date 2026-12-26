@@ -514,7 +514,7 @@ func struck(d: int, from: Vector2, fin: bool, mv := "one") -> void:
 			return
 		chip = 0.0
 		d = 1
-	var back := kind != "weeper" and mv != "quake" and (st == "idle" or (kind == "listener" and st in ["idle","listen"]))
+	var back := kind != "weeper" and mv != "quake" and st == "idle"
 	if back:
 		d *= 3
 		G.main.hud.pop("Unseen",position+Vector2(0,-190))
