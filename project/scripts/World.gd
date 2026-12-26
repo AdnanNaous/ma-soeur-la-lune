@@ -1693,7 +1693,8 @@ const POOLS := [[20660.0,150.0],[22780.0,90.0],[23900.0,80.0]]
 func shine(x: float) -> float:
 	## how much the ground under somebody gives back. Only what is wet or polished does
 	match zone:
-		"village": return .17
+		"village": return .42         # but only where water stands between the stones (dry, below)
+		"lake","black": return .32
 		"cistern": return .26
 		"castle": return .34          # marble
 		"crypt":
@@ -3418,6 +3419,7 @@ class Cast extends Sprite2D:
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
 			rf.material.set_shader_parameter("k",f*wk)
+			rf.material.set_shader_parameter("dry",{"village":1.0,"lake":.6,"black":.5}.get(w.zone,0.0))
 		transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(s.y*w.shdir,-s.y*.30),Vector2(-h*w.shdir*.6,h+2.0))
 		m.set_shader_parameter("k",f*.62)
 class Prints extends Node2D:
