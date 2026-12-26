@@ -17,6 +17,7 @@ func table() -> Dictionary:
 		"hiding":["",{"flags":["woke","lan","attic","oil_ask","straw_on","straw","oil_done","home_in","flare","letter_done","hide_on"],"items":["key","musicbox","letter"],"q":5,"cp":"house"},"house",""],
 		"hiding, half found":["",{"flags":["woke","lan","attic","oil_ask","straw_on","straw","oil_done","home_in","flare","letter_done","hide_on"],"items":["key","musicbox","letter"],"q":5,"cp":"house","hide_i":2},"house",""],
 		"paintings":["",{"flags":["woke","lan","attic","oil_ask","straw_on","straw","oil_done","home_in","flare","letter_done","hide_on","hide_done","read_stone_1","read_stone_4","read_stone_6","inn_up"],"items":["key","musicbox","letter"],"q":5,"cp":"house"},"house","cellar"],
+		"under the mill":["mill",{},"mill","raceout"],
 		"crypt":["crypt",{"flags":["crypt_in"]},"crypt",""],
 		"crypt, plate":["crypt",{"flags":["crypt_in","plate"]},"crypt",""],
 		"crypt, beam":["crypt",{"flags":["crypt_in","plate","beam"]},"crypt","brooch"],
@@ -38,9 +39,11 @@ func table() -> Dictionary:
 		"castle":["castle",{},"castle","cand0"],
 		"castle, candles":["castle",{"flags":["candles"]},"castle",""],
 		"roof":["castle",{"flags":["candles","siege_red"],"cp":"roof"},"roof",""],
-		"roof, light":["castle",{"flags":["candles","siege_red","birds","see_light"],"cp":"roof"},"roof","roof_out"],
+		"roof, big lamp":["roof",{"flags":["tower_lamp"]},"roof",""],
+		"roof, light":["castle",{"flags":["candles","siege_red","birds","tower_lamp","see_light"],"cp":"roof"},"roof","roof_out"],
 		"out of the castle":["cliff",{},"chapel",""],
 		"lake":["lake",{},"lake",""],
+		"lake, the march is over":["lake",{"flags":["march"]},"lake",""],
 		"lake, hunted":["lake",{"flags":["chased"],"q":11},"lake",""],
 		"keeper wounded":["lake",{"flags":["chased","boss_seen"],"q":12,"khp":1,"kd":3},"lake",""],
 		"keeper gone":["lake",{"flags":["chased","boss_seen","boss"],"q":13},"lake",""],
@@ -85,7 +88,7 @@ func one(k: String, q: Array) -> void:
 	for x in w.enemies:
 		if is_instance_valid(x) and x.alive and not x.hang and absf(x.position.x-p.position.x) < 200 and absf(x.position.y-p.position.y) < 150:
 			e.append("%s waits %d px from her" % [x.kind,int(absf(x.position.x-p.position.x))])
-	var lost: Array = d.flags.keys().filter(func(f): return not G.flag(f))
+	var lost: Array = d.flags.keys().filter(func(f): return G.flag(f) != d.flags[f])
 	if not lost.is_empty():
 		e.append("forgot %s" % str(lost))
 	t.ok(k+": true",e.is_empty(),", ".join(e) if not e.is_empty() else "%s, \"%s\"" % [w.zone,G.goal()])
