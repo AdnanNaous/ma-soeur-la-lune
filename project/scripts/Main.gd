@@ -580,7 +580,7 @@ func on_death() -> void:
 	pl.act.lantern_on = true
 	pl.act.play("idle",12)
 	pl.place(p)
-	pl.ctl = true
+	pl.ctl = false       # she stands still until somebody can see her
 	pl.inv = 1.5
 	pl.light = 1.0
 	lens.clear()
@@ -592,6 +592,8 @@ func on_death() -> void:
 	await settle()
 	await loader.close()
 	busy = false
+	pl.ctl = true
+	pl.inv = maxf(pl.inv,1.2)
 	inkoff(false)
 func pl_up() -> void:
 	var pl = world.pl
@@ -918,13 +920,19 @@ func nearly() -> float:
 	return s.share() if s else 1.0
 func blink(cb: Callable) -> void:
 	busy = true
-	world.pl.set_state("hold")
+	var pl = world.pl
+	var had: bool = pl.ctl
+	pl.ctl = false       # a thumb that still pushes must not walk her off the edge again in the dark
+	pl.set_state("hold")
 	black(1.0,.12)
 	await get_tree().create_timer(.2).timeout
 	cb.call()
 	await settle()
-	busy = false
 	black(0.0,.35)
+	await get_tree().create_timer(.14).timeout
+	busy = false
+	if is_instance_valid(pl) and pl.st != "dead":
+		pl.ctl = pl.ctl or had
 func _process(dt: float) -> void:
 	if away:
 		if coming > 0:

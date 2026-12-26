@@ -185,12 +185,19 @@ func press(k: String, on: bool) -> void:
 		FX.buzz(8,.22)
 	else:
 		Input.action_release(q.act)
+var rest_id := -1
+var rest_so := Vector2.ZERO
+var rest_sp := Vector2.ZERO
 func release_all() -> void:
 	for k in B:
 		if B[k].id >= 0:
 			B[k].id = -1
 			if k in ["jump","strike","flare","dash"]:
 				Input.action_release(k)
+	if stick_id >= 0:      # the thumb still lies on the glass: it gets the stick back when the scene is over
+		rest_id = stick_id
+		rest_so = so
+		rest_sp = sp
 	stick_id = -1
 	sv = Vector2.ZERO
 	dn_ = false
@@ -219,6 +226,10 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		idle_t = 0.0
 		soft = 1.0
+	if e is InputEventScreenTouch and e.index == rest_id:
+		rest_id = -1
+	elif e is InputEventScreenDrag and e.index == rest_id:
+		rest_sp = e.position
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if m.qte_ui and m.qte_ui.live:
@@ -281,6 +292,7 @@ func _input(e: InputEvent) -> void:
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED:
 		release_all()
+		rest_id = -1
 const DASH_CD := .42
 var sdir := 0
 var dn_ := false
@@ -309,6 +321,13 @@ func _process(dt: float) -> void:
 		if nd != 0:
 			Input.action_press("left" if nd < 0 else "right", clampf(absf(x)*1.35,.3,1.0))
 		sdir = nd
+	if rest_id >= 0 and stick_id < 0 and active() and m.world.pl.ctl:
+		stick_id = rest_id
+		rest_id = -1
+		so = rest_so
+		sp = rest_sp
+		sv = ((sp-so)/(92.0*G.cfg.scale)).limit_length(1.0)
+		stick_t = -9.0
 	if not active() and (stick_id >= 0 or B.jump.id >= 0):
 		release_all()
 	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else 0.0,1.0-exp(-rdt*10))
