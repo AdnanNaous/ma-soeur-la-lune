@@ -326,6 +326,8 @@ func _physics_process(dt: float) -> void:
 	mv = 0.0
 	var rdt := dt/maxf(.05,Engine.time_scale)
 	# story beats: read at a human pace, solve puzzles after a human pause
+	if w.keeper != null and is_instance_valid(w.keeper):
+		watch_k(w.keeper)
 	if m.qte_ui.live and m.qte_ui.st.live:
 		sing(m.qte_ui.st)
 		release()
@@ -695,6 +697,13 @@ func combat(e: Shade) -> void:
 		use_cd = 2.0
 		press_once("flare")
 var sung := [0,0,0,0]
+func watch_k(k) -> void:
+	if k.mode != kmode:
+		if k.mode in ["song","blow","turn","dead"] or kmode == "song":
+			say("   keeper %s -> %s, third %d, left %d, guard %.0f, hearts %d, notes %s" % [kmode,k.mode,k.phase()+1,k.hp,k.guard,G.d.hp,sung])
+		kmode = k.mode
+		react = randf_range(.02,.12)/skill+(randf_range(.1,.5) if randf() > skill+.12 else 0.0)   # how late she sees it this time
+		calm = randf()
 func sing(st: Strophe) -> void:
 	## taps like a hand does: near the beat, a little early or late, and now and then not at all
 	for n in st.all_():
@@ -720,12 +729,6 @@ func boss() -> void:
 	if k == null or not is_instance_valid(k):
 		return
 	stuck = 0
-	if k.mode != kmode:
-		if k.mode in ["song","blow","turn","dead"] or kmode == "song":
-			say("   keeper %s -> %s, third %d, left %d, guard %.0f, hearts %d, notes %s" % [kmode,k.mode,k.phase()+1,k.hp,k.guard,G.d.hp,sung])
-		kmode = k.mode
-		react = randf_range(.02,.12)/skill+(randf_range(.1,.5) if randf() > skill+.12 else 0.0)   # how late she sees it this time
-		calm = randf()
 	var dx = k.position.x-p.position.x
 	var s := signf(dx)
 	var out := -s if absf(p.position.x-s*90.0-13870) < 760 else s

@@ -718,8 +718,8 @@ func song() -> void:
 	edge = 0.0
 	if not st.hit.is_connected(on_note):
 		st.hit.connect(on_note)
-	cam_to = Vector2(clampf(pl.position.x,13380,14360),GY-268.0)
-	z_to = 1.0
+	cam_to = Vector2(clampf(pl.position.x,13380,14360),GY-322.0)
+	z_to = .84
 	grow_arms(st,notes)
 	# out like a coal, and there again behind her with every arm he has
 	away = true
@@ -899,8 +899,8 @@ func opened() -> void:
 	act.anim = ""
 	mv("kneel",20.0/maxf(.05,Engine.time_scale)*.5,act.A.anims.has("kneel"))
 	act.dissolve(1.0,0.0,.22,Color(1,.25,.12)).set_ignore_time_scale(true)
-	cam_to = Vector2(pl.position.x+s*120.0,GY-240.0)
-	z_to = 1.22
+	cam_to = Vector2(pl.position.x+s*120.0,GY-250.0)
+	z_to = 1.14
 	st.fin["at"] = Vector2(position.x-s*10.0,GY-225.0)
 	Snd.play("heartbeat",2,.8,0.0)
 func closed() -> void:
