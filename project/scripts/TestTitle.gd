@@ -12,11 +12,20 @@ func run() -> void:
 	await t.start(t.state("wood"))
 	await t.title()
 	await t.secs(3.0)
-	for n in ["Continue","New Game","Help","Settings"]:
-		t.ok("word "+n,word(n) != null)
-	for n in ["Settings","Help"]:
+	for n in ["Continue","New Game","Settings","How to play","Credits"]:
+		if not t.ok("word "+n,word(n) != null,str(m.tscreen.b.map(func(c): return c.text))):
+			return
+	# a new game over an old one asks first, and "back" keeps the old one
+	var nb := word("New Game")
+	await t.click(nb.global_position+nb.size*.5)
+	await t.secs(.5)
+	t.ok("New Game asks before it throws a night away",m.tscreen.ask != null and is_instance_valid(m.tscreen.ask) and not m.tscreen.gone)
+	t.back()
+	await t.secs(.8)
+	t.ok("back keeps the old night",not is_instance_valid(m.tscreen.ask) and not m.tscreen.gone and G.has_save())
+	for n in ["Settings","How to play","Credits"]:
 		var b := word(n)
-		await t.click(b.global_position+Vector2(80,b.size.y*.5))
+		await t.click(b.global_position+b.size*.5)
 		await t.secs(.6)
 		var open: bool = m.tscreen.get_children().any(func(c): return c is Menu)
 		t.ok(n+" opens",open)
@@ -27,7 +36,7 @@ func run() -> void:
 	t.look()
 	var b := word("Continue")
 	for i in 5:
-		await t.click(b.global_position+Vector2(80,b.size.y*.5) if is_instance_valid(b) else Vector2(300,700))
+		await t.click(b.global_position+b.size*.5 if is_instance_valid(b) else Vector2(300,700))
 	await t.loaded(func(): return m.playing)
 	await t.calm()
 	var worlds := 0

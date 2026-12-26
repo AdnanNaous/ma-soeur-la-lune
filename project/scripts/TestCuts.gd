@@ -107,8 +107,13 @@ func ending(k: String, fast: bool) -> void:
 			last = true
 			phases["last fight"] = true
 			m.world.keeper.hp = 1
-			m.world.keeper.wound()
-		if m.qte_ui.live:
+			m.world.keeper.song()
+		if m.qte_ui.live and m.qte_ui.st.live:
+			for n in m.qte_ui.st.all_():
+				if n.q < 0 and m.qte_ui.st.beat.pos >= float(n.t)-.01:
+					m.qte_ui.st.poke(3)
+					break
+		elif m.qte_ui.live:
 			m.qte_ui.hit()
 		var E = find_(Epilogue)
 		if E != null:

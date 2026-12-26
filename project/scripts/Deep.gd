@@ -93,9 +93,7 @@ func out_of_dark() -> void:
 	w.lock()
 	Snd.play("gate",-2)
 	await get_tree().create_timer(.05 if G.bot else .6).timeout
-	G.set_flag("white")
-	G.d.cp = "keep"
-	await G.main.wipe(func(): w.keep.enter(); w.pl.act.wear(2))
+	await G.main.wipe(func(): G.set_flag("white"); G.d.cp = "keep"; w.keep.enter(); w.pl.act.wear(2))
 	w.lock()
 	await G.main.dlg.play("castle_in")
 	w.lock(false)
