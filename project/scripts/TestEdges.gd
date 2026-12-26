@@ -87,7 +87,8 @@ func one(f: String, id: String, late: bool, more: Dictionary) -> void:
 	if s == "":
 		s = await t.sound_()
 	t.ok("%s, %s" % [id,"inside" if late else "edge"],s == "",s)
-	var e: String = t.seen(["long dark"])
+	# the hands come out of the holes in the ice: put down there she falls, that is the place and not the game
+	var e: String = t.seen(["long dark"]+(["in the air","wrong pose"] if id.substr(1).is_valid_int() else []))
 	if e != "":
 		t.ok("%s, %s: pictures" % [id,"inside" if late else "edge"],false,e)
 	if s != "":

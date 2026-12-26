@@ -208,8 +208,8 @@ func always(c: float, rd: float) -> void:
 		if since("ground air",fl and p.act.anim in ["air","jump","djump"] and p.att <= 0,rd) > .35:
 			complain("air pose on the ground",p.act.anim)
 			n["ground air"] = 0.0
-		if since("slide",fl and p.act.anim == "idle" and absf(p.get_real_velocity().x) > 160.0 and p.att <= 0,rd) > .3:
-			complain("slides without a step","%d px/s" % int(p.get_real_velocity().x))
+		if since("slide",fl and p.act.anim == "idle" and absf(p.velocity.x) > 160.0 and p.att <= 0,rd) > .3:
+			complain("slides without a step","%d px/s" % int(p.velocity.x))
 			n["slide"] = 0.0
 		if since("hover",not fl and absf(p.velocity.y) < 5.0 and absf(p.velocity.x) < 5.0 and w.process_mode != Node.PROCESS_MODE_DISABLED,rd) > .6:
 			complain("hangs in the air","")

@@ -33,6 +33,7 @@ const BASE := ["flare","home_in","letter_done","read_stone_1","read_stone_4","in
 const PRE := {
 	"mill":["mill",5,["lantern","key","letter"],["-race","-race_in"]],
 	"crypt":["crypt",6,["lantern","key","letter"],[]],
+	"under":["under",6,["lantern","key","letter"],["crypt_in","crack","road_in"]],
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in"]],
 	"roof":["roof",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","siege_red"]],
