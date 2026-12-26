@@ -224,4 +224,4 @@ def start():
     s.meta.update(air='snow'); return s
 def girl():
     """the dark girl of the brightness test"""
-    s=Sc('x',(0,0,0)); im,_=s.fig('elodie','idle',0,0,0,360,rim=0); i=np.zeros(im.shape[:2]+(4,),np.uint8); i[...,:3]=(26,14,9); i[...,3]=(np.clip(im[...,3],0,1)*255).astype(np.uint8); cv2.imwrite(f'{T}/ls_girl.webp',i,[cv2.IMWRITE_WEBP_QUALITY,101])
+    s=Sc('x',(0,0,0)); im,_=s.fig('elodie','idle',0,0,0,360,rim=0); i=np.zeros(im.shape[:2]+(4,),np.uint8); i[...,:3]=(26,14,9); i[...,3]=(np.clip(im[...,3],0,1)*255).astype(np.uint8); cv2.imwrite(f'{T}/ls_girl.webp',i,[cv2.IMWRITE_WEBP_QUALITY,96])

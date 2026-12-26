@@ -143,7 +143,10 @@ func at(x: float, y := 1e9) -> void:
 	W.zone = ""
 	W.set_zone(W.zone_at(x),true)
 	W.snap_cam()
-	await m.arrive()          # a place is only photographed when it is there
+	await m.arrive()          # a place is only photographed when it is there, and when the dark before it has lifted
+	m.black(0.0,.01)
+	while m.blkv > .01 or m.ink.visible or m.loader.live:
+		await get_tree().process_frame
 func rich() -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather","letter","crow"]
 	for f in ["flare","woke","lan"]:
@@ -487,3 +490,74 @@ func do_begin(_z) -> void:
 	while not m.playing or m.loader.live:
 		await get_tree().process_frame
 	await w(10)
+
+func do_water(z) -> void:
+	## water:tap water:hold water:swipe water:good water:lock water:song water:hand  : lights that ask for a finger, with a finger on them
+	while not m.playing:
+		await get_tree().process_frame
+	G.bot = false
+	rich()
+	await at(4400.0)
+	for t in m.world.trigs:
+		t.done = true
+	m.world.gaze.cd = 1e9
+	var q: QTE = m.qte_ui
+	match z[1]:
+		"tap","hold","swipe","good":
+			q.start(3,"Tear free",30.0,m.world.pl.position,{"tap":"","good":"","swipe":"left"}.get(z[1],z[1]))
+			q.t = 18.0
+			q.pop = 1.0
+			q.bar = 1.0
+			await w(4)
+			if z[1] == "hold":
+				q.held = .34
+			if z[1] == "good":
+				q.good = .62
+				q.gp = q.o
+				q.o = Vector2(q.size.x*.30,q.size.y*.5)
+				Liquid.dip(q.gp,.75,560.0,.15)
+			Liquid.at = q.o+Vector2(-120,70)
+			Liquid.since = FX.t
+			Liquid.down = true
+			await w(3)
+			q.held = .34 if z[1] == "hold" else -1.0
+			await snap("ui_water_"+z[1])
+			q.live = false
+			q.bar = 0.0
+			q.good = 0.0
+			Engine.time_scale = 1.0
+			m.pm.set_shader_parameter("drain",0.0)
+		"lock":
+			for r in Moonlock.READ:
+				G.d.flags["read_"+r] = true
+			m.moonlock()
+			await w(5)
+			var M: Moonlock = null
+			for c in m.ui.get_children():
+				if c is Moonlock:
+					M = c
+			M.a = 1.0
+			M.drag = 1
+			Liquid.at = M.c+Vector2(-M.R[1],-60)
+			Liquid.since = FX.t
+			Liquid.down = true
+			await w(12)
+			await snap("ui_water_lock")
+			M.done.emit(false)
+			await w(40)
+		"hand":
+			var F := Finale.new()
+			m.cl(3).add_child(F)
+			m.hud.shown = false
+			while F.ph < 1:
+				await w(1)
+			for i in 60:
+				F.hold = .62
+				F.hand_a = 1.0
+				await w(1)
+			F.hold = .62
+			await snap("ui_water_hand")
+			F.get_parent().queue_free()
+			m.hud.shown = true
+	Liquid.down = false
+	await w(3)

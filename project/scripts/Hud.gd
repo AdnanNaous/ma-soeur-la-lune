@@ -241,6 +241,7 @@ func goal_back() -> void:
 	quest_t = 7.0
 func _input(e: InputEvent) -> void:
 	UI.sense(e)
+	Liquid.feel(e)
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		idle_t = 0.0
 		soft = 1.0
@@ -255,9 +256,12 @@ func _input(e: InputEvent) -> void:
 				return
 			m.lens.wipe(e.position/size,6.0)
 			if not active():
+				if not m.playing and m.tscreen and is_instance_valid(m.tscreen):
+					Liquid.dip(e.position,.42,430.0)      # the title is water as well
 				return
 			for k in B:
 				if vis(k) and B[k].id < 0 and k == nearest(e.position):
+					Liquid.dip(e.position,.16,210.0)
 					B[k].id = e.index
 					B[k].h = 1.0
 					press(k,true)
@@ -270,12 +274,14 @@ func _input(e: InputEvent) -> void:
 				return
 			if left:
 				stick_t = FX.t       # the thumb walks; only a short tap here means the thing under it
+				Liquid.dip(e.position,.13,190.0)
 				stick_id = e.index
 				so = e.position
 				sp = so
 				sv = Vector2.ZERO
 			else:
 				wipers[e.index] = e.position
+				Liquid.dip(e.position,.32,330.0)
 		else:
 			if m.qte_ui and m.qte_ui.live:
 				m.qte_ui.touch(e.position,false,e.index)
@@ -529,9 +535,9 @@ func orb(o: Vector2, r: float, c: Color, al: float) -> void:
 	## a light with a body: dark behind it, a rim, a warm heart, one small shine
 	UI.dot(self,o,r*2.4,Color(.004,.006,.016,.72*al))
 	UI.dot(self,o,r*2.7,Color(c.r,c.g*.45,c.b*.45,.42*al))
-	UI.icon(self,"full",o,r,Color(c.r*.80,c.g*.50,c.b*.52,al))
-	UI.dot(self,o+Vector2(r*.10,r*.12),r*1.05,Color(c.r,c.g,c.b,.85*al))
-	UI.dot(self,o-Vector2(r*.32,r*.38),r*.55,Color(1.0,.84,.78,.75*al))
+	Liquid.pool(self,o,r*.96,Color(c.r*.86,c.g*.56,c.b*.56,al),1.1,1.3,o.x)
+	UI.dot(self,o+Vector2(r*.10,r*.14),r*.95,Color(c.r,c.g,c.b,.62*al))
+	UI.dot(self,o+Vector2(r*.28,-r*.40),r*.50,Color(1.0,.86,.80,.80*al))      # the moon on it
 func _draw() -> void:
 	if m.world == null or not is_instance_valid(m.world) or m.world.pl == null:
 		return
@@ -561,12 +567,12 @@ func vitals(L: float, T: float) -> void:
 			orb(o,15.0*br,Color(1.0,.36,.30),a*(.86+.14*sin(FX.t*1.5-i*.7) if not last else .70+.30*thump()))
 		else:
 			UI.dot(self,o,30,Color(.004,.006,.016,a*.60))
-			UI.icon(self,"full",o,13.0,Color(.42,.48,.66,a*.17))
+			Liquid.pool(self,o,12.0,Color(.42,.48,.66,a*.16),1.2,1.0,o.x)
 	for q in loss:       # what goes out does not vanish: it lifts off and cools
 		var u: float = q[1]
 		var o := Vector2(L+30+q[0]*48+sin(u*5.0+q[0])*8.0*u,T+34-46.0*UI.soft(u))
 		UI.dot(self,o,(20.0+60.0*u),Color(1.0,.24,.18,.55*a*(1.0-u)*(1.0-u)))
-		UI.icon(self,"full",o,15.0*(1.0-.5*u),Color(1.0,lerpf(.40,.70,u),lerpf(.34,.80,u),a*(1.0-u)))
+		Liquid.pool(self,o,14.0*(1.0-.5*u),Color(1.0,lerpf(.40,.70,u),lerpf(.34,.80,u),a*(1.0-u)),1.2,2.0,q[0])
 	if not G.flag("flare"):
 		return
 	# moonlight in the lantern: a flame at the end of a thread. It burns lower as it is spent
@@ -614,8 +620,9 @@ func stick() -> void:
 	elif sv.y < -.3:
 		UI.icon(self,"up",bc-Vector2(0,R*.90),17*g,Color(.90,.93,1.0,-ca*sv.y))
 	var kn := bc+sv*R*.62
-	UI.dot(self,kn,lerpf(56.0,96.0,stick_a)*g,Color(.66,.78,1.0,ca*lerpf(.18,.58,stick_a)))
-	UI.dot(self,kn,lerpf(28.0,38.0,stick_a)*g,Color(1,1,1,ca*lerpf(.36,.95,stick_a)))
+	Liquid.ripple(self,bc,R*(1.16+.05*sin(FX.t*.9)),R*lerpf(.10,.17,stick_a),Color(.70,.82,1.0,ca*lerpf(.13,.55,stick_a)),1.0+stick_a,2.0)
+	UI.dot(self,kn,lerpf(56.0,96.0,stick_a)*g,Color(.66,.78,1.0,ca*lerpf(.18,.46,stick_a)))
+	Liquid.pool(self,kn,lerpf(17.0,31.0,stick_a)*g,Color(.90,.95,1.0,ca*lerpf(.34,.88,stick_a)),1.3,1.0+2.0*sv.length(),1.0)
 func signs() -> void:
 	var tone := lerpf(.40,1.0,float(G.cfg.get("btn_a",1.0)))
 	for k in B:
@@ -640,6 +647,9 @@ func signs() -> void:
 		# the sign has a shadow under it: it hangs a little above the night it lies on
 		UI.icon(self,q.act,p+Vector2(0,5.0-4.0*q.h),ir*1.03,Color(0,0,.01,va*.55))
 		UI.icon(self,q.act,p-Vector2(0,1.5*(1.0-q.h)),ir,Color(.88,.92,1.0,ia*lerpf(.42,1.0,fill)))
+		if q.u < .95 and k != "menu":
+			var x: float = q.u/.95
+			Liquid.ripple(self,p,r*(.55+1.35*(1.0-pow(1.0-x,2.0))),r*(.10+.20*x),Color(.80,.89,1.0,.85*va*(1.0-x)*(1.0-x)),1.2,q.p.x*.01)
 		if q.h > .02:
 			UI.icon(self,q.act,p,ir*1.05,Color(1,1,1,q.h*va*.8))
 		if fill < .995 and fill > .02:
@@ -778,7 +788,7 @@ func fight_signs(T: float) -> void:
 				orb(o,11.0,Color(1.0,.34,.28),a)
 			else:
 				UI.dot(self,o,26,Color(.004,.006,.016,a*.6))
-				UI.icon(self,"full",o,10.0,Color(.50,.57,.76,a*.22))
+				Liquid.pool(self,o,9.0,Color(.50,.57,.76,a*.22),1.2,1.0,o.x)
 	if m.world.gaze and m.world.gaze.ph > 0 and a > .1:
 		var gz: Hunt.Gaze = m.world.gaze
 		if not gz.covered():
@@ -798,7 +808,8 @@ func fight_signs(T: float) -> void:
 				UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.30),"to "+str(cv[0]),UI.z(44),Color(.80,.89,1.0,a),0)
 		else:
 			UI.dot(self,Vector2(size.x*.5,size.y*.30-14.0),330.0,Color(.004,.006,.016,.60*a),70.0)
-			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",UI.z(46),Color(.75,.86,1.0,a*.95),0)
+			if area_s == "":
+				UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.30),"Stay in the shade",UI.z(46),Color(.75,.86,1.0,a*.95),0)
 func titles(cl: float) -> void:
 	if area_s != "" and cl > .02:
 		# it comes nearer out of the fog and the air between the letters settles

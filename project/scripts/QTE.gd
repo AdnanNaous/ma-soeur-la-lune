@@ -95,6 +95,7 @@ func hit() -> void:
 		return
 	good = 1.0
 	gp = o
+	Liquid.dip(gp,.75,560.0,.15)
 	Snd.play("qte_hit",-3,.92+i*.12)
 	FX.buzz(30,.8)
 	FX.shake(.22)
@@ -191,8 +192,12 @@ func _draw() -> void:
 		draw_texture_rect(tx,Rect2(s.x*.5-fw*.5,s.y*.06+face*14.0,fw,fh),false,Color(.70,.82,1.0,fa))
 	if good > 0:
 		var u := 1.0-good
-		UI.dot(self,gp,r*(1.4+3.4*u),Color(.80,.88,1.0,good*good*.8))
-		UI.dot(self,gp,r*(.7+.9*u),Color(1,1,1,good*.9))
+		UI.dot(self,gp,r*(1.4+3.4*u),Color(.80,.88,1.0,good*good*.55))
+		for k in 3:          # the drop has fallen: waves run out from it
+			var v := clampf(u*1.25-k*.16,0.0,1.0)
+			if v > 0.0 and v < 1.0:
+				Liquid.ripple(self,gp,r*(.45+3.6*(1.0-pow(1.0-v,1.8))),r*(.13+.22*v),Color(.86,.93,1.0,(1.0-v)*(1.0-v)*(.95-.25*k)),1.0,k*2.0)
+		Liquid.pool(self,gp,r*.62*(1.0-u*u),Color(1,1,1,good*good),1.0,1.4)
 	if fail > 0:
 		UI.dot(self,s*.5,s.x*.9,Color(.35,.01,.01,fail*.45),s.y*.95)
 	if not live or st.live:
@@ -203,10 +208,13 @@ func _draw() -> void:
 	# the light it stands in shrinks and warms as the moment runs out
 	UI.dot(self,o,r*2.6,Color(.004,.006,.016,.72*on))
 	var c := Color(.70,.82,1.0).lerp(Color(1.0,.50,.40),smoothstep(.45,.0,u))
-	UI.dot(self,o,r*(1.5+2.2*u)*fl,Color(c.r,c.g,c.b,(.42+.30*(1.0-u))*on))
-	UI.dot(self,o,r*1.5*fl,Color(c.r,c.g,c.b,.75*on))
-	if held >= 0:
-		UI.dot(self,o,r*(.8+1.2*held/HOLD),Color(1,1,1,.35+.6*held/HOLD))
+	UI.dot(self,o,r*(1.6+1.5*u)*fl,Color(c.r,c.g,c.b,(.26+.26*(1.0-u))*on))
+	# a wave closes in on it: when it arrives the moment is over
+	Liquid.ripple(self,o,r*lerpf(1.02,2.75,u),r*lerpf(.10,.26,u),Color(c.r,c.g,c.b,.95*on),1.0+.8*(1.0-u),1.0)
+	if kind == "hold":
+		Liquid.fill(self,o,r*.94*fl,Color(c.r,c.g,c.b,.95*on),clampf(maxf(held,0.0)/HOLD,0.0,1.0),1.0+(1.6 if held >= 0 else 0.0))
+	else:
+		Liquid.pool(self,o,r*.86*fl,Color(c.r*.80,c.g*.80,c.b*.86,.62*on),1.3,1.3)
 	var io := o
 	if kind == "swipe":
 		var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[dir]
