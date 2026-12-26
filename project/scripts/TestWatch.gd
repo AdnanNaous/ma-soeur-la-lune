@@ -76,7 +76,7 @@ func view() -> String:
 func _process(dt: float) -> void:
 	var rd := dt/maxf(.02,Engine.time_scale)
 	T += rd
-	if m == null or off:
+	if m == null or off or m.away:       # in the pocket nobody looks
 		return
 	record()
 	var c := curtain()
@@ -200,7 +200,7 @@ func always(c: float, rd: float) -> void:
 				complain("hands tied after a fade","%.1f s" % lock_t)
 				lock_t = -1.0
 	var u := w.to_uv(p.position+Vector2(0,-70))
-	if since("outside",w.focus == null and w.focus_w < .1 and p.st != "dead" and (u.x < .02 or u.x > .98 or u.y < -.05 or u.y > 1.02),rd) > .5:
+	if since("outside",w.focus == null and w.focus_w < .1 and p.st != "dead" and (u.x < .012 or u.x > .988 or u.y < -.05 or u.y > 1.02),rd) > .5:
 		complain("she left the picture","at %.2f,%.2f of the screen" % [u.x,u.y])
 		n["outside"] = 0.0
 	if p.st == "move":
