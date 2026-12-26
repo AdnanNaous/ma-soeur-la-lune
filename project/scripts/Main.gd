@@ -223,6 +223,7 @@ func boot() -> void:
 	medic = Medic.new()
 	medic.m = self
 	add_child(medic)
+	Gauge.begin(self)      # only when somebody has switched measuring on
 	if OS.has_feature("editor"):
 		if "--pilot" in OS.get_cmdline_user_args():
 			var pi = load("res://scripts/Pilot.gd").new()

@@ -308,6 +308,15 @@ func phone(what: int) -> void:
 	get_tree().root.propagate_notification(what)
 func back() -> void:
 	phone(NOTIFICATION_WM_GO_BACK_REQUEST)
+func lost(i: int) -> void:
+	## the system takes a finger away (a call comes in, a gesture of the phone begins)
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_screen_transform()*down.get(i,Vector2.ZERO)
+	e.pressed = false
+	e.canceled = true
+	Input.parse_input_event(e)
+	down.erase(i)
 func screen(x: int, y: int) -> void:
 	get_tree().root.size = Vector2i(x,y)
 	await frames(3)

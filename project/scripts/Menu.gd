@@ -335,6 +335,7 @@ func settings() -> void:
 		"help":
 			help(y)
 		"about":
+			var y0 := y
 			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
 			y += UI.z(62)*1.35
 			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.z(38),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
@@ -343,6 +344,7 @@ func settings() -> void:
 				var z := UI.z(34)
 				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
 				y += UI.fb.get_multiline_string_size(t,0,w,z).y+22.0
+			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
 func look(c: Control, s: float) -> void:
 	## step aside for a moment: the setting is judged on the game, not on a word
 	keepc = c
