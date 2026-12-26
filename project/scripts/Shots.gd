@@ -170,6 +170,11 @@ func go(m) -> void:
 		await snap("at_keeper_2")
 		get_tree().quit()
 		return
+	if ex.begins_with("song"):
+		# --do=song:2:last:-.5,1.0,2.9  the rhythm moment of the second third; the numbers are beats of the phrase
+		await Strophe.shots(self,m,ex)
+		get_tree().quit()
+		return
 	if ex == "last":
 		m.world.last_fight()
 		for i in 3:
