@@ -54,4 +54,14 @@ g=open(P+'project.godot').read()
 for k in ('lq','airq'):
     if '\n%s={'%k not in g: no('no global',k)
     if not any('global_shader_parameter_set("%s"'%k in s for s in src.values()): no('nobody sets',k)
+# every picture carries its settings into the build. Without the .import file Godot takes its own: not compressed, no small copies, four times the memory
+import subprocess
+R=os.path.join(P,'..')
+T=set(subprocess.run(['git','ls-files','project/tex','project/set','project/tex3'],cwd=R,capture_output=True,text=True).stdout.split('\n'))
+for f in sorted(T):
+    if re.search(r'\.(png|webp|jpg)$',f):
+        if f+'.import' not in T: no(f,'has no .import file in git: import, python3 source/art/texset.py, import, commit it'); continue
+        if '/set/' in f or '/tex3/' in f:
+            c=open(os.path.join(R,f+'.import')).read()
+            if 'compress/mode=2' not in c or 'mipmaps/generate=true' not in c: no(f,'is not compressed for the graphics chip, or has no small copies')
 print('LEVELS problems',bad); sys.exit(1 if bad else 0)
