@@ -4,8 +4,8 @@ from shots2 import *
 def icebelow(name='icebelow'):
     """lake ice with the sky on the other side: light comes through it, cracks shine, snow lying on top makes it dark"""
     t=newmat(name); g=t.n('ShaderNodeNewGeometry'); P=g.outputs['Position']; n=t.n('ShaderNodeTexNoise',{'Vector':P,'Scale':.9,'Detail':6.,'Roughness':.6}); n2=t.n('ShaderNodeTexNoise',{'Vector':P,'Scale':4.5,'Detail':5.}); ds=t.n('ShaderNodeVectorMath',{0:n.outputs[1],1:(.9,.9,.9)},operation='MULTIPLY'); P2=t.n('ShaderNodeVectorMath',{0:P,1:ds.outputs[0]},operation='ADD').outputs[0]; cr=None
-    for sc,wd,k in((.55,.014,1.),(1.7,.018,.6),(4.2,.03,.3)): v=t.n('ShaderNodeTexVoronoi',{'Vector':P2,'Scale':sc},feature='DISTANCE_TO_EDGE'); q=t.n('ShaderNodeMapRange',{'Value':v.outputs[0],'From Min':0.,'From Max':wd,'To Min':k,'To Max':0.},clamp=True).outputs[0]; cr=q if cr is None else t.math('MAXIMUM',cr,q)
-    th=t.n('ShaderNodeMapRange',{'Value':n.outputs[0],'From Min':.35,'From Max':.68,'To Min':.10,'To Max':1.}).outputs[0]; k=t.math('ADD',t.math('MULTIPLY',th,.55),t.math('MULTIPLY',cr,.9)); c=t.n('ShaderNodeVectorMath',{0:(.20,.42,.62)},operation='SCALE'); t.t.links.new(k,c.inputs['Scale']); bp=t.n('ShaderNodeBump',{'Strength':.55,'Distance':.05,'Height':t.math('ADD',n2.outputs[0],t.math('MULTIPLY',cr,-.5))}); tr=t.n('ShaderNodeBsdfTranslucent',{'Color':c.outputs[0],'Normal':bp.outputs[0]}); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.05,.11,.17,1),'Roughness':.22,'Normal':bp.outputs[0],'Specular IOR Level':.6}); m=t.n('ShaderNodeMixShader',{0:.72,1:b.outputs[0],2:tr.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':m.outputs[0]}); return t.m
+    for sc,wd,k in((.45,.006,1.),(1.5,.007,.5)): v=t.n('ShaderNodeTexVoronoi',{'Vector':P2,'Scale':sc},feature='DISTANCE_TO_EDGE'); q=t.n('ShaderNodeMapRange',{'Value':v.outputs[0],'From Min':0.,'From Max':wd,'To Min':k,'To Max':0.},clamp=True).outputs[0]; cr=q if cr is None else t.math('MAXIMUM',cr,q)
+    th=t.n('ShaderNodeMapRange',{'Value':n.outputs[0],'From Min':.35,'From Max':.68,'To Min':.10,'To Max':1.}).outputs[0]; k=t.math('ADD',t.math('MULTIPLY',th,.60),t.math('MULTIPLY',cr,.30)); c=t.n('ShaderNodeVectorMath',{0:(.060,.150,.235)},operation='SCALE'); t.t.links.new(k,c.inputs['Scale']); bp=t.n('ShaderNodeBump',{'Strength':.55,'Distance':.05,'Height':t.math('ADD',n2.outputs[0],t.math('MULTIPLY',cr,-.5))}); tr=t.n('ShaderNodeBsdfTranslucent',{'Color':c.outputs[0],'Normal':bp.outputs[0]}); b=t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.02,.05,.08,1),'Roughness':.22,'Normal':bp.outputs[0],'Specular IOR Level':.6}); m=t.n('ShaderNodeMixShader',{0:.72,1:b.outputs[0],2:tr.outputs[0]}); t.n('ShaderNodeOutputMaterial',{'Surface':m.outputs[0]}); return t.m
 def ceiling(R0=.95,seed=4,ext=16.,z=0.,amp=.22):
     """the ice from below, with a broken hole at the origin"""
     na,nr=220,110; a=np.linspace(0,2*np.pi,na,endpoint=False); rs=np.random.RandomState(seed); e=R0*(1+.16*np.sin(a*3+1)+.10*np.sin(a*5+2.2)+.07*np.sin(a*11+.4)); k=np.floor(a/(2*np.pi)*13); e*=1+.16*(rs.uniform(-1,1,13)[k.astype(int)%13]); u=np.linspace(0,1,nr)**1.9; r=e[None]*(1-u[:,None])+ext*u[:,None]; X=r*np.cos(a); Y=r*np.sin(a); d=r-e[None]; Z=z-amp*(.55+.9*fbm(X,Y,.8,seed,4))*np.clip(d/.5,0,1)**.5-.05*fbm(X,Y,3.5,seed+3,3); up=np.stack([X[0]*1.02,Y[0]*1.02,np.full(na,z+.24)],-1); V_=np.concatenate([up[None],np.stack([X,Y,Z],-1)]); nr+=1; j,i=np.meshgrid(np.arange(nr-1),np.arange(na),indexing='ij'); q=j*na+i; w=j*na+(i+1)%na; f=np.stack([q,w,w+na,q+na],-1).reshape(-1,4); return mesh(V_.reshape(-1,3),f,icebelow(),name='ceiling')
@@ -29,7 +29,9 @@ class Under(Shot):
     def base(s,S,R0=1.,seed=4,z=0.,floes=True,shadec=(0,0,-2.2)):
         ceiling(R0,seed,16.,z); m=town.MATS['rock'] and pbr('snow_field_aerial',.6,(.42,.60,.78),.4,.3,.5,key='fl')
         s.fl=[floe((math.cos(a)*r,math.sin(a)*r,z-.04+.05*math.sin(k*3)),q,(rx_*.25,ry_*.25,a),k,m) for k,(a,r,q,rx_,ry_) in enumerate(((.5,.62,.20,.7,.2),(2.4,.70,.24,-.5,.6),(3.7,.55,.15,.9,-.4),(5.2,.74,.21,.3,.9),(1.4,.80,.13,1.2,.3)))] if floes else []
-        S.world((.02,.05,.085),1.); s.top=S.sun(V(.10,.12,1),8.,(1,1,1),2.5,'top'); s.sidel=S.only(S.sun(unit(V(.75,.7,.55)),3.0,(.45,.72,1.),12.,'side')); s.front=S.only(S.area((-2.4,-4.4,shadec[2]+.4),(0,0,shadec[2]),46,(.38,.62,.95),3.,'front'))
+        S.world((.02,.05,.085),1.); s.top=S.sun(V(.10,.12,1),8.,(1,1,1),2.5,'top'); s.sidel=S.only(S.sun(unit(V(.75,.7,.55)),5.5,(.45,.72,1.),12.,'side')); s.front=S.only(S.area((-2.4,-4.4,shadec[2]+.4),(0,0,shadec[2]),120,(.40,.64,.95),3.,'front'))
+    top_z=0.
+    def dsky(s,cam): D=cam.rays(); return np.clip((s.top_z-cam.C[2])/np.maximum(D[...,2],.02),.5,s.far).astype(np.float32)
     def shafts(s,S,c=(0,0,-2.2),size=9.): S.sm=[S.shade(unit(V(.10,.12,1)),c,size,14.,900,hide=[o for a,*_ in s.act.values() for o in a.obs],blur=1.6,hard=9.,least=.018,out=.02)]
     def air_(s,t,cam,L,parts,sky,c,a,d,den=1.,after=None):
         w=V(.05,.03,.07)*t; fog=[air.fog_row(.105*den,0,900,.42,1.9),air.fog_row(.09*den,-30,900,.9,.75,2.)]; return s.join(t,c,a,d,sky,fog,L,s.amb,w,parts,after=after)
@@ -52,8 +54,8 @@ class Ice(Under):
     """from below. White light in the hole. She comes down, finds her, pushes her up; and stays"""
     lens=30; fst=5.6; red=12.6; cost=.9
     def build(s,S):
-        s.base(S,.98,4,shadec=(0,0,-2.)); s.w=weeds(S,-5,5,-3.2,3.5,-6.2,240,2.6)
-        ez=lambda t: float(key(t,(0,-1.15),(3.0,-2.15),(6.2,-2.45),(9.0,-1.05),(9.9,-.05),(10.6,.55))); ex=lambda t: float(key(t,(0,.18),(4,.26),(6.2,.12),(9.,.0))); s.ez=ez
+        s.base(S,1.25,4,shadec=(0,0,-2.)); s.w=weeds(S,-5,5,-3.2,3.5,-6.2,240,2.6)
+        ez=lambda t: float(key(t,(0,-1.15),(3.0,-2.15),(6.2,-2.45),(9.0,-1.05),(9.9,-.05),(10.6,.75)))+20.; ex=lambda t: float(key(t,(0,.18),(4,.26),(6.2,.12),(9.,.0))); s.ez=ez
         def small(t):
             up=smooth(6.4,8.4,t); st=1-smooth(2.6,4.6,t)
             def mods(m): 
@@ -61,7 +63,7 @@ class Ice(Under):
                 ik(m,'l',ap(M,A3(.30+.05*math.sin(t*3.1),-.12,1.62+w+.15*up)),M[:3,:3]@A3(.7,.4,-.2),.9); ik(m,'r',ap(M,A3(-.27,-.16,1.55-w+.24*up)),M[:3,:3]@A3(-.7,.4,-.2),.9)
             return dict(L=[(*loop('Swim_Idle_Loop',t,22+20*st),1)],at=(ex(t),.06,ez(t)-.0),about=(0,0,1.0),R=Rz(-28+14*math.sin(t*.4))@ry(8*math.sin(t*.7)-10*(1-up)*smooth(3,6,t))@rx(10*math.sin(t*.55)+6),pitch=key(t,(0,-24),(3.4,10),(6.0,14),(7.4,-20)),hyaw=-6,mods=mods,lean=0)
         def big(t):
-            z=float(key(t,(3.1,.9),(3.55,-.2),(4.8,-1.9),(6.2,-3.30),(9.0,-1.98),(9.7,-1.72),(11.2,-1.95),(14.5,-2.9),(19.5,-5.05))); d=1-smooth(4.6,5.9,t); psh=smooth(5.7,6.5,t); y=float(key(t,(3.1,.15),(5,.02),(9.7,.0),(19.5,-1.15))); 
+            z=float(key(t,(3.1,.9),(3.55,-.2),(4.8,-1.9),(6.2,-3.30),(9.0,-1.98),(9.7,-1.72),(11.2,-1.95),(14.5,-2.9),(19.5,-5.05)))+20.; d=1-smooth(4.6,5.9,t); psh=smooth(5.7,6.5,t); y=float(key(t,(3.1,.15),(5,.02),(9.7,.0),(19.5,-1.15))); 
             def world(m):
                 e=max(0.,min(psh,1-smooth(9.5,10.1,t)))
                 for sd,sx in(('l',1),('r',-1)):
@@ -70,17 +72,19 @@ class Ice(Under):
             return dict(L=[(*loop('Swim_Fwd_Loop',t,30),d),(*loop('Swim_Idle_Loop',t,26*(1-.55*smooth(10,14,t))),1-d)],at=(float(key(t,(3.1,-.12),(6,.05),(12,.0),(19.5,.16))),y,z),about=(0,0,1.0),R=Rz(24+18*smooth(10,19,t))@rx(tilt)@ry(5*math.sin(t*.5)),pitch=key(t,(3,-10),(6,-26),(10,-34),(16,-30),(19,-20)),hyaw=6,world=world)
         vel=lambda t,f: (V(*f(t+.10)['at'])-V(*f(t-.10)['at']))/.2
         s.cast('e','elodie',small,lambda t: dict(eyes=.9 if t<3.2 else key(t,(3.2,.5),(6.2,.25),(7.6,.8)),drag=0.,wave=0),90,.0026,deform=water(lambda t: V(.15,.1,.85)-vel(t,small)*1.3,1.,.5,.16,seed=1.)); s.cast('m','margaux',big,lambda t: dict(eyes=key(t,(15.5,1.),(18.,.25)) if t%5.1>.13 else .1,drag=0.,wave=0),90,.0026,deform=water(lambda t: V(.1,.05,.75)-vel(t,big)*1.1,1.,.5,.17,seed=3.),extra=lambda mo,i,t:[swimtail(ap(mo.at('spine_03',i),V(.05,.10,1.47)),t,V(.12,.05,.8)-vel(t,big)*1.4,1.55,.060,44,.5),swimtail(ap(mo.at('spine_03',i),V(-.04,.11,1.46)),t+3,V(-.1,.1,.7)-vel(t,big)*1.4,1.05,.052,34,2.)])
-        s.big,s.small=big,small; S.lens(s.camera(0),4.5,s.fst); s.people(0); s.shafts(S); s.step(0)
+        s.big,s.small=big,small; 
+        for a,*_ in s.act.values(): a.off=(0,0,-20.)
+        S.lens(s.camera(0),4.5,s.fst); s.people(0); s.shafts(S); s.step(0)
     def camera(s,t): u=core.sst(0,1,t/19.5); v=core.sst(10.,19.5,t); return Cam((.75-.35*u,-4.9-.35*u+.2*v,-4.05-.55*u-1.35*v),(.06,0,-1.35-.35*u-1.35*v),s.lens,s.S.W,s.S.H)
     def col(s,t): return smooth(s.red-1.2,s.red+1.4,t)
     def step(s,t):
-        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,0,-1.6)-cam.C),s.fst); sway(s.w,t); u=s.col(t); c=redwhite(1-u,V(1.,.13,.08),V(.78,.92,1.)); s.top.data.color=tuple(c); s.top.data.energy=8.*(1-.35*u); s.sidel.data.color=tuple(V(.45,.72,1.)*(1-u)+V(.85,.30,.26)*u); s.sidel.data.energy=3.*(1-.25*u)
+        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,0,-1.6)-cam.C),s.fst); sway(s.w,t); u=s.col(t); c=redwhite(1-u,V(1.,.13,.08),V(.78,.92,1.)); s.top.data.color=tuple(c); s.top.data.energy=8.*(1-.35*u); s.sidel.data.color=tuple(V(.45,.72,1.)*(1-u)+V(.85,.30,.26)*u); s.sidel.data.energy=5.5*(1-.25*u)
         for k,o in enumerate(s.fl): o.location.z=-.04+.03*math.sin(t*.9+k*2)+(.10*math.exp(-abs(t-3.5)*2)); 
         s.lensonly(t)
     def post(s,t,c,a,d):
-        cam=s.S.cam; u=s.col(t); hc=redwhite(1-u,V(1.,.075,.035),V(.85,.96,1.05)); k=1+.6*math.exp(-max(0,t-3.4)*1.2)*(t>3.35); sky=s.hsky(cam,t,hc,1.,3.6,(.05,.12)); lc=V(.50,.80,1.)*(1-u)+V(1.,.14,.09)*u*.85
-        L=[air.light_moon(unit(V(.10,.12,1)),lc*.40*k,.35,.45,0),air.light_point(V(0,0,-.25),lc*.11*k,.5)]; hd=lambda x: V(*s.small(x)['at'])+V(0,0,1.45); hb=lambda x: V(*s.big(x)['at'])+V(0,0,1.2)
-        parts=many(s.dust(cam,t,(-4,-4.4,-6.5),(4,3.5,0),lc*2.6),bubbles(t,hd,260,3.2,.9,.10,.011,lc*3.2+.2,1,0.,9.6),bubbles(t,lambda x: V(0,.1,min(-.2,s.big(x)['at'][2]+1.)),900,2.6,.8,.34,.016,lc*3.6+.2,2,3.3,4.5),bubbles(t,hb,170,3.6,.8,.09,.010,lc*3.+.2,3,4.6,15.5),bubbles(t,lambda x:V(math.sin(x*3)*2.2,1.2,-6.),60,6.,.7,1.2,.008,lc*1.5,4))
+        cam=s.S.cam; u=s.col(t); hc=redwhite(1-u,V(1.,.075,.035),V(.85,.96,1.05)); k=1+.6*math.exp(-max(0,t-3.4)*1.2)*(t>3.35); sky=s.hsky(cam,t,hc,1.15,6.2,(.05,.18)); lc=V(.50,.80,1.)*(1-u)+V(1.,.14,.09)*u*.85
+        L=[air.light_moon(unit(V(.10,.12,1)),lc*1.0*k,.35,.45,0),air.light_point(V(0,0,-.25),lc*.16*k,.6),air.light_moon(V(0,0,1),V(.010,.026,.046),0,.3,-1)]; hd=lambda x: V(*s.small(x)['at'])+V(0,0,1.45-20.); hb=lambda x: V(*s.big(x)['at'])+V(0,0,1.2-20.)
+        parts=many(s.dust(cam,t,(-4,-4.4,-6.5),(4,3.5,0),lc*2.6),bubbles(t,hd,260,3.2,.9,.10,.011,lc*3.2+.2,1,0.,9.6),bubbles(t,lambda x: V(0,.1,min(-.2,s.big(x)['at'][2]-19.)),900,2.6,.8,.34,.016,lc*3.6+.2,2,3.3,4.5),bubbles(t,hb,170,3.6,.8,.09,.010,lc*3.+.2,3,4.6,15.5),bubbles(t,lambda x:V(math.sin(x*3)*2.2,1.2,-6.),60,6.,.7,1.2,.008,lc*1.5,4))
         return s.air_(t,cam,L,parts,sky,c,a,d,.62)
 # ------------------------------------------------------------------ the embrace
 @film('s_two',22.)
@@ -92,7 +96,7 @@ class Two(Under):
         for o in list(S.sc.collection.objects):
             if o.name.startswith('ceiling'): o.location=(s.hole[0],s.hole[1],0)
         s.w=weeds(S,-6,6,-1.0,6,Z-2.6,420,2.5,5); T=tree(17,7.5,.20,.5,4,1.1); [setattr(o,'matrix_world',M4((3.6,4.4,Z-2.8),40,1.,0,24)) for o in T]
-        s.warm=S.point((0,-.12,Z+1.2),2.2,(1.,.55,.24),.05,'warm'); s.front.location=(-2.6,-3.4,Z+1.9); s.front.rotation_euler=mathutils.Vector(np.asarray(s.front.location)-V(0,0,Z+1.3)).to_track_quat('Z','Y').to_euler(); s.front.data.energy=30
+        s.top_z=Z+4.6; s.warm=S.point((0,-.12,Z+1.2),2.2,(1.,.55,.24),.05,'warm'); s.front.location=(-2.6,-3.4,Z+1.9); s.front.rotation_euler=mathutils.Vector(np.asarray(s.front.location)-V(0,0,Z+1.3)).to_track_quat('Z','Y').to_euler(); s.front.data.energy=80
         dr=lambda t: 7*math.sin(t*.28)+5; sk=lambda t: -.010*t+.05*math.sin(t*.45)
         def mk(sx,yaw):
             def f(t):
@@ -112,7 +116,7 @@ class Two(Under):
     def camera(s,t): u=core.sst(0,1,t/19.); Z=s.Z; return Cam((-.35+.45*u,-4.35+2.15*u,Z+.92+.24*u),(.0,0,Z+1.16+.14*u),s.lens+4*u,s.S.W,s.S.H)
     def col(s,t): return smooth(13.6,17.6,t)
     def step(s,t):
-        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,-.1,s.Z+1.4)-cam.C),s.fst); sway(s.w,t); u=s.col(t); s.top.data.color=tuple(redwhite(u,V(1.,.16,.10),V(.80,.93,1.))); s.top.data.energy=5.+4*u; s.sidel.data.color=tuple(V(.80,.40,.40)*(1-u)+V(.62,.82,1.)*u); s.sidel.data.energy=3.2+1.6*u; p=s.hands(t); s.warm.location=p+V(0,-.10,.06); s.warm.data.energy=(2.0+.9*smooth(6,14,t))*(1+.06*math.sin(t*2.1)); s.lensonly(t)
+        S=s.S; cam=s.camera(t); S.lens(cam,np.linalg.norm(V(0,-.1,s.Z+1.4)-cam.C),s.fst); sway(s.w,t); u=s.col(t); s.top.data.color=tuple(redwhite(u,V(1.,.16,.10),V(.80,.93,1.))); s.top.data.energy=5.+4*u; s.sidel.data.color=tuple(V(.80,.40,.40)*(1-u)+V(.62,.82,1.)*u); s.sidel.data.energy=5.+2.*u; p=s.hands(t); s.warm.location=p+V(0,-.10,.06); s.warm.data.energy=(2.0+.9*smooth(6,14,t))*(1+.06*math.sin(t*2.1)); s.lensonly(t)
     def post(s,t,c,a,d):
         cam=s.S.cam; u=s.col(t); lc=V(1.,.13,.085)*.9*(1-u)+V(.62,.86,1.05)*u; sky=s.hsky(cam,t,redwhite(u),1.,3.,(0,0)); p=s.hands(t); Z=s.Z
         L=[air.light_moon(unit(V(.10,.12,1)),lc*(.36+.22*u),.30,.45,0),air.light_moon(V(0,0,1),V(.010,.024,.042),0,.3,-1),air.light_point(p+V(0,-.02,.05),V(1.,.50,.20)*(.020+.012*smooth(6,14,t)),.045)]
@@ -124,15 +128,15 @@ class Two(Under):
 # ------------------------------------------------------------------ the lights
 def openwater(S,p,r,seed=2):
     """a hole in the ice: black water, a ring of broken plates"""
-    n=60; a=np.linspace(0,2*np.pi,n,endpoint=False); q=r*(1+.13*np.sin(a*3+seed)+.09*np.sin(a*7+1)); v=np.concatenate([[[p[0],p[1],-.296]],np.stack([p[0]+q*np.cos(a),p[1]+q*np.sin(a),np.full(n,-.296)],1)]); i=np.arange(n); t=newmat('water'); g=t.n('ShaderNodeNewGeometry'); w=t.n('ShaderNodeTexNoise',{'Vector':g.outputs['Position'],'Scale':5.,'Detail':3.}); b=t.n('ShaderNodeBump',{'Strength':.25,'Distance':.03,'Height':w.outputs[0]}); e=t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.002,.005,.010,1),'Roughness':.03,'Normal':b.outputs[0],'Specular IOR Level':.6,'Emission Color':(.55,.78,1.,1),'Emission Strength':0.}); t.n('ShaderNodeOutputMaterial',{'Surface':e.outputs[0]}); mesh(v,np.stack([np.zeros(n,int),i+1,(i+1)%n+1],1),t.m,name='water'); m=pbr('snow_field_aerial',.9,(.50,.62,.78),.4,.35,.6,key='plate',wet=.3); R=np.random.RandomState(seed)
-    for k in range(26): x=R.uniform(0,6.28); rr=r*R.uniform(.82,1.28); floe((p[0]+math.cos(x)*rr,p[1]+math.sin(x)*rr,-.27+R.uniform(-.02,.05)),r*R.uniform(.10,.26),(R.normal(0,.22),R.normal(0,.22),x),k+seed*50,m)
+    n=60; a=np.linspace(0,2*np.pi,n,endpoint=False); q=r*(1+.13*np.sin(a*3+seed)+.09*np.sin(a*7+1)); v=np.concatenate([[[p[0],p[1],-.296]],np.stack([p[0]+q*np.cos(a),p[1]+q*np.sin(a),np.full(n,-.296)],1)]); i=np.arange(n); t=newmat('water'); g=t.n('ShaderNodeNewGeometry'); w=t.n('ShaderNodeTexNoise',{'Vector':g.outputs['Position'],'Scale':5.,'Detail':3.}); b=t.n('ShaderNodeBump',{'Strength':.25,'Distance':.03,'Height':w.outputs[0]}); e=t.n('ShaderNodeBsdfPrincipled',{'Base Color':(.002,.005,.010,1),'Roughness':.03,'Normal':b.outputs[0],'Specular IOR Level':.6,'Emission Color':(.55,.78,1.,1),'Emission Strength':0.}); t.n('ShaderNodeOutputMaterial',{'Surface':e.outputs[0]}); mesh(v,np.stack([np.zeros(n,int),i+1,(i+1)%n+1],1),t.m,name='water'); m=pbr('snow_field_aerial',.9,(.55,.70,.88),.4,.35,.6,.55,6.,key='plate2'); R=np.random.RandomState(seed)
+    for k in range(26): x=R.uniform(0,6.28); rr=r*R.uniform(.88,1.30); floe((p[0]+math.cos(x)*rr,p[1]+math.sin(x)*rr,-.29+R.uniform(-.02,.03)),r*R.uniform(.10,.24),(R.normal(0,.10),R.normal(0,.10),x),k+seed*50,m)
     return e
 @film('s_rise',20.)
 class Rise(Shot):
     """the lake in the ninth night. The red leaves the moon, it is white, it moves; two lights go up where one came down"""
     lens=30; fst=5.6; m0=V(-.02,1,.20); cost=.9
     def build(s,S):
-        h=lake(S,1.2,s.m0,.42,3,far_y=52.,gap=(-1.,9.)); s.h=h; s.hp=V(.15,8.2,-.3); s.water=openwater(S,s.hp,1.25)
+        h=lake(S,1.2,s.m0,.42,3,far_y=52.,gap=(-1.,9.)); s.h=h; s.hp=V(.15,7.6,-.3); s.water=openwater(S,s.hp,1.6)
         for x,y,H,r,l,sd,rz in((-5.0,1.7,8.8,.27,.12,5,20),(5.9,3.6,8.,.24,-.16,12,0),(-10.,9.,9.,.3,.05,8,0),(10.5,12,9.,.26,-.08,14,60)): [setattr(o,'matrix_world',M4((x,y,float(h(np.array(x),np.array(y))) if y<2.5 else -.4),rz)) for o in tree(sd,H,r,l,4,1.1)]
         for x,y,k,i in((-8.4,6.5,.62,0),(-12.,15,.9,1),(9.6,9.,.8,2),(14,17,1.1,0),(-4.4,33,.8,1),(7.,36,.9,2)): [put(me,(x,y,-.45),x*77%360,k) for me in S.firs[i]]
         for i,(x,y,k) in enumerate(((-2.6,.6,.6),(2.4,.7,.5),(3.2,.2,.8),(-3.6,-.6,.7))): r=model('rock_moss_set_02'); put(r[i%len(r)],(x,y,float(h(np.array(x),np.array(y)))-.08),i*70,k,cen=True)
@@ -146,7 +150,7 @@ class Rise(Shot):
     def soul(s,t,j):
         u=np.clip((t-8.8-.35*j)/10.2,0,1); e=u*u*(3-2*u)*.55+.45*u**2.2; a=e*11.5+math.pi*j; r=.46*(1-e)+.16; far_=s.hp+V(-.2,17.,23.); p=s.hp*(1-e)+far_*e; p=p+V(math.cos(a)*r*(1+4.*e),math.sin(a)*r,-.55*(1-min(1,u*14))); return p,u
     def step(s,t):
-        S=s.S; cam=s.camera(t); S.lens(cam,10.,s.fst); S.wind.blow(t,(-1,.25),.45+.3*smooth(4,9,t)); w=s.white(t); s.red_.data.energy=.6*(1-w); s.key.data.color=tuple(V(.60,.70,1.)*(1-w)+V(.80,.90,1.)*w); s.key.data.energy=2.0+1.5*w
+        S=s.S; cam=s.camera(t); S.lens(cam,10.,s.fst); S.wind.blow(t,(-1,.25),.45+.3*smooth(4,9,t)); w=s.white(t); s.red_.data.energy=.6*(1-w); s.key.data.color=tuple(V(.60,.70,1.)*(1-w)+V(.80,.90,1.)*w); s.key.data.energy=1.7+.7*w; S.wm.inputs['Color'].default_value=(*redwhite(w,V(1.,.25,.15),V(.75,.85,1.)),1)
         for j,l in enumerate((s.a,s.b)): p,u=s.soul(t,j); l.location=p; l.data.energy=(0 if u<=0 else 210*min(1,u*16)*(1+.08*math.sin(t*7+j)))
         gl=smooth(6.8,9.,t)*(1-smooth(11.5,15,t)); s.g.location=s.hp+V(0,0,.25); s.g.data.energy=70*gl; s.water.inputs['Emission Strength'].default_value=1.1*gl; s.gl=gl
     def lensonly(s,t): s.S.cam=s.camera(t); s.gl=smooth(6.8,9.,t)*(1-smooth(11.5,15,t))
@@ -197,7 +201,7 @@ class KeeperShot(Shot):
         for x,y,H,r,l,sd in((-7.,5.5,9.5,.32,.18,21),(7.4,6.5,9.,.30,-.2,33),(-12,14,10,.3,.05,8),(12.5,13,10,.3,-.04,14)): [setattr(o,'location',(x,y,-.4)) for o in tree(sd,H,r,l,4,1.1)]
         S.world((.035,.05,.10),1.,s.moon,(1.,.22,.12),2.4); S.sun(unit(V(-.25,1,.5)),1.7,(.55,.68,1.),2.,'moon'); S.sun(unit(V(.03,1,.26)),.9,(1.,.18,.10),4.,'red'); S.only(S.sun(unit(V(-.7,.9,.55)),6.5,(.60,.74,1.),5.)); S.only(S.sun(unit(V(.8,.8,.3)),3.6,(1.,.28,.18),6.)); S.area((-3.5,-6,3.),(0,0,1.2),70,(.45,.60,1.),3.)
     def dark(s,t,c,a,d,fog=1.,extra=None,moonr=7.):
-        cam=s.S.cam; w=V(-.4,.1,.02)*t; sky=air.sky(cam,(.005,.008,.022),(.035,.030,.060),s.moon,V(1.,.085,.040),moonr,.22,.6,(.03,.03,.07),t,.6,.4,drift=.006,moonk=1.2); L=[air.light_moon(s.moon,V(.90,.10,.055)*.30,.93,.84,0),air.light_moon(unit(V(.02,1,.32)),V(.075,.10,.20),.70,.45,0)]; F=[air.fog_row(.012*fog,0,14,.35,9,7.),air.fog_row(.11*fog,-.35,.8,.95,3.,3.),air.fog_row(.022*fog,-.3,3.,.9,6,7.)]; fl=snowfall(cam,t,1700,(-7,-7,-.3),(7,8,6),(-.9,.2,-.5),.005,(.8,.85,1.1),1,focus=6.); return s.join(t,c,a,d,sky,F,L,s.amb,w,many(fl,extra) if extra else fl)
+        cam=s.S.cam; w=V(-.4,.1,.02)*t; sky=air.sky(cam,(.005,.008,.022),(.035,.030,.060),s.moon,V(1.,.085,.040),moonr,.15,.6,(.028,.03,.07),t,.6,.4,drift=.006,moonk=1.25); L=[air.light_moon(s.moon,V(.90,.08,.04)*.20,.94,.86,0),air.light_moon(unit(V(.02,1,.32)),V(.055,.075,.16),.70,.45,0)]; F=[air.fog_row(.012*fog,0,14,.35,9,7.),air.fog_row(.11*fog,-.35,.8,.95,3.,3.),air.fog_row(.022*fog,-.3,3.,.9,6,7.)]; fl=snowfall(cam,t,1700,(-7,-7,-.3),(7,8,6),(-.9,.2,-.5),.005,(.8,.85,1.1),1,focus=6.); return s.join(t,c,a,d,sky,F,L,s.amb,w,many(fl,extra) if extra else fl)
 def armsonly(P,mo,i,t): return [q for q in P if q.get('part') in('arm','hand') or q.get('kind')=='skin' and q.get('part')!='leg']
 @film('keeper2',6.)
 class Keeper2(KeeperShot):
@@ -221,7 +225,7 @@ class Keeper2(KeeperShot):
                 return dict(L=[(*loop('Zombie_Idle_Loop',t,18,sx*7+10),1)],at=(sx*.10,y+.8*(1-w),-.30+z*w-.55*(1-w)),yaw=yaw,lean=6,world=world)
             s.cast('x%d'%n,'keeper',g,dict(eyes=0.,drag=0.),10,.002,deform=armsonly)
         S.lens(s.camera(0),6.,s.fst); s.people(0); s.step(0); S.sm=[S.shade(unit(V(.02,1,.32)),(0,3,3),32,70,768)]
-    def camera(s,t): u=core.sst(0,1,t/6.); v=core.sst(2.6,3.6,t); return Cam((-.5+.3*u,-6.2+.4*u,.62+.1*v),(0,0,.95+.52*v),s.lens,s.S.W,s.S.H)
+    def camera(s,t): u=core.sst(0,1,t/6.); v=core.sst(2.6,3.6,t); return Cam((-.5+.3*u,-6.6+.5*u,.62+.1*v),(0,0,.78+.55*v),s.lens,s.S.W,s.S.H)
     def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(0,0,1.2)-cam.C),s.fst)
     def post(s,t,c,a,d):
         def burst(im,cam_,dep,G):

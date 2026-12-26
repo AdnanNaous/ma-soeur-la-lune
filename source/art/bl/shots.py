@@ -23,7 +23,7 @@ class Shot:
     def lensonly(s,t): s.S.cam=s.camera(t)      # what post() needs to know for a moment between two pictures
     # the usual way from the picture to the film: sky behind, fog between, light round the lights
     def join(s,t,c,a,d,sky,fog,lights,amb=None,wind=(0,0,0),parts=None,sm=None,after=None):
-        cam=s.S.cam; G=air.fog_grid(cam,fog,lights,amb if amb is not None else s.amb,wind,sm if sm is not None else s.S.sm,far=s.far,gw=s.gw,z0=s.far0); F,T=air.fog_at(G,d); Fs,Ts=air.fog_at(G,np.full(d.shape,s.far,np.float32)); A=a[...,None]; T=T[...,None]; Ts=Ts[...,None]; x=c*T+F*A+(1-A)*(sky*Ts**.45+Fs)
+        cam=s.S.cam; G=air.fog_grid(cam,fog,lights,amb if amb is not None else s.amb,wind,sm if sm is not None else s.S.sm,far=s.far,gw=s.gw,z0=s.far0); ds=s.dsky(cam) if hasattr(s,'dsky') else np.full(d.shape,s.far,np.float32); d=np.where(a<.02,ds,d).astype(np.float32); F,T=air.fog_at(G,d); Fs,Ts=air.fog_at(G,ds); A=a[...,None]; T=T[...,None]; Ts=Ts[...,None]; x=c*T+F*A+(1-A)*(sky*Ts**.45+Fs)
         if parts: 
             dep=np.where(a>.4,d,s.far*3); im=np.zeros_like(x,np.float64); parts(im,cam,dep,G); x=x+im.astype(np.float32)
         if after: x=after(x)
