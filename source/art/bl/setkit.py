@@ -64,6 +64,7 @@ def render(name,k,n,out):
     for j in L:                                  # the longest first, each to the machine with the least to do
         i=load.index(min(load)); load[i]+=A(j)+3.
         if i==k: mine.append(j)
+    if os.environ.get('ONLY'): mine=[j for j in L if j[1] in os.environ['ONLY']][k::n]
     print('JOBS',len(L),'mine',mine,flush=True)
     for j in mine: shoot(S,*j,out,name,ppm)
 # ------------------------------------------------------------------ the model
@@ -121,6 +122,7 @@ def pack(name,inp,out,size=4096,limit=150000):
     import cv2; S=Set(); SETS_[name](S); plan(S); T,N,I,fn=model(S,name,limit); A=assign(S,T,I,fn); keys=list(DIRS); lay=np.array([it['layer'] for it in S.items]); C=T.mean(1); os.makedirs(out,exist_ok=True)
     IM={}
     def load(k,d):
+        if (k,d) not in IM and not os.path.exists(f'{inp}/{name}.{k}.{d}.warm.npz'): R=region(S,k,d); ppm=20.; IM[k,d]=(np.full((int((R[3]-R[2])*ppm)+2,int((R[1]-R[0])*ppm)+2,9),.03,np.float32),R,ppm); print('MISSING',k,d,flush=True)
         if (k,d) not in IM:
             c=np.load(f'{inp}/{name}.{k}.{d}.cold.npz'); w=np.load(f'{inp}/{name}.{k}.{d}.warm.npz'); a=c['c'][...,3].astype(np.float32); X=np.concatenate([c['c'][...,:3],w['c'][...,:3],c['a']],-1).astype(np.float32); X/=np.maximum(np.concatenate([np.repeat(a[...,None],9,-1)],-1),1e-3) if False else 1.
             hole=a<.98
@@ -154,8 +156,13 @@ def pack(name,inp,out,size=4096,limit=150000):
         if kk=='a': q=cv2.resize(q,(size//2,size//2),interpolation=cv2.INTER_AREA)
         cv2.imwrite(f'{out}/{name}_{kk}.webp',np.clip(srgb(q)*255+R_.uniform(-.5,.5,q.shape),0,255).round().astype(np.uint8)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,93])
     # corners that are the same corner become one
-    front=np.array([it['game']=='front' for it in S.items])[I]; o=np.argsort(front,kind='stable'); T,N,UV,front=T[o],N[o],UV[o],front[o]; K=np.concatenate([np.round(T.reshape(-1,3)*2000),np.round(N.reshape(-1,3)*40),np.round(UV.reshape(-1,2)*size*4)],1).astype(np.int32); _,ix,iv=np.unique(K,axis=0,return_index=True,return_inverse=True); iv=iv.ravel(); nb=int((~front).sum())*3
-    P=np.concatenate([T.reshape(-1,3)[ix],N.reshape(-1,3)[ix],UV.reshape(-1,2)[ix]],1).astype('<f4'); open(f'{out}/{name}.bin','wb').write(np.array([len(P),len(iv),nb],'<i4').tobytes()+P[:,:3].tobytes()+P[:,3:6].tobytes()+P[:,6:].tobytes()+iv.reshape(-1,3)[:,::-1].astype('<i4').tobytes()); print('MESH',len(P),'corners',len(iv)//3,'triangles',nb//3,'behind',os.path.getsize(f'{out}/{name}.bin')//1024,'KB',flush=True)
+    nm=[it.get('part') or it['game'] for it in S.items]; names=['back']+sorted(set(nm)-{'back'}); pt=np.array([names.index(q) for q in nm])[I]; o=np.argsort(pt,kind='stable'); T,N,UV,pt=T[o],N[o],UV[o],pt[o]; blob=b''; H=[]
+    for j,q in enumerate(names):
+        m=pt==j; t,n_,uv=T[m],N[m],UV[m]
+        if not len(t): continue
+        K=np.concatenate([np.round(t.reshape(-1,3)*2000),np.round(n_.reshape(-1,3)*40),np.round(uv.reshape(-1,2)*size*4)],1).astype(np.int32); _,ix,iv=np.unique(K,axis=0,return_index=True,return_inverse=True); iv=iv.ravel(); H.append(dict(name=q,v=len(ix),i=len(iv)))
+        blob+=t.reshape(-1,3)[ix].astype('<f4').tobytes()+n_.reshape(-1,3)[ix].astype('<f4').tobytes()+uv.reshape(-1,2)[ix].astype('<f4').tobytes()+iv.reshape(-1,3)[:,::-1].astype('<i4').tobytes()
+    h=json.dumps(H).encode(); open(f'{out}/{name}.bin','wb').write(np.array([len(h)],'<i4').tobytes()+h+blob); print('MESH',H,len(blob)//1024,'KB',flush=True)
 if __name__=='__main__':
     if sys.argv[1]=='render': render(sys.argv[2],int(sys.argv[3]),int(sys.argv[4]),sys.argv[5])
     elif sys.argv[1]=='jobs': S=Set(); SETS_[sys.argv[2]](S); n=plan(S); print(n,'layers',len(jobs(S,n)),'jobs',len(S.items),'items'); print([(k,[it['name'] for it in S.items if it['layer']==k][:7]) for k in range(n)])

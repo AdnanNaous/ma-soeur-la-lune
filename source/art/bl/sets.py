@@ -222,13 +222,14 @@ def house(s):
     with s.it('rug'): s.planks(6.2,9.4,.012,-2.9,-.75,cp if False else s.cloth('rug',(40,12,18),(96,30,34)),.6,.012,seed=9)
     s.ph('WoodenTable_01',7.75,0,-1.75,h=.80,k=1.,dark=.8); s.ph('painted_wooden_chair_01',6.70,0,-1.65,h=1.02,ry=80,dark=.55); s.ph('painted_wooden_chair_01',8.85,0,-1.9,h=1.02,ry=-105,dark=.55); s.ph('painted_wooden_chair_01',7.9,0,-2.65,h=1.02,ry=8,dark=.5)
     s.ph('brass_candleholders',7.75,.80,-1.75,h=.34); s.lamp((7.75,1.28,-1.7),22,(1.,.56,.24),.05); s.ph('book_encyclopedia_set_01',7.2,.80,-1.6,h=.20,ry=20); s.ph('brass_goblets',8.25,.80,-1.85,h=.15)
-    s.ph('Chandelier_01',7.60,2.62,-1.6,h=1.30); s.mesh(tube([[7.60,3.85,-1.6],[7.60,4.40,-1.6]],[.012,.012],8,5),br); s.lamp((7.60,2.95,-1.6),46,(1.,.58,.27),.30)
+    with s.it('chandelier',part='chand'): s.ph('Chandelier_01',7.60,2.62,-1.6,h=1.30); s.mesh(tube([[7.60,3.85,-1.6],[7.60,4.40,-1.6]],[.012,.012],8,5),br)
+    s.lamp((7.60,2.95,-1.6),46,(1.,.58,.27),.30)
     top,zz=fireplace(s,10.40,ZW); s.ph('mantel_clock_01',10.40,top,zz,h=.34); s.candle(9.86,top,zz,.20,4); s.candle(10.96,top,zz,.14,4)
-    def frame(n,cx,cy,h,z=ZW+.03):
-      with s.it('picture'):
+    def frame(n,cx,cy,h,z=ZW+.03,part='back'):
+      with s.it('picture',part=part):
         f,sz=s.ph('fancy_picture_frame_02',cx,cy-h/2,z,h=h,tris=5000); w_=h*.80; P=np.array([[[cx-w_*.40,cy+h*.40,z+.05],[cx+w_*.40,cy+h*.40,z+.05]],[[cx-w_*.40,cy-h*.40,z+.05],[cx+w_*.40,cy-h*.40,z+.05]]]); 
         q=sheet(P); q=(q[0],q[1],np.array([[.10,.90],[.90,.90],[.10,.10],[.90,.10]])); s.mesh(q,s.pic(n,.35),None,False)
-    frame('portrait_moon_1',8.95,2.35,1.05); frame('portrait_moon_2',5.6+.0,4.70+1.95,1.10)
+    frame('portrait_moon_1',8.95,2.35,1.05,part='pic1'); frame('portrait_moon_2',5.6,4.70+1.95,1.10,part='pic2')
     # the cellar door: an arch of stone, planks, three rings of brass
     ar=s.it('cellar door'); ar.__enter__()
     st=s.tile('medieval_blocks_05',.75,(.70,.69,.72),name='arch'); cx=12.90; R_=.98
