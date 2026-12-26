@@ -70,6 +70,8 @@ func go(mm) -> void:
 	p.lost.connect(func(_y): hits += 1; last_hurt = T)
 	php = G.d.hp
 	if mode in ["pogo","mash","corner"]:
+		for i in ["brooch","feather"]:      # whoever stands on this ice has them: she was put here, she did not walk
+			G.give(i,false)
 		p.place(Vector2(13350,-482))
 		G.set_flag("chased")
 		await get_tree().create_timer(1.0).timeout
