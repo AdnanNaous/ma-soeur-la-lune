@@ -348,14 +348,6 @@ static func redhouse(w: World, C: float) -> void:
 	# the house keeps its candles burning for somebody. They stand wherever there was room
 	for q in [[160,6,11],[470,9,12],[905,12,13],[1330,7,14],[1560,5,15],[1780,12,16],[2150,8,17],[2560,9,18],[2800,6,19],[3330,7,20]]:
 		wax(w,C+q[0],q[1],q[2],.60)
-static func rooms(w: World) -> void:
-	for q in [[27020,28980,71],[30020,31980,72]]:
-		var x0: float = q[0]
-		var x1: float = q[1]
-		for k in 5:
-			web(w,[x0+16,x1-16,x0+16,x1-16,(x0+x1)*.5-300][k],[-930.0,-930.0,-458.0,-458.0,-458.0][k],[220,190,170,210,130][k],[1.0,-1.0,1.0,-1.0,1.0][k],1.0,-8,.9)
-	for q in [[27325,-714,3,1],[28098,-203,3,2],[31285,-714,3,5],[31388,-203,3,6]]:
-		Candles.at(w,q[0],q[1],q[2],q[3],.34,-7)
 static func roof(w: World, R: float) -> void:
 	strew(w,R+40,R+1880,91,170,STREET,INF,.95)
 	near(w,"roof",R-60,R+1960,"g_village",92,.34,NB+6.0,["rubble","rocks_b","rocks_a"])
