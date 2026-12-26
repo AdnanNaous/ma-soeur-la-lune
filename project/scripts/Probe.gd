@@ -298,7 +298,7 @@ func each(n: Node, out: Dictionary) -> void:
 		return
 	if (n.is_processing() or n.is_physics_processing()) and n != self:
 		var sc: Script = n.get_script()
-		var k := n.get_class() if sc == null else (sc.get_global_name() if sc.get_global_name() != &"" else sc.resource_path.get_file())
+		var k: String = n.get_class() if sc == null else (sc.get_global_name() if sc.get_global_name() != &"" else sc.resource_path.get_file())
 		if sc and k == "":
 			for c in [World,Hunt,Deep,Road,Dread,Seek,Actor,Player,Keep,Cistern,Hud]:
 				for q in c.get_script_constant_map():

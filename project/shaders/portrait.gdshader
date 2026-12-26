@@ -13,7 +13,7 @@ uniform float syl = 0.0;       // jumps with every syllable
 uniform float seed = 0.0;
 uniform float sink = 0.90;     // where the body is gone (0..1 from the top)
 uniform vec2 look = vec2(0.0); // the head turns a little toward what it is thinking of
-vec4 face(vec2 uv){ return mix(texture(TEXTURE,uv),texture(next_tex,uv),mixv); }
+#define face(U) mix(texture(TEXTURE,U),texture(next_tex,U),mixv)
 void fragment(){
 	vec2 uv = UV; uv += look*0.010*smoothstep(0.75,0.15,uv.y); float below = smoothstep(0.10,0.62,uv.y);
 	// each lock swings with its own phase, tips further than roots
