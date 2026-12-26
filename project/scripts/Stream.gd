@@ -190,6 +190,10 @@ func ready_for(L: Array) -> bool:
 func cast(L: Array, pr := 4.0) -> void:
 	for n in L:
 		want(["ch_"+n,"ch_"+n+"_n"],pr)
+		for i in range(1,4):
+			if not ResourceLoader.exists("res://tex/ch_%s_p%d.png" % [n,i]):
+				break
+			want(["ch_%s_p%d" % [n,i],"ch_%s_p%d_n" % [n,i]],pr)
 # ------------------------------------------------------------------ which node needs what, and where
 func note(q: Pic, a: float, b: float) -> void:
 	for i in range(int(floorf(a/CELL)),int(floorf(b/CELL))+1):
@@ -255,8 +259,9 @@ func place(w: World, c: Node) -> void:
 				lo = -9000.0
 				hi = 17000.0
 			elif L.z != "":
-				lo = World.ZN[L.z].x[0]
-				hi = World.ZN[L.z].x[1]
+				var zn: Dictionary = World.ZN.get(L.z,World.ZN.mill)     # the race lies under the mill
+				lo = zn.x[0]
+				hi = zn.x[1]
 			for s in c.get_children():
 				var o := {}
 				pics_of(s,o)

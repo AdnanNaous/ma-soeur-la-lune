@@ -75,7 +75,8 @@ func _ready() -> void:
 		c.modulate.a = 0
 func font_for(s: String) -> void:
 	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
-	tx.add_theme_font_size_override("normal_font_size",56 if s == "k" else 44)
+	tx.add_theme_font_size_override("normal_font_size",UI.z(56 if s == "k" else 44))
+	nm.add_theme_font_size_override("font_size",UI.z(50))
 func layout() -> void:
 	var s := size
 	if s.x < 10:
@@ -92,7 +93,7 @@ func layout() -> void:
 	var f: Font = tx.get_theme_font("normal_font")
 	var fs: int = tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
-	bh = maxf(236.0,th+(118.0 if nm.text != "" else 92.0))
+	bh = maxf(236.0,th+(68.0+UI.z(50) if nm.text != "" else 92.0))
 	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
 	# the dusk itself runs from edge to edge and has no border
 	box.size = Vector2(s.x,bh+sf.w+190.0)
@@ -111,11 +112,18 @@ func place() -> void:
 	por.position = Vector2((bx.x-por.size.x*.06 if left else bx.x+bs.x-por.size.x*.94)+px*d,size.y-por.size.y+10.0)
 	var x := bx.x+50.0+(pw if left else 0.0)
 	nm.position = Vector2(x,bx.y+16)
-	tx.position = Vector2(x,bx.y+(84.0 if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
+	tx.position = Vector2(x,bx.y+(34.0+UI.z(50) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
 	tx.size = Vector2(tw,bh-70)
 	deco.tx = x-bx.x
 	deco.tw = tw
 func _input(e: InputEvent) -> void:
+	UI.sense(e)
+	if G.main.paused:          # a menu lies over it: the conversation waits
+		return
+	if ch.size() > 0 and UI.keys and get_viewport().gui_get_focus_owner() == null and (e.is_action_pressed("ui_down") or e.is_action_pressed("ui_up") or e.is_action_pressed("ui_accept")):
+		ch[0].grab_focus()
+		get_viewport().set_input_as_handled()
+		return
 	if not live or ch.size() > 0:
 		return
 	if (e is InputEventScreenTouch and e.pressed) or e.is_action_pressed("jump") or e.is_action_pressed("use"):
@@ -130,6 +138,8 @@ func adv() -> void:
 func play(id: String) -> void:
 	await run(Story.get_(id))
 func run(L: Array) -> void:
+	if not await G.main.unpaused():
+		return
 	live = true
 	for q in L:       # every face of this talk is fetched before its line comes
 		if q is Array and WHO.has(q[0]):
@@ -242,7 +252,7 @@ func say(s: String, t: String, e := "") -> void:
 		expr[s] = e
 	font_for(s)
 	nm.text = Story.N.get(s,"")
-	tx.text = t
+	tx.text = Desk.words(t)
 	tx.visible_characters = 0
 	typing = true
 	vt = 0
@@ -272,26 +282,36 @@ func say(s: String, t: String, e := "") -> void:
 	Snd.play("ui_tap",-10)
 func choose(o: Array) -> int:
 	ch = []
-	var y := bx.y-26.0-o.size()*98
+	var st := 112.0
+	var w := minf(980.0,size.x*.62)
+	var y := maxf(40.0,bx.y-20.0-o.size()*st)
 	for k in o.size():
-		var b := UI.Btn.new(o[k][0],"",40)
+		var b := Answer.new(o[k][0],"",44)
 		b.f = UI.fi
 		b.dark = true
-		b.size = Vector2(820,84)
-		b.position = Vector2(size.x/2-410,y+k*98)
+		b.size = Vector2(w,96)
+		b.position = Vector2((size.x-w)*.5,y+k*st)
 		b.modulate.a = 0
 		add_child(b)
 		var kk: int = k
 		b.tapped.connect(func(): chosen.emit(kk))
 		ch.append(b)
-		var t := b.create_tween()
-		t.tween_interval(k*.08)
-		t.tween_property(b,"modulate:a",1.0,.22)
+		var t := b.create_tween().set_parallel(true)
+		t.tween_property(b,"modulate:a",1.0,.30).set_delay(k*.10)
+		t.tween_property(b,"position:y",b.position.y,.42).from(b.position.y+26.0).set_delay(k*.10).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if UI.keys:
+		ch[0].grab_focus.call_deferred()
 	if G.bot:
 		bot_pick()
 	var r: int = await chosen
-	for b in ch:
-		b.queue_free()
+	# the word that was chosen stays a breath longer than the others
+	for i in ch.size():
+		var b: Control = ch[i]
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.focus_mode = Control.FOCUS_NONE
+		var t := b.create_tween()
+		t.tween_property(b,"modulate:a",0.0,.34 if i == r else .12)
+		t.tween_callback(b.queue_free)
 	ch = []
 	return r
 func bot_pick() -> void:
@@ -302,6 +322,8 @@ func caption(t: String, dur: float) -> void:
 		cap.text = t
 	ct = dur
 func _process(dt: float) -> void:
+	if G.main and G.main.paused:
+		return
 	var rd := minf(dt/maxf(.05,Engine.time_scale),.1)
 	a = move_toward(a,1.0 if live else 0.0,rd*5.0)
 	for c in [box,deco,nm,tx]:
@@ -366,7 +388,7 @@ class Cap extends Control:
 			queue_redraw()
 	func _draw() -> void:
 		var f: Font = UI.fi
-		var z := 58
+		var z := UI.z(58)
 		var sp := f.get_string_size(" ",0,-1,z).x
 		var L: Array = [[]]
 		var W: Array = [0.0]
@@ -379,11 +401,12 @@ class Cap extends Control:
 			W[-1] += w+sp
 		var i := 0
 		var wm: float = W.max()
-		var hh := L.size()*72.0
+		var lh := z*1.24
+		var hh := L.size()*lh
 		draw_texture_rect(FX.tex("dot"),Rect2(size.x*.5-wm*.72,size.y-hh*1.35-30.0,wm*1.44,hh*1.7+30.0),false,Color(0,0,.01,.80*smoothstep(0,.5,t)))
 		for k in L.size():
 			var x: float = (size.x-W[k]+sp)*.5
-			var y := size.y-(L.size()-1-k)*72.0-24.0
+			var y := size.y-(L.size()-1-k)*lh-24.0
 			for q in L[k]:
 				var u := clampf((t-i*.085)/.60,0,1)
 				u = 1.0-pow(1.0-u,3.0)
@@ -392,6 +415,19 @@ class Cap extends Control:
 				draw_string(f,p,q[0],0,-1,z,Color(.97,.96,1.0,u))
 				x += q[1]+sp
 				i += 1
+class Answer extends UI.Btn:
+	## something she could say
+	func _draw() -> void:
+		var e := maxf(h,fo)
+		var zz := UI.z(sz)
+		var tw := f.get_string_size(text,0,-1,zz).x
+		if tw > size.x-60.0:
+			zz = int(zz*(size.x-60.0)/tw)
+			tw = f.get_string_size(text,0,-1,zz).x
+		var x := (size.x-tw)*.5
+		if e > .02:
+			UI.ray(self,Vector2(x-20.0,size.y*.5+zz*.62),Vector2(x+tw+20.0,size.y*.5+zz*.62),3.6,Color(.86,.92,1.0,.7*e))
+		draw_string(f,Vector2(x,size.y*.5+zz*.32),text,0,-1,zz,Color(.90,.93,1.0,.92).lerp(Color(1,1,1),e))
 class Deco extends Control:
 	var d: Dlg
 	var tx := 50.0

@@ -1,6 +1,7 @@
 class_name Goals extends RefCounted
 ## The one line in the corner: where to go and what to do, for somebody who has read nothing. About nine words, never stale:
 ## it is worked out from the story, the place and where she stands, every time it is asked for.
+## In front of a puzzle it names the task, never the answer: the slow help of the puzzle itself (Pz.want) may say more, and then it goes first.
 static func now() -> String:
 	var w: World = G.main.world if G.main and is_instance_valid(G.main.world) else null
 	var q := G.qstep("main")
@@ -14,6 +15,8 @@ static func now() -> String:
 		return "Climb out of the window." if G.flag("lan") else "Take the lantern from the desk."
 	if w and w.fight != null:
 		return "Stay alive. The thorns open when they are gone."
+	if z == "mill":
+		return "Go right, over the old boards. Slowly."
 	if z == "under":
 		return "Cross the hanging stones, to the other side." if not G.has("book") else "Go right, and climb out."
 	if G.flag("spirit_in") and not G.flag("white"):
@@ -25,14 +28,16 @@ static func now() -> String:
 		return keep()
 	if G.flag("white") and not G.flag("castle_done"):
 		if z == "roof":
-			return "Go right, along the roof." if not G.flag("see_light") else "Leave by the door at the end."
+			if G.flag("see_light"):
+				return "Leave by the door at the end."
+			return "Light the big lamp at the end of the roof." if not G.flag("tower_lamp") and w and w.inters.any(func(i): return i.id == "towerlamp") else "Go right, along the roof."
 		return "Light all four candles at the same time." if not G.flag("candles") else "Go right, and climb the tower."
 	if G.has("feather") and not G.flag("spirit_in"):
 		return "Kneel at the altar in the chapel."
 	if q >= 13:
 		return "Walk right, over the ice, to her light."
 	if q == 12:
-		return "Strike the Keeper when his blow has missed."
+		return "Wait until the Keeper opens. Then strike."
 	if G.flag("castle_done") or q >= 10:
 		if G.flag("chased"):
 			return "Keep going right, over the ice."
@@ -58,7 +63,7 @@ static func now() -> String:
 				for i in 3:
 					n += int(G.flag("salt%d" % i))
 				return "Lay salt on the open graves: %d of 3." % n
-			return "Play the music box. Ring the same song."
+			return "Listen to our song. Ring it on the bells."
 	if q >= 8:
 		return "Go right, through the wood, to the chapel." if z == "village" else "Go back out to the street."
 	if q == 7:
@@ -111,15 +116,15 @@ static func village(z: String, p: Vector2) -> String:
 # ------------------------------------------------------------------ below
 static func crypt(p: Vector2) -> String:
 	if not G.flag("plate"):
-		return "Push the crate right, onto the stone plate."
+		return "Open the gate. The stone in the floor wants weight."
 	if not G.flag("beam"):
-		return "Go right. Follow the crying." if p.x < 22300.0 else "Turn the mirrors. Send the light to the gate."
+		return "Go right. Follow the crying." if p.x < 22300.0 else "Follow the light. The mirrors can turn."
 	return "Take the silver moth from the altar." if not G.has("brooch") else "Go down, behind the altar."
 static func cistern(w: World, p: Vector2) -> String:
 	if w and w.cist and w.cist.rising:
 		return "Climb, faster than the water."
 	if not G.flag("cist_gate"):
-		return "Go right. Cross the thorns with the Moth Step." if p.x < 35700.0 else "Walk softly. Turn both brass wheels."
+		return "Go right. Cross the thorns with the Moth Step." if p.x < 35700.0 else "Open the gate. It has two brass wheels."
 	return "Go right, to the foot of the shaft." if p.x < 38900.0 else "Climb to the top of the shaft."
 # ------------------------------------------------------------------ the Stair of Nine Nights: what is missing, not where it is
 static func keep() -> String:
@@ -134,5 +139,5 @@ static func keep() -> String:
 			return "Let it grow. Then climb to the high shelf."
 		return "Turn the winch, before it was rusted."
 	if not G.flag("kshadow"):
-		return "Turn the statues. Make their shadows hold hands."
+		return "Two stone girls and one lamp. Bring them together."
 	return "Go right, and open the last door."

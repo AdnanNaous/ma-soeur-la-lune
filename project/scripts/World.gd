@@ -80,7 +80,7 @@ const ZN := {
 	"black":{"n":"The Black Ice","x":[9e8,9.1e8],"sky":[Color(.008,.004,.012),Color(.028,.008,.016),Color(.090,.016,.024)],"amb":Color(.17,.15,.23),"moon":Color(1.05,.26,.22),"mus":"keeper2","am":"amb_lake","moon_s":820.0,"muv":Vector2(.5,.34),"md":Vector2(.1,.8),"gobo":.0,"cam":[12800.0,15000.0]},
 	"mill":{"n":"Under the Mill","x":[77000.0,84000.0],"sky":[Color(.004,.005,.010),Color(.006,.008,.014),Color(.012,.014,.022)],"amb":Color(.33,.40,.56),"moon":Color(.360,.450,.660),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.1,.9),"gobo":.0,"cam":[78010.0,83690.0]},
 	"inn":{"n":"L'Auberge du Croissant","x":[29500.0,33000.0],"sky":[Color(.003,.004,.008),Color(.003,.004,.008),Color(.003,.004,.008)],"amb":Color(.33,.29,.38),"moon":Color(.460,.540,.820),"mus":"crypt","am":"amb_crypt","moon_s":0.0,"muv":Vector2(.5,-.2),"md":Vector2(.5,.6),"gobo":.35,"cam":[30000.0,32000.0]}}
-const CP := {"mill":Vector2(78130,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
+const CP := {"attic":Vector2(42560,-4),"mill":Vector2(78130,-4),"start":Vector2(520,-20),"village":Vector2(790,14),"house":Vector2(27900,-2),"wood":Vector2(3650,-160),"crypt":Vector2(20350,-2),"chapel":Vector2(6790,28),"lake":Vector2(8990,-554),"cistern":Vector2(34200,-2),"woodin":Vector2(3950,-62),"spirit":Vector2(46110,-4),"castle":Vector2(52240,-4),"keep":Vector2(60200,-4),"under":Vector2(70260,-4),"roof":Vector2(55650,-1464)}
 const MEL := [3,4,2,0,1,2]
 signal ready_world
 # ------------------------------------------------------------------ helpers
@@ -102,11 +102,30 @@ var _mats := {}
 var par: Array = []
 var fgs: Array = []
 var drapes: Array = []
-func litm(sway: float, gain: float) -> ShaderMaterial:
-	var k := "%.3f_%.2f" % [sway, gain]
+func litm(sway: float, gain: float, haze := 0.0) -> ShaderMaterial:
+	var k := "%.3f_%.2f_%.2f" % [sway, gain, haze]
 	if not _mats.has(k):
-		_mats[k] = FX.mat("lit", {"sway":sway,"gain":gain,"wet":1.0})
+		_mats[k] = FX.mat("env", {"sway":sway,"gain":gain,"wet":1.0,"haze":haze})
 	return _mats[k]
+var air: Wind
+var chunks := {}                 # dressing, kept in pieces of the road so what is far away costs nothing
+func dress(x: float) -> Node2D:
+	var k := int(floor(x/1200.0))
+	if not chunks.has(k):
+		var n := Node2D.new()
+		n.name = "dress%d" % k
+		add_child(n)
+		chunks[k] = n
+	return chunks[k]
+var solids: Array = []           # what stands between the moon and the road: [left, right, how dark, how soft]
+const CROWN := {"tree_a":[.50,150.0],"tree_b":[.55,170.0],"tree_c":[.50,150.0],"tree_d":[.45,140.0],"tree_e":[.50,150.0],"fir_a":[.62,120.0],"fir_b":[.62,120.0],"fir_c":[.60,120.0]}
+func shades(n: String, x: float, sc: float) -> void:
+	var m := meta(n)
+	if n.begins_with("house") or n in ["chapel","mill","gate","arch_street","tent"]:
+		var k: float = 100.0/m.ppm*sc
+		solids.append([x+float(m.get("fl",-300.0))*k-50.0,x+float(m.get("fr",300.0))*k-90.0,(.55 if n in ["gate","arch_street"] else .92),80.0])
+	elif CROWN.has(n):
+		solids.append([x-90.0-CROWN[n][1]*sc,x-90.0+CROWN[n][1]*sc*.4,CROWN[n][0],190.0*sc])
 func prop(n: String, x: float, y: float, sc := 1.0, z := -10, flip := false, sway := 0.0, gain := 1.15, own := false, parent: Node = null) -> Sprite2D:
 	var m := meta(n)
 	var s := Sprite2D.new()
@@ -117,7 +136,12 @@ func prop(n: String, x: float, y: float, sc := 1.0, z := -10, flip := false, swa
 	s.scale = Vector2(-k if flip else k, k)
 	s.position = Vector2(x,y)
 	s.z_index = z
-	s.material = FX.mat("lit",{"sway":sway,"gain":gain,"wet":1.0}) if own else litm(sway,gain)
+	var hz := 0.0
+	if parent == null and z <= -9 and not (self is Stage):
+		hz = [.03,.03,.04,.05,.06,.09,.14,.19,.25,.30][clampi(-9-z,0,9)]
+		if z <= -12 and x < 17000:
+			shades(n,x,sc)
+	s.material = FX.mat("env",{"sway":sway,"gain":gain,"wet":1.0,"haze":hz}) if own else litm(sway,gain,hz)
 	(parent if parent else self).add_child(s)
 	if parent == null and z <= -12 and x < 17000 and x > -9000 and not (self is Stage):
 		par.append([s,x,.05 if z > -16 else .075])
@@ -144,7 +168,19 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	l.set_meta("e", en)
 	l.set_meta("r", r)
 	amb_l.append(l)
+	halo(l,r*(.95 if orb else .80),en*(.42 if orb else .24),col,6 if orb else 4)
 	return l
+func halo(par_: Node, r: float, pw: float, col := Color(1,.56,.26), z := 6) -> ColorRect:
+	## fog that hangs round a lamp and drifts through its light
+	var h := ColorRect.new()
+	h.size = Vector2(r,r)*2.0
+	h.position = -h.size*.5
+	h.material = FX.mat("halo",{"col":col,"power":pw,"seed":randf()})
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.light_mask = 0
+	h.z_index = z
+	par_.add_child(h)
+	return h
 var lay_z := ""
 func layer(f: float, z: int, fy := -1.0) -> Node2D:
 	var n := Node2D.new()
@@ -179,6 +215,7 @@ func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, fli
 	if u.get("rim",0.0) > 0.0:
 		u["nrm"] = FX.tex(n+"_n")
 	s.position = Vector2(x,y)
+	u["seed"] = fposmod(x*.0137+y*.0071,7.0)
 	s.material = FX.mat("bg", u)
 	s.light_mask = 0
 	L.add_child(s)
@@ -206,6 +243,7 @@ func thin(n, on: bool) -> void:
 		n.set_meta("thin",true)
 func quality() -> void:
 	## the picture level (Q.gd) decides how many sheets of fog, planes and trees are shown, and how many leaves fly
+	casts = int(Q.v("casts"))
 	for i in fogs.size():
 		thin(fogs[i],Q.keep(i,"fog"))
 	for i in mists.size():
@@ -224,6 +262,7 @@ func quality() -> void:
 	for k in pfx:
 		pfx[k].amount = maxi(1,int(float(pfx[k].get_meta("base",pfx[k].amount))*float(Q.v("parts"))))
 var lamp_r := 1e9
+var casts := 2               # shadows: 0 none, 1 on the ground, 2 on the walls and in the puddles too
 var mists: Array = []
 var shafts: Array = []
 func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.58,.70,1.0)) -> void:
@@ -358,7 +397,7 @@ func chain(x: float, y0: float, y1: float, z := -2, w := 11.0) -> void:
 	l.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	l.points = PackedVector2Array([Vector2(x,y0),Vector2(x,y1)])
 	l.z_index = z
-	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
+	l.material = FX.mat("env",{"use_nrm":0.0,"gain":1.1})
 	add_child(l)
 func post(x: float, y0: float, y1: float, z := -3, sc := .5) -> void:
 	## a timber leg from a platform down to the ground
@@ -383,7 +422,7 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 	var x := x0
 	while x < x1:
 		var xe := minf(x+640.0, x1)
-		var n := int((xe-x)*dens/100.0)
+		var n := int((xe-x)*dens/100.0*float(Q.v("grass")))
 		var V := PackedVector3Array()
 		var U := PackedVector2Array()
 		var C := PackedColorArray()
@@ -536,6 +575,9 @@ func build(prog: Callable) -> void:
 	seed(7)
 	rooms = Rooms.new()
 	rooms.w = self
+	air = Wind.new()
+	air.w = self
+	add_child(air)
 	fxroot = Node2D.new()
 	fxroot.z_index = 0
 	add_child(fxroot)
@@ -620,6 +662,7 @@ func build(prog: Callable) -> void:
 	build_horror()
 	doorsteps()
 	cast_shadows()
+	air.bake()
 	safe_ground()
 	await prog.call(.78, "Freezing the lake")
 	build_grass()
@@ -1032,6 +1075,7 @@ func build_village() -> void:
 	inter("b2", Vector2(2600,-436), 80, "Go in", func(): await door_to(Vector2(31850,-472),-1))
 	gprop("gate",3500,8,1.0,-7)
 	emis("gate",get_child(-1),1.0,.05)
+	Land.village(self)
 	gate_d = prop("gate_door",3500,gy(3490)-6,.98,-8,false,0.0,1.2,true)
 	gate_b = wall(3500,-600,-140,40)
 	inter("gate", Vector2(3440,gy(3440)), 80, "Try the gate", func(): await read_note("gate_locked"), func(): return not G.flag("gate"))
@@ -1045,7 +1089,7 @@ func beam_(x0: float, y0: float, x1: float, y1: float, z: int) -> void:
 	l.points = PackedVector2Array([Vector2(x0,y0),Vector2(x1,y1)])
 	l.default_color = Color(.085,.080,.095)
 	l.z_index = z
-	l.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.0})
+	l.material = FX.mat("env",{"use_nrm":0.0,"gain":1.0})
 	add_child(l)
 func laundry(x0: float, x1: float, y: float, n: int) -> void:
 	## sheets on a line between the roofs, each a small cloth simulation
@@ -1357,6 +1401,7 @@ func build_houses() -> void:
 	inter("sheet", Vector2(31080,U), 80, "Look", func(): await sheet())
 	for q in [[27100,-1.0],[28700,1.0],[30300,1.0],[31900,-1.0]]:
 		prop("chains",q[0],-900,1.0,8,q[1]<0,.01,.3)
+	Land.rooms(self)
 	fogq(self,26900,29100,70,190,.45,Color(.06,.06,.085),Color(.058,.076,.111),.6,6)
 	fogq(self,29900,32100,70,190,.45,Color(.050,.066,.095),Color(.062,.082,.119),.6,6)
 var watchers: Array = []
@@ -1377,6 +1422,7 @@ func build_chapel() -> void:
 	gprop("tree_e",7640,-18,.8,-17,true,.009)
 	gprop("fir_a",6900,-16,.85,-18,false,.009)
 	shrine("chapel",6790)
+	Land.chapel(self)
 	lamp("chapel",6660,gy(6660)-8)
 	var by := [0.0,-165.0,-325.0,-165.0,0.0]
 	var ph := [1,2,3,4,6]
@@ -1456,7 +1502,7 @@ func build_wood() -> void:
 		st.default_color = Color(.055,.13,.12)
 		st.z_index = -2
 		st.joint_mode = Line2D.LINE_JOINT_ROUND
-		st.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.1})
+		st.material = FX.mat("env",{"use_nrm":0.0,"gain":1.1})
 		add_child(st)
 	fogq(self,4900,6000,560,620,1.0,Color(.054,.071,.103),Color(.105,.135,.205),1.4,-1)
 	enemy(6350,6110,6620)
@@ -1466,6 +1512,7 @@ func build_wood() -> void:
 	lamp_light(6560,gy(6560)-110,380,.8,Color(1,.5,.25),false)
 	npc("corbeau","corbeau",6450,1,"idle")
 	inter("corbeau", Vector2(6450,gy(6450)), 110, "Speak", func(): await talk("corbeau"))
+	Land.wood(self)
 	shaft(self,4250,-1050,460,1300,.42,.55,-4)
 	shaft(self,6250,-1050,520,1300,.40,.6,-4)
 	shaft(self,7050,-1200,420,1300,.42,.55,6)
@@ -1487,6 +1534,7 @@ func build_crypt() -> void:
 	for x in [20560,21300,22700,23900]:
 		prop("rocks_a",x,2,.62,-9,x>21500,0.0,.9)
 	shrine("crypt",20350)
+	Land.crypt(self)
 	lamp("crypt",22860,-4)
 	enemy(21100,20480,21690,"crawler",true)
 	crypt = Crypt.new()
@@ -1570,6 +1618,7 @@ func rng_(i: int, a: float, b: float) -> float:
 	return lerpf(a,b,fposmod(sin(i*12.9898)*43758.5453,1.0))
 func build_lake() -> void:
 	shrine("lake",8990)
+	Land.lake(self)
 	for q in [["fir_a",8900,.8],["tree_c",9180,.85],["tree_a",9480,.8],["fir_c",9700,.7]]:
 		prop(q[0],q[1],gy(q[1])-14,q[2],-16,false,.010,.95)
 	prop("rocks_b",9760,-470,.9,-8)
@@ -1695,7 +1744,7 @@ func bank(L: Node2D, f: float, x0: float, x1: float, off: float, fy: float, tex_
 	mi.material = FX.mat("bank",{"tex":FX.tex(tex_),"nrm":FX.tex(tex_+"_n"),"dark":dark,"soft":soft})
 	L.add_child(mi)
 func bank_y(x: float, off: float, fy: float) -> float:
-	return gy(x)*fy+off+sin(x*.0061)*16.0+sin(x*.0173+1.3)*7.0
+	return gy(x)*fy+off+sin(x*.0061)*16.0+sin(x*.0173+1.3)*7.0+sin(x*.0023+2.0)*20.0
 func hang(s: Node2D, L, y: float) -> void:
 	## things that hang from above are carried by the top of the picture, so their cut end can never come into view
 	hangs.append([s,L,y])
@@ -1712,9 +1761,10 @@ func build_front() -> void:
 		if x < 4850 or x > 6060:
 			var n: String = ["fern","rocks_a","shrub","grave_b","fern","bush_a","rubble"][rg.randi()%(7 if x < 3500 else 6)]
 			var sc := rg.randf_range(.55,.85)
-			root(N,1.10,n,x,bank_y(x,176,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.34,"lod":.3,"rim":.7,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
+			root(N,1.10,n,x,bank_y(x,Land.NB,1.06),sc,{"fog":.05,"fog_col":Color(.040,.048,.072),"bright":.34,"lod":.3,"rim":.7,"sway":.014 if n in ["fern","shrub","bush_a"] else 0.0},rg.randf()<.5)
 	for q in [[-900.0,3520.0,"g_forest"],[3440.0,4930.0,"g_forest"],[5990.0,8600.0,"g_forest"]]:
-		bank(N,1.10,q[0],q[1],176,1.06,q[2],.34,1.0)
+		bank(N,1.10,q[0],q[1],Land.NB,1.06,q[2],.34,1.0)
+	Land.front(self,N,L)
 	# plane 1.22: fence, barrels, a cart left where it broke
 	for q in [["fg_fence",-60,1.15],["fg_fence",1080,1.15],["barrels",1960,1.3],["grave_a",560,1.3],["fg_fence",2360,1.15],["cart",3080,1.25],["rubble",2700,1.3]]:
 		var s := fg(L,1.22,q[0],q[1],bank_y(q[1],292,1.10)+seat(q[0],q[2]),q[2],int(q[1])%2==0,0.0)
@@ -2279,6 +2329,11 @@ func apply_state() -> void:
 		keeper = null
 	contact(pl.act,84.0)
 	pl.act.wear(G.outfit())
+	pl.act.lantern_on = G.flag("lan") or G.flag("attic") or not G.flag("woke")   # before that it still stands on the desk
+func resume() -> void:
+	## the phone closed the game in the middle of a scene that leads somewhere else: the story takes her there now
+	if G.has("feather") and not G.flag("spirit_in") and G.d.cp == "chapel":
+		await deep.enter_dark()
 func kill_y(p: Vector2) -> float:
 	return (-160.0 if p.x > 8800 and p.x < 17000 else 520.0)
 func is_safe(p: Vector2) -> bool:
@@ -2317,12 +2372,15 @@ func set_zone(z: String, instant := false) -> void:
 		rooms.wake(z)
 	var q = ZN[z]
 	var t := .01 if instant else 2.2
-	Snd.set_space(z)
+	if not touring:      # the loading screen walks through every room without a sound
+		Snd.set_space(z)
 	pl.surf = {"village":"stone","crypt":"stone","cistern":"stone","lake":"snow","black":"snow","house":"wood","inn":"wood","attic":"wood","mill":"wood","spirit":"stone","castle":"stone","roof":"stone","keep":"stone","under":"stone"}.get(z,"grass")
 	gobo_t = q.gobo
+	if air:
+		air.mood(z)
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
-	if not (keeper and is_instance_valid(keeper) and keeper.active):
+	if not touring and not (keeper and is_instance_valid(keeper) and keeper.active):
 		Snd.music(q.mus)
 		Snd.ambience(q.am)
 	var tw := create_tween().set_parallel(true)
@@ -2354,11 +2412,25 @@ var shdir := .55
 var gobo_t := 0.0
 var gobo_v := 0.0
 # ------------------------------------------------------------------ frame
-func snap_cam() -> void:
+func zoom_want(z := "") -> float:
+	## how close the lens stands when it has arrived
+	if z == "":
+		z = zone
+	var base := maxf(maxf(1.76 if z == "attic" else (1.52 if z in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
+	return base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w)
+func snap_cam(near_too := true) -> void:
+	## the lens is where it belongs, at once. near_too: also as close as it belongs (not when a scene moves it on purpose)
+	if near_too and pl:
+		var z := zone_at(pl.position.x)
+		z_auto = .90 if z in ["keep","spirit"] else 1.0
+		if focus == null:
+			focus_w = 0.0
+		cam_z = zoom_want(z)
 	look = pl.face*90 if pl else 0.0
 	if pl:
 		foc = pl.ipos()
 		gfoc = foc.y
+	foc_v = 0.0
 	lead = 0.0
 	cam_v = Vector2.ZERO
 	z_v = 0.0
@@ -2370,6 +2442,7 @@ func snap_cam() -> void:
 ## it comes closer when she is still or fighting one, and steps back when there are many or the room is large.
 var foc := Vector2.ZERO
 var gfoc := 0.0
+var foc_v := 0.0
 var lead := 0.0
 var cam_v := Vector2.ZERO
 var z_v := 0.0
@@ -2398,7 +2471,12 @@ func watch(dt: float) -> void:
 		gfoc = p.y+170.0
 	elif p.y > gfoc+DEAD.y:
 		gfoc = p.y
-	foc.y = damp(foc.y,gfoc,0.0,.16 if p.y > foc.y+90.0 else .30,dt).x if absf(gfoc-foc.y) > .5 else gfoc
+	# down a stair or into a shaft the lens goes ahead of her, or she would walk out of the picture
+	var vy := pl.get_real_velocity().y if fl else v.y
+	var to := gfoc+(clampf(vy-160.0,0.0,900.0)*.24 if p.y > foc.y-20.0 else 0.0)
+	var fy := damp(foc.y,to,foc_v,.16 if p.y > foc.y+90.0 else .30,dt)
+	foc.y = fy.x
+	foc_v = fy.y
 	var going := absf(v.x) > 90.0 and signf(foc.x-was.x) == signf(v.x)
 	var want := pl.face*(70.0+clampf(absf(v.x),0,620)*.21) if going else pl.face*70.0
 	lead = lerpf(lead,1.0 if going else .35,1.0-exp(-dt*2.2))
@@ -2441,12 +2519,22 @@ func cam_target() -> Vector2:
 		t.y = minf(t.y,-172.0)
 	t.x = clampf(t.x, lo+hw, hi-hw) if hi-lo > hw*2 else (lo+hi)/2
 	return t
+var was_at := Vector2.ZERO
 func _process(dt: float) -> void:
 	if pl == null or cam == null:
 		return
 	var pz := zone_at(pl.position.x)
 	if pz != zone and pl.st != "dead":
-		set_zone(pz)
+		set_zone(pz,pl.position.distance_to(was_at) > 700.0)   # through a door: the light of the new room is there with the first picture
+	was_at = pl.position
+	if use_t > 0.0:
+		use_t -= dt
+		if near.is_empty() or not pl.ctl:
+			use_t = 0.0
+		elif pl.is_on_floor() or use_t <= 0.0:
+			use_t = maxf(use_t,.001)
+			use_near()
+			use_t = 0.0
 	watch(dt)
 	var t := cam_target()
 	if focus != null:
@@ -2462,8 +2550,7 @@ func _process(dt: float) -> void:
 	var cy := damp(cam_pos.y,t.y,cam_v.y,clampf(.34-air*.0007,.12,.34),dt)
 	cam_pos = Vector2(cx.x,cy.x)
 	cam_v = Vector2(cx.y,cy.y)
-	var base := maxf(maxf(1.76 if zone == "attic" else (1.52 if zone in ["house","inn"] else 1.45), view.y/1080.0), view.x/2500.0)
-	var zz := damp(cam_z,base*zoom_t/1.12*lerpf(z_auto,1.0,focus_w),z_v,.48,dt)
+	var zz := damp(cam_z,zoom_want(),z_v,.48,dt)
 	cam_z = zz.x
 	z_v = zz.y
 	update_view(dt)
@@ -2536,6 +2623,8 @@ func update_view(_dt: float) -> void:
 		if absf(q[1]-c.x) < 2000:
 			q[0].position.x = q[1]+(c.x-q[1])*q[2]
 	var ins := zone in INDOOR
+	for k in chunks:
+		chunks[k].visible = absf(k*1200.0+600.0-c.x) < 600.0+view.x/cam_z*.5+500.0
 	sky.visible = not ins
 	for L in layers:
 		L.n.visible = not L.get("off",false) and (L.z == "" or (L.z == "out" and not ins) or L.z == zone)
@@ -2553,8 +2642,9 @@ func update_view(_dt: float) -> void:
 	moon_g.position = mp
 	moon_g.scale = Vector2.ONE*moon_size*3.3/256.0/cam_z
 	moon_g.visible = moon_s.visible
-	moon_g.modulate = Color(.34,.46,.80,.24).lerp(Color(.95,.24,.16,.26),moon_red)
+	moon_g.modulate = Color(.34,.46,.80,.16).lerp(Color(.80,.14,.09,.06),moon_red)
 	skym.set_shader_parameter("red",moon_red)
+	skym.set_shader_parameter("disc",moon_size*1.1*.952*.5/maxf(1.0,view.y*1.1))
 	moon_s.material.set_shader_parameter("red",moon_red)
 	if follow:
 		follow.position = c
@@ -2598,8 +2688,12 @@ func update_trigs() -> void:
 			t.cb.call()
 			return
 # ------------------------------------------------------------------ actions
+var use_t := 0.0
 func use_near() -> void:
 	if near.is_empty() or G.main.busy:
+		return
+	if not pl.is_on_floor() and pl.st == "move" and use_t <= 0.0:
+		use_t = .5       # she lands first
 		return
 	var n := near
 	near = {}
@@ -3332,7 +3426,7 @@ class WallShadow extends Sprite2D:
 		if not is_instance_valid(src):
 			queue_free()
 			return
-		visible = absf(src.position.x-w.cam_pos.x) < 1300 and w.pl != null
+		visible = w.casts > 1 and absf(src.position.x-w.cam_pos.x) < 1300 and w.pl != null
 		if not visible:
 			return
 		var l: Vector2 = w.pl.act.lan.global_position if w.pl.act.lan else w.pl.position
@@ -3357,7 +3451,7 @@ class FoeShadow extends Sprite2D:
 		material = m
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	func _process(_dt: float) -> void:
-		visible = w.zone in World.INDOOR and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
+		visible = w.casts > 1 and w.zone in World.INDOOR and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
 		if not visible:
 			return
 		var l: Vector2 = w.pl.act.lan.global_position
@@ -3366,6 +3460,7 @@ class FoeShadow extends Sprite2D:
 		if k <= .02:
 			visible = false
 			return
+		texture = a.spr.texture.diffuse_texture
 		region_rect = a.spr.region_rect
 		offset = a.spr.offset
 		var g := 1.12+.42*k
@@ -3430,13 +3525,14 @@ class Cast extends Sprite2D:
 		var g := w.gy(p.x,p.y)
 		var h := g-p.y
 		var f := clampf(1.0-h/320.0,0,1)*w.shk
-		visible = f > .02 and a.is_visible_in_tree()
+		visible = w.casts > 0 and f > .02 and a.is_visible_in_tree()
 		if rf and not visible:
 			rf.visible = false
 		dot.position.y = h+3.0
 		dot.modulate.a = .72*clampf(1.0-h/260.0,0,1)
 		if not visible:
 			return
+		texture = a.spr.texture.diffuse_texture
 		region_rect = a.spr.region_rect
 		offset = a.spr.offset
 		var s := a.spr.scale
@@ -3453,8 +3549,9 @@ class Cast extends Sprite2D:
 			rf.light_mask = 0
 			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			get_parent().add_child(rf)
-		rf.visible = w.zone in ["village","crypt","cistern"]
+		rf.visible = w.casts > 1 and w.zone in ["village","crypt","cistern"]
 		if rf.visible:
+			rf.texture = texture
 			rf.region_rect = region_rect
 			rf.offset = offset
 			rf.transform = Transform2D(Vector2(s.x,s.x*sl),Vector2(0,-s.y*.62),Vector2(0,h*2.0+4.0))
@@ -3705,7 +3802,7 @@ class Swing extends Node2D:
 	func _ready() -> void:
 		s = Sprite2D.new()
 		s.texture = FX.tex("lantern")
-		s.material = FX.mat("lit",{"use_nrm":0.0,"gain":1.3})
+		s.material = FX.mat("env",{"use_nrm":0.0,"gain":1.3})
 		s.scale = Vector2.ONE*.30*151.0/s.texture.get_width()
 		s.offset = Vector2(0,.445*s.texture.get_height())
 		add_child(s)
@@ -3807,7 +3904,7 @@ class Pile extends Node2D:
 	var L: Array = []
 	const N := 26
 	func _ready() -> void:
-		material = FX.mat("lit",{"use_nrm":0.0,"gain":1.5})
+		material = FX.mat("env",{"use_nrm":0.0,"gain":1.5})
 		for i in N:
 			var x := randfn(0,62)
 			L.append({"p":Vector2(x,0),"v":Vector2.ZERO,"r":randf()*TAU,"w":0.0,"g":true,"s":randf_range(4.5,8.5),"c":[Color(.24,.17,.10),Color(.19,.14,.09),Color(.15,.11,.09)][i%3]})

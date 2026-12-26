@@ -34,7 +34,7 @@ func _process(dt: float) -> void:
 	var w: World = m.world
 	var p: Player = w.pl
 	var q: bool = m.qte_ui.live
-	var telling: bool = m.dlg.live or m.cine.on or screens() or not m.hud.shown
+	var telling: bool = m.dlg.live or m.cine.on or m.arriving or m.loader.live or screens() or not m.hud.shown
 	# time itself
 	if since("slow time",Engine.time_scale < .95 and not q and p.st != "dead" and FX.stop_t <= 0,rd) > 3.0:
 		Engine.time_scale = 1.0

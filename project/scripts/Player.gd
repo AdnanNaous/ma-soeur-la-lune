@@ -498,7 +498,7 @@ func ghost() -> void:
 	var g := Sprite2D.new()
 	g.centered = false
 	g.region_enabled = true
-	g.texture = act.A.tex.diffuse_texture
+	g.texture = act.spr.texture.diffuse_texture
 	g.region_rect = act.spr.region_rect
 	g.offset = act.spr.offset
 	g.scale = act.spr.scale

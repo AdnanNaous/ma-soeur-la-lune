@@ -1,38 +1,47 @@
 class_name Menu extends Control
-## The dark behind the eyes: bag, journal, settings. Words on night, no boxes; what you touch takes light.
-var tab := "bag"
-var part := "sound"             # the open page of the settings
-var body: Control
+## The dark behind the eyes: goals, bag, journal, settings. The world stays there, out of focus; words lie on it like breath
+## on glass. No boxes, no lines. What you touch takes light, and so does what the keys or the pad have reached.
+var tab := "goal"
+var part := "pic"               # the open page of the settings
+var body: Page
 var words := {}
 var parts := {}
-var pan: ColorRect
+var veil: ColorRect
+var paint: Dust
 var sel := ""
 var a := 0.0
 var closing := false
 var title := false
-var paint: Paint
 var bt := 0.0
+var peek := 0.0                 # the menu steps aside so that a setting can be judged on the game itself
+var keepc: Control              # the one control that stays while it does
+var ask: Ask
 signal closed
+const PARTS := [["pic","Picture"],["sound","Sound"],["touch","Buttons"],["text","Letters"],["help","How to play"],["about","Credits"]]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	pan = UI.glass(60,Color(.006,.009,.022,.90))
-	add_child(pan)
-	paint = Paint.new()
+	veil = ColorRect.new()
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.material = FX.mat("veil",{"src":G.main.blur_tex(),"dim":.74 if not title else .66})
+	add_child(veil)
+	paint = Dust.new()
 	add_child(paint)
 	Snd.play("ui_open",-5)
-	if title and tab in ["bag","quest"]:
-		tab = "set"
 	if tab == "help":
 		tab = "set"
 		part = "help"
-	var L := [["bag","Bag"],["quest","Journal"],["set","Settings"]] if not title else [["set","Settings"]]
-	L.push_front(["_x","Continue" if not title else "Back"])
-	if not title:
-		L.append(["_t","Leave"])
+	if title and tab in ["goal","bag","quest"]:
+		tab = "set"
+	var L: Array = [["_x","Continue"],["goal","Goals"],["bag","Bag"],["quest","Journal"],["set","Settings"],["_t","Leave"]]
+	if title:
+		L = [["_x","Back"]]
+		for q in PARTS:
+			L.append(["p:"+q[0],q[1]])
 	for q in L:
-		var b := Word.new(q[1],62)
+		var b := Word.new(q[1],62 if not title else 54)
 		add_child(b)
 		words[q[0]] = b
 		var k: String = q[0]
@@ -40,266 +49,607 @@ func _ready() -> void:
 			"_x":
 				b.tapped.connect(close)
 			"_t":
+				b.sub = "The night is kept"
 				b.tapped.connect(func(): G.save(); G.save_cfg(); closing = true; G.main.to_title())
 			_:
-				b.tapped.connect(func(): show_tab(k))
+				b.tapped.connect(func(): go(k))
 	resized.connect(lay)
 	lay()
+func go(k: String) -> void:
+	if k.begins_with("p:"):
+		part = k.substr(2)
+		k = "set"
+	show_tab(k)
 func close() -> void:
 	if not closing:
 		closing = true
 		Snd.play("ui_back",-8)
 		G.save_cfg()
+func back() -> void:
+	## the back gesture, Escape and B: one step out, never two
+	if ask and is_instance_valid(ask):
+		ask.no()
+	elif editor and is_instance_valid(editor):
+		editor.done()
+	elif tapper and is_instance_valid(tapper):
+		tapper.gone = true
+	else:
+		close()
 func lay() -> void:
 	var sf: Vector4 = G.main.hud.sf
-	pan.position = Vector2(-90,-90)
-	pan.size = size+Vector2(180,180)
+	veil.material.set_shader_parameter("asp",size.x/maxf(1.0,size.y))
 	paint.size = size
+	pivot_offset = size*.5
 	var n := words.size()
-	var st := minf(112.0,(size.y-sf.y-sf.w-60.0)/n)
+	var st := minf(126.0 if not title else 118.0,(size.y-sf.y-sf.w-40.0)/n)
 	var y := size.y*.5-st*n*.5
 	for k in words:
-		if k == "_t":
-			y = maxf(y,size.y-sf.w-st-20.0)
 		words[k].position = Vector2(sf.x+34,y)
-		words[k].size = Vector2(maxf(300.0,size.x*.20),st)
+		words[k].size = Vector2(col()-20.0,st)
+		words[k].set_meta("x",words[k].position.x)
 		y += st
 	show_tab(tab)
+func col() -> float:
+	return clampf(size.x*.20,330.0,420.0)
 func show_tab(k: String) -> void:
 	if k == "help":
 		k = "set"
 		part = "help"
+	var again := k == tab and body != null
 	tab = k
 	bt = 0.0
 	for q in words:
-		words[q].on = q == k
-	paint.want = {"bag":"s_bed","quest":"s_quarrel" if G.d.shards.size() > 0 else "s_fall","set":"s_fall"}.get(k,"s_fall")
+		words[q].on = q == k or (title and q == "p:"+part)
 	if body:
 		body.queue_free()
 	parts = {}
-	body = Control.new()
+	body = Page.new()
+	body.menu = self
 	var sf: Vector4 = G.main.hud.sf
-	var x := sf.x+maxf(300.0,size.x*.20)+90.0
-	body.position = Vector2(x,sf.y+34)
-	body.size = Vector2(minf(size.x-x-sf.z-50.0,1420.0),size.y-sf.y-sf.w-68)
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var x := sf.x+34.0+col()+70.0
+	body.position = Vector2(x,sf.y+26)
+	body.size = Vector2(minf(size.x-x-sf.z-40.0,1460.0),size.y-sf.y-sf.w-52)
 	add_child(body)
 	match k:
+		"goal": goals()
 		"bag": bag()
 		"quest": quests()
 		"set": settings()
-	var i := 0
-	for c in body.get_children():
-		c.set_meta("y",c.position.y)
-		c.set_meta("i",i)
-		c.modulate.a = 0.0
-		i += 1
+	body.start()
+	if UI.keys and not again:
+		focus_first.call_deferred()
+func focus_first() -> void:
+	if body and is_instance_valid(body):
+		for c in body.inner.get_children():
+			if c is Control and c.focus_mode == Control.FOCUS_ALL and c.visible:
+				c.grab_focus()
+				return
+	words["_x"].grab_focus()
 func put(c: Control, p: Vector2, s := Vector2.ZERO, par: Control = null) -> Control:
 	c.position = p
 	if s != Vector2.ZERO:
 		c.size = s
-	(par if par else body).add_child(c)
+	(par if par else body.inner).add_child(c)
 	return c
+func head(t: String, y: float) -> float:
+	## a quiet heading. Returns where the next thing may begin
+	put(UI.label(t,UI.fi,UI.z(36),Color(.58,.67,.87)),Vector2(0,y))
+	return y+UI.z(36)*1.5
+# ------------------------------------------------------------------ goals
+func goals() -> void:
+	var w := body.size.x
+	var y := maxf(8.0,body.size.y*.10)
+	y = head(G.QUESTS.main.n,y)
+	var z := UI.z(60)
+	put(Ink.new(G.goal(),UI.fi,z,Color(.97,.97,1.0)),Vector2(0,y),Vector2(w,UI.fi.get_multiline_string_size(G.goal(),0,w,z).y+16))
+	y += UI.fi.get_multiline_string_size(G.goal(),0,w,z).y+60.0
+	var side := false
+	for id in ["salt","lamps","crows"]:
+		var st := G.qstep(id)
+		if st < 0:
+			continue
+		if not side:
+			side = true
+			y = head("Promises",y)
+		var q: Dictionary = G.QUESTS[id]
+		var last: bool = st >= q.s.size()-1
+		var tx: String = q.s[mini(st,q.s.size()-1)]
+		var e := Errand.new()
+		e.ic = {"salt":"salt","lamps":"lantern","crows":"feather"}[id]
+		e.n = q.n
+		e.t = tx
+		e.ok = last
+		if id == "lamps":
+			e.k = mini(4,G.d.lamps.size())
+			e.of = 4
+		elif id == "crows":
+			e.k = mini(3,int(G.d.crows))
+			e.of = 3
+		var h := e.high(w)
+		put(e,Vector2(0,y),Vector2(w,h))
+		y += h+22.0
+	put(UI.para("%s.   %s" % [World.ZN[G.main.world.zone].n if G.main.world and G.main.world.zone in World.ZN else "",UI.clock(G.d.time)],UI.fn,UI.z(30),Color(.56,.63,.80)),Vector2(0,maxf(y+20.0,body.size.y-60.0)),Vector2(w,44))
+# ------------------------------------------------------------------ bag
 func bag() -> void:
 	var it: Array = G.d.items.duplicate()
 	if sel == "" or not sel in it:
 		sel = it[0]
 	var w := body.size.x
-	put(Big.new(sel),Vector2(w*.5-150,body.size.y*.02),Vector2(300,300))
-	put(UI.label(G.ITEMS[sel][0],UI.fi,58,Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,body.size.y*.02+296),Vector2(w,70))
-	put(UI.para(G.item_text(sel),UI.fb,36,Color(.80,.83,.93)),Vector2(w*.12,body.size.y*.02+376),Vector2(w*.76,170))
-	(body.get_child(body.get_child_count()-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var H := body.size.y
+	var by := maxf(4.0,H*.02)
+	var big := minf(320.0,H*.32)
+	put(Big.new(sel),Vector2(w*.5-big*.5,by),Vector2(big,big))
+	put(UI.label(G.ITEMS[sel][0],UI.fi,UI.z(58),Color(.94,.95,1.0),HORIZONTAL_ALIGNMENT_CENTER),Vector2(0,by+big-10.0),Vector2(w,UI.z(58)*1.3))
+	var t := UI.para(G.item_text(sel),UI.fb,UI.z(37),Color(.82,.85,.94))
+	put(t,Vector2(w*.10,by+big+UI.z(58)*1.3),Vector2(w*.80,170))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ty := by+big+UI.z(58)*1.3+UI.fb.get_multiline_string_size(G.item_text(sel),0,w*.80,UI.z(37)).y+24.0
 	if sel == "book":
 		var tg := Word.new("Put it away, and take the lantern" if G.flag("book_on") else "Carry it instead of the lantern",42,1)
-		put(tg,Vector2(w*.5-420,body.size.y*.02+530),Vector2(840,86))
+		put(tg,Vector2(w*.5-420,ty),Vector2(840,92))
+		ty += 92.0
 		tg.tapped.connect(func(): G.set_flag("book_on",not G.flag("book_on")); Snd.play("page_1",-3); show_tab("bag"))
-	var cw := minf(170.0,w/it.size())
+	var low := 104.0 if G.flag("flare") else 0.0
+	var cw := minf(176.0,w/minf(8.0,it.size()))
+	var rows := int(ceil(it.size()*cw/maxf(cw,w-1.0)))
+	var per := int(ceil(float(it.size())/rows))
+	var sy := maxf(ty,H-low-rows*164.0)
 	for i in it.size():
 		var c := Slot.new(it[i],it[i] == sel)
-		put(c,Vector2(w*.5-cw*it.size()*.5+i*cw,body.size.y-(290 if G.flag("flare") else 190)),Vector2(cw,170))
+		var r := i/per
+		var inrow := mini(per,it.size()-r*per)
+		put(c,Vector2(w*.5-cw*inrow*.5+(i%per)*cw,sy+r*164.0),Vector2(cw,164))
 		var id: String = it[i]
-		c.tapped.connect(func(): sel = id; show_tab("bag"))
+		c.tapped.connect(func(): sel = id; show_tab("bag"); refocus(id))
 	if G.flag("flare"):
-		var b := Word.new("Play the music box",42,1)
-		put(b,Vector2(w*.5-240,body.size.y-104),Vector2(480,96))
+		var b := Word.new("Hum the lullaby",42,1)
+		put(b,Vector2(w*.5-240,sy+rows*164.0+4.0),Vector2(480,96))
 		b.tapped.connect(hum.bind(w*.5))
+func refocus(id: String) -> void:
+	if UI.keys:
+		for c in body.inner.get_children():
+			if c is Slot and c.id == id:
+				c.grab_focus()
 func hum(x: float) -> void:
 	var bd := body
 	for k in World.MEL:
 		if not is_instance_valid(bd):
 			return
 		Snd.play("mbox_%d" % (k+1),0,1.0,0.0)
-		put(Note.new([1,2,3,4,6][k]),Vector2(x-22+randf_range(-120,120),bd.size.y-150),Vector2(44,44),bd)
+		put(Note.new([1,2,3,4,6][k]),Vector2(x-22+randf_range(-120,120),bd.size.y-150),Vector2(44,44),bd.inner)
 		await get_tree().create_timer(.5).timeout
+# ------------------------------------------------------------------ journal
 func quests() -> void:
 	var w := body.size.x
-	put(UI.label(G.QUESTS.main.n,UI.fi,40,Color(.62,.70,.88)),Vector2(0,6))
-	put(UI.para(G.goal(),UI.fi,56,Color(.96,.97,1.0)),Vector2(0,58),Vector2(w,80))
-	var y: float = 90.0+UI.fi.get_multiline_string_size(G.goal(),0,w,56).y
-	for q in [["lantern","Lamps lit again",mini(4,G.d.lamps.size()),4],["feather","Black feathers",mini(3,int(G.d.crows)),3]]:
-		put(Tally.new(q),Vector2(0,y),Vector2(w,70))
-		y += 74
-	y += 34
-	if G.d.shards.size() > 0:
-		put(UI.label("What I remember",UI.fi,40,Color(.62,.70,.88)),Vector2(0,y))
-		y += 62
-		var i: int = G.d.shards.size()-1
-		while i >= 0 and y < body.size.y-40:
-			var tx: String = Story.mem(i)
-			put(UI.para(tx,UI.fn,35,Color(.84,.87,.96,maxf(.35,1.0-.16*(G.d.shards.size()-1-i)))),Vector2(0,y),Vector2(w,40))
-			y += 16+UI.fn.get_multiline_string_size(tx,0,w,35).y
-			i -= 1
+	var y := 8.0
+	if G.d.shards.size() == 0:
+		put(UI.para("Nothing yet. The small lights know something about you.",UI.fi,UI.z(46),Color(.80,.84,.95)),Vector2(0,body.size.y*.32),Vector2(w,200))
+		return
+	y = head("What I remember",y)
+	var i: int = G.d.shards.size()-1
+	while i >= 0:
+		var tx: String = Story.mem(i)
+		var new: bool = i == G.d.shards.size()-1
+		var z := UI.z(44 if new else 36)
+		var f: Font = UI.fi if new else UI.fn
+		var h: float = f.get_multiline_string_size(tx,0,w-40.0,z).y
+		var al := maxf(.62,1.0-.07*(G.d.shards.size()-1-i))
+		put(UI.para(tx,f,z,Color(.96,.97,1.0) if new else Color(.80,.84,.95,al)),Vector2(0,y),Vector2(w-40.0,h+8.0))
+		y += h+(34.0 if new else 24.0)
+		i -= 1
+# ------------------------------------------------------------------ settings
 func settings() -> void:
 	var w := body.size.x
-	var P := [["sound","Sound"],["pic","Picture"],["touch","Touch"],["help","How to play"],["about","About"]]
-	var tw := 0.0
-	for q in P:
-		tw += UI.fi.get_string_size(q[1],0,-1,42).x
-	var gap := (w-tw)/P.size()
-	var x := 0.0
-	for q in P:
-		var ww := UI.fi.get_string_size(q[1],0,-1,42).x+gap
-		var b := Word.new(q[1],42,1)
-		b.on = q[0] == part
-		put(b,Vector2(x,0),Vector2(ww,92))
-		var k: String = q[0]
-		b.tapped.connect(func(): part = k; show_tab("set"))
-		x += ww
-	var y := 138.0
+	var y := 10.0
+	if not title:
+		var f := UI.z(44)
+		var tw := 0.0
+		for q in PARTS:
+			tw += UI.fi.get_string_size(q[1],0,-1,f).x
+		while tw > w-PARTS.size()*18.0 and f > 26:
+			f -= 1
+			tw = 0.0
+			for q in PARTS:
+				tw += UI.fi.get_string_size(q[1],0,-1,f).x
+		var gap := (w-tw)/PARTS.size()
+		var x := 0.0
+		for q in PARTS:
+			var ww := UI.fi.get_string_size(q[1],0,-1,f).x+gap
+			var b := Word.new(q[1],f,1)
+			b.raw = true
+			b.on = q[0] == part
+			b.set_meta("bar",true)
+			put(b,Vector2(x,0),Vector2(ww,104),body)
+			var k: String = q[0]
+			b.tapped.connect(func(): part = k; show_tab("set"))
+			x += ww
+		body.top = 118.0
 	match part:
-		"sound":
-			slider("Music","music",0.0,1.0,y)
-			slider("Sounds and voices","sfx",0.0,1.0,y+118)
-			toggle("Vibration","It beats with your heart","haptics",y+236)
-			var sm: String = {AudioServer.SPEAKER_MODE_STEREO:"Stereo. Best with headphones: every sound has its place",AudioServer.SPEAKER_SURROUND_31:"Surround 3.1",AudioServer.SPEAKER_SURROUND_51:"Surround 5.1",AudioServer.SPEAKER_SURROUND_71:"Surround 7.1"}.get(AudioServer.get_speaker_mode(),"Stereo")
-			put(UI.para("Output: "+sm+".",UI.fn,33,Color(.66,.72,.86)),Vector2(0,y+374),Vector2(w,60))
 		"pic":
-			choice("Quality","Stays where you put it",Q.NAMES,Q.n(),y,func(i): G.main.set_quality(i))
-			toggle("Old screen","The bent glass of an old television","crt",y+118)
-			toggle("Shaking picture","When something heavy lands","shake",y+236)
-			toggle("Tilt for depth","Move the phone to look around things","tilt",y+354)
-			choice("Pictures a second","Fewer: a cooler phone, a longer evening",Q.FPS.map(func(f): return str(f)),Q.FPS.find(int(G.cfg.fps)),y+472,func(i): G.main.set_fps(Q.FPS[i]))
+			var lv := Level.new()
+			lv.names = UI.levels()
+			lv.best = UI.advise()
+			lv.v = clampi(int(G.cfg.quality),0,lv.names.size()-1)
+			put(lv,Vector2(0,y),Vector2(w,Level.high(w)))
+			lv.moved.connect(func(i): UI.set_level(i); look(lv,1.1))
+			y += lv.size.y+6.0
+			var br := slider("Brightness","Turn it up until you can only just see the third girl","bright",.6,1.6,y,true)
+			br.moved.connect(func(_v): UI.apply())
+			y += 124.0
+			var cal := Calib.new()
+			put(cal,Vector2(w*.44,y),Vector2(w*.56-70.0,190.0))
+			y += 206.0
+			var fp: Array = [30,60,120]
+			var ch := choice("Pictures a second",{30:"Cool phone, long evening",60:"Smooth",120:"Very smooth, if your screen can do it. Warmer phone"},fp,int(G.cfg.get("fps",60)),y,func(v): UI.set_fps(v))
+			y += ch+4.0
+			var sh := slider("Sharpness","Less is softer, and easier for the phone","sharp",.5,1.0,y,false)
+			sh.let.connect(func(): UI.sharp(); look(sh,.9))
+			y += 124.0
+			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
+			y = toggle("Shaking picture","When something heavy lands","shake",y)
+			if Desk.pc:
+				y = toggle("Full screen","F11 does the same","full",y)
+			else:
+				y = toggle("Tilt for depth","Move the phone to look around things","tilt",y)
+		"sound":
+			slider("Music","","music",0.0,1.0,y,false).moved.connect(func(_v): Snd.volumes())
+			y += 130.0
+			var s2 := slider("Sounds and voices","","sfx",0.0,1.0,y,false)
+			s2.moved.connect(func(_v): Snd.volumes())
+			s2.let.connect(func(): Snd.play("bell_3",-4))
+			y += 130.0
+			var tr := Row.new("Listen","A bell passes you from left to right. If it does not, turn the headphones around",42)
+			tr.right = "Play"
+			put(tr,Vector2(0,y),Vector2(w,Row.high(tr,w)))
+			tr.tapped.connect(func(): listen(tr))
+			y += tr.size.y+6.0
+			var ti := Row.new("Timing",timing(),42)
+			ti.right = "Tap along"
+			put(ti,Vector2(0,y),Vector2(w,Row.high(ti,w)))
+			ti.tapped.connect(func(): tapper = Tapper.new(); tapper.menu = self; add_child(tapper))
+			y += ti.size.y+6.0
+			y = toggle("Vibration","It beats with your heart","haptics",y)
+			var sm: String = {AudioServer.SPEAKER_MODE_STEREO:"stereo. Best with headphones, every sound has its place",AudioServer.SPEAKER_SURROUND_31:"surround 3.1",AudioServer.SPEAKER_SURROUND_51:"surround 5.1",AudioServer.SPEAKER_SURROUND_71:"surround 7.1"}.get(AudioServer.get_speaker_mode(),"stereo")
+			put(UI.para("You hear it in "+sm+".",UI.fn,UI.z(32),Color(.60,.67,.83)),Vector2(0,y+14),Vector2(w,60))
 		"touch":
-			slider("Button size","scale",.7,1.35,y)
-			toggle("Vibration","It beats with your heart","haptics",y+118)
-			put(UI.para("The left thumb can rest anywhere on the left half of the screen. The stick comes to it.",UI.fn,33,Color(.66,.72,.86)),Vector2(0,y+262),Vector2(w,90))
+			var pv := Thumb.new()
+			put(pv,Vector2(0,y),Vector2(w,250.0))
+			y += 262.0
+			var mv := Row.new("Move the buttons","Put every button where your thumb already is",42)
+			mv.right = "Open"
+			put(mv,Vector2(0,y),Vector2(w,Row.high(mv,w)))
+			mv.tapped.connect(edit)
+			y += mv.size.y+6.0
+			slider("Size","","ui_scale",.7,1.4,y,false).moved.connect(func(_v): UI.apply())
+			y += 124.0
+			slider("How easy to see","","btn_a",.25,1.0,y,false)
+			y += 124.0
+			y = toggle("Vibration","It beats with your heart","haptics",y)
+			put(UI.para("The left thumb can rest anywhere on the left half of the screen. The stick comes to it.",UI.fn,UI.z(32),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
+		"text":
+			var ex := Sample.new()
+			put(ex,Vector2(0,y),Vector2(w,330.0))
+			y += 346.0
+			var s3 := slider("Size of the letters","","text_scale",.8,1.4,y,false)
+			s3.let.connect(func(): show_tab("set"))
 		"help":
-			help(y-14)
+			help(y)
 		"about":
-			put(UI.para("Ma Sœur, la Lune\nA game by Adnan Naous (VC351).",UI.fi,46,Color(.92,.94,1.0)),Vector2(0,y),Vector2(w,130))
-			put(UI.para("Characters, portraits, painted scenes, icon and music were made for this game. Scenery uses free (CC0) models and photographed materials from Poly Haven and Quaternius. The map of the moon is by NASA.",UI.fb,34,Color(.74,.79,.92)),Vector2(0,y+160),Vector2(w,260))
-func slider(l: String, k: String, lo: float, hi: float, y: float) -> void:
+			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
+			y += UI.z(62)*1.35
+			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.z(38),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
+			y += UI.z(38)*1.9
+			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond and EB Garamond."]:
+				var z := UI.z(34)
+				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
+				y += UI.fb.get_multiline_string_size(t,0,w,z).y+22.0
+func look(c: Control, s: float) -> void:
+	## step aside for a moment: the setting is judged on the game, not on a word
+	keepc = c
+	peek = s
+func listen(tr: Control) -> void:
+	for i in 5:
+		if not is_instance_valid(tr):
+			return
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://audio/bell_%d.ogg" % (i+1))
+		p.bus = "SFX"
+		var bus := AudioServer.get_bus_index("SFX")
+		var pan := AudioEffectPanner.new()
+		pan.pan = lerpf(-1.0,1.0,i/4.0)
+		AudioServer.add_bus()
+		var n := AudioServer.bus_count-1
+		AudioServer.set_bus_name(n,"Pan%d" % n)
+		AudioServer.set_bus_send(n,AudioServer.get_bus_name(bus))
+		AudioServer.add_bus_effect(n,pan)
+		p.bus = AudioServer.get_bus_name(n)
+		var nm := p.bus
+		G.main.add_child(p)
+		p.play()
+		p.finished.connect(func():
+			p.queue_free()
+			var j := AudioServer.get_bus_index(nm)
+			if j > 0:
+				AudioServer.remove_bus(j))
+		tr.h = 1.0
+		await get_tree().create_timer(.42).timeout
+var tapper: Tapper
+func timing() -> String:
+	var n := int(G.cfg.get("tap_ms",0))
+	return "Wireless headphones are always a little late. Tap along with a bell once, and the game knows by how much"+(". Now: %d thousandths of a second" % n if n != 0 else "")
+var editor: Editor
+func edit() -> void:
+	editor = Editor.new()
+	editor.menu = self
+	add_child(editor)
+func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, see: bool) -> Sld:
 	var s := Sld.new()
 	s.text = l
+	s.sub = sub
 	s.lo = lo
 	s.hi = hi
-	s.v = G.cfg[k]
-	put(s,Vector2(0,y),Vector2(body.size.x,112))
-	s.moved.connect(func(v): G.cfg[k] = v; Snd.volumes(); G.main.hud.layout())
-func toggle(l: String, sub: String, k: String, y: float) -> void:
-	var s := Tog.new()
-	s.text = l
-	s.sub = sub
+	s.v = float(G.cfg[k])
+	put(s,Vector2(0,y),Vector2(body.size.x,120))
+	s.moved.connect(func(v): G.cfg[k] = v; if see: look(s,.7))
+	s.let.connect(func(): G.save_cfg())
+	return s
+func toggle(l: String, sub: String, k: String, y: float, see := false) -> float:
+	var s := Tog.new(l,sub,42)
 	s.on = G.cfg[k]
-	put(s,Vector2(0,y),Vector2(body.size.x,112))
-	s.tapped.connect(func(): G.cfg[k] = not G.cfg[k]; s.on = G.cfg[k]; G.save_cfg(); G.main.resize())
-func choice(l: String, sub: String, names: Array, cur: int, y: float, cb: Callable) -> void:
-	put(RowL.new(l,sub),Vector2(0,y),Vector2(body.size.x*.44,112))
+	put(s,Vector2(0,y),Vector2(body.size.x,Row.high(s,body.size.x)))
+	s.tapped.connect(func():
+		G.cfg[k] = not G.cfg[k]
+		s.on = G.cfg[k]
+		G.save_cfg()
+		if k == "haptics" and s.on:
+			FX.buzz(60,.8)
+		G.main.resize()
+		if see:
+			look(s,1.0))
+	return y+s.size.y+4.0
+func choice(l: String, say: Dictionary, vals: Array, cur, y: float, cb: Callable) -> float:
+	## a few words to choose from, and under them what the chosen one means
+	var w := body.size.x
+	var r := RowL.new(l,str(say.get(cur,"")))
+	put(r,Vector2(0,y),Vector2(w*.44,120))
 	var bs: Array = []
-	var w := body.size.x*.56/names.size()
-	for i in names.size():
-		var b := Word.new(names[i],38,1)
-		b.on = i == cur
-		put(b,Vector2(body.size.x*.44+i*w,y),Vector2(w,112))
+	var bw := (w*.56-30.0)/vals.size()
+	for i in vals.size():
+		var b := Word.new(str(vals[i]),44,1)
+		b.on = vals[i] == cur
+		put(b,Vector2(w*.44+i*bw,y),Vector2(bw,120))
 		bs.append(b)
 		var ii := i
 		b.tapped.connect(func():
-			cb.call(ii)
+			cb.call(vals[ii])
+			r.sub = str(say.get(vals[ii],""))
+			r.queue_redraw()
 			for j in bs.size():
 				bs[j].on = j == ii)
+	return 124.0
 func help(y: float) -> void:
 	## one line for each thing the hands can do, with the sign that is on the button
-	var L := [["left","Walk","Left thumb. Push further to run."],["jump","Jump","Hold it to go higher."],["strike","Lantern","Tap for three blows. Hold for a heavy one. Hit when their eyes flash and the blow goes back to them."],["use","Use","Doors, people, things on the ground."],["down","Down","Pull the left thumb down to drop through thin floors."]]
+	if Desk.mode != "touch":
+		put(Desk.page(0,0,0,title),Vector2(0,y),Vector2(body.size.x,body.size.y-y))
+		return
+	var L := [["left","Walk","Left thumb. Push further to run."],["jump","Jump","Hold it to go higher."],["strike","Lantern","Tap for three blows. Hold for a heavy one. Hit when their eyes flash and the blow goes back to them."],["up","Lift and fall","Push up and tap: they fly. In the air, pull down and tap: you fall on them."],["use","Use","Doors, people, things on the ground."],["down","Down","Pull the left thumb down to drop through thin floors."]]
 	if title or G.flag("flare"):
 		L.append(["flare","Moon Flare","Burns the dead, lights cold lamps, opens sleeping flowers."])
 	if title or G.has("brooch"):
 		L.append(["dash","Moth Step","A quick step through danger."])
 	L.append(["lantern","Shrines","Kneel to heal and save. Each one teaches you something the first time."])
-	L.insert(3,["up","Lift and fall","Push up and tap: they fly. In the air, pull down and tap: you fall on them."])
 	L.append(["hand","The slow moment","When the world goes grey: tap the light, hold it, or swipe the way it points."])
-	var H := HelpL.new()
-	H.L = L
-	put(H,Vector2(0,y),Vector2(body.size.x,body.size.y-y))
+	var w := body.size.x
+	var two := w > 1000.0
+	var cw := w/2.0-26.0 if two else w
+	var yy := [y,y]
+	for i in L.size():
+		var c := (i%2) if two else 0
+		var e := HelpI.new()
+		e.q = L[i]
+		var h := e.high(cw)
+		put(e,Vector2(c*(cw+52.0),yy[c]),Vector2(cw,h))
+		yy[c] += h+14.0
+func confirm(q: String, yes: String, no: String, cb: Callable) -> void:
+	ask = Ask.new(q,yes,no,cb)
+	add_child(ask)
 func _process(dt: float) -> void:
-	a = move_toward(a,0.0 if closing else 1.0,dt*(4.0 if closing else 2.8))
-	modulate.a = smoothstep(0,1,a)
-	bt += dt
+	var rd := minf(dt/maxf(.05,Engine.time_scale),.05)
+	a = move_toward(a,0.0 if closing else 1.0,rd*(4.2 if closing else 2.6))
+	var e := UI.soft(a) if not closing else a*a
+	peek = maxf(0.0,peek-rd)
+	var pk := smoothstep(0.0,.35,peek)
+	veil.material.set_shader_parameter("a",smoothstep(0.0,1.0,a)*(1.0-pk))
+	modulate.a = smoothstep(0.0,.6,a)
+	paint.modulate.a = e*(1.0-pk)
+	bt += rd
+	# everything comes from a little nearer than it rests, and leaves the same way
+	scale = Vector2.ONE*lerpf(1.045 if not closing else .975,1.0,e)
+	var i := 0
+	for k in words:
+		var u := UI.soft((a*1.5-i*.07))
+		words[k].modulate.a = u*(1.0-pk*.96)
+		words[k].position.x = float(words[k].get_meta("x"))-(1.0-u)*44.0+G.main.tilt.x*4.0
+		i += 1
 	if body and is_instance_valid(body):
-		for c in body.get_children():
-			if c.has_meta("i"):
-				# the lines rise out of the dark one after the other
-				var u := smoothstep(0.0,1.0,clampf((bt-.045*int(c.get_meta("i")))/.42,0,1))
-				c.modulate.a = u
-				c.position.y = float(c.get_meta("y"))+(1.0-u)*26.0
+		body.pk = pk
+		body.keepc = keepc if peek > 0.0 else null
 	if closing and a <= 0:
 		closed.emit()
 		queue_free()
 func _input(e: InputEvent) -> void:
-	if e.is_action_pressed("menu") and a > .5:
-		close()
+	UI.sense(e)
+	if (e.is_action_pressed("menu") or e.is_action_pressed("ui_cancel")) and a > .5 and not closing:
+		back()
 		get_viewport().set_input_as_handled()
-class Paint extends Control:
-	## a painting of the story, far away in the dark, turning slowly
-	var want := ""
-	var cur := ""
-	var u := 0.0
+	elif UI.keys and get_viewport().gui_get_focus_owner() == null and (e.is_action_pressed("ui_down") or e.is_action_pressed("ui_up") or e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right") or e.is_action_pressed("ui_accept")):
+		if ask and is_instance_valid(ask):
+			ask.first()
+		else:
+			focus_first()
+		get_viewport().set_input_as_handled()
+
+# ==================================================================== the parts it is made of
+class Page extends Control:
+	## what lies beside the words. It can be pushed up and down with the thumb, and thins out at its ends instead of being cut
+	var inner: Control
+	var menu: Menu
+	var top := 0.0
+	var y := 0.0
+	var v := 0.0
+	var most := 0.0
+	var id := -1
+	var p0 := Vector2.ZERO
+	var y0 := 0.0
+	var drag := false
+	var t := 0.0
+	var pk := 0.0
+	var keepc: Control
+	var bar_t := 0.0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner = Control.new()
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(inner)
+	func start() -> void:
+		var i := 0
+		var low := 0.0
+		for c in inner.get_children():
+			c.set_meta("i",i)
+			c.set_meta("y",c.position.y)
+			c.modulate.a = 0.0
+			low = maxf(low,c.position.y+c.size.y)
+			i += 1
+		inner.position.y = top
+		most = maxf(0.0,low+30.0-(size.y-top))
+		for c in inner.get_children():
+			if c is Control and c.focus_mode == Control.FOCUS_ALL:
+				c.focus_entered.connect(func(): if UI.keys: reach(c))
+	func reach(c: Control) -> void:
+		## keys move the page as well
+		var cy: float = float(c.get_meta("y",c.position.y))
+		var h := size.y-top
+		y = clampf(clampf(y,cy+c.size.y-h+70.0,cy-70.0),0.0,most)
+	func _input(e: InputEvent) -> void:
+		if menu == null or menu.closing or most <= 0.0 or (menu.editor and is_instance_valid(menu.editor)) or (menu.ask and is_instance_valid(menu.ask)) or (menu.tapper and is_instance_valid(menu.tapper)):
+			return
+		if e is InputEventScreenTouch:
+			if e.pressed and id < 0 and Rect2(global_position+Vector2(-20,top),size-Vector2(-40,top)).has_point(e.position):
+				id = e.index
+				p0 = e.position
+				y0 = y
+				drag = false
+				v = 0.0
+			elif not e.pressed and e.index == id:
+				id = -1
+				drag = false
+		elif e is InputEventScreenDrag and e.index == id:
+			var d: Vector2 = e.position-p0
+			if not drag and absf(d.y) > 18.0 and absf(d.y) > absf(d.x)*1.3:
+				drag = true
+				for c in inner.get_children():      # the finger is not pressing any more, it is pushing
+					if c is UI.Btn:
+						c.down = false
+					elif c is Sld:
+						c.stop()
+			if drag:
+				var ny := clampf(y0-d.y,-60.0,most+60.0)
+				v = lerpf(v,(ny-y)*60.0,.35)
+				y = ny
+		elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+			v += 900.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -900.0
+	func _process(dt: float) -> void:
+		var rd := minf(dt/maxf(.05,Engine.time_scale),.05)
+		t += rd
+		if id < 0:
+			y += v*rd
+			v *= exp(-rd*4.2)
+			var to := clampf(y,0.0,most)
+			y = lerpf(y,to,1.0-exp(-rd*14.0))
+		bar_t = 1.0 if drag or absf(v) > 20.0 else maxf(0.0,bar_t-rd*1.4)
+		var h := size.y-top
+		for c in inner.get_children():
+			if not c.has_meta("i"):
+				continue
+			var u := UI.soft((t-.040*int(c.get_meta("i")))/.42)
+			var cy: float = float(c.get_meta("y"))-y
+			c.position.y = cy+(1.0-u)*30.0
+			var e := 1.0
+			if most > 0.0:
+				e = smoothstep(-c.size.y*.75,-c.size.y*.05+6.0,cy)*smoothstep(h+c.size.y*.02,h-c.size.y*.80,cy)
+				c.mouse_filter = c.mouse_filter if not c is UI.Btn and not c is Sld else (Control.MOUSE_FILTER_STOP if e > .35 else Control.MOUSE_FILTER_IGNORE)
+			c.modulate.a = u*e*(1.0 if c == keepc else 1.0-pk*.97)
+			c.visible = c.modulate.a > .004
+		for c in get_children():
+			if c.has_meta("bar"):
+				c.modulate.a = 1.0-pk*.97
+		queue_redraw()
+	func _draw() -> void:
+		if most > 0.0:
+			var h := size.y-top
+			var k := h/(h+most)
+			var o := Vector2(size.x+18.0,top+h*clampf(y/maxf(1.0,most),0,1)*(1.0-k)+h*k*.5)
+			UI.dot(self,o,5.0,Color(.80,.88,1.0,(.22+.40*bar_t)*(1.0-pk)),h*k*.62)
+class Dust extends Control:
+	## a little light in the room behind the words
+	var P: Array = []
 	var t := 0.0
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		material = FX.mat("menupic",{})
+		for i in 26:
+			P.append([randf(),randf(),randf_range(.3,1.0),randf()*TAU])
 	func _process(d: float) -> void:
-		t += d
-		if cur != want:
-			u = move_toward(u,0.0,d*3.0)
-			if u <= 0:
-				cur = want
-		else:
-			u = move_toward(u,1.0,d*.9)
+		t += minf(d,.05)
 		queue_redraw()
 	func _draw() -> void:
-		if cur == "":
-			return
-		var k := maxf(size.x/1920.0,size.y/1080.0)*1.10
-		var st := Pics.still(cur)
-		for i in (1 if st else Pics.N[cur]):
-			var z = k*(1.0+.02*i+.012*sin(t*.11))
-			var s = Vector2(1920,1080)*z
-			var o = (size-s)*.5+Vector2(size.x*.10+sin(t*.09)*(14.0+16.0*i),cos(t*.07)*(6.0+6.0*i))
-			draw_texture_rect(st if st else FX.tex("%s_%d" % [cur,i]),Rect2(o,s),false,Color(1,1,1,smoothstep(0,1,u)))
+		var tl: Vector2 = G.main.tilt
+		for q in P:
+			var z: float = q[2]
+			var x := fposmod(q[0]+t*.0035*z+sin(t*.21+q[3])*.012+tl.x*.012*z,1.0)
+			var y := fposmod(q[1]-t*.0045*z,1.0)
+			UI.dot(self,Vector2(x,y)*size,2.0+5.0*z*z,Color(.74,.84,1.0,.20*z*(.55+.45*sin(t*.8+q[3]))))
 class Word extends UI.Btn:
 	## a word on the dark. Chosen, it steps forward and a low light lies under it
 	var m := 0.0
-	var base := Color(.70,.75,.88,.78)
+	var base := Color(.72,.77,.90,.86)
 	var pool := 0.0            # a little night behind the word when there is a picture under it
+	var raw := false           # sz is a finished size already
+	var seen := 0.0
 	func _init(tx := "", s := 60, align := 0) -> void:
 		super(tx,"",s)
 		al = align
 		f = UI.fi
+		flat = true
+	func _ready() -> void:
+		aura_n = UI.Aura.new(54.0,.0)
+		add_child(aura_n)
 	func _process(dt: float) -> void:
-		h = lerpf(h,1.0 if down else 0.0,1.0-exp(-dt*(24.0 if down else 6.0)))
-		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-dt*9.0))
+		var rd := minf(dt/maxf(.05,Engine.time_scale),.05)
+		h = lerpf(h,1.0 if down else 0.0,1.0-exp(-rd*(24.0 if down else 5.0)))
+		fo = lerpf(fo,1.0 if focused() else 0.0,1.0-exp(-rd*12.0))
+		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-rd*8.0))
+		var zz := sz if raw else UI.z(sz)
+		var w := f.get_string_size(text,0,-1,zz).x
+		var x := (size.x-w)*.5 if al == 1 else 26.0*m
+		aura_n.hold(Rect2(x-8.0,size.y*.5-zz*.42,w+16.0,zz*.84))
+		aura_n.material.set_shader_parameter("night",maxf(pool,.55*maxf(m,h)))
+		aura_n.k = maxf(pool,maxf(maxf(m*.9,h),fo))
+		aura_n.step(rd,maxf(maxf(m*.46,h),fo*(.62+.10*sin(FX.t*2.4))))
+		aura_n.visible = aura_n.k > .01 or aura_n.u < 1.3
+		if aura_n.u < 1.3:
+			aura_n.k = maxf(aura_n.k,1.0-aura_n.u/1.3)
 		queue_redraw()
 	func _draw() -> void:
-		var w := f.get_string_size(text,0,-1,sz).x
+		var zz := sz if raw else UI.z(sz)
+		var w := f.get_string_size(text,0,-1,zz).x
 		var x := (size.x-w)*.5 if al == 1 else 26.0*m
-		var y := size.y*.5+sz*.30
-		var g := maxf(m*.55,h)
+		var y := size.y*.5+zz*.30-(zz*.18 if sub != "" else 0.0)
+		var g := maxf(maxf(m*.7,h),fo)
 		if g > .01:
-			UI.dot(self,Vector2(x+w*.5,y-sz*.28),w*.62+90,Color(.56,.68,1.0,.34*g),sz*1.15)
-			UI.ray(self,Vector2(x-14,y+sz*.36),Vector2(x+w+14,y+sz*.36),5.0,Color(.86,.92,1.0,.85*g))
-		if pool > 0:
-			UI.dot(self,Vector2(x+w*.5,y-sz*.28),w*.62+110,Color(.004,.006,.014,pool),sz*1.5)
-		draw_string(f,Vector2(x,y),text,0,-1,sz,base.lerp(Color(1,1,1,1),clampf(m+h,0,1)))
+			UI.ray(self,Vector2(x-14,y+zz*.36),Vector2(x+w+14,y+zz*.36),4.0,Color(.86,.92,1.0,.75*g))
+		draw_string(f,Vector2(x,y),text,0,-1,zz,base.lerp(Color(1,1,1,1),clampf(m+h+fo,0,1)))
+		if sub != "":
+			draw_string(UI.fn,Vector2(x+2.0,y+zz*.62),sub,0,-1,int(zz*.46),Color(.62,.69,.85,.85))
 class RowL extends Control:
 	var text := ""
 	var sub := ""
@@ -308,70 +658,131 @@ class RowL extends Control:
 		sub = s
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		Menu.row(self,text,sub,0.0)
-static func row(c: Control, text: String, sub: String, h: float) -> void:
-	if h > .01:
-		UI.dot(c,Vector2(c.size.x*.5,c.size.y*.5),c.size.x*.60,Color(.50,.62,1.0,.20*h),c.size.y*.85)
-	c.draw_string(UI.fi,Vector2(0,c.size.y*.5+(2.0 if sub != "" else 14.0)),text,0,-1,42,Color(.92,.94,1.0))
+		Menu.row(self,text,sub,size.x)
+static func row(c: Control, text: String, sub: String, w: float, g := 0.0) -> void:
+	## the name of a setting and a plain sentence, one under the other, always in the middle of the row
+	var z := UI.z(42)
+	var zs := UI.z(29)
+	var hs := UI.fn.get_multiline_string_size(sub,0,w,zs).y if sub != "" else 0.0
+	var y := (c.size.y-(z*1.02+hs))*.5
+	c.draw_string(UI.fi,Vector2(0,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
 	if sub != "":
-		c.draw_string(UI.fn,Vector2(0,c.size.y*.5+40.0),sub,0,-1,28,Color(.60,.66,.80))
-class Tog extends UI.Btn:
+		c.draw_multiline_string(UI.fn,Vector2(0,y+z*1.02+zs*.95),sub,0,w,zs,-1,Color(.64,.70,.85))
+class Row extends UI.Btn:
+	## a whole line that is one button
+	var right := ""
+	func _init(t := "", s := "", z := 42) -> void:
+		super(t,"",z)
+		sub = s
+		flat = true
+	static func high(r: Row, w: float) -> float:
+		return maxf(116.0,UI.z(42)*1.02+UI.fn.get_multiline_string_size(r.sub,0,w-280.0,UI.z(29)).y+34.0)
+	func _ready() -> void:
+		aura_n = UI.Aura.new(48.0,.0)
+		add_child(aura_n)
+		resized.connect(func(): aura_n.hold(Rect2(-6,size.y*.18,size.x+12,size.y*.64)))
+		aura_n.hold(Rect2(-6,size.y*.18,size.x+12,size.y*.64))
+	func _process(dt: float) -> void:
+		super(dt)
+		scale = Vector2.ONE
+		aura_n.k = maxf(maxf(h if not self is Tog else (1.0 if down else 0.0),fo),1.0-aura_n.u/1.3)
+		aura_n.visible = aura_n.k > .01
+		aura_n.step(0.0,(.65 if down else 0.0)+fo*.50)
+	func _draw() -> void:
+		Menu.row(self,text,sub,size.x-280.0,maxf(h,fo))
+		var z := UI.z(42)
+		var w := UI.fi.get_string_size(right,0,-1,z).x
+		draw_string(UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
+		UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
+class Tog extends Row:
 	## a moon that is full or dark
 	var m := -1.0
 	func _process(dt: float) -> void:
-		h = lerpf(h,1.0 if down else 0.0,1.0-exp(-dt*(24.0 if down else 6.0)))
 		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-dt*9.0)) if m >= 0 else (1.0 if on else 0.0)
-		queue_redraw()
+		super(dt)
 	func _draw() -> void:
-		Menu.row(self,text,sub,h)
-		var o := Vector2(size.x-70,size.y*.5)
-		UI.dot(self,o,70,Color(.60,.74,1.0,.46*maxf(m,0)))
-		UI.icon(self,"full",o,17,Color(.55,.62,.80,.30).lerp(Color(1,1,1,1),maxf(m,0)))
+		Menu.row(self,text,sub,size.x-280.0,fo)
+		var k := maxf(m,0)
+		var o := Vector2(size.x-62,size.y*.5)
+		UI.dot(self,o,40,Color(.004,.006,.016,.8))
+		UI.dot(self,o,74,Color(.60,.74,1.0,.42*k))
+		UI.icon(self,"full",o,18,Color(.50,.57,.76,.34).lerp(Color(1,1,1,1),k))
 		var s := "On" if on else "Off"
-		draw_string(UI.fi,Vector2(size.x-140-UI.fi.get_string_size(s,0,-1,38).x,size.y*.5+13),s,0,-1,38,Color(.60,.66,.80).lerp(Color(1,1,1),maxf(m,0)))
+		var z := UI.z(38)
+		draw_string(UI.fi,Vector2(size.x-130-UI.fi.get_string_size(s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
 class Slot extends UI.Btn:
 	var id := ""
-	var m := -1.0
 	func _init(i: String, o: bool) -> void:
 		super("","",30)
 		id = i
 		on = o
-	func _process(dt: float) -> void:
-		super(dt)
+		flat = true
+	func _ready() -> void:
+		aura_n = UI.Aura.new(48.0,.7)
+		add_child(aura_n)
+		resized.connect(func(): aura_n.hold(Rect2(size*.5-Vector2(26,26),Vector2(52,52))))
+		aura_n.hold(Rect2(size*.5-Vector2(26,26),Vector2(52,52)))
 	func _draw() -> void:
-		UI.dot(self,size*.5,size.x*.62,Color(.56,.68,1.0,.10+.40*h))
-		UI.icon(self,id,size/2,size.x*(.22+.05*h),Color(.86,.90,1.0,.55+.45*h))
-class Tally extends Control:
-	var q: Array
-	func _init(z: Array) -> void:
-		q = z
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _draw() -> void:
-		UI.icon(self,q[0],Vector2(28,34),22,Color(.86,.90,1.0,.9))
-		draw_string(UI.fb,Vector2(74,46),q[1],0,-1,36,Color(.80,.84,.94))
-		for i in q[3]:
-			var o := Vector2(74+UI.fb.get_string_size(q[1],0,-1,36).x+54+i*48,34)
-			if i < q[2]:
-				UI.dot(self,o,34,Color(.60,.74,1.0,.6))
-			UI.icon(self,"full",o,10,Color(1,1,1,1) if i < q[2] else Color(.55,.62,.80,.26))
-class HelpL extends Control:
-	var L: Array = []
+		var e := maxf(h,fo)
+		UI.icon(self,id,size/2+Vector2(0,-6.0*e),minf(size.x,size.y)*(.23+.05*e),Color(.86,.90,1.0,.62+.38*e))
+class Errand extends Control:
+	## a promise: the thing it is about, what is left to do, how much of it is done
+	var ic := ""
+	var n := ""
+	var t := ""
+	var k := 0
+	var of := 0
+	var ok := false
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func high(w: float) -> float:
+		return maxf(104.0,UI.z(40)*1.2+UI.fb.get_multiline_string_size(t,0,w-110.0,UI.z(32)).y+12.0)
+	func _draw() -> void:
+		var al := .55 if ok else 1.0
+		UI.dot(self,Vector2(44,46),64,Color(.62,.74,1.0,.14*al))
+		UI.icon(self,ic,Vector2(44,46),27,Color(.90,.93,1.0,.95*al))
+		var z := UI.z(40)
+		draw_string(UI.fi,Vector2(108,z*.92),n,0,-1,z,Color(.94,.95,1.0,al))
+		var x := 108.0+UI.fi.get_string_size(n,0,-1,z).x+46.0
+		for i in of:
+			var o := Vector2(x+i*44.0,z*.66)
+			if i < k:
+				UI.dot(self,o,30,Color(.60,.74,1.0,.6*al))
+			UI.icon(self,"full",o,9.5,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.30))
+		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.z(32)*.92),t,0,size.x-110.0,UI.z(32),-1,Color(.74,.79,.92,al))
+class HelpI extends Control:
+	var q: Array
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func high(w: float) -> float:
+		return maxf(104.0,UI.z(40)*1.15+UI.fb.get_multiline_string_size(q[2],0,w-112.0,UI.z(31)).y+10.0)
 	func _process(_d: float) -> void:
 		queue_redraw()
 	func _draw() -> void:
-		var two := size.x > 900.0
-		var n := int(ceil(L.size()/2.0)) if two else L.size()
-		var w := size.x/2.0-24.0 if two else size.x
-		var h := minf(size.y/n,170.0)
-		var z := 38 if h > 124.0 else 32
-		for i in L.size():
-			var o := Vector2((i/n)*(w+48.0),(i%n)*h)
-			UI.dot(self,o+Vector2(48,h*.42),74,Color(.62,.74,1.0,.16+.05*sin(FX.t*1.6+i)))
-			UI.icon(self,L[i][0],o+Vector2(48,h*.42),25,Color(.94,.96,1.0))
-			draw_string(UI.fi,o+Vector2(112,h*.32),L[i][1],0,-1,z+4,Color(.94,.96,1.0))
-			draw_multiline_string(UI.fb,o+Vector2(112,h*.32+z),L[i][2],0,w-118,z-8,3 if h > 124 else 2,Color(.70,.75,.88))
+		UI.dot(self,Vector2(46,46),72,Color(.62,.74,1.0,.13+.04*sin(FX.t*1.6+position.y)))
+		UI.icon(self,q[0],Vector2(46,46),26,Color(.94,.96,1.0))
+		var z := UI.z(40)
+		draw_string(UI.fi,Vector2(110,z*.86),q[1],0,-1,z,Color(.94,.96,1.0))
+		draw_multiline_string(UI.fb,Vector2(110,z*1.10+UI.z(31)*.9),q[2],0,size.x-112.0,UI.z(31),-1,Color(.73,.78,.90))
+class Ink extends Control:
+	## a sentence that writes itself, letter after letter
+	var s := ""
+	var f: Font
+	var z := 40
+	var c := Color.WHITE
+	var t := -.18
+	func _init(tx: String, ff: Font, zz: int, cc: Color) -> void:
+		s = tx
+		f = ff
+		z = zz
+		c = cc
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(d: float) -> void:
+		if t < 4.0:
+			t += minf(d,.05)
+			queue_redraw()
+	func _draw() -> void:
+		UI.ink(self,f,s,Vector2(0,z*.86),size.x,z,c,t*46.0)
 class Big extends Control:
 	var id := ""
 	func _init(i: String) -> void:
@@ -382,9 +793,11 @@ class Big extends Control:
 	func _draw() -> void:
 		var o := size/2
 		var b := 1.0+.05*sin(FX.t*1.3)
-		UI.dot(self,o,size.x*.95*b,Color(.46,.58,1.0,.20))
-		UI.dot(self,o,size.x*.46*b,Color(.70,.82,1.0,.30))
-		UI.icon(self,id,o+Vector2(0,sin(FX.t*1.1)*5),size.x*.30,Color(1,1,1))
+		UI.dot(self,o,size.x*.95*b,Color(.46,.58,1.0,.16))
+		UI.dot(self,o,size.x*.46*b,Color(.70,.82,1.0,.26))
+		var tl: Vector2 = G.main.tilt
+		UI.icon(self,id,o+Vector2(9,14+sin(FX.t*1.1)*5)+tl*8.0,size.x*.31,Color(0,0,.01,.42))
+		UI.icon(self,id,o+Vector2(0,sin(FX.t*1.1)*5)-tl*8.0,size.x*.30,Color(1,1,1))
 class Note extends Control:
 	var ph := 1
 	var t := 0.0
@@ -403,37 +816,403 @@ class Note extends Control:
 		World.draw_moon(self,size/2,15,ph,Color(.86,.93,1,u))
 class Sld extends Control:
 	signal moved(v)
+	signal let
 	var text := ""
+	var sub := ""
 	var v := .5
 	var lo := 0.0
 	var hi := 1.0
 	var dn := false
 	var h := 0.0
+	var fo := 0.0
+	var hold := 0.0
+	func _init() -> void:
+		focus_mode = Control.FOCUS_ALL
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	func stop() -> void:
+		dn = false
 	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton:
+		UI.sense(e)
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed and e.position.x < size.x*.40:
 				return
+			var was := dn
 			dn = e.pressed
 			if dn:
+				FX.buzz(6,.2)
 				go(e.position.x)
-			else:
-				Snd.play("ui_tap",-7)
+			elif was:
+				Snd.play("ui_tap",-9)
+				let.emit()
+			accept_event()
 		elif e is InputEventMouseMotion and dn:
 			go(e.position.x)
+		elif e.is_action_pressed("ui_left",true) or e.is_action_pressed("ui_right",true):
+			v = clampf(v+(hi-lo)*(.05 if e.is_action_pressed("ui_right",true) else -.05),lo,hi)
+			h = 1.0
+			moved.emit(v)
+			let.emit()
+			accept_event()
 	func _process(d: float) -> void:
-		h = lerpf(h,1.0 if dn else 0.0,1.0-exp(-d*10.0))
+		h = lerpf(h,1.0 if dn else 0.0,1.0-exp(-d*9.0))
+		fo = lerpf(fo,1.0 if UI.keys and has_focus() else 0.0,1.0-exp(-d*12.0))
 		queue_redraw()
 	func go(x: float) -> void:
 		var x0 := size.x*.44
-		v = lerpf(lo,hi,clampf((x-x0)/(size.x-70.0-x0),0,1))
+		v = lerpf(lo,hi,clampf((x-x0)/(size.x-62.0-x0),0,1))
 		moved.emit(v)
 	func _draw() -> void:
-		Menu.row(self,text,"",h)
+		Menu.row(self,text,sub,size.x*.40,maxf(h,fo))
 		var y := size.y/2
 		var x0 := size.x*.44
-		var x1 := size.x-70.0
-		var x := lerpf(x0,x1,(v-lo)/(hi-lo))
-		UI.ray(self,Vector2(x0,y),Vector2(x1,y),4.0,Color(.62,.70,.90,.34))
-		UI.ray(self,Vector2(x0,y),Vector2(x+8,y),5.0,Color(.86,.92,1.0,.95))
-		UI.dot(self,Vector2(x,y),lerpf(52.0,84.0,h),Color(.62,.76,1.0,lerpf(.40,.75,h)))
-		UI.icon(self,"full",Vector2(x,y),15.0+4.0*h,Color(1,1,1))
+		var x1 := size.x-62.0
+		var x := lerpf(x0,x1,clampf((v-lo)/(hi-lo),0,1))
+		var g := maxf(h,fo)
+		UI.dot(self,Vector2((x0+x1)*.5,y),(x1-x0)*.62,Color(.004,.006,.016,.45),34.0)
+		UI.ray(self,Vector2(x0,y),Vector2(x1,y),4.0,Color(.62,.70,.90,.30))
+		UI.ray(self,Vector2(x0,y),Vector2(x+8,y),5.0+2.0*g,Color(.84,.91,1.0,.92))
+		UI.dot(self,Vector2(x,y),lerpf(54.0,96.0,g),Color(.62,.76,1.0,lerpf(.34,.70,g)))
+		UI.icon(self,"full",Vector2(x,y),15.0+5.0*g,Color(1,1,1))
+class Level extends Control:
+	## six pictures of the same moon, from a thin one to a full one
+	signal moved(i)
+	var names: Array = []
+	var best := 3
+	var v := 3
+	var down := -1
+	var g: Array = [0.0,0.0,0.0,0.0,0.0,0.0]
+	var fo := 0.0
+	func _init() -> void:
+		focus_mode = Control.FOCUS_ALL
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	static func high(_w: float) -> float:
+		return 176.0+UI.z(44)*1.1+UI.z(31)*2.6
+	func at(i: int) -> Vector2:
+		var w := size.x/names.size()
+		return Vector2(w*(i+.5),84.0)
+	func _gui_input(e: InputEvent) -> void:
+		UI.sense(e)
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			var i := clampi(int(e.position.x/(size.x/names.size())),0,names.size()-1)
+			if e.pressed:
+				down = i if e.position.y < 190.0 else -1
+			elif down >= 0:
+				if i == down:
+					pick(i)
+				down = -1
+			accept_event()
+		elif e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
+			pick(clampi(v+(1 if e.is_action_pressed("ui_right") else -1),0,names.size()-1))
+			accept_event()
+	func pick(i: int) -> void:
+		FX.buzz(8,.25)
+		Snd.play("ui_tap",-4)
+		if i != v:
+			v = i
+			moved.emit(i)
+	func _process(d: float) -> void:
+		fo = lerpf(fo,1.0 if UI.keys and has_focus() else 0.0,1.0-exp(-d*12.0))
+		for i in names.size():
+			g[i] = lerpf(g[i],1.0 if i == v or i == down else 0.0,1.0-exp(-d*9.0))
+		queue_redraw()
+	func _draw() -> void:
+		var n := names.size()
+		var a_ := at(0)
+		var b_ := at(n-1)
+		UI.dot(self,(a_+b_)*.5,(b_.x-a_.x)*.70,Color(.004,.006,.016,.55),90.0)
+		UI.ray(self,a_,b_,3.0,Color(.62,.70,.90,.22))
+		for i in n:
+			var o := at(i)
+			var k: float = g[i]
+			UI.dot(self,o,60.0,Color(.004,.006,.016,.85))
+			UI.dot(self,o,(58.0+40.0*k)*(1.0+.03*sin(FX.t*1.8)),Color(.62,.76,1.0,.07+.34*k+.16*fo*k))
+			# the lit part of the moon grows with what is in the picture
+			var r := 21.0+7.0*k
+			draw_circle(o,r,Color(.10,.125,.20,.9),true,-1,true)
+			var f := (i+1.0)/n
+			var V := PackedVector2Array()
+			for j in 25:
+				var an := -PI*.5+PI*j/24.0
+				V.append(o+Vector2(cos(an),sin(an))*r)
+			for j in 25:
+				var an := PI*.5-PI*j/24.0
+				V.append(o+Vector2(cos(an)*(1.0-2.0*f),sin(an))*r)
+			var c := Color(.66,.73,.90,.62).lerp(Color(1,1,1,1),k)
+			if i == n-1:
+				draw_circle(o,r,c,true,-1,true)
+			else:
+				UI.poly(self,V,c)
+			UI.dot(self,o,r*1.5,Color(c.r,c.g,c.b,.16+.10*k))
+			if i == best:      # what this phone can hold
+				var z := UI.z(25)
+				UI.txtc(self,UI.fn,o+Vector2(0,70.0),"best for this phone" if size.x > 900.0 else "best",z,Color(.72,.80,.97,.85),0)
+		var z := UI.z(44)
+		var x := clampf(at(v).x,0.0,size.x)
+		var nm := str(names[v][0])
+		var w := UI.fi.get_string_size(nm,0,-1,z).x
+		var y := 112.0+UI.z(25)+z*.9
+		draw_string(UI.fi,Vector2(clampf(x-w*.5,0.0,size.x-w),y),nm,0,-1,z,Color(1,1,1))
+		var zs := UI.z(31)
+		var ss := str(names[v][1])
+		var sw := minf(size.x,UI.fn.get_string_size(ss,0,-1,zs).x+4.0)
+		draw_multiline_string(UI.fn,Vector2(clampf(x-sw*.5,0.0,size.x-sw),y+zs*1.35),ss,HORIZONTAL_ALIGNMENT_CENTER,sw,zs,2,Color(.72,.78,.92))
+class Calib extends Control:
+	## three girls in the dark, each darker than the one before
+	var tx: Texture2D
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(_d: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		var b := float(G.cfg.bright)
+		var t := Loader.Scene.pic("ls_girl")
+		var ts := t.get_size()
+		UI.dot(self,size*.5,size.x*.70,Color(.002,.003,.006,.97),size.y*.80)
+		for i in 3:
+			var o := Vector2(size.x*(.22+.28*i),size.y*.96)
+			var l: float = [.30,.115,.040][i]*pow(b,1.8)
+			var h := size.y*.86
+			UI.dot(self,o-Vector2(0,h*.45),h*.72,Color(.55*l*1.2,.68*l*1.2,l*1.35,.85),h*.72)
+			draw_texture_rect(t,Rect2(o-Vector2(h*ts.x/ts.y*.5,h),Vector2(h*ts.x/ts.y,h)),false,Color(.001,.0015,.003,1.0))
+			UI.dot(self,o-Vector2(-h*.02,h*.80),5.0,Color(l*2.4,l*2.5,l*2.7,.9))
+class Sample extends Control:
+	## how the game will speak to you
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(_d: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		var o := Vector2(size.x*.5,0)
+		UI.dot(self,size*.5,size.x*.60,Color(.004,.006,.014,.60),size.y*.70)
+		var z := UI.z(50)
+		draw_string(UI.fi,Vector2(20,z),"Monsieur Vautrin",0,-1,z,Color(.68,.82,1.0))
+		draw_multiline_string(UI.fb,Vector2(20,z*1.2+UI.z(44)),"The tall house, back up the street. You know the way.",0,size.x-40.0,UI.z(44),2,UI.SIL)
+		UI.txtc(self,UI.fi,Vector2(o.x,size.y-24.0),"Nine nights ago, the moon stopped moving.",UI.z(44),Color(.96,.96,1.0),0)
+class Thumb extends Control:
+	## the buttons as they are now, small
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(_d: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		var H: Hud = G.main.hud
+		var k := minf(size.y/H.size.y,size.x/H.size.x)
+		var o := Vector2((size.x-H.size.x*k)*.5,0)
+		UI.dot(self,size*.5,H.size.x*k*.66,Color(.30,.38,.60,.13),size.y*.62)
+		H.mini(self,o,k)
+class Editor extends Control:
+	## the real buttons over the real game: take one and put it where the thumb is
+	var menu: Menu
+	var who := ""
+	var off := Vector2.ZERO
+	var a := 0.0
+	var gone := false
+	var ok: UI.Btn
+	var re: UI.Btn
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		ok = UI.Btn.new("Done","",44)
+		re = UI.Btn.new("As it was","",44)
+		for b in [ok,re]:
+			b.f = UI.fi
+			b.size = Vector2(300,104)
+			add_child(b)
+		ok.tapped.connect(done)
+		re.tapped.connect(func(): G.cfg.btn = {}; G.main.hud.layout(); G.save_cfg())
+		resized.connect(lay)
+		lay()
+		if UI.keys:
+			ok.grab_focus.call_deferred()
+	func lay() -> void:
+		var sf: Vector4 = G.main.hud.sf
+		ok.position = Vector2(size.x*.5+20.0,sf.y+18.0)
+		re.position = Vector2(size.x*.5-320.0,sf.y+18.0)
+	func done() -> void:
+		gone = true
+		G.save_cfg()
+	func _gui_input(e: InputEvent) -> void:
+		var H: Hud = G.main.hud
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			who = ""
+			if e.pressed:
+				var bd := 1.0
+				for k in Hud.MOVES:
+					var d: float = e.position.distance_to(H.B[k].p)/(H.B[k].r*1.5)
+					if d < bd:
+						bd = d
+						who = k
+				if who != "":
+					off = H.B[who].p-e.position
+					FX.buzz(12,.3)
+			else:
+				G.save_cfg()
+		elif e is InputEventMouseMotion and who != "":
+			H.shift(who,e.position+off)
+	func _process(d: float) -> void:
+		a = move_toward(a,0.0 if gone else 1.0,d*4.0)
+		modulate.a = a
+		menu.keepc = null
+		menu.peek = maxf(menu.peek,.36*a) if not gone else 0.0
+		queue_redraw()
+		if gone and a <= 0.0:
+			queue_free()
+	func _draw() -> void:
+		var H: Hud = G.main.hud
+		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.006,.014,.42))
+		H.mini(self,Vector2.ZERO,1.0,who)
+		UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.42),"Take a button and move it",UI.z(48),Color(.94,.96,1.0),0)
+		UI.txtc(self,UI.fn,Vector2(size.x*.5,size.y*.42+UI.z(46)),"The stick needs no place. It comes to your thumb",UI.z(32),Color(.70,.77,.92),0)
+class Tapper extends Control:
+	## a bell and a moon that beat together. Eight taps say how late the ear and the finger are
+	const SPB := .75
+	const N := 24
+	var menu: Menu
+	var a := 0.0
+	var gone := false
+	var pl: AudioStreamPlayer
+	var D: Array = []
+	var done_ := -1.0
+	var res := 0.0
+	var pulse := 0.0
+	var ok: UI.Btn
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		pl = AudioStreamPlayer.new()
+		pl.stream = song()
+		pl.bus = "SFX"
+		add_child(pl)
+		pl.play()
+		Snd.duck = 1.0
+		ok = UI.Btn.new("Done","",44)
+		ok.f = UI.fi
+		ok.size = Vector2(300,104)
+		add_child(ok)
+		ok.tapped.connect(func(): gone = true)
+		resized.connect(lay)
+		lay()
+	func lay() -> void:
+		ok.position = Vector2(size.x*.5-150.0,size.y-G.main.hud.sf.w-128.0)
+	static func song() -> AudioStreamWAV:
+		var hz := 22050
+		var b := PackedByteArray()
+		b.resize(int(hz*SPB*N)*2)
+		for i in N:
+			var o := int(hz*SPB*i)
+			var f := 523.25 if i%4 == 0 else 392.0
+			for j in int(hz*.34):
+				var t := float(j)/hz
+				var v := (sin(TAU*f*t)+.45*sin(TAU*f*2.76*t)*exp(-t*9.0)+.2*sin(TAU*f*5.4*t)*exp(-t*22.0))*exp(-t*11.0)*minf(1.0,t*900.0)
+				b.encode_s16((o+j)*2,int(clampf(v*.42,-1,1)*32000.0))
+		var w := AudioStreamWAV.new()
+		w.format = AudioStreamWAV.FORMAT_16_BITS
+		w.mix_rate = hz
+		w.data = b
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = int(hz*SPB*N)
+		return w
+	func now() -> float:
+		return pl.get_playback_position()+AudioServer.get_time_since_last_mix()-clampf(AudioServer.get_output_latency(),0.0,.35)
+	func tap() -> void:
+		var d := wrapf(now(),-SPB*.5,SPB*.5)
+		pulse = 1.0
+		FX.buzz(8,.3)
+		if done_ >= 0.0:
+			return
+		D.append(d)
+		if D.size() >= 10:      # the first two taps only find the beat
+			var L := D.slice(2)
+			L.sort()
+			res = (L[3]+L[4])*.5
+			done_ = 0.0
+			G.cfg.tap_ms = clampf(roundf(res*1000.0),-120.0,400.0)
+			if absf(G.cfg.tap_ms) < 18.0:
+				G.cfg.tap_ms = 0.0
+			G.save_cfg()
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+			tap()
+	func _input(e: InputEvent) -> void:
+		if (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo() and not e.is_action("ui_cancel") and done_ < 0.0:
+			tap()
+			get_viewport().set_input_as_handled()
+	func _process(d: float) -> void:
+		a = move_toward(a,0.0 if gone else 1.0,minf(d,.05)*3.6)
+		modulate.a = smoothstep(0.0,1.0,a)
+		pulse = maxf(0.0,pulse-d*3.0)
+		if done_ >= 0.0:
+			done_ += d
+			pl.volume_db = maxf(-60.0,pl.volume_db-d*30.0)
+		queue_redraw()
+		if gone and a <= 0.0:
+			menu.show_tab("set")
+			queue_free()
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO,size),Color(.004,.006,.014,.86))
+		var o := size*Vector2(.5,.40)
+		var b := pow(1.0-fposmod(now()/SPB,1.0),2.6) if done_ < 0.0 else .3
+		UI.dot(self,o,230.0+60.0*b,Color(.62,.76,1.0,.12+.30*b))
+		UI.icon(self,"full",o,56.0+7.0*b,Color(.92,.95,1.0,.55+.45*b))
+		UI.dot(self,o,120.0+200.0*(1.0-pulse),Color(.80,.88,1.0,.34*pulse))
+		for i in 8:
+			var q := o+Vector2((i-3.5)*46.0,190.0)
+			UI.dot(self,q,20.0,Color(1,1,1,.9) if D.size()-2 > i else Color(.5,.6,.85,.30))
+		var s := "Tap anywhere, each time you hear the bell"
+		if done_ >= 0.0:
+			s = "Right on the beat. Nothing to change" if G.cfg.tap_ms == 0.0 else "You hear it %d thousandths of a second late. The game will wait for you" % int(G.cfg.tap_ms) if G.cfg.tap_ms > 0.0 else "A little early. The game knows now"
+		UI.txtc(self,UI.fi,o+Vector2(0,290.0),s,UI.z(46),Color(.95,.96,1.0),0)
+class Ask extends Control:
+	## one question, two answers. The safe one is the one you find first
+	var q := ""
+	var yes := ""
+	var no_ := ""
+	var cb: Callable
+	var a := 0.0
+	var gone := false
+	var b: Array = []
+	func _init(qq: String, y: String, n: String, c: Callable) -> void:
+		q = qq
+		yes = y
+		no_ = n
+		cb = c
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		for t in [no_,yes]:
+			var w := Word.new(t,58,1)
+			w.base = Color(.94,.96,1.0) if t == no_ else Color(.74,.79,.92,.9)
+			add_child(w)
+			b.append(w)
+		b[0].tapped.connect(no)
+		b[1].tapped.connect(func(): if not gone: gone = true; cb.call())
+		resized.connect(lay)
+		lay()
+		if UI.keys:
+			first.call_deferred()
+	func first() -> void:
+		b[0].grab_focus()
+	func no() -> void:
+		gone = true
+	func lay() -> void:
+		var w := minf(560.0,size.x*.40)
+		for i in 2:
+			b[i].size = Vector2(w,130)
+			b[i].position = Vector2(size.x*.5+(-w-10.0 if i == 0 else 10.0),size.y*.56)
+	func _process(d: float) -> void:
+		a = move_toward(a,0.0 if gone else 1.0,minf(d,.05)*3.6)
+		modulate.a = smoothstep(0.0,1.0,a)
+		pivot_offset = size*.5
+		scale = Vector2.ONE*lerpf(1.05,1.0,UI.soft(a))
+		queue_redraw()
+		if gone and a <= 0.0:
+			queue_free()
+	func _draw() -> void:
+		draw_rect(Rect2(-size*.1,size*1.2),Color(.004,.006,.014,.80))
+		UI.dot(self,size*Vector2(.5,.48),size.x*.55,Color(.10,.14,.26,.30),size.y*.50)
+		var z := UI.z(62)
+		var w := minf(size.x*.80,1300.0)
+		var h := UI.fi.get_multiline_string_size(q,HORIZONTAL_ALIGNMENT_CENTER,w,z).y
+		draw_multiline_string(UI.fi,Vector2((size.x-w)*.5,size.y*.50-h+z*.6),q,HORIZONTAL_ALIGNMENT_CENTER,w,z,-1,Color(.96,.97,1.0))

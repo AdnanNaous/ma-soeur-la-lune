@@ -101,7 +101,7 @@ static func c_next() -> Array:
 	if G.flag("bells"):
 		return ["c","The altar is open. Go and kneel."]
 	if G.flag("salted") or not G.has("salt"):
-		return ["c","Play the music box, and ring the same song on the bells."]
+		return ["c","Go to the bells. Listen first. Then ring your song."]
 	return ["c","Three open graves, by the chapel. Salt first. Then the bells."]
 # ------------------------------------------------------------------ Monsieur Vautrin
 static func vautrin() -> Array:

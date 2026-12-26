@@ -52,6 +52,13 @@ static func data(w: String) -> Dictionary:
 		ct.diffuse_texture = FX.tex("ch_%s" % w)
 		ct.normal_texture = FX.tex("ch_%s_n" % w)
 		j["tex"] = ct
+		# a large figure may need more than one sheet: no picture is larger than a phone can hold
+		j["page"] = [ct]
+		for i in range(1,int(j.get("pages",1))):
+			var c2 := CanvasTexture.new()
+			c2.diffuse_texture = FX.tex("ch_%s_p%d" % [w,i])
+			c2.normal_texture = FX.tex("ch_%s_p%d_n" % [w,i])
+			j.page.append(c2)
 		if w.begins_with("margaux"):
 			# in the air she leaps like a runner instead of hanging with her arms out
 			var r = j.anims.run
@@ -187,6 +194,9 @@ func _show() -> void:
 	var f = F[i]
 	spr.region_rect = Rect2(f[0], f[1], f[2], f[3])
 	spr.offset = Vector2(f[4], f[5])
+	var pg: int = f[6] if f.size() > 6 else 0
+	if spr.texture != A.page[pg]:
+		spr.texture = A.page[pg]
 	if i/su != lb or su == 1:
 		frame.emit(anim, i/su)
 func bone(b: String) -> Vector2:

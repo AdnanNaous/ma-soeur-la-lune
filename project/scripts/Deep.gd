@@ -228,6 +228,7 @@ func build_castle() -> void:
 	w.wall(C0+3440,-1420,200)
 	w.wall(C0+2700,-2600,-330,60)
 	w.shrine("castle",C0+240)
+	Land.redhouse(w,C0)
 	w.fogq(w,C0-100,C0+3500,60,230,.6,Color(.10,.045,.065),Color(.22,.06,.07),1.0,6)
 	# four candle stands: each one also wakes or kills its neighbours
 	for i in 4:
@@ -284,6 +285,7 @@ func build_castle() -> void:
 		w.prop("p_brick",R+40+i*74.0,-1452,.20,-1,i%2==0,0.0,1.1)
 	w.wall(R+1930,-3000,0)
 	w.shrine("roof",R+180)
+	Land.roof(w,R)
 	w.fogq(w,R-200,R+2000,-1380,300,.8,Color(.09,.05,.075),Color(.24,.07,.08),1.6,6)
 	for i in 7:
 		bird(Vector2(R+520+i*190.0,-1700.0-(i%3)*60.0))

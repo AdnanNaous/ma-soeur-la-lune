@@ -61,41 +61,29 @@ func fresh() -> Dictionary:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	d = fresh()
-	if FileAccess.file_exists(CFG):
-		var c = JSON.parse_string(FileAccess.get_file_as_string(CFG))
-		if c is Dictionary:
-			for k in c:
-				if cfg.has(k):
-					cfg[k] = c[k]
-			Q.migrate(c,cfg)
-			cfg.quality = clampi(int(cfg.quality),0,5)
-			cfg.fps = int(cfg.fps) if int(cfg.fps) in Q.FPS else 60
-	else:
-		cfg.quality = Q.guess()
-		cfg.auto = OS.has_feature("mobile")
+	load_cfg()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot"):
 			bot = true
-	_inputs()
-
-func _inputs() -> void:
-	var m := {"left":[KEY_A,KEY_LEFT],"right":[KEY_D,KEY_RIGHT],"up":[KEY_W,KEY_UP],"down":[KEY_S,KEY_DOWN],"jump":[KEY_SPACE],"flare":[KEY_L,KEY_F],"dash":[KEY_K,KEY_SHIFT],"use":[KEY_E,KEY_ENTER],"strike":[KEY_X,KEY_J],"menu":[KEY_ESCAPE,KEY_TAB]}
-	var j := {"jump":JOY_BUTTON_A,"flare":JOY_BUTTON_RIGHT_SHOULDER,"strike":JOY_BUTTON_X,"dash":JOY_BUTTON_B,"use":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"left":JOY_BUTTON_DPAD_LEFT,"right":JOY_BUTTON_DPAD_RIGHT,"up":JOY_BUTTON_DPAD_UP,"down":JOY_BUTTON_DPAD_DOWN}
-	for a in m:
-		if not InputMap.has_action(a):
-			InputMap.add_action(a, 0.3)
-		for k in m[a]:
-			var e := InputEventKey.new()
-			e.physical_keycode = k
-			InputMap.action_add_event(a, e)
-		var b := InputEventJoypadButton.new()
-		b.button_index = j[a]
-		InputMap.action_add_event(a, b)
-	for ax in [["left",JOY_AXIS_LEFT_X,-1.0],["right",JOY_AXIS_LEFT_X,1.0],["up",JOY_AXIS_LEFT_Y,-1.0],["down",JOY_AXIS_LEFT_Y,1.0]]:
-		var e := InputEventJoypadMotion.new()
-		e.axis = ax[1]
-		e.axis_value = ax[2]
-		InputMap.action_add_event(ax[0], e)
+func load_cfg() -> void:
+	if not FileAccess.file_exists(CFG):
+		cfg.quality = Q.guess()
+		cfg.auto = OS.has_feature("mobile")
+		return
+	var js := JSON.new()
+	if js.parse(FileAccess.get_file_as_string(CFG)) != OK or not js.data is Dictionary:
+		cfg.quality = Q.guess()
+		return
+	var c: Dictionary = js.data
+	for k in c:
+		if cfg.has(k) and (num(cfg[k]) and num(c[k]) or cfg[k] is bool and c[k] is bool):   # a setting that makes no sense stays as it was
+			cfg[k] = c[k]
+	Q.migrate(c,cfg)
+	cfg.quality = clampi(int(cfg.quality),0,5)
+	cfg.fps = int(cfg.fps) if int(cfg.fps) in Q.FPS else 60
+	for k in ["music","sfx"]:
+		cfg[k] = clampf(float(cfg[k]),0.0,1.0)
+	cfg.scale = clampf(float(cfg.scale),.7,1.35)
 
 const LATER := {"book":"The page after mine is still empty. I look every time.","lantern":"There was only ever one lantern in our house. This one gives light, but it is not warm.","ribbon":"It is tied in a knot I do not know how to make.","key":"The key to our own front door. It has never opened from this side.","musicbox":"Six notes. I do not remember who used to wind it. I do not remember my own hands on it.","brooch":"A silver moth. I have been holding my breath for a long time."}
 func item_text(i: String) -> String:
@@ -131,21 +119,56 @@ func read_save(p: String) -> Dictionary:
 	var x = js.data
 	if not (x is Dictionary) or not x.has("cp") or int(x.get("v",0)) != 3:
 		return {}
-	var b := fresh()
-	for k in x:
-		if b.has(k) and typeof(b[k]) in [TYPE_DICTIONARY,TYPE_ARRAY] and typeof(x[k]) != typeof(b[k]):
-			continue   # a damaged field falls back to the value of a new game
-		b[k] = x[k]
-	b.hp = clampi(int(b.hp),1,9)
-	b.pts = int(b.pts)
-	b.crows = int(b.crows)
-	for k in b.q:
-		b.q[k] = int(b.q[k])
+	var b := mend(x)
 	if not World.CP.has(b.cp):
 		b.cp = "start"
+	if b.cp == "start" and b.flags.get("woke",false) and not b.flags.get("attic",false):
+		b.cp = "attic"   # older saves: she never left her room
 	if b.items.is_empty():
 		b.items = ["lantern"]
 	return b
+static func num(v) -> bool:
+	return typeof(v) in [TYPE_INT,TYPE_FLOAT]
+func mend(x: Dictionary) -> Dictionary:
+	## a damaged field falls back to the value of a new game, and what nobody knows is left out
+	var b := fresh()
+	for k in x:
+		var v = x[k]
+		if v == null:
+			continue
+		if b.has(k):
+			if num(b[k]) != num(v) or not num(v) and typeof(v) != typeof(b[k]):
+				continue
+		elif (k in ["hour","hide_i","khp","lhp","kd","ld","unseen"] or String(k).begins_with("t_")) and not num(v):
+			continue
+		elif k == "kturn" and not (v is Array and v.size() == 2 and v.all(func(z): return num(z))):
+			continue
+		b[k] = v
+	b.hp = clampi(int(b.hp),1,9)
+	for k in ["pts","crows","deaths"]:
+		b[k] = maxi(0,int(b[k]))
+	var q := {"main":0}
+	for k in b.q:
+		if QUESTS.has(k) and num(b.q[k]):
+			q[k] = clampi(int(b.q[k]),0,QUESTS[k].s.size()-1)
+	b.q = q
+	var f := {}
+	for k in b.flags:
+		f[k] = true if b.flags[k] else false
+	b.flags = f
+	# the phone may have closed the game between a door and the words behind it: the goal belongs to the place she wakes in
+	b.q.main = maxi(b.q.main,{"crypt":6,"under":6,"cistern":7,"woodin":8,"wood":8,"chapel":9,"spirit":10,"keep":10,"castle":10,"roof":10,"lake":10}.get(b.cp,0))
+	b["items"] = known(b["items"],ITEMS)
+	b.skills = known(b.skills,SKILLS)
+	b.lamps = known(b.lamps)
+	b.shards = known(b.shards)
+	return b
+func known(L: Array, D := {}) -> Array:
+	var o := []
+	for i in L:
+		if i is String and not i in o and (D.is_empty() or D.has(i)):
+			o.append(i)
+	return o
 func load_save() -> bool:
 	for p in [SAVE,SAVE+".bak"]:
 		var b := read_save(p)

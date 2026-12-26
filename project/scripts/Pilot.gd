@@ -36,7 +36,7 @@ const PRE := {
 	"cistern":["cistern",7,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper"]],
 	"wood":["woodin",8,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out"]],
 	"roof":["roof",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","kgate","siege_keep","keep_done","kcrank","kseed","kwater","candles","siege_red"]],
-	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves"]],
+	"cliff":["chapel",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white","kshadow","siege_keep","kgate","keep_done","candles","siege_red","birds","see_light","castle_done"]],
 	"chapel":["chapel",9,["lantern","key","letter","brooch"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing"]],
 	"spirit":["spirit",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in"]],
 	"keep":["keep",10,["lantern","key","letter","brooch","feather"],["crypt_in","plate","beam","siege_ossuary","weeper","cist_in","cist_gate","cist_twins","cist_out","wood_in","siege_clearing","bells","siege_graves","spirit_in","white"]],
@@ -121,7 +121,7 @@ func flat(x: float) -> float:
 ## what a player would do next, from the state of the story alone
 func goal() -> Dictionary:
 	# in the air she finishes the jump she began
-	if not p.is_on_floor() and lhop.has("hop") and w.zone in ["crypt","chapel","cistern"] and p.st == "move" and not (w.zone == "cistern" and w.cist.wet_):
+	if not p.is_on_floor() and lhop.has("hop") and w.zone in ["crypt","chapel","cistern","under"] and p.st == "move" and not (w.zone == "cistern" and w.cist.wet_):
 		return lhop
 	lhop = goal_()
 	return lhop
@@ -381,6 +381,8 @@ func _physics_process(dt: float) -> void:
 	mv = 0.0
 	var rdt := dt/maxf(.05,Engine.time_scale)
 	# story beats: read at a human pace, solve puzzles after a human pause
+	if w.keeper != null and is_instance_valid(w.keeper):
+		watch_k(w.keeper)
 	if m.qte_ui.live and m.qte_ui.st.live:
 		sing(m.qte_ui.st)
 		release()
@@ -825,6 +827,13 @@ func combat(e: Shade) -> void:
 		use_cd = 2.0
 		press_once("flare")
 var sung := [0,0,0,0]
+func watch_k(k) -> void:
+	if k.mode != kmode:
+		if k.mode in ["song","blow","turn","dead"] or kmode == "song":
+			say("   keeper %s -> %s, third %d, left %d, guard %.0f, hearts %d, notes %s" % [kmode,k.mode,k.phase()+1,k.hp,k.guard,G.d.hp,sung])
+		kmode = k.mode
+		react = randf_range(.02,.12)/skill+(randf_range(.1,.5) if randf() > skill+.12 else 0.0)   # how late she sees it this time
+		calm = randf()
 func sing(st: Strophe) -> void:
 	## taps like a hand does: near the beat, a little early or late, and now and then not at all
 	for n in st.all_():
@@ -850,12 +859,6 @@ func boss() -> void:
 	if k == null or not is_instance_valid(k):
 		return
 	stuck = 0
-	if k.mode != kmode:
-		if k.mode in ["song","blow","turn","dead"] or kmode == "song":
-			say("   keeper %s -> %s, third %d, left %d, guard %.0f, hearts %d, notes %s" % [kmode,k.mode,k.phase()+1,k.hp,k.guard,G.d.hp,sung])
-		kmode = k.mode
-		react = randf_range(.02,.12)/skill+(randf_range(.1,.5) if randf() > skill+.12 else 0.0)   # how late she sees it this time
-		calm = randf()
 	var dx = k.position.x-p.position.x
 	var s := signf(dx)
 	var out := -s if absf(p.position.x-s*90.0-13870) < 760 else s

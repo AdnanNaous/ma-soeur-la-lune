@@ -8,8 +8,11 @@ func snap(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png(out+n+".png")
 	print("SHOT ",n," draws=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
 func w(f: int) -> void:
+	# nothing is drawn while time passes, only the last frames before the picture. Many times faster without a graphics card
 	for i in f:
+		RenderingServer.render_loop_enabled = f-i <= 7
 		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
 func go(m) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DirAccess.make_dir_recursive_absolute(out)
@@ -23,6 +26,7 @@ func go(m) -> void:
 			N = int(x.substr(9))
 		elif x.begins_with("--do="):
 			ex = x.substr(5)
+	RenderingServer.render_loop_enabled = false
 	while not m.playing:
 		await get_tree().process_frame
 	await w(3)
@@ -168,6 +172,11 @@ func go(m) -> void:
 		K.seize()
 		await w(N)
 		await snap("at_keeper_2")
+		get_tree().quit()
+		return
+	if ex.begins_with("song"):
+		# --do=song:2:last:-.5,1.0,2.9  the rhythm moment of the second third; the numbers are beats of the phrase
+		await Strophe.shots(self,m,ex)
 		get_tree().quit()
 		return
 	if ex == "last":

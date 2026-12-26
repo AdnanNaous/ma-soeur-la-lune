@@ -19,8 +19,16 @@ func _process(dt: float) -> void:
 func w(f: int) -> void:
 	for i in f:
 		await get_tree().process_frame
+func settings() -> void:
+	## old settings files, and what becomes of them
+	for q in [[{"quality":3.0,"auto":false,"cv":2.0,"hz":true},4,120],[{"quality":0.0,"cv":2.0,"hz":false},1,60],[{"quality":1.0,"cv":2.0},2,120],[{"quality":0.0},4,120],[{"quality":2.0,"auto":false},3,120],[{"quality":5.0,"cv":3.0,"fps":30.0,"auto":false},5,30],[{"quality":0.0,"cv":3.0,"fps":60.0,"auto":false},0,60]]:
+		var cfg := {"quality":int(q[0].get("quality",0)),"fps":int(q[0].get("fps",60)),"auto":false,"cv":int(q[0].get("cv",1))}
+		Q.migrate(q[0],cfg)
+		print("SETTINGS ","OK  " if cfg.quality == q[1] and cfg.fps == q[2] and cfg.cv == 3 else "FAIL",q[0]," -> ",cfg)
+	print("SETTINGS here: level ",G.cfg.quality," fps ",G.cfg.fps," auto ",G.cfg.auto," cv ",G.cfg.cv)
 func go(m_) -> void:
 	m = m_
+	settings()
 	t0 = Time.get_ticks_msec()
 	stat("boot")
 	while not m.playing:

@@ -138,6 +138,7 @@ func road() -> void:
 	w.writing(R0+560,-250,"we did not look up",40,-.02)
 	w.writing(R0+4760,-430,"write it down   write it down   write it down",34,.015)
 	w.shrine("under",R0+260)
+	Land.under(w,R0)
 	var lc = w.prop("pr_lectern",R0+4020,-138,1.0,-2,false,0.0,1.3,true)
 	lc.material.set_shader_parameter("cel",1.0)
 	w.lk["lect"] = lc
@@ -395,6 +396,7 @@ class Lift extends World.Plat:
 	func _ready() -> void:
 		super()
 		sync_to_physics = true
+		disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE    # a body that was taken out of the physics comes back in the wrong place
 		tt = ph*per
 	func _physics_process(dt: float) -> void:
 		if G.main and G.main.world and absf(position.x-G.main.world.pl.position.x) > 2600:
