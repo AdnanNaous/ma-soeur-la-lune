@@ -139,7 +139,7 @@ func mend(x: Dictionary) -> Dictionary:
 		if b.has(k):
 			if num(b[k]) != num(v) or not num(v) and typeof(v) != typeof(b[k]):
 				continue
-		elif (k in ["hour","hide_i","khp","lhp","kd","ld","unseen"] or String(k).begins_with("t_")) and not num(v):
+		elif (k in ["hour","hide_i","khp","lhp","kd","ld","unseen","matches"] or String(k).begins_with("t_")) and not num(v):
 			continue
 		elif k == "kturn" and not (v is Array and v.size() == 2 and v.all(func(z): return num(z))):
 			continue

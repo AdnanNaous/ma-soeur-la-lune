@@ -516,10 +516,25 @@ func _physics_process(dt: float) -> void:
 		hold("up",upk > 0)
 	dropk -= dt
 	stuck += dt
+	var far := left(g)
+	if far < best-60.0:      # she is getting there, only slowly
+		best = far
+		stuck = 0
 	if stuck > 45.0 and w.fight == null:
 		say("STUCK %s at %s in %s" % [key,str(p.position.round()),w.zone])
 		stuck = 0
 		unstick(g)
+func left(g: Dictionary) -> float:
+	## how far it still is
+	if g.has("k"):
+		for i in w.inters:
+			if i.id == g.k:
+				return p.position.distance_to(i.p)
+	if g.has("x"):
+		return absf(p.position.x-float(g.x))
+	if g.has("hop"):
+		return p.position.distance_to(g.hop)
+	return 1e9
 func release() -> void:
 	for a in ["left","right","jump","down","strike","flare","dash"]:
 		hold(a,false)

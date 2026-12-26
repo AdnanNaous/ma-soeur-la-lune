@@ -643,6 +643,7 @@ func to_title() -> void:
 	Snd.ambience("amb_wood")
 	black(0,.01)
 	await get_tree().process_frame
+	dlg.quit()
 	inkoff()
 	leaving = false
 	show_title()

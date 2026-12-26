@@ -103,8 +103,11 @@ func title() -> void:
 	release()
 	if m.world == null or not is_instance_valid(m.world):
 		return
+	if m.playing and stuck() != "":
+		await calm(12.0)
 	if m.menu != null and is_instance_valid(m.menu):
 		m.menu.queue_free()
+		m.paused = false
 		await frames(1)
 	Engine.time_scale = 1.0
 	FX.stop_t = 0.0
@@ -165,6 +168,8 @@ func quiet_world() -> void:
 # ------------------------------------------------------------------ a patient player
 func answer() -> bool:
 	## one step through whatever waits for a finger. False when nothing waits
+	if m.away:       # nobody touches a phone that lies in a pocket
+		return true
 	if m.dlg.live:
 		if not m.dlg.ch.is_empty():
 			m.dlg.chosen.emit(randi()%m.dlg.ch.size())
