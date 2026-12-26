@@ -74,7 +74,9 @@ def model(S,name,limit):
         L=[]
         for o in it['obs']:
             if o.get('pic') or o.get('lit'): continue
-            me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),depsgraph=dg); me.transform(o.matrix_world); q=bpy.data.objects.new('q',me); S.sc.collection.objects.link(q); L.append(q)
+            me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),depsgraph=dg); me.transform(o.matrix_world)
+            if len(me.polygons)<=4 and me.polygons and me.polygons[0].normal.y>.3 and any(m and m.name.startswith(('p_','night_g')) for m in me.materials): me.flip_normals(); print('turned',o.data.materials[0].name)      # a picture looks at whoever looks at it
+            q=bpy.data.objects.new('q',me); S.sc.collection.objects.link(q); L.append(q)
         if not L: continue
         bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in L]; bpy.context.view_layer.objects.active=L[0]
         if len(L)>1: bpy.ops.object.join()
