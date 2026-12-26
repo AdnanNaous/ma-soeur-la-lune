@@ -48,7 +48,7 @@ class Start(Village):
     def camera(s,t): return Place.camera(s,t) if getattr(s,'solid',None) is not None or t!=s.T0 else Place.camera(s,t)
 @place('wood')
 class Wood(Place,Key):
-    at=(.0,-5.4,1.35); to=(.35,2,1.95); lens=25; cuts=(6.6,13.5); blood=5.6; focus=9.
+    at=(.0,-5.4,1.35); to=(.35,2,1.95); lens=25; cuts=(6.6,13.5); blood=5.4; focus=9.
     camera=Place.camera
     def build(s,S): s.alone=True; Key.build(s,S)
     def people(s,t): pass
