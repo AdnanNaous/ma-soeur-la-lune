@@ -53,7 +53,8 @@ func run() -> void:
 	feed(HOLDS,.0,OK_,900.0)
 	await m.arrive()
 	t.ok("after a long rest everything is as it was set",c.rung == 0 and Q.n() == 3 and m.vp.size == size0,[c.rung,Q.n(),m.vp.size])
-	# heat alone
+	# heat alone: one step after half a minute, not two
+	c.fresh_start()
 	feed(16.6,.0,{"state":2,"headroom":-1.0},40.0)
 	t.ok("heat alone is enough, where the phone tells it",c.rung == 1,c.rung)
 	c.fresh_start()
