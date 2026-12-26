@@ -1,5 +1,6 @@
 """Houses with weight: stone below, timber above, roofs that sag under old snow. Also crosses, stones, lanterns, fences."""
 from set3 import *
+from set3 import _mt
 MATS=dict(stone=lambda:pbr('medieval_blocks_02',.45,(.50,.55,.68),.35,.85,1.2,.30,2.5,dist=.06),plaster=lambda:pbr('worn_mossy_plasterwall',.40,(.46,.49,.60),.4,.9,.8,.16,2.),wood=lambda:pbr('medieval_wood',.6,(.30,.27,.29),.5,.8,.9,.38,4.),planks=lambda:pbr('weathered_planks',.7,(.34,.33,.38),.4,.8,.8,.2,4.),slate=lambda:pbr('roof_slates_02',.5,(.34,.40,.54),.4,.6,1.,.10,2.,spec=.5),snow=snowmat,dark=lambda:plain('dark',(.006,.007,.012),.25,spec=.6),iron=lambda:plain('iron',(.03,.032,.04),.5,metal=.7),rock=lambda:pbr('rock_boulder_cracked',.8,(.40,.45,.56),.35,.85,1.2,.42,4.,dist=.05),dirt=lambda:pbr('forrest_ground_01',.7,(.34,.30,.32),.5,.95,1.4,.30,5.,dist=.08))
 def mat(k): return MATS[k]() if isinstance(k,str) else k
 class Kit:
@@ -60,9 +61,9 @@ def house(w=4.4,d=5.,h1=2.3,h2=2.3,rh=4.,seed=1,lit=(),chim=1,door=-1.,bend=(.05
             for z in(z1+.06,zt): K['wood'].box((sd*(W2/2+.03),0,z),(.13,d+.5,.18))
             for i in range(5): K['wood'].box((sd*(W2/2+.03),-d/2-.1+(d+.2)*i/4,z1+h2/2),(.10,.14,h2))
     roof(K,W2,d+.44,zt,rh,.45,.20,14,seed)
-    if chim: cx=chim*W2*.27; K['stone'].box((cx,.5,zt+rh*.70),(.72,.72,rh*.95),Ry(chim*2),.04,seed); K['stone'].box((cx+.02,.5,zt+rh*1.18),(.92,.92,.16),None,.03,seed); K['snow'].box((cx+.02,.5,zt+rh*1.18+.12),(.86,.86,.12),None,.04,seed); K['dark'].box((cx+.02,.5,zt+rh*1.18+.17),(.4,.4,.05)); K['chimtop']=MB() if False else K['dark']
+    if chim: cx=chim*W2*.27; K['stone'].box((cx,.5,zt+rh*.70),(.72,.72,rh*.95),Ry(chim*2),.04,seed); K['stone'].box((cx+.02,.5,zt+rh*1.18),(.92,.92,.16),None,.03,seed); K['snow'].box((cx+.02,.5,zt+rh*1.18+.12),(.86,.86,.12),None,.04,seed); K['dark'].box((cx+.02,.5,zt+rh*1.18+.17),(.4,.4,.05))
     H=zt+rh; lx,tw=bend
-    def warp(v): z=v[:,2]/H; a=tw*z*1.2; c,s_=np.cos(a),np.sin(a); x=v[:,0]*c-v[:,1]*s_+lx*H*z**1.6+.05*np.sin(v[:,2]*1.3+seed); y=v[:,0]*s_+v[:,1]*c+.04*np.sin(v[:,2]*1.1+seed*2)+lx*.35*H*z**2; return np.stack([x,y,v[:,2]+.035*np.sin(v[:,0]*1.1+seed)+.03*np.sin(v[:,1]*1.3)],1)
+    def warp(v): z=np.maximum(v[:,2],0)/H; a=tw*z*1.2; c,s_=np.cos(a),np.sin(a); x=v[:,0]*c-v[:,1]*s_+lx*H*z**1.6+.05*np.sin(v[:,2]*1.3+seed); y=v[:,0]*s_+v[:,1]*c+.04*np.sin(v[:,2]*1.1+seed*2)+lx*.35*H*z**2; return np.stack([x,y,v[:,2]+.035*np.sin(v[:,0]*1.1+seed)+.03*np.sin(v[:,1]*1.3)],1)
     R_=dict(chim=warp(np.array([[chim*W2*.27,.5,zt+rh*1.30]]))[0],g=warp(np.array([[0,yb,zt+rh*.21]]))[0],a0=warp(np.array([[-W2*.245,yb,z1+h2*.52]]))[0],a1=warp(np.array([[W2*.245,yb,z1+h2*.52]]))[0],b0=warp(np.array([[wx,y0,1.72]]))[0]); return K.out(warp),R_
 MATS['glow']=lambda: glowpane('glow',(1.,.50,.17),3.2)
 def glowpane(name,c,e):
