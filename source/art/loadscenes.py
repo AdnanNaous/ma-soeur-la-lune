@@ -220,6 +220,7 @@ def done(s,prev):
 def settings():
     """import settings: compressed for the graphics chip, with mip levels"""
     for f in sorted(glob.glob(T+'/ls_*.webp.import')+glob.glob(T+'/load_*.webp.import')):
+        if 'ls_girl' in f: continue
         s=o=open(f).read()
         for k,v in {'compress/mode':'2','compress/high_quality':'true','mipmaps/generate':'true','compress/normal_map':'2','detect_3d/compress_to':'0','process/fix_alpha_border':'false','process/size_limit':'0'}.items(): s=re.sub(re.escape(k)+r'=.*',f'{k}={v}',s)
         if s!=o: open(f,'w').write(s); print('set',os.path.basename(f))

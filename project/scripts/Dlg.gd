@@ -79,14 +79,14 @@ func _ready() -> void:
 		c.modulate.a = 0
 func font_for(s: String) -> void:
 	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
-	tx.add_theme_font_size_override("normal_font_size",UI.z(56 if s == "k" else 44))
-	nm.add_theme_font_size_override("font_size",UI.z(50))
+	tx.add_theme_font_size_override("normal_font_size",UI.read(60 if s == "k" else 52,3.9 if s == "k" else 3.5))
+	nm.add_theme_font_size_override("font_size",UI.read(52,3.4))
 func layout() -> void:
 	var s := size
 	if s.x < 10:
 		return
 	var sf: Vector4 = G.main.hud.sf if G.main and G.main.hud else Vector4(28,22,28,22)
-	var w := minf(s.x-sf.x-sf.z-60,1500.0)
+	var w := minf(s.x-sf.x-sf.z-60,1760.0)
 	ph = minf(minf(s.y*.90,1120.0),s.x*.58)
 	var q: Array = FIT.get(sp,FIT.m)
 	por.size = Vector2(1080.0/1320.0,1.0)*ph*float(q[0])
@@ -98,7 +98,7 @@ func layout() -> void:
 	var f: Font = tx.get_theme_font("normal_font")
 	var fs: int = tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
-	bh = maxf(236.0,th+(68.0+UI.z(50) if nm.text != "" else 92.0))
+	bh = maxf(236.0,th+(68.0+UI.read(52,3.4) if nm.text != "" else 92.0))
 	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
 	# the dusk itself runs from edge to edge and has no border
 	box.size = Vector2(s.x,bh+sf.w+190.0)
@@ -123,7 +123,7 @@ func place() -> void:
 	por.position = Vector2(cx-por.size.x*.52,size.y-ph*float(q[2])-por.size.y*float(q[1]))
 	var x := bx.x+50.0+(pw if left else 0.0)
 	nm.position = Vector2(x,bx.y+16)
-	tx.position = Vector2(x,bx.y+(34.0+UI.z(50) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
+	tx.position = Vector2(x,bx.y+(34.0+UI.read(52,3.4) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
 	tx.size = Vector2(tw,bh-70)
 	deco.tx = x-bx.x
 	deco.tw = tw
@@ -428,7 +428,7 @@ class Cap extends Control:
 			queue_redraw()
 	func _draw() -> void:
 		var f: Font = UI.fi
-		var z := UI.z(58)
+		var z := UI.read(60,3.9)
 		var sp := f.get_string_size(" ",0,-1,z).x
 		var L: Array = [[]]
 		var W: Array = [0.0]
@@ -459,7 +459,7 @@ class Answer extends UI.Btn:
 	## something she could say
 	func _draw() -> void:
 		var e := maxf(h,fo)
-		var zz := UI.z(sz)
+		var zz := UI.read(sz+6,3.4)
 		var tw := f.get_string_size(text,0,-1,zz).x
 		if tw > size.x-60.0:
 			zz = int(zz*(size.x-60.0)/tw)

@@ -5,6 +5,7 @@ extends Node
 ## --ui=game:hud,game:pause          with the world loaded (add --bot --fast)
 ## --ui=stress                       opens the menu in every kind of moment and prints UI OK or UI FAIL
 var out := "user://shots/"
+var shape_n := ""          # the shape of the glass, in front of every name
 var m
 func snap(n: String) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -12,7 +13,7 @@ func snap(n: String) -> void:
 	RenderingServer.render_loop_enabled = true      # only what is photographed is drawn: seven frames fill every buffer of the lens
 	for i in 7:
 		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out+n.replace(":","_")+".png")
+	get_viewport().get_texture().get_image().save_png(out+shape_n+n.replace(":","_")+".png")
 	print("SHOT ",n)
 	RenderingServer.render_loop_enabled = false
 func w(f: int) -> void:
@@ -27,6 +28,13 @@ func go(main) -> void:
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--ui="):
 			L = Array(x.substr(5).split(","))
+	if L[0] == "save":       # somebody has played already: the title offers to go on
+		G.d = G.fresh()
+		for f in ["woke","lan","flare"]:
+			G.d.flags[f] = true
+		G.d.cp = "crypt"
+		G.d.time = 1520.0
+		G.save()
 	if L[0] == "boot":
 		await w(12)
 		await snap("ui_boot")
@@ -131,10 +139,11 @@ func at(x: float, y := 1e9) -> void:
 	m.busy = false
 	W.pl.ctl = true
 	W.pl.inv = 9999
-	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x)-4.0))
+	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x,-400.0 if x > 8700.0 and x < 17000.0 else 1e9)-4.0))
 	W.zone = ""
 	W.set_zone(W.zone_at(x),true)
 	W.snap_cam()
+	await m.arrive()          # a place is only photographed when it is there
 func rich() -> void:
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather","letter","crow"]
 	for f in ["flare","woke","lan"]:
@@ -153,7 +162,7 @@ func do_game(z) -> void:
 	rich()
 	var x := float(z[2]) if z.size() > 2 and z[2].is_valid_float() else 900.0
 	if z[1] != "pause":
-		at(x)
+		await at(x)
 	for t in m.world.trigs:
 		t.done = true
 	await w(4)
@@ -227,7 +236,7 @@ func do_game(z) -> void:
 				m.dlg.ch[0].down = true
 				await w(6)
 		"pause":
-			at(900.0)
+			await at(900.0)
 			await w(6)
 			m.open_menu()
 			await w(2)
@@ -296,7 +305,7 @@ func do_stress(_z) -> void:
 	var W: World = m.world
 	for t in W.trigs:
 		t.done = true
-	at(700.0)
+	await at(700.0)
 	await w(40)
 	say("walking",await press_menu())
 	await calm("walking, after")
@@ -349,7 +358,7 @@ func do_stress(_z) -> void:
 	await calm("slow moment, after")
 	# through a door, in every phase of it
 	for d in [2,20,50,90,140]:
-		at(700.0)
+		await at(700.0)
 		await w(10)
 		W.door_to(Vector2(27900,-4),1.0)
 		await w(d)
@@ -363,7 +372,7 @@ func do_stress(_z) -> void:
 			m.menu.back()
 			await w(60)
 	# death
-	at(700.0)
+	await at(700.0)
 	await w(20)
 	W.pl.inv = 0
 	G.d.hp = 1
@@ -450,3 +459,31 @@ func do_push(_z) -> void:
 			await get_tree().process_frame
 		await snap("ui_push_%d" % i)
 		i += 1
+
+func do_shape(z) -> void:
+	## shape:1260:540[:left:top:right:bottom]  the window is folded into this shape, with a cutout if one is given. Everything after it is
+	## photographed in it. The X server must be at least as large
+	RenderingServer.render_loop_enabled = true
+	UI.notch = Rect2(float(z[3]),float(z[4]),float(z[5]),float(z[6])) if z.size() > 6 else Rect2()
+	get_window().size = Vector2i(int(z[1]),int(z[2]))
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	m.hud.layout()
+	RenderingServer.render_loop_enabled = false
+	shape_n = "%sx%s_" % [z[1],z[2]]
+	print("SHAPE ",z[1],"x",z[2]," canvas ",m.lsize," one mm = %.1f px" % UI.mm)
+func do_cfg(z) -> void:
+	## cfg:lefty:1  cfg:reach:.6
+	G.cfg[z[1]] = (float(z[2]) if z[2].contains(".") else (int(z[2]) == 1 if typeof(G.cfg[z[1]]) == TYPE_BOOL else int(z[2])))
+	UI.apply()
+	shape_n += z[1]+z[2]+"_"
+func do_begin(_z) -> void:
+	## from the title into the world, without the waiting
+	for f in ["woke","lan","flare"]:
+		G.d.flags[f] = true
+	G.d.cp = "village"
+	G.save()
+	m.start(true)
+	while not m.playing or m.loader.live:
+		await get_tree().process_frame
+	await w(10)

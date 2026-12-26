@@ -3,7 +3,7 @@ class_name TitleFilm extends Stage
 ## in front of it and a little depth when the phone is tilted. It is shown inside the world's own picture, so the lens, the grain and
 ## the blur behind the menus are the same as everywhere. Without the film, or when it does not start, the living scene stands there.
 const FILE := "res://clip/title.ogv"
-const MID := Vector2(.60,.50)      # what must stay in the picture on a narrow screen (the girl and the moon)
+const MID := Vector2(.655,.50)     # the girl and the moon: on a narrow screen they stand right of the name
 const LENS := {"bloom":.30,"paint":.22,"lift":Vector3(.004,.006,.012),"grain":.026}
 var was := {}
 var film := false
@@ -23,7 +23,7 @@ static func path() -> String:
 			return "res://clip/%s.ogv" % x.substr(7)
 	return FILE
 static func make() -> Stage:
-	return TitleFilm.new() if ResourceLoader.exists(path()) and DisplayServer.get_name() != "headless" and not G.bot else Stage.new()
+	return TitleFilm.new() if ResourceLoader.exists(path()) and DisplayServer.get_name() != "headless" and not G.bot and not "--living" in OS.get_cmdline_user_args() else Stage.new()
 func build_title() -> void:
 	view = G.main.lsize
 	vid = VideoStreamPlayer.new()
@@ -80,7 +80,7 @@ func fit() -> void:
 	var a := view.x/view.y
 	var f := 16.0/9.0
 	var s := Vector2(minf(1.0,a/f),minf(1.0,f/a))       # cover: the part of the film this screen can show
-	var o := Vector2(clampf(MID.x-s.x*.5,0.0,1.0-s.x),clampf(MID.y-s.y*.5,0.0,1.0-s.y))
+	var o := Vector2(clampf(MID.x-s.x*.70,0.0,1.0-s.x),clampf(MID.y-s.y*.5,0.0,1.0-s.y))
 	fm.set_shader_parameter("crop",Vector4(o.x,o.y,s.x,s.y))
 	bits.view = view
 func _process(dt: float) -> void:
