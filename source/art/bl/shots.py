@@ -143,8 +143,8 @@ def paper():
 @film('s_grave',15.5)
 class Grave(Shot):
     """nine rings of the bell. Everybody looks down. The scarf moves on the cross. At the end they all look up at us"""
-    moon=unit(V(.020,1,.205)); lens=40; fst=2.6; amb=(.012,.019,.042); blood=4.7
-    ring=[(-1.78,.95,'watchman',58,0),(-1.32,1.75,'corbeau',34,2),(2.02,1.65,'watchman',-42,4),(2.25,.62,'bastien',-66,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
+    moon=unit(V(-.016,1,.205)); lens=40; fst=2.6; amb=(.012,.019,.042); blood=4.7
+    ring=[(-1.78,.95,'watchman',58,0),(-1.32,1.75,'corbeau',34,2),(2.14,1.55,'watchman',-42,4),(2.25,.62,'bastien',-66,6),(-2.55,.05,'bastien',84,1),(2.65,-.05,'watchman',-88,5)]
     near=[(-1.95,-3.10,'watchman',152,3),(2.02,-2.75,'watchman',-150,7)]
     def build(s,S):
         def h(x,y): r=np.hypot(x,(y-.15)*1.0); hill=.55*np.exp(-(x*x+(y-.6)**2)/16.)-.05*np.abs(x)*.2; m=.17*np.exp(-((x/.42)**2+((y+.45)/.78)**2)**1.6); return hill+m+.10*fbm(x,y,.7,5,4)+.05*fbm(x,y,2.6,8,3)
@@ -167,7 +167,7 @@ class Grave(Shot):
             for me in F[i%3]: put(me,(x,y,-.6),R.uniform(0,360),k)
         town.picket(h,-16,-2.1,lambda x: 7.6+.03*x*x*.3,90,1); town.picket(h,2.1,16,lambda x: 7.6+.03*x*x*.3,90,2)
         grass(S,h,-9,9,-6.5,9,15000,.24,2,snow=.6); grass(S,h,-4.5,4.5,-6.6,-4.2,2400,.5,5,lambda x,y: np.clip(.25+2.2*fbm(x,y,1.3,4,3),0,1)*(np.abs(x)>.5),name='grass')
-        S.world((.045,.065,.125),1.,s.moon,(1.,.25,.15),1.2); S.sun(unit(V(-.22,1,.48)),2.0,(.60,.72,1.),2.2,'moon'); S.sun(unit(V(.05,1,.24)),.55,(1.,.22,.13),5.,'red'); S.area((-5,-7,5.),(0,0,1),100,(.50,.64,1.),4.); S.only(S.sun(unit(V(-.3,1,.65)),7.,(.62,.74,1.),5.)); S.only(S.sun(unit(V(.8,.8,.3)),2.2,(1.,.36,.24),6.))
+        S.world((.045,.065,.125),1.,s.moon,(1.,.25,.15),1.2); S.sun(unit(V(-.22,1,.48)),2.0,(.60,.72,1.),2.2,'moon'); S.sun(unit(V(.05,1,.24)),.55,(1.,.22,.13),5.,'red'); S.area((-5,-7,5.),(0,0,1),100,(.50,.64,1.),4.); S.only(S.sun(unit(V(-.3,1,.65)),7.,(.62,.74,1.),5.)); S.only(S.sun(unit(V(.8,.8,.3)),2.2,(1.,.36,.24),6.)); S.only(S.area((-2.6,-3.2,3.4),(0,2.,2.),130,(.62,.74,1.),1.6)); S.only(S.point((.1,.2,.75),16,(1.,.50,.18),.25))
         s.lamps=[]
         for (x,y,sx) in((-.86,-.10,1),(.92,.22,-1)): z=gz(x,y); town.lantern((x,y,z+.41),1.,30,rz=20*sx); s.lamps.append(V(x,y,z+.12))
         def mourner(i,x,y,who,yaw,ph,nearby=False):
@@ -186,7 +186,7 @@ class Grave(Shot):
         s.held=[]
         for i in(0,3,5): L=town.lantern((0,0,0),.92,26); s.held.append((i,L))
         def child(m,t): M=m[BI['spine_03']]@core.IREST[BI['spine_03']]; j=.008*math.sin(t*9)*max(0,math.sin(t*1.1)); ik(m,'r',ap(M,A3(-.045,-.19,1.47+j)),M[:3,:3]@A3(-.8,-.1,-.6),1); ik(m,'l',ap(M,A3(.045,-.195,1.45+j)),M[:3,:3]@A3(.8,-.1,-.6),1)
-        ex,ey=1.16,1.95; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-24,lean=9+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
+        ex,ey=1.36,1.75; s.ep=(ex,ey); s.cast('e','elodie',lambda t: dict(L=[(*loop('Idle_Loop',t,24),1)],at=(ex,ey,gz(ex,ey)-.04),yaw=-24,lean=9+1.6*math.sin(t*3.1)*max(0,math.sin(t*1.1)),pitch=16-10*key(t,(7.2,0),(8.6,1)),hyaw=3,mods=lambda m: child(m,t)),lambda t: dict(drag=.07,eyes=key(t,(6.6,.25),(8.0,.8)),amp=1.2))
         s.bone=Actor('margaux',10); m0=Take(s.bone.fig,lambda t: dict(L=[('Idle_Loop',0,1)]),1,24); s.m0=m0
         S.lens(s.camera(0),5.5,s.fst); s.people(0); s.step(0); S.sm=[S.shade(unit(V(.02,1,.34)),(0,3,3),30,70,768)]
     def camera(s,t): u=core.sst(0,1,t/15.); v=core.sst(8.,13.5,t); return Cam((.55-.42*u,-6.9+1.2*u+.4*v,1.22+.06*u),(.04,.9,1.66+.06*u+.06*v),s.lens+2.5*v,s.S.W,s.S.H)

@@ -114,7 +114,7 @@ def angel(kind='weep',txt='AUBERT',snow=.8):
     z={'weep':.47,'pray':.38}[kind]; y={'weep':-.404,'pray':.05-.31-.028}[kind]; c=bpy.data.curves.new('t','FONT'); c.body=txt; c.size=.105 if kind=='weep' else .080; c.extrude=.004; c.align_x='CENTER'; c.align_y='CENTER'; c.materials.append(plain('letters',(.012,.013,.016),.9)); _ang[k]=(me,(c,V(0,y,z)),red); return _ang[k][0:2],red
 def setangel(h,x,y,rz=0.,s=1.,kind='weep',txt='AUBERT',sink=.12,tilt=0.):
     """stands in the snow, a hand's breadth deep. Returns (matrix, scarf shapes)"""
-    (me,(c,at)),red=angel(kind,txt); z=float(h(np.array(float(x)),np.array(float(y))))-sink; M=M4((x,y,z),rz,s,0,tilt); o=bpy.data.objects.new('angel',me); o.matrix_world=M; bpy.context.scene.collection.objects.link(o)
+    (me,(c,at)),red=angel(kind,txt); z=float(h(np.array(float(x)),np.array(float(y))))-sink; M=M4((x,y,z),rz,s,0,tilt); o=bpy.data.objects.new('angel',me); o.matrix_world=M; bpy.context.scene.collection.objects.link(o); bpy.data.collections['cast'].objects.link(o)      # she gets the rim light of the living
     if txt: o=bpy.data.objects.new('t',c); o.matrix_world=M@mathutils.Matrix.Translation(at)@mathutils.Euler((math.pi/2,0,0)).to_matrix().to_4x4(); bpy.context.scene.collection.objects.link(o)
     return np.array(M),red
 def drift(h,spots):
