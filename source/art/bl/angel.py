@@ -5,7 +5,7 @@ from core import *
 G0=rgb('8F939C')
 def box(c,s,b=.02,n=6,wob=0.,seed=0):
     """a block with worn edges"""
-    c=np.asarray(c,float); s=np.asarray(s,float)/2; V=[];F=[];U=[];o=0; R=np.random.RandomState(seed)
+    c=np.asarray(c,float); s=np.asarray(s,float)/2; V=[];F=[];U=[];o=0; seed=abs(int(seed))
     t=np.sort(np.concatenate([np.linspace(-1,1,n*2+1),[-.96,.96]])); A,B=np.meshgrid(t,t)
     for ax in range(3):
         for sg in(-1,1):

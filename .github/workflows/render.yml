@@ -23,7 +23,7 @@ jobs:
       matrix: {k: "${{ fromJSON(needs.plan.outputs.m) }}"}
     steps:
       - uses: actions/checkout@v4
-        with: {sparse-checkout: "source/art\nproject/m3\nproject/tex3"}
+        with: {sparse-checkout: "source/art\nproject/m3\nproject/tex3\n/project/tex/portrait_moon*", sparse-checkout-cone-mode: false}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - uses: actions/cache@v4
