@@ -172,14 +172,14 @@ class Last(Shot):
     """two stone children with wings, side by side at the lake in the morning mist. White moon. The scarf on one, the ribbon on the other. Made to go round: the last two seconds melt into the first"""
     lens=40; fst=2.8; moon=unit(V(-.045,1,.165)); T=20.; cost=1.; expo=1.; every=3
     def build(s,S):
-        s.C=((-.60,.34,13,1.02),(.64,.52,-15,.86)); h=lake(S,2.0,s.moon,.42,3,far_y=48.,gap=(-2.,9.),deco=lambda h: town.drift(h,[(x,y+.05,.33*k,.13) for x,y,_,k in s.C])); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); s.top=[]; s.wound=[]
+        s.C=((-.62,.16,13,1.00),(.62,.06,-15,.84)); h=lake(S,2.0,s.moon,.42,3,far_y=48.,gap=(-2.,9.),deco=lambda h: town.drift(h,[(x,y+.05,.33*k,.13) for x,y,_,k in s.C])); s.h=h; gz=lambda x,y: float(h(np.array(float(x)),np.array(float(y)))); s.top=[]; s.wound=[]
         for x,y,rz,k in s.C: M,red=town.setangel(S.h0,x,y,rz,k,'pray','MARGAUX' if x<0 else 'ÉLODIE',.12,(-1. if x<0 else 1.2)); s.wound.append((ap(M,red[0][0]),red[0][1],red[0][2])); s.top.append(ap(M,red[1][0][:18].mean(0)))
         for x,y,H,r,l,sd,rz in((-4.6,2.4,8.4,.26,.14,5,30),(5.7,5.6,8.,.23,-.18,12,0),(-9.5,11,9.,.3,.05,8,0)): [setattr(o,'matrix_world',M4((x,y,gz(x,y)-.1 if y<4 else -.4),rz)) for o in tree(sd,H,r,l,4,1.1)]
         for x,y,k,i in((-7.6,8.,.6,0),(8.8,10.,.85,2),(-13,17,1.,1),(12.5,18,1.1,0),(-5,32,.8,1),(6.5,34,.9,2)): [put(me,(x,y,-.45),x*77%360,k) for me in S.firs[i]]
         for i,(x,y,k) in enumerate(((-2.4,.9,.5),(2.5,1.3,.6),(3.1,.8,.35),(-1.55,-.35,.22),(1.5,-.3,.20))): r=model('rock_moss_set_02'); put(r[i%len(r)],(x,y,gz(x,y)-.06),i*70,k,cen=True)
         z=gz(.02,-.42); town.lantern((.02,-.42,z+.385),1.,20,rz=18); s.lt=V(.02,-.42,z+.10); S.point(s.lt+V(0,-.02,.03),1.6,(1.,.52,.20),.03,'lamp')
         grass(S,h,-7,7,-4.4,2.0,38000,.26,2,snow=.65); grass(S,h,-1.4,1.5,-.5,.9,2200,.24,6,lambda x,y: np.exp(-((np.abs(x)-.64)**2+(y-.2)**2)/.10),snow=.6); grass(S,h,-3,3,-3.7,-2.2,2200,.46,5,lambda x,y: np.clip(.25+2.2*fbm(x,y,1.3,4,3),0,1)*(np.abs(x)>.7),name='grass')
-        S.world((.075,.090,.15),1.1,s.moon,(.85,.92,1.),2.2); S.sun(unit(V(.02,1,.44)),2.4,(.80,.88,1.),1.8,'moon'); S.sun(unit(V(.75,.8,.18)),.55,(1.,.66,.46),14.,'dawn'); S.area((-4,-5.6,3.6),(0,0,1),75,(.55,.68,1.),3.5)
+        S.world((.075,.090,.15),1.1,s.moon,(.85,.92,1.),2.2); S.sun(unit(V(.02,1,.44)),2.4,(.80,.88,1.),1.8,'moon'); S.sun(unit(V(.75,.8,.18)),.55,(1.,.66,.46),14.,'dawn'); S.area((-4,-5.6,3.6),(0,0,1),75,(.55,.68,1.),3.5); S.only(S.area((-1.6,-3.6,2.4),(0,.2,1.),46,(.74,.82,1.),1.4)); S.only(S.sun(unit(V(.5,1,.7)),3.2,(.86,.92,1.),6.)); S.only(S.point((.02,-.55,.45),5.,(1.,.52,.20),.2))
         s.m=surf('scarfm',dict(c=RED,kind='cloth',part='scarf'),3,'margaux'); s.m2=surf('ribm',dict(c=(74,134,232),kind='cloth',part='scarf'),4,'margaux'); s.sc=[]; v,f,u=s.wound[0]; mesh(v,f,s.m,u,True,'wound'); v,f,u=s.wound[1]; c=v.mean(0); mesh(c+V(0,0,.015)+(v-c)*V(.90,.90,.34),f,s.m2,u,True,'bow'); S.lens(s.camera(0),5.,s.fst); s.step(0); S.sm=[S.shade(unit(V(-.045,1,.32)),(0,5,3),34,72,768)]
     def camera(s,t): a=2*math.pi*t/s.T; return Cam((.10+.16*math.sin(a),-4.9+.10*math.cos(a),1.02+.03*math.sin(a)),(.02+.04*math.sin(a),0,1.10),s.lens,s.S.W,s.S.H)
     def step(s,t):
@@ -290,6 +290,6 @@ class Key(Shot):
     def camera(s,t): return Cam((.05,-6.2,1.25),(-.02,2,1.60),s.lens,s.S.W,s.S.H)
     def step(s,t): cam=s.camera(t); s.S.lens(cam,np.linalg.norm(V(1.40,.95,1.2)-cam.C),s.fst); s.S.wind.blow(3.,(1,.2),.6)
     def post(s,t,c,a,d):
-        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.4,.17,.55,(.034,.044,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.08,.04)*.20,.94,.88,0),air.light_moon(unit(V(.26,1,.42)),V(.34,.47,.88),.88,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
+        cam=s.S.cam; w=V(3.,1,.2); sky=air.sky(cam,(.006,.010,.028),(.045,.050,.10),s.moon,V(1.,.085,.040),5.4,.17,.55,(.034,.044,.10),5.,1.1,.45,moonk=1.3); L=[air.light_moon(s.moon,V(.85,.08,.04)*.20,.94,.88,0),air.light_moon(unit(V(.26,1,.42)),V(.22,.31,.60),.88,.62,0),air.light_point(s.lt,V(1.,.46,.15)*.070,.02)]; fog=[air.fog_row(.012,0,16,.35,9,7.),air.fog_row(.070,.0,.8,.95,3.4,3.5),air.fog_row(.020,0,4.,.9,7,8.)]
         lit=lambda P: V(1.,.46,.15)[None]*.8/((P-s.lt)**2).sum(1,keepdims=True).clip(.06)
         return s.join(t,c,a,d,sky,fog,L,s.amb,w,snowfall(cam,t,1500,(-8,-4.8,0),(8,10,6),(.4,.05,-.42),.0046,(.6,.75,1.05),1,focus=6.,lit=lit))
