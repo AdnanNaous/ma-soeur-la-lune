@@ -146,18 +146,36 @@ func read(n: String) -> Resource:
 				return r
 		await w.get_tree().create_timer(.2).timeout
 	return null
+var failed := 0
+func bare() -> ArrayMesh:
+	## no model at all: a floor, a ceiling and a wall in the dark, so that nobody ever stands in nothing
+	var st := SurfaceTool.new()
+	var L := len_/100.0
+	for q in [[Vector3(L+2.0,.3,6.0),Vector3(L*.5,-.15,-.6)],[Vector3(L+2.0,12.0,.3),Vector3(L*.5,5.0,wall_z-.15)],[Vector3(L+2.0,.3,4.0),Vector3(L*.5,4.55,wall_z+2.0)]]:
+		var b := BoxMesh.new()
+		b.size = q[0]
+		st.append_from(b,0,Transform3D(Basis(),q[1]))
+	var a := st.commit()
+	a.set_meta("parts",["room"])
+	return a
 func raise() -> void:
 	# the model knows by name which pictures belong to it: older or newer ones can never slip under it
 	held.clear()
 	var M: ArrayMesh = await read("res://set/%s.res" % id)
-	if M == null:
-		push_error("no model for the room "+id)
-		return
 	whole = true
+	if M == null:
+		failed += 1
+		if failed < 3:                   # Rooms.gd asks again in a moment. Until then the door stays shut
+			return
+		push_error("no model for the room "+id)
+		M = bare()
+		whole = false
+	failed = 0
 	for k in ["c","w","a"]:
-		var q: Texture2D = await read(M.get_meta("pics",{}).get(k,""))
+		var q: Texture2D = await read(M.get_meta("pics",{}).get(k,"")) if M.has_meta("pics") else null
 		if q == null or (k == "c" and q.get_width() != int(M.get_meta("size",0))):
-			push_error("the room %s has no picture %s" % [id,k])
+			if M.has_meta("pics"):
+				push_error("the room %s has no picture %s" % [id,k])
 			whole = false
 			q = null
 		held.append(q)

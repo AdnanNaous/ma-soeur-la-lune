@@ -22,6 +22,13 @@ func want(z: String) -> void:
 	await q.up.call()
 	if not is_instance_valid(w) or w.is_queued_for_deletion():
 		return
+	var o = q.up.get_object()
+	if o is Set3 and not o.up:       # it did not come: never "ready" for something that is not there. Once more, a little later
+		await w.get_tree().create_timer(.3,true,false,true).timeout
+		if is_instance_valid(w) and not w.is_queued_for_deletion():
+			q.st = 0
+			await want(z)
+		return
 	q.most = maxi(1,q.n)
 	q.st = 2
 	q["ms"] = Time.get_ticks_msec()-t0
