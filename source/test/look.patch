@@ -1,0 +1,12 @@
+diff --git a/source/art/bl/sets.py b/source/art/bl/sets.py
+index dd5e72f..4902819 100644
+--- a/source/art/bl/sets.py
++++ b/source/art/bl/sets.py
+@@ -609,6 +609,7 @@ def castle(s):
+     s.lamp((30.6,17.6,-1.6),170,(1.,.10,.07),2.4,'AREA',(0,-1,0),2.0,g='cold')
+     for y in(7.2,11.6): s.lamp((30.6,y,.8),30,(.50,.44,.95),1.4)
+     for x in(4.,13.,22.): s.lamp((x,6.2,2.6),15,(.52,.42,.95),1.6)
++# ------------------------------------------------------------------ all of them
+ SETS_={'house':house,'inn':inn,'attic':attic,'crypt':crypt,'castle':castle}
+ 
+ 
