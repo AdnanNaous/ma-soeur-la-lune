@@ -180,8 +180,11 @@ func _draw() -> void:
 			draw_texture_rect(h,Rect2(Vector2(-s,-s)*.47,Vector2(s,s)*.94),false,Color(.62,.74,1,hand_a*(.75*hold if ph == 1 else .6)))
 			draw_set_transform(Vector2.ZERO)
 		if ph == 1:
-			draw_arc(p,250*k,-PI/2,-PI/2+TAU*hold,90,Color(1,.75,.5),6*k,true)
-			draw_arc(p,(250+20*sin(t*3))*k,0,TAU,90,Color(1,1,1,.18),2,true)
+			# the ice melts round the two hands: warm water, a little wider with every breath she holds on
+			Liquid.ripple(self,p,(238.0+10.0*sin(t*1.6))*k,26.0*k,Color(.80,.88,1.0,.30),1.0,1.0)
+			Liquid.ripple(self,p,244.0*k,(18.0+16.0*hold)*k,Color(1,.76,.50,minf(1.0,hold*6.0)),1.4,0.0,-PI/2,-PI/2+TAU*hold,1.0,true)
+			var tip := p+Vector2.from_angle(-PI/2+TAU*hold)*244.0*k
+			Liquid.pool(self,tip,(15.0+9.0*hold)*k,Color(1,.90,.74,minf(1.0,hold*8.0)),1.3,1.6)
 	if ph == 4:
 		var m := minf(1,1.0)
 		draw_texture_rect(FX.tex("maskview"),Rect2(Vector2.ZERO,size),false,Color(1,1,1,m))

@@ -3254,23 +3254,7 @@ class Glyph extends Node2D:
 		if p > 0:
 			UI.dot(self,Vector2.ZERO,r*(1.8+(1.0-p)*4.0),Color(c.r,c.g,c.b,p*.7))
 static func draw_moon(ci: CanvasItem, o: Vector2, r: float, ph: int, c: Color) -> void:
-	ph = posmod(ph,8)
-	if ph == 0:
-		ci.draw_arc(o,r,0,TAU,36,Color(c.r,c.g,c.b,c.a*.5),1.5,true)
-		return
-	if ph == 4:
-		ci.draw_circle(o,r,c,true,-1,true)
-		return
-	var k := cos(ph/8.0*TAU)
-	var s := 1.0 if ph < 4 else -1.0
-	var P := PackedVector2Array()
-	for i in 25:
-		var a := -PI/2+PI*i/24.0
-		P.append(o+Vector2(s*cos(a)*r, sin(a)*r))
-	for i in range(1,24):
-		var a := PI/2-PI*i/24.0
-		P.append(o+Vector2(s*k*cos(a)*r, sin(a)*r))
-	ci.draw_colored_polygon(P,c)
+	Liquid.moon(ci,o,r,float(posmod(ph,8)),c)
 class WallShadow extends Sprite2D:
 	var src: Sprite2D
 	var w: World

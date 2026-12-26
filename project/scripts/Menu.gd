@@ -278,7 +278,7 @@ func settings() -> void:
 			y += lv.size.y+6.0
 			var br := slider("Brightness","Turn it up until you can only just see the third girl","bright",.6,1.6,y,true)
 			br.moved.connect(func(_v): UI.apply())
-			y += 124.0
+			y = low
 			var cal := Calib.new()
 			put(cal,Vector2(w*.44,y),Vector2(w*.56-70.0,190.0))
 			y += 206.0
@@ -287,7 +287,7 @@ func settings() -> void:
 			y += ch+4.0
 			var sh := slider("Sharpness","Less is softer, and easier for the phone","sharp",.5,1.0,y,false)
 			sh.let.connect(func(): UI.sharp(); look(sh,.9))
-			y += 124.0
+			y = low
 			y = toggle("Old screen","The bent glass of an old television","crt",y,true)
 			y = toggle("Motion blur","The world runs a little when she rushes. She stays clear","blur",y)
 			y = toggle("Shaking picture","When something heavy lands","shake",y)
@@ -300,11 +300,11 @@ func settings() -> void:
 				y = toggle("Tilt for depth","Move the phone to look around things","tilt",y)
 		"sound":
 			slider("Music","","music",0.0,1.0,y,false).moved.connect(func(_v): Snd.volumes())
-			y += 130.0
+			y = low
 			var s2 := slider("Sounds and voices","","sfx",0.0,1.0,y,false)
 			s2.moved.connect(func(_v): Snd.volumes())
 			s2.let.connect(func(): Snd.play("bell_3",-4))
-			y += 130.0
+			y = low
 			var tr := Row.new("Listen","A bell passes you from left to right. If it does not, turn the headphones around",42)
 			tr.right = "Play"
 			put(tr,Vector2(0,y),Vector2(w,Row.high(tr,w)))
@@ -328,12 +328,12 @@ func settings() -> void:
 			mv.tapped.connect(edit)
 			y += mv.size.y+6.0
 			slider("Size","","ui_scale",.8,1.4,y,false).moved.connect(func(_v): UI.apply())
-			y += 124.0
+			y = low
 			slider("Distance from the corner","For long thumbs, and for round corners","reach",0.0,1.0,y,false).moved.connect(func(_v): UI.apply())
-			y += 124.0
+			y = low
 			y = toggle("Left-handed","The buttons change sides, and so does the stick","lefty",y)
 			slider("How easy to see","","btn_a",.25,1.0,y,false)
-			y += 124.0
+			y = low
 			y = toggle("Vibration","It beats with your heart","haptics",y)
 			put(UI.para("The walking thumb can rest anywhere on its half of the screen. The stick comes to it.",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
 		"text":
@@ -394,6 +394,10 @@ func edit() -> void:
 	editor = Editor.new()
 	editor.menu = self
 	add_child(editor)
+var low := 0.0                  # where the last row ended
+static func tall(sub: String, w: float) -> float:
+	## a row is as high as its words need, in the size the player reads them
+	return maxf(122.0,UI.read(48,3.1)*1.02+(UI.fn.get_multiline_string_size(sub,0,w,UI.read(37,2.5)).y if sub != "" else 0.0)+30.0)
 func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, see: bool) -> Sld:
 	var s := Sld.new()
 	s.text = l
@@ -401,7 +405,9 @@ func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, s
 	s.lo = lo
 	s.hi = hi
 	s.v = float(G.cfg[k])
-	put(s,Vector2(0,y),Vector2(body.size.x,120))
+	var h := tall(sub,body.size.x*.40)
+	put(s,Vector2(0,y),Vector2(body.size.x,h))
+	low = y+h+4.0
 	s.moved.connect(func(v): G.cfg[k] = v; if see: look(s,.7))
 	s.let.connect(func(): G.save_cfg())
 	return s
@@ -425,13 +431,16 @@ func choice(l: String, say: Dictionary, vals: Array, cur, y: float, cb: Callable
 	## a few words to choose from, and under them what the chosen one means
 	var w := body.size.x
 	var r := RowL.new(l,str(say.get(cur,"")))
-	put(r,Vector2(0,y),Vector2(w*.44,120))
+	var h := 122.0
+	for k in say:
+		h = maxf(h,tall(str(say[k]),w*.40))
+	put(r,Vector2(0,y),Vector2(w*.40,h))
 	var bs: Array = []
 	var bw := (w*.56-30.0)/vals.size()
 	for i in vals.size():
 		var b := Word.new(str(vals[i]),44,1)
 		b.on = vals[i] == cur
-		put(b,Vector2(w*.44+i*bw,y),Vector2(bw,120))
+		put(b,Vector2(w*.44+i*bw,y),Vector2(bw,h))
 		bs.append(b)
 		var ii := i
 		b.tapped.connect(func():
@@ -440,7 +449,7 @@ func choice(l: String, say: Dictionary, vals: Array, cur, y: float, cb: Callable
 			r.queue_redraw()
 			for j in bs.size():
 				bs[j].on = j == ii)
-	return 124.0
+	return h+4.0
 func help(y: float) -> void:
 	## one line for each thing the hands can do, with the sign that is on the button
 	if Desk.mode != "touch":
@@ -724,7 +733,7 @@ class Tog extends Row:
 		var o := Vector2(size.x-62,size.y*.5)
 		UI.dot(self,o,40,Color(.004,.006,.016,.8))
 		UI.dot(self,o,74,Color(.60,.74,1.0,.42*k))
-		UI.icon(self,"full",o,18,Color(.50,.57,.76,.34).lerp(Color(1,1,1,1),k))
+		Liquid.pool(self,o,17.0+2.0*k,Color(.50,.57,.76,.34).lerp(Color(.96,.98,1,1),k),1.2,1.2,global_position.y)
 		var s := "On" if on else "Off"
 		var z := UI.read(44,2.9)
 		draw_string(UI.fi,Vector2(size.x-130-UI.fi.get_string_size(s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
@@ -766,7 +775,7 @@ class Errand extends Control:
 			var o := Vector2(x+i*44.0,z*.66)
 			if i < k:
 				UI.dot(self,o,30,Color(.60,.74,1.0,.6*al))
-			UI.icon(self,"full",o,9.5,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.30))
+			Liquid.pool(self,o,9.0,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.26),1.3,1.0,i*2.0)
 		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.read(39,2.6)*.92),t,0,size.x-110.0,UI.read(39,2.6),-1,Color(.74,.79,.92,al))
 class HelpI extends Control:
 	var q: Array
@@ -891,7 +900,9 @@ class Sld extends Control:
 		UI.line(self,Vector2(x0,y),Vector2(x,y),9.0+4.0*g,Color(.56,.70,1.0,.16+.12*g),.16,.0)
 		UI.line(self,Vector2(x0,y),Vector2(x,y),3.2+g,Color(.88,.94,1.0,.95),.16,.0)
 		UI.dot(self,Vector2(x,y),lerpf(54.0,96.0,g),Color(.62,.76,1.0,lerpf(.34,.70,g)))
-		UI.icon(self,"full",Vector2(x,y),15.0+5.0*g,Color(1,1,1))
+		Liquid.pool(self,Vector2(x,y),15.0+6.0*g,Color(.96,.98,1),1.2,1.2+g,global_position.y)
+		if g > .02:
+			Liquid.ripple(self,Vector2(x,y),34.0+8.0*g,7.0,Color(.80,.89,1.0,.75*g),1.4,1.0)
 class Level extends Control:
 	## six pictures of the same moon, from a thin one to a full one
 	signal moved(i)
@@ -947,21 +958,7 @@ class Level extends Control:
 			UI.dot(self,o,(58.0+40.0*k)*(1.0+.03*sin(FX.t*1.8)),Color(.62,.76,1.0,.07+.34*k+.16*fo*k))
 			# the lit part of the moon grows with what is in the picture
 			var r := 21.0+7.0*k
-			draw_circle(o,r,Color(.10,.125,.20,.9),true,-1,true)
-			var f := (i+1.0)/n
-			var V := PackedVector2Array()
-			for j in 25:
-				var an := -PI*.5+PI*j/24.0
-				V.append(o+Vector2(cos(an),sin(an))*r)
-			for j in 25:
-				var an := PI*.5-PI*j/24.0
-				V.append(o+Vector2(cos(an)*(1.0-2.0*f),sin(an))*r)
-			var c := Color(.66,.73,.90,.62).lerp(Color(1,1,1,1),k)
-			if i == n-1:
-				draw_circle(o,r,c,true,-1,true)
-			else:
-				UI.poly(self,V,c)
-			UI.dot(self,o,r*1.5,Color(c.r,c.g,c.b,.16+.10*k))
+			Liquid.moon(self,o,r,4.0*(i+1.0)/n,Color(.66,.73,.90,.62).lerp(Color(1,1,1,1),k),.6+.8*k)
 			var z := UI.read(38,2.6)
 			var nm := str(names[i][0])
 			while UI.fi.get_string_size(nm,0,-1,z).x > size.x/n-8.0 and z > 18:
@@ -1010,20 +1007,24 @@ class Sample extends Control:
 		UI.txtc(self,UI.fi,Vector2(o.x,size.y-24.0),"Nine nights ago, the moon stopped moving.",UI.z(44),Color(.96,.96,1.0),0)
 class Thumb extends Control:
 	## the buttons as they are now, small
+	var night: UI.Aura
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _process(_d: float) -> void:
+	func _ready() -> void:
+		# a small window on the night, without a frame
+		night = UI.Aura.new(54.0,.94)
+		add_child(night)
+	func _process(d: float) -> void:
+		var H: Hud = G.main.hud
+		var k := minf(size.y/H.size.y,size.x/H.size.x)
+		var s := H.size*k
+		night.hold(Rect2((size-s)*.5+Vector2(18,18),s-Vector2(36,36)))
+		night.step(d,.16)
 		queue_redraw()
 	func _draw() -> void:
 		var H: Hud = G.main.hud
 		var k := minf(size.y/H.size.y,size.x/H.size.x)
 		var o := Vector2((size.x-H.size.x*k)*.5,0)
-		# a small window on the night, without a frame
-		var c := size*.5
-		UI.dot(self,c,H.size.x*k*.86,Color(.004,.006,.014,.80),size.y*.86)
-		UI.dot(self,c+Vector2(H.size.x*k*.10,-size.y*.20),size.y*.62,Color(.34,.07,.07,.34))
-		UI.dot(self,c+Vector2(H.size.x*k*.10,-size.y*.22),size.y*.15,Color(.86,.18,.13,.60))
-		UI.dot(self,c+Vector2(0,size.y*.20),H.size.x*k*.62,Color(.20,.27,.46,.34),size.y*.30)
 		H.mini(self,o,k)
 class Editor extends Control:
 	## the real buttons over the real game: take one and put it where the thumb is
@@ -1179,7 +1180,11 @@ class Tapper extends Control:
 		var o := size*Vector2(.5,.40)
 		var b := pow(1.0-fposmod(now()/SPB,1.0),2.6) if done_ < 0.0 else .3
 		UI.dot(self,o,230.0+60.0*b,Color(.62,.76,1.0,.12+.30*b))
-		UI.icon(self,"full",o,56.0+7.0*b,Color(.92,.95,1.0,.55+.45*b))
+		Liquid.pool(self,o,58.0+9.0*b,Color(.90,.94,1.0,.50+.45*b),1.1,1.0+b)
+		for i in 2:
+			var x := fposmod(fposmod(now()/SPB,1.0)*.9+i*.0,1.0)+i*.22
+			if x < 1.0 and done_ < 0.0:
+				Liquid.ripple(self,o,60.0+190.0*x,10.0+20.0*x,Color(.78,.88,1.0,.75*(1.0-x)*(1.0-x)),1.0,i*2.0)
 		UI.dot(self,o,120.0+200.0*(1.0-pulse),Color(.80,.88,1.0,.34*pulse))
 		for i in 8:
 			var q := o+Vector2((i-3.5)*46.0,190.0)

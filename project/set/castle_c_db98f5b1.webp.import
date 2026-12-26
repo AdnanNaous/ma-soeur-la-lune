@@ -2,12 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
+<<<<<<<< HEAD:project/set/castle_c_db98f5b1.webp.import
 uid="uid://bf5fggdt8kpkt"
 valid=false
 
 [deps]
 
 source_file="res://set/castle_c_db98f5b1.webp"
+========
+uid="uid://dfonkh1sbnpc2"
+path.bptc="res://.godot/imported/crypt_c_e51f05ba.webp-014d88824959e7d7da53ee6cc7ef3099.bptc.ctex"
+path.astc="res://.godot/imported/crypt_c_e51f05ba.webp-014d88824959e7d7da53ee6cc7ef3099.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://set/crypt_c_e51f05ba.webp"
+dest_files=["res://.godot/imported/crypt_c_e51f05ba.webp-014d88824959e7d7da53ee6cc7ef3099.bptc.ctex", "res://.godot/imported/crypt_c_e51f05ba.webp-014d88824959e7d7da53ee6cc7ef3099.astc.ctex"]
+>>>>>>>> wt/ui:project/set/crypt_c_e51f05ba.webp.import
 
 [params]
 

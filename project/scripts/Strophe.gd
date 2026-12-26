@@ -230,6 +230,8 @@ func settle(n: Dictionary, q: int) -> void:
 	hit.emit(n,q)
 func ring(n: Dictionary, q: int, v := 0.0) -> void:
 	## the answer of her blade is a note of the box she wound for her sister every night
+	if not n.is_empty():
+		Liquid.dip(place(n),.24+.16*q,430.0,.1)
 	var i: int = TUNE[ring_i%6]
 	ring_i += 1
 	Snd.play("mbox_%d" % (i+1),(3.0 if q == 3 else -2.0)+v,1.0,0.0)
@@ -330,8 +332,11 @@ func _draw() -> void:
 			var c := WARM.lerp(COOL,smoothstep(0.0,.5,u))
 			var s := 1.0 if q[2] == 3 else .66
 			UI.dot(self,o,(150.0+330.0*sqrt(u))*k*s*big,Color(c.r,c.g,c.b,.55*v*v))
-			UI.dot(self,o,(96.0*v+20.0)*k*s*big,Color(1,1,1,.95*v*v))
-			UI.ray(self,o-Vector2(520.0*sqrt(u)+60.0,0)*k*s*big,o+Vector2(520.0*sqrt(u)+60.0,0)*k*s*big,(15.0*v+1.0)*k,Color(.86,.93,1.0,.55*v*v*v))
+			Liquid.pool(self,o,(64.0*v+6.0)*k*s*big,Color(1,1,1,.95*v*v),1.2,1.5)
+			for j in 2:          # it rings: waves on still water
+				var x := clampf(u*1.2-j*.18,0.0,1.0)
+				if x > 0.0:
+					Liquid.ripple(self,o,(40.0+400.0*(1.0-pow(1.0-x,1.9)))*k*s*big,(14.0+30.0*x)*k*s,Color(c.r,c.g,c.b,.95*(1.0-x)*(1.0-x)),1.0,j*2.4)
 		elif q[2] == 1:
 			UI.dot(self,o,(90.0+60.0*u)*k,Color(.55,.50,.52,.34*v*v))
 		else:
@@ -361,15 +366,18 @@ func light(n: Dictionary, k: float) -> void:
 	if n.on:
 		# her finger rests on it: the light runs in and fills
 		var h := clampf((beat.pos-float(n.held))/maxf(.05,float(n.l)*beat.spb),0.0,1.0)
-		UI.dot(self,o,r*(3.4-1.5*h)*flick,Color(COOL.r,COOL.g,COOL.b,.34+.20*h))
-		UI.dot(self,o,r*(1.0+.9*h),Color(1,.97,.92,.55+.40*h))
+		UI.dot(self,o,r*(3.4-1.5*h)*flick,Color(COOL.r,COOL.g,COOL.b,.26+.20*h))
+		Liquid.fill(self,o,r*1.18*flick,Color(lerpf(.72,1.0,h),lerpf(.84,.96,h),lerpf(1.0,.90,h),.95),h,2.2)
 		for j in 7:
 			var ph := fposmod(t*.9+j/7.0,1.0)
 			var an := j*TAU/7.0+t*1.6+ph*2.0
 			UI.dot(self,o+Vector2.from_angle(an)*r*2.5*(1.0-ph),r*.26*(1.0-ph*.5),Color(1,1,1,.60*sin(ph*PI)))
 		return
 	UI.dot(self,o,r*lerpf(4.2,1.7,pow(u,.8))*flick,Color(c.r,c.g,c.b,(.08+.34*u*u)*on*(1.0-.5*late)))
-	UI.dot(self,o,r*lerpf(.42,.95,pow(u,3.0)),Color(c.r,c.g,c.b,(.30+.65*pow(u,4.0))*on*(1.0-.6*late)))
+	if n.k == "hold":
+		Liquid.fill(self,o,r*lerpf(.50,1.10,pow(u,2.0)),Color(c.r,c.g,c.b,(.35+.60*pow(u,3.0))*on*(1.0-.6*late)),.10,1.0)
+	else:
+		Liquid.pool(self,o,r*lerpf(.36,.74,pow(u,3.0)),Color(c.r,c.g,c.b,(.30+.65*pow(u,4.0))*on*(1.0-.6*late)),1.3,1.2,float(n.i))
 	var m := 1.0-u
 	if n.k == "swipe":
 		# they all come from one side and mean to go on to the other
@@ -387,10 +395,10 @@ func light(n: Dictionary, k: float) -> void:
 			var an := j*TAU/cnt+float(n.i)*1.3+m*.9
 			var p := o+Vector2.from_angle(an)*r*4.3*m
 			var w0 := r*(.34 if n.k == "tap" else .27)
-			UI.dot(self,p,w0*1.9,Color(c.r,c.g,c.b,.30*on))
-			UI.dot(self,p,w0,Color(1,1,1,.88*on*(1.0-late)))
-		if n.k == "hold":
-			UI.dot(self,o,r*(2.0+.14*sin(t*5.0)),Color(1,1,1,.13*on))
+			UI.dot(self,p,w0*1.9,Color(c.r,c.g,c.b,.26*on))
+			Liquid.pool(self,p,w0*.62,Color(1,1,1,.88*on*(1.0-late)),1.6,2.0,j*1.7)
+		# the wave they ride on. It closes on the beat
+		Liquid.ripple(self,o,r*(.95+3.35*m),r*lerpf(.12,.30,m),Color(c.r,c.g,c.b,.80*on*(1.0-late)),1.0+u,float(n.i)*1.9)
 	if n.has("wait") or (teach and int(n.i) < 3 and n.k == "tap"):
 		UI.icon(self,"hand",o+Vector2(0,r*(1.5+.35*(1.0-beat.pulse()))),r*.72,Color(1,1,1,.80*on))
 	elif n.k == "hold" and hints.has("hold"):
