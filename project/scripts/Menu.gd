@@ -270,11 +270,12 @@ class Paint extends Control:
 		if cur == "":
 			return
 		var k := maxf(size.x/1920.0,size.y/1080.0)*1.10
-		for i in Pics.N[cur]:
+		var st := Pics.still(cur)
+		for i in (1 if st else Pics.N[cur]):
 			var z = k*(1.0+.02*i+.012*sin(t*.11))
 			var s = Vector2(1920,1080)*z
 			var o = (size-s)*.5+Vector2(size.x*.10+sin(t*.09)*(14.0+16.0*i),cos(t*.07)*(6.0+6.0*i))
-			draw_texture_rect(FX.tex("%s_%d" % [cur,i]),Rect2(o,s),false,Color(1,1,1,smoothstep(0,1,u)))
+			draw_texture_rect(st if st else FX.tex("%s_%d" % [cur,i]),Rect2(o,s),false,Color(1,1,1,smoothstep(0,1,u)))
 class Word extends UI.Btn:
 	## a word on the dark. Chosen, it steps forward and a low light lies under it
 	var m := 0.0
