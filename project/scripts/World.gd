@@ -410,9 +410,11 @@ func post(x: float, y0: float, y1: float, z := -3, sc := .5) -> void:
 	var n := int(ceil((y1-y0)/(340.0*sc)))
 	for i in n:
 		prop("post",x,y0+(i+1)*340.0*sc,sc,z,i%2==1,0.0,1.3)
-func column(x: float, y0: float, sc: float, z := -3, gain := 1.35) -> void:
-	## a broken pillar carrying a slab: its head sits right under the stone, its foot is buried
-	prop("pillar",x,y0+530.0*sc,sc,z,false,0.0,gain)
+func column(x: float, y0: float, sc: float, z := -3, gain := 1.35, foot := INF) -> void:
+	## a broken pillar carrying a slab: its head sits right under the stone. Its foot is buried in earth, or stands on a paved floor (foot)
+	var s := prop("pillar",x,y0+530.0*sc if foot == INF else foot,sc,z,false,0.0,gain)
+	if foot != INF:
+		s.scale.y *= (foot-y0)/(530.0*sc)
 func plat(n: String, x: float, y: float, hw: float, flip := false) -> Plat:
 	var p := Plat.new()
 	p.position = Vector2(x,y)
@@ -902,7 +904,7 @@ func build_ground() -> void:
 	for q in [[8960,90,1.5,true],[8800,120,1.35,false],[8900,-70,1.35,false],[8770,-40,1.15,true],[8880,-210,1.25,true],[8765,-180,1.05,false],[8860,-340,1.1,false],[8775,-310,1.0,true],[8760,-430,.9,false],[9060,-190,1.3,false],[9080,10,1.5,true]]:
 		prop("rocks_b", q[0]+20, q[1]+30, q[2], -1, q[3],0.0,1.15 if q[0] < 8850 else .7)
 	prop("rootsv", 8700, -545, .8, -1,false,0.0,1.15,true).material.set_shader_parameter("topf",.34)
-	for e in [[5000,1],[5900,-1],[22000,1],[22270,-1]]:
+	for e in [[5000,1],[5900,-1]]:
 		prop("rootsv", e[0]-e[1]*110, 26, .62, -1, e[1]<0,0.0,1.15,true).material.set_shader_parameter("topf",.34)
 		prop("rocks_a", e[0]-e[1]*120, 118, .75, -1, e[1]>0)
 func build_back() -> void:
@@ -1411,7 +1413,8 @@ func build_crypt() -> void:
 	crate.position = Vector2(20800,-1)
 	crate.w = self
 	add_child(crate)
-	var pr := prop("p_brick",21660,14,.55,-1)
+	var pr := prop("p_brick",21660,-7,.50,-1)     # a worn slab that stands a finger's breadth above the others
+	pr.scale.y *= .30
 	lk["plate"] = pr
 	crypt_gate = Node2D.new()
 	crypt_gate.position = Vector2(21900,0)
@@ -1421,16 +1424,16 @@ func build_crypt() -> void:
 	fogq(self,21900,22400,420,460,1.0,Color(.05,.06,.09),Color(.044,.059,.085),1.0,-1)
 	# moonbeam and mirrors
 	plat("p_brick",23130,-345,150)
-	column(23060,-323,0.72,-8)
-	column(23200,-323,0.72,-8)
+	column(23060,-323,0.72,-8,1.35,5.0)
+	column(23200,-323,0.72,-8,1.35,5.0)
 	plat("p_brick",23510,-300,150)
-	column(23440,-278,0.72,-8)
-	column(23580,-278,0.72,-8)
+	column(23440,-278,0.72,-8,1.35,5.0)
+	column(23580,-278,0.72,-8,1.35,5.0)
 	plat("p_brick",23900,-345,150)
-	column(23830,-323,0.72,-8)
-	column(23970,-323,0.72,-8)
+	column(23830,-323,0.72,-8,1.35,5.0)
+	column(23970,-323,0.72,-8,1.35,5.0)
 	plat("p_stone_s",22820,-190,88)
-	column(22820,-168,0.62,-8)
+	column(22820,-168,0.62,-8,1.35,5.0)
 	var init := [3,3,0,2]
 	var pos := [Vector2(22600,-112),Vector2(23260,-112),Vector2(23260,-470),Vector2(23800,-470)]
 	for i in 4:

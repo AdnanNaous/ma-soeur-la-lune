@@ -14,6 +14,8 @@ func build() -> void:
 	crack = Crack.new()
 	crack.position = Vector2(CRACK,-10)
 	w.add_child(crack)
+	crack.position.x = 19822.0            # it runs down the last pier of the crypt
+	Set3.ALL.crypt.pin(crack,-.96)
 	crack.open = G.flag("crack")
 	w.inter("hole",Vector2(CRACK+55,0),100,"Go in",func(): await go_in(),func(): return G.flag("crack"))
 	errands()

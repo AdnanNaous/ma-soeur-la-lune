@@ -60,6 +60,7 @@ def jobs(S,n): return [(k,d,q) for k in range(n) for d in DIRS for q in('cold','
 def render(name,k,n,out):
     S=Set(); SETS_[name](S); L=jobs(S,plan(S)); setup(S,int(os.environ.get('SPP',48)),0); ppm=float(os.environ.get('PPM',160)); os.makedirs(out,exist_ok=True)
     A=lambda j: (lambda R: (R[1]-R[0])*(R[3]-R[2])*DEN[j[1]]**2)(region(S,j[0],j[1]))
+    if os.environ.get('LAYERS'): L=[j for j in L if str(j[0]) in os.environ['LAYERS'].split(',')]
     L.sort(key=lambda j:-A(j)); load=[0.]*n; mine=[]
     for j in L:                                  # the longest first, each to the machine with the least to do
         i=load.index(min(load)); load[i]+=A(j)+3.
@@ -74,7 +75,9 @@ def model(S,name,limit):
         L=[]
         for o in it['obs']:
             if o.get('pic') or o.get('lit'): continue
-            me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),depsgraph=dg); me.transform(o.matrix_world); q=bpy.data.objects.new('q',me); S.sc.collection.objects.link(q); L.append(q)
+            me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),depsgraph=dg); me.transform(o.matrix_world)
+            if len(me.polygons)<=4 and me.polygons and me.polygons[0].normal.y>.3 and any(m and m.name.startswith(('p_','night_g')) for m in me.materials): me.flip_normals(); print('turned',o.data.materials[0].name)      # a picture looks at whoever looks at it
+            q=bpy.data.objects.new('q',me); S.sc.collection.objects.link(q); L.append(q)
         if not L: continue
         bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in L]; bpy.context.view_layer.objects.active=L[0]
         if len(L)>1: bpy.ops.object.join()
@@ -87,7 +90,7 @@ def model(S,name,limit):
     def tree(T): return mathutils.bvhtree.BVHTree.FromPolygons(T.reshape(-1,3).tolist(),np.arange(len(T)*3).reshape(-1,3).tolist())
     # thin what is far too fine first
     for ii,o in P:
-        n=len(o.data.polygons); lim=9000 if not S.items[ii]['shell'] else 60000
+        n=len(o.data.polygons); lim=60000 if S.items[ii]['shell'] else 26000 if S.items[ii]['name'] in('statue','mourner','mother') else 9000
         if n>lim: m=o.modifiers.new('d','DECIMATE'); m.ratio=lim/n; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
         bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm,faces=bm.faces)
         for _ in range(9):                      # no face longer than a step: a big one could hide behind a chair with its middle, and would waste room on the sheet
@@ -134,7 +137,7 @@ def pack(name,inp,out,size=4096,limit=150000):
     # rectangles: the faces of one item seen from one side, big ones cut in pieces
     cell=1.6; cu=np.zeros((len(T),2)); FL=lay[I]
     for a,d in enumerate(keys): m=A==a; cu[m]=np.stack([C[m]@DIRS[d][0],C[m]@DIRS[d][1]],1)
-    lowf=(C[:,1]<getattr(S,'low',-.45)).astype(int); key=np.stack([FL,A,np.floor(cu[:,0]/cell).astype(int),np.floor(cu[:,1]/cell).astype(int),lowf],1); U,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); R=[]
+    lowf=(C[:,1]<-.45).astype(int); key=np.stack([FL,A,np.floor(cu[:,0]/cell).astype(int),np.floor(cu[:,1]/cell).astype(int),lowf],1); U,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); R=[]
     for j,(ii,a,*_) in enumerate(U):
         m=inv==j; d=keys[a]; r,u,_n=DIRS[d]; t=T[m]; X,B,ppm=load(ii,d); x=(t@r-B[0])*ppm; y=(B[3]-t@u)*ppm; low=.42 if U[j][4] else 1.; R.append([j,max(0,int(x.min())-3),min(X.shape[1],int(x.max())+4),max(0,int(y.min())-3),min(X.shape[0],int(y.max())+4),ii,d,low])
     if os.environ.get('AREA'):

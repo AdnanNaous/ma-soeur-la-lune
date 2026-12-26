@@ -3,7 +3,7 @@ extends Node
 ## A room whose model and pictures do not belong together fails here, long before anybody sees it.
 var t: Node
 func run() -> void:
-	await t.start(t.state("house"))
+	await t.start(t.state("crypt"))
 	var w: World = t.m.world
 	t.ok("there are rooms",Set3.ALL.size() >= 5,Set3.ALL.keys())
 	for id in Set3.ALL:
