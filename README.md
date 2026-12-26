@@ -2,23 +2,32 @@
 
 <img src="shots/title.jpg" width="100%" alt="Ma Sœur, la Lune">
 
-A 2.5D horror adventure for Android. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
+A 2.5D horror adventure for Android phones and Windows. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
 
 <br>
 
-<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/download.png" width="460" alt="Download the game"></a>
+<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/phone.png" width="400" alt="Download for phones"></a>
+<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune-Windows.zip"><img src="shots/pc.png" width="400" alt="Download for PC"></a>
 
-**Android 11 or newer · Made for flagship phones · About half an hour, with a real ending · Adults only: blood and horror**
+**Android 11 or newer, or 64-bit Windows 10 or newer · Made for strong devices · About half an hour, with a real ending · Adults only: blood and horror**
 
 </div>
 
 ## Install
 
-1. Press the button. The whole game is one file (about 700 MB), so use Wi-Fi.
+**Phone**
+
+1. Press the phone button. The whole game is one file (about 1.4 GB), so use Wi-Fi.
 2. Open the file. If Android asks, allow installs from your browser.
 3. Use headphones. Play in the dark.
 
 If Android says the app was not installed, remove the old version first and open the file again.
+
+**PC**
+
+1. Press the PC button and unpack the zip.
+2. Open `MaSoeurLaLune.exe`. The program is not signed, so Windows may warn you: choose "More info", then "Run anyway".
+3. Keyboard and mouse or a gamepad. The keys are shown in the game.
 
 ### Other ways to get it
 

@@ -2,6 +2,15 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 4.0.1
+- New films in Blender for the quarrel and the funeral. The people in them stand in a real place, in real light.
+- The graves are stone angels now, and the staircases in the houses are real stairs with depth: you walk behind the near rail.
+- Her scarf moves like cloth, and the Keeper has new shoulders and cleaner blows.
+- The world: birds, more wind in the trees, things stand on the ground instead of over it. This work goes on, area by area.
+- Faces in conversations sit right in their frames.
+- Lighter picture levels for smaller phones.
+- A version for Windows, with keyboard, mouse or gamepad.
+
 New in 4.0: the big one
 - Everybody is new. All characters are now rendered in Blender: real hair, soft bodies, worn cloth, faces of pure dark with living eyes. The black outline is gone; the edge of a figure is light, and it follows the moon and your lantern. Twice as many drawings in every movement.
 - Black water runs off Margaux while she walks and runs. Nobody will tell you why.
