@@ -561,3 +561,9 @@ func do_water(z) -> void:
 			m.hud.shown = true
 	Liquid.down = false
 	await w(3)
+func do_ink(z) -> void:
+	## ink:.45  the dark between two places, half way
+	m.ink.visible = true
+	m.ink.material.set_shader_parameter("t",float(z[1]))
+	await snap("ui_ink_"+z[1].replace(".",""))
+	m.ink.visible = false
