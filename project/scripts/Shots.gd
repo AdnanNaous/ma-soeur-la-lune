@@ -534,6 +534,8 @@ func audit(W: World) -> void:
 			held = held or h[0] == c
 		var y: float = c.position.y+float(q.fb)*absf(c.scale.y)
 		var g = W.gy(c.position.x,y)
+		if c.position.x < 17000.0 and c.z_index <= -12:
+			g += W.yard_y(c.z_index)-24.0      # it stands on the ground that runs back behind the road
 		if not held and y < g-12.0:
 			print("AUDIT %s x=%d foot is %d above the ground (y=%d, z=%d)" % [n,c.position.x,int(g-y),y,c.z_index])
 

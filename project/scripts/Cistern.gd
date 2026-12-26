@@ -82,7 +82,7 @@ func build() -> void:
 	for x in [34160,34620,35120,35900,36500,37100,37900,38600]:
 		w.prop("pillar",x,-10,1.15,-12,false,0.0,.95)
 	for x in [34400,36260,37500,38260]:
-		w.prop("archway",x,-8,.9,-10,false,0.0,1.0)
+		w.prop("archway",x,10,.9,-10,false,0.0,1.0)
 	cavern()
 	# Saint-Lune was built on top of Saint-Lune. The old street is still down here, windows and all.
 	for q in [["house_b",35990,190,-.075,false,1.0],["house_a",37130,240,.095,true,1.0],["house_c",37960,260,-.06,true,.8],["mill",38560,330,.05,false,.6],["house_a",35180,300,-.12,false,.7]]:
