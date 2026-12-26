@@ -183,6 +183,9 @@ func resize() -> void:
 	if world:
 		world.view = lsize
 		world.quality()
+		if world.pl and world.zone != "":      # folded or turned: the lens stands right at once
+			world.cam_z = world.zoom_want()
+			world.z_v = 0.0
 	if title:
 		title.view = lsize
 		title.quality()

@@ -125,6 +125,9 @@ func again() -> void:
 	G.main.dark(1.0,.05)
 	Snd.play("flare_empty",-6,.7)
 	await get_tree().create_timer(.05 if G.bot else .45).timeout
+	if pl.st == "dead":       # she fell in this very moment: the floor does not move under a body
+		G.main.dark(0.0,.3)
+		return
 	var vx = pl.velocity
 	pl.place(Vector2(Deep.S0+150.0,w.gy(Deep.S0+150.0)-4.0))
 	pl.velocity = vx

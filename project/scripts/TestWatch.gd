@@ -158,6 +158,8 @@ func sound(k: String) -> void:
 	if w.fight != null or (w.keeper and is_instance_valid(w.keeper) and w.keeper.active) or m.cine.on or m.busy and Snd.cur == "":
 		return
 	var q = World.ZN[w.zone]
+	if w.zone == "mill" and Snd.cur == "":       # the music holds its breath until she is over the boards
+		return
 	if Snd.cur != q.mus and not Snd.cur in ["memory","boss"]:
 		complain(k+": music of another place","'%s', should be '%s'" % [Snd.cur,q.mus])
 	if Snd.cur_amb != q.am:

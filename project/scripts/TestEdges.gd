@@ -60,7 +60,10 @@ func one(f: String, id: String, late: bool, more: Dictionary) -> void:
 	# the blow falls whenever a blow can fall: not in the middle of a talk
 	var hit := false
 	for i in 240:
-		if p.ctl and not t.m.busy and p.st != "dead":
+		if p.st == "dead":       # the place itself did it
+			hit = true
+			break
+		if p.ctl and not t.m.busy:
 			G.d.hp = 1
 			p.inv = 0
 			p.hurt(p.position+Vector2(40,0))
