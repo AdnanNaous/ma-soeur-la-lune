@@ -23,7 +23,7 @@ static func path() -> String:
 			return "res://clip/%s.ogv" % x.substr(7)
 	return FILE
 static func make() -> Stage:
-	return TitleFilm.new() if ResourceLoader.exists(path()) and DisplayServer.get_name() != "headless" and not G.bot else Stage.new()
+	return TitleFilm.new() if ResourceLoader.exists(path()) and DisplayServer.get_name() != "headless" and not G.bot and not "--living" in OS.get_cmdline_user_args() else Stage.new()
 func build_title() -> void:
 	view = G.main.lsize
 	vid = VideoStreamPlayer.new()
