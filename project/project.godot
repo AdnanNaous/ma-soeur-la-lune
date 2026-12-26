@@ -8,6 +8,8 @@ config/features=PackedStringArray("4.6","GL Compatibility")
 boot_splash/bg_color=Color(0.012,0.016,0.035,1)
 boot_splash/show_image=false
 config/icon="res://icon.png"
+config/use_custom_user_dir.windows=true
+config/custom_user_dir_name.windows="MaSoeurLaLune"
 [autoload]
 G="*res://scripts/G.gd"
 Snd="*res://scripts/Snd.gd"
@@ -20,6 +22,7 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/size/resizable=true
+window/size/mode.windows=3
 window/energy_saving/keep_screen_on=true
 window/vsync/vsync_mode=1
 [gui]
@@ -39,6 +42,8 @@ driver/output_latency.mobile=30
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+gl_compatibility/driver.windows="opengl3"
+gl_compatibility/fallback_to_angle=true
 textures/vram_compression/import_s3tc_bptc=false
 textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=3
