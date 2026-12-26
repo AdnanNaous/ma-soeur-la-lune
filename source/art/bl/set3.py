@@ -49,7 +49,9 @@ def put(me,loc=(0,0,0),rz=0.,s=1.,rx=0.,ry=0.,cen=False):
 def putall(a,*q,**k): return [put(m,*q,**k) for m in model(a)]
 # ------------------------------------------------------------------ meshes and curves from numpy
 def mesh(v,f,mat=None,uv=None,smooth=True,name='s',link=True,normals=None):
-    v=np.asarray(v,np.float32); f=np.asarray(f,np.int32); k=f.shape[1]; me=bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.ravel()); me.loops.add(f.size); me.loops.foreach_set('vertex_index',f.ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start',np.arange(0,f.size,k,dtype=np.int32)); me.polygons.foreach_set('use_smooth',np.full(len(f),bool(smooth)))
+    v=np.asarray(v,np.float32); f=np.asarray(f,np.int32); k=f.shape[1]
+    if k==4 and (f[:,2]==f[:,3]).any(): q=f[:,2]==f[:,3]; f=np.concatenate([f[:,:3],f[~q][:,[0,2,3]]]); k=3      # some corners fall together: all triangles
+    me=bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.ravel()); me.loops.add(f.size); me.loops.foreach_set('vertex_index',f.ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start',np.arange(0,f.size,k,dtype=np.int32)); me.polygons.foreach_set('use_smooth',np.full(len(f),bool(smooth)))
     if uv is not None: q=me.uv_layers.new(name='UVMap'); q.data.foreach_set('uv',np.asarray(uv,np.float32)[f.ravel()].ravel())
     me.update()
     if mat: me.materials.append(mat)
@@ -285,7 +287,10 @@ class Take(core.Motion):
         hm=m[BI['Head']]; h=F.head*lk('hk',1.); m[BI['Head']]=hm@core.rot('X',lk('pitch',0))@core.rot('Y',lk('hyaw',0))@core.rot('Z',lk('roll',0))@np.diag([h,h,h,1.])
         W=np.eye(4); W[:3,:3]=lk('R',Rz(lk('yaw',0))); W[:3,3]=lk('at',(0,0,0)); pv=lk('about',None)
         if pv is not None: W[:3,3]+=np.asarray(pv)-W[:3,:3]@np.asarray(pv)
-        s.c[k]=W[None]@m; return s.c[k]
+        m=W[None]@m
+        if lk('fix',None): m[:,:3,3]+=q['fix'](m)      # move the whole body so that something touches
+        if lk('world',None): q['world'](m)             # hands that hold a place in the world
+        s.c[k]=m; return m
     def at(s,b,i,D=True):
         i=max(0.,min(s.n-1,i)); k=int(i); u=i-k; X=s.frame(k)[BI[b]]
         if u>1e-4: X=X*(1-u)+s.frame(min(k+1,s.n-1))[BI[b]]*u
