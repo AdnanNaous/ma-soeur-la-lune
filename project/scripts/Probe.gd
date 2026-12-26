@@ -50,6 +50,10 @@ func go(m_) -> void:
 		await memory(L)
 		get_tree().quit()
 		return
+	if "--fill" in OS.get_cmdline_user_args():
+		await fill(L)
+		get_tree().quit()
+		return
 	if "--cpu" in OS.get_cmdline_user_args():
 		for k in L:
 			dress(k)
@@ -333,3 +337,113 @@ func cpu(k: String) -> void:
 	R.sort_custom(func(a,b): return a[0] > b[0])
 	for q in R.slice(0,14):
 		print("CPU    %.2f ms  %s x%d" % [q[0],q[1],q[2]])
+
+## --probe=village,keep --fill [--level=3]: how often every pixel of the screen is painted, by which shader; every pass and its size; in a window also draw calls
+func area(c: CanvasItem) -> float:
+	## the part of the picture this thing covers, 1 = all of it. Meshes and polygons count with their box
+	var r := Rect2()
+	if c is Sprite2D:
+		if c.texture == null:
+			return 0.0
+		r = c.get_rect()
+	elif c is Control:
+		r = Rect2(Vector2.ZERO,c.size)
+	elif c is MeshInstance2D and c.mesh:
+		var b: AABB = c.mesh.get_aabb()
+		r = Rect2(b.position.x,b.position.y,b.size.x,b.size.y)
+	elif c is Polygon2D and c.polygon.size() > 2:
+		r = Rect2(c.polygon[0],Vector2.ZERO)
+		for q in c.polygon:
+			r = r.expand(q)
+	else:
+		return 0.0
+	var W: World = m.world
+	var t := c.get_global_transform()
+	var o := PackedVector2Array([t*r.position,t*Vector2(r.end.x,r.position.y),t*r.end,t*Vector2(r.position.x,r.end.y)])
+	var v := W.view/W.cam.zoom
+	var a := W.cam.position-v*.5
+	var sc := PackedVector2Array([a,a+Vector2(v.x,0),a+v,a+Vector2(0,v.y)])
+	var s := 0.0
+	for q in Geometry2D.intersect_polygons(o,sc):
+		for i in q.size():
+			var n: Vector2 = q[(i+1)%q.size()]
+			s += q[i].x*n.y-n.x*q[i].y
+	return absf(s)*.5/(v.x*v.y)
+func paint(n: Node, out: Dictionary) -> void:
+	if n is SubViewport:
+		return
+	if n is CanvasItem:
+		if not n.visible or n.process_mode == Node.PROCESS_MODE_DISABLED:
+			return
+		if n.modulate.a > .003 and n.self_modulate.a > .003:
+			var a := area(n)
+			if a > .0005:
+				var k := "plain "+n.get_class()
+				if n.material is ShaderMaterial and n.material.shader:
+					k = n.material.shader.resource_path.get_file().get_basename()
+				elif n.material is CanvasItemMaterial and n.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD:
+					k = "glow (add)"
+				if not out.has(k):
+					out[k] = [0,0.0]
+				out[k][0] += 1
+				out[k][1] += a
+	for c in n.get_children():
+		paint(c,out)
+func passes_() -> Array:
+	var L: Array = []
+	for v in get_tree().root.find_children("*","SubViewport",true,false):
+		if v.render_target_update_mode == SubViewport.UPDATE_ALWAYS or v.render_target_update_mode == SubViewport.UPDATE_WHEN_VISIBLE:
+			L.append(v)
+	return L
+func fill(L: Array) -> void:
+	var lv := [0,1,3,5]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--level="):
+			lv = [int(a.substr(8))]
+	if DisplayServer.get_name() == "headless":
+		get_window().size = Vector2i(2400,1080)      # the glass of a usual phone
+		await w(3)
+	for k in L:
+		dress(k)
+		await put(k)
+		m.busy = false
+		for q in lv:
+			m.set_quality(q)
+			await w(12 if DisplayServer.get_name() == "headless" else 4)
+			var o := {}
+			paint(m.world,o)
+			var K: Array = o.keys()
+			K.sort_custom(func(a,b): return o[a][1] > o[b][1])
+			var all := 0.0
+			for z in o:
+				all += o[z][1]
+			var row := ""
+			for z in K.slice(0,9):
+				row += "%s %.1f (%d)  " % [z,o[z][1],o[z][0]]
+			var full: float = m.vp.size.x*m.vp.size.y
+			print("FILL %-8s %-8s the world is painted %.1f times: %s" % [k,Q.NAMES[q],all,row])
+			var px := 0.0
+			var ps := ""
+			var n3 := ""
+			for v in passes_():
+				var a: float = v.size.x*v.size.y
+				px += a
+				var nm := "?"
+				for c in m.chain:
+					if c.v == v:
+						nm = c.n
+				if v == m.vp:
+					nm = "world"
+				elif v == m.post_v:
+					nm = "lens"
+				elif not v.disable_3d:
+					nm = "3D "+("back" if v.own_world_3d else "front")
+				ps += "%s %dx%d%s  " % [nm,v.size.x,v.size.y," x%d" % [1,2,4,8][v.msaa_3d] if v.msaa_3d > 0 else ""]
+				if DisplayServer.get_name() != "headless":
+					var r: RID = v.get_viewport_rid()
+					var g := func(ty,i): return RenderingServer.viewport_get_render_info(r,ty,i)
+					if not v.disable_3d:
+						n3 += "%s: %d draws, %d k triangles, for shadows %d draws, %d k;  " % [nm,g.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),g.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)/1000,g.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),g.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)/1000]
+					elif v == m.vp:
+						n3 += "world: %d draws;  " % g.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			print("PASS %-8s %-8s %d passes, %.2f worlds of pixels: %s %s" % [k,Q.NAMES[q],passes_().size(),px/full,ps,n3])

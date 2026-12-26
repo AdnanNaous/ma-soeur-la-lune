@@ -31,6 +31,13 @@ class Pic extends RefCounted:
 	var soft := 0                    # a figure far away: this many times halved on every level ("ch_keeper~2")
 	var lone := false                # so large that it is only fetched when it must be there
 	var void_ := false               # nobody wants it any more: forget it when it comes back from the other thread
+	var fails := 0                   # readings that went wrong, one after the other
+	var again := 0                   # msec: not before then
+	var hurt := 0                    # taken this many times smaller, because the larger part of the file could not be read
+	var sub := ""                    # the picture that stands in for it when it can not be read at all ("-" a drawn one)
+	var asked := 0                   # msec
+	var late := 0                    # msec at which it should have been here already
+	var heavy := false               # a small copy is here, the large one waits for a calm moment
 var P := {}                          # name -> Pic
 var byid := {}                       # instance id of the shell -> Pic
 var cells := {}                      # number of the cell -> {Pic: true}
@@ -51,6 +58,11 @@ var wide := false                    # behind a curtain there is time: read and 
 var peak := 0
 var reads := 0
 var sync_ := 0                       # of those, read while a frame waited
+var open_ := {}                      # Pics on their way: waiting, being read, or waiting to be tried again
+var trouble := {}                    # name -> what went wrong last, and how it ended
+var broke := {}                      # tests: name -> how many readings go wrong (-1 every one)
+const TRIES := 3                     # readings of one size before a smaller one is tried
+const REST := [120,480,1500]         # msec between them
 var gone := 0
 static var samplers := {}            # shader -> names of its pictures
 func _init() -> void:
@@ -112,11 +124,30 @@ static func level_bytes(w: int, h: int, fmt: int) -> int:
 		Image.FORMAT_ASTC_8x8,Image.FORMAT_ASTC_8x8_HDR:
 			return ((w+7)/8)*((h+7)/8)*16
 	return bw*bh*16
-static func read(q: Pic, cut: int) -> Image:
-	## only the part of the file that is wanted; runs in any thread
+static func chain_bytes(w: int, h: int, mips: int, fmt: int) -> int:
+	var n := 0
+	for i in mips+1:
+		n += level_bytes(w,h,fmt)
+		w = maxi(4,w >> 1)
+		h = maxi(4,h >> 1)
+	return n
+func read(q: Pic, cut: int) -> Array:
+	## only the part of the file that is wanted; runs in any thread. [picture or null, what was wrong]
+	mx.lock()
+	var b := int(broke.get(q.n,0))
+	if b > 0:
+		broke[q.n] = b-1
+	mx.unlock()
+	if b != 0:
+		return [null,"broken by a test"]
 	var f := FileAccess.open(q.path,FileAccess.READ)
 	if f == null:
-		return null
+		return [null,"can not be opened (%s)" % error_string(FileAccess.get_open_error())]
+	if f.get_length() < 60 or f.get_buffer(4).get_string_from_ascii() != "GST2":
+		return [null,"is not a picture any more"]
+	f.seek(40)
+	if f.get_16() != q.real.x or f.get_16() != q.real.y or f.get_32() != q.mips or f.get_32() != q.fmt:
+		return [null,"has another shape than at the start"]
 	var w := q.real.x
 	var h := q.real.y
 	var o := 52
@@ -124,27 +155,133 @@ static func read(q: Pic, cut: int) -> Image:
 		o += level_bytes(w,h,q.fmt)
 		w = maxi(4,w >> 1)
 		h = maxi(4,h >> 1)
+	var want_ := chain_bytes(w,h,q.mips-cut,q.fmt) if q.fmt >= Image.FORMAT_DXT1 else f.get_length()-o
 	f.seek(o)
-	var d := f.get_buffer(f.get_length()-o)
-	return Image.create_from_data(w,h,q.mips > cut,q.fmt,d)
+	var d := f.get_buffer(want_)
+	if d.size() != want_ or f.get_error() != OK and f.get_error() != ERR_FILE_EOF:
+		return [null,"ends too early: %d of %d bytes" % [d.size(),want_]]
+	var im := Image.create_from_data(w,h,q.mips > cut,q.fmt,d)
+	if im == null or im.is_empty() or im.get_data_size() != want_:
+		return [null,"can not be understood"]
+	return [im,""]
 func cut_of(q: Pic) -> int:
-	var k := int(Q.v("texn" if q.n.ends_with("_n") else "texd"))+q.soft
+	var k := int(Q.v("texn" if q.n.ends_with("_n") else "texd"))+q.soft+q.hurt
 	while k > 0 and (mini(q.real.x,q.real.y) >> k < 64 or q.mips < k+2 or q.fmt < Image.FORMAT_DXT1):
 		k -= 1
 	return k
 func put(q: Pic, im: Image, cut: int) -> void:
-	if im == null:
-		q.cut = 0
-		return
+	## to the graphics chip. How long that takes is measured, and decides how much is sent in one frame
+	var t := Time.get_ticks_usec()
 	q.t.set_image(im)
 	q.t.set_size_override(q.size)
+	var ms := (Time.get_ticks_usec()-t)/1000.0
+	var mb := im.get_data_size()/1048576.0
+	if mb > .25:
+		up_ms = lerpf(up_ms,ms/mb,.15)
+	sent += mb
+	sent_ms += ms
+	if not wide and ms > spike:
+		spike = ms
+		spike_n = "%s %.0f MB" % [q.n,mb]
 	have += im.get_data_size()-q.bytes
 	q.bytes = im.get_data_size()
 	q.cut = cut
+	q.fails = 0
 	q.used = Time.get_ticks_msec()
+	if q.late > 0:
+		late_ms.append(q.used-q.late)
+		q.late = 0
 	peak = maxi(peak,have)
 	reads += 1
+	open_.erase(q)
 	FX.tex_cache[q.n] = q.t
+# ------------------------------------------------------------------ when a reading goes wrong
+## A picture that could not be read is never taken for one that is here. It is tried again three times, with a pause in between; then a
+## smaller part of the same file, then the picture of a relative, and at the very end a drawn one. Everybody who waits is told "ready" only then
+func fail(q: Pic, why: String, cut: int) -> void:
+	q.fails += 1
+	trouble[q.n] = why
+	if q.fails == 1:
+		push_warning("picture %s %s" % [q.n,why])
+	if q.fails < TRIES:
+		q.st = 1
+		q.again = Time.get_ticks_msec()+int(REST[q.fails-1])
+		open_[q] = true
+		line.append(q)
+		return
+	q.fails = 0
+	if q.cut >= 0:          # the size we have already is good enough
+		q.hurt += q.cut-cut_of(q)
+		trouble[q.n] = why+"; stays in the size it has"
+		open_.erase(q)
+		return
+	if q.hurt < 2 and cut+1 < q.mips and mini(q.real.x,q.real.y) >> (cut+1) >= 32:
+		q.hurt += 1
+		trouble[q.n] = why+"; %d times halved" % q.hurt
+		q.st = 1
+		q.goal = cut_of(q)
+		open_[q] = true
+		line.append(q)
+		return
+	stand_in(q,why)
+static func kin(n: String) -> Array:
+	## who can stand in for whom. All of these are looked at by a test (TestStream), so a missing one is noticed at home
+	if n.ends_with("_n") or n.ends_with("_e"):
+		return []           # flat relief and no glow are right for everything
+	if n.begins_with("po_") and n.count("_") > 1:
+		return [n.substr(0,n.rfind("_")),"po_elodie"]
+	if n.begins_with("g_"):
+		return ["g_forest","g_village","g_crypt"].filter(func(k): return k != n)
+	if n.begins_with("tree_"):
+		return ["tree_a","tree_b","tree_c"].filter(func(k): return k != n)
+	if n.begins_with("fir_"):
+		return ["fir_a","fir_b"].filter(func(k): return k != n)
+	if n.begins_with("house_"):
+		return ["house_a","house_b"].filter(func(k): return k != n)
+	if n.begins_with("rocks_"):
+		return ["rocks_a","rocks_b"].filter(func(k): return k != n)
+	if n.begins_with("fg_branch"):
+		return ["fg_branch_a","fg_branch_b"].filter(func(k): return k != n)
+	return []
+func stand_in(q: Pic, why: String) -> void:
+	for k in kin(q.n):
+		var z := pic(k)
+		if z == null or trouble.has(k) or z == q:
+			continue
+		var c := cut_of(z)+1 if z.mips > cut_of(z)+2 else cut_of(z)
+		var a := read(z,c)
+		if a[0] != null:
+			q.sub = k
+			trouble[q.n] = why+"; "+k+" stands in"
+			put(q,a[0],cut_of(q))
+			return
+	q.sub = "-"
+	trouble[q.n] = why+"; a drawn one stands in"
+	put(q,drawn(q),cut_of(q))
+static func drawn(q: Pic) -> Image:
+	if q.n.ends_with("_n"):
+		return fresh(q.n)
+	var p := "res://data/%s.json" % q.n.get_slice("_p",0)
+	if q.n.begins_with("ch_") and FileAccess.file_exists(p):
+		# somebody who can hurt her must be seen: a dark shape for every drawing of the sheet. The eyes are drawn by the game itself
+		var j = JSON.parse_string(FileAccess.get_file_as_string(p))
+		var k := 16.0
+		var im := Image.create(maxi(4,int(q.size.x/k)),maxi(4,int(q.size.y/k)),false,Image.FORMAT_RGBA8)
+		var pg := int(q.n.get_slice("_p",1)) if "_p" in q.n else 0
+		if j is Dictionary and j.get("anims") is Dictionary:
+			for a in j.anims:
+				for f in j.anims[a].f:
+					if (int(f[6]) if f.size() > 6 else 0) != pg:
+						continue
+					var o := Vector2(f[0]+f[2]*.5,f[1]+f[3]*.5)/k
+					var r := Vector2(maxf(1.0,f[2]*.30),maxf(1.0,f[3]*.48))/k
+					for y in range(maxi(0,int(o.y-r.y)),mini(im.get_height(),int(o.y+r.y)+1)):
+						for x in range(maxi(0,int(o.x-r.x)),mini(im.get_width(),int(o.x+r.x)+1)):
+							var d := ((Vector2(x,y)+Vector2(.5,.5)-o)/r).length()
+							if d < 1.0:
+								im.set_pixel(x,y,Color(.030,.034,.050,smoothstep(1.0,.72,d)))
+		return im
+	return fresh(q.n)
 func drop(q: Pic) -> void:
 	FX.tex_cache.erase(q.n)
 	q.t.set_image(fresh(q.n))
@@ -152,9 +289,13 @@ func drop(q: Pic) -> void:
 	have -= q.bytes
 	q.bytes = 0
 	q.cut = -1
+	q.sub = ""            # the next time it may go right again
+	q.hurt = 0
+	q.fails = 0
 	gone += 1
 func here(q: Pic) -> bool:
-	return q.cut >= 0
+	## behind a curtain only the right size counts; in the middle of the game a small copy will do for a moment
+	return q.cut >= 0 and (not wide or q.cut <= cut_of(q) or q.sub != "")
 # ------------------------------------------------------------------ asking
 ## for FX.tex: a name that is not on the graphics chip
 func tex(n: String) -> Texture2D:
@@ -163,9 +304,15 @@ func tex(n: String) -> Texture2D:
 		return null
 	if q.cut < 0 and lazy <= 0:
 		if q.full >> (2*cut_of(q)) < SMALL:
-			q.st = 0
+			if q.st == 1:
+				line.erase(q)
+			var a := read(q,cut_of(q)) if q.st < 2 else [null,""]
 			sync_ += 1
-			put(q,read(q,cut_of(q)),cut_of(q))
+			if a[0] != null:
+				q.st = 0
+				put(q,a[0],cut_of(q))
+			elif q.st < 2:      # not in this frame, then: it is tried again a little later like the large ones
+				fail(q,a[1],cut_of(q))
 		else:
 			ask(q,9.0)
 	return q.t
@@ -179,6 +326,9 @@ func ask(q: Pic, pr := 1.0) -> void:
 	if q.st == 0:
 		q.st = 1
 		q.goal = c
+		q.asked = q.used
+		q.again = 0
+		open_[q] = true
 		line.append(q)
 ## nobody will need these for a long time: gone at once, whatever the memory says
 func let(L: Array) -> void:
@@ -189,6 +339,7 @@ func let(L: Array) -> void:
 		extra.erase(q)
 		if q.st == 1:
 			line.erase(q)
+			open_.erase(q)
 			q.st = 0
 		q.void_ = q.st == 2
 		if q.cut >= 0 and q.bytes > 0:
@@ -213,7 +364,7 @@ func want(L: Array, pr := 4.0) -> void:
 func ready_for(L: Array) -> bool:
 	for n in L:
 		var q: Pic = P.get(n)
-		if q and q.cut < 0:
+		if q and not here(q):
 			return false
 	return true
 ## a figure: its sheet and its relief
@@ -359,12 +510,38 @@ func at(x: float, now := false) -> void:
 	if not now and absf(x-cx) < 300.0:
 		return
 	cx = x
+	var was := need
 	need = around(x,NEAR)
 	for q in need:
+		if not was.has(q):       # was it fetched in time? this is how we know whether we look far enough ahead
+			if q.cut >= 0:
+				hits += 1
+			else:
+				misses += 1
+				q.late = Time.get_ticks_msec()
 		ask(q,6.0)
-	for q in around(x,FAR):
+	for q in around(x,ahead()):
 		if not need.has(q) and not q.lone and (q.cut >= 0 or have+waiting() < limit()):
 			ask(q,2.0)
+## how far ahead we look: as far as she can run while the storage brings what is still waiting
+func ahead() -> float:
+	return clampf(NEAR+1300.0+620.0*1.5*waiting()/1048576.0/maxf(disk,2.0),3600.0,FAR*1.5)
+## a curtain has fallen over a new place: how much of it had been fetched before (a door that is not in DOOR shows here)
+var doors_ := []                     # [place, megabytes needed, megabytes still missing]
+func arrived(z: String) -> void:
+	var b := 0.0
+	var a := 0.0
+	for q in need:
+		var s := float(q.full >> (2*cut_of(q)))/1048576.0
+		b += s
+		if not here(q):
+			a += s
+	doors_.append([z,snappedf(b,.1),snappedf(a,.1)])
+	if doors_.size() > 60:
+		doors_.pop_front()
+var hits := 0                        # pictures that were there when they were needed
+var misses := 0                      # and those that were not
+var late_ms: Array = []              # how much too late those were
 ## the other side of a door she is walking up to
 func soon(x: float) -> void:
 	for q in around(x,NEAR):
@@ -372,15 +549,44 @@ func soon(x: float) -> void:
 		if q.cut < 0:
 			ask(q,3.0)
 ## where the doors lead: id of the thing she touches -> where she will stand
-const DOOR := {"attic_win":520.0,"home":27150.0,"b1":27150.0,"home_out":905.0,"bal_out":1120.0,"innd":31000.0,"b2":31850.0,"inn_out":2765.0,"inn_bal":2590.0,"cellar":20230.0,"lift":34120.0,"climbout":3950.0,"hole":70150.0,"roadout":20175.0,"altar":46110.0,"sp_door":60150.0,"kdoor":52120.0,"roof_out":8420.0}
+const DOOR := {"attic_win":520.0,"home":27150.0,"b1":27150.0,"home_out":905.0,"bal_out":1120.0,"innd":31000.0,"b2":31850.0,"inn_out":2765.0,"inn_bal":2590.0,"cellar":20230.0,"raceout":20230.0,"lift":34120.0,"climbout":3950.0,"hole":70150.0,"roadout":20175.0,"altar":46110.0,"sp_door":60150.0,"kdoor":52120.0,"roof_out":8420.0}
 func doors(w: World) -> void:
 	for i in w.inters:
 		if DOOR.has(i.id) and absf(i.p.x-w.pl.position.x) < 1300.0 and absf(i.p.y-w.pl.position.y) < 900.0:
-			w.rooms.keep_up(w.zone_at(DOOR[i.id]))
-			soon(DOOR[i.id])
+			var x: float = DOOR[i.id]
+			if i.id == "cellar" and not G.flag("race"):      # the first time the way down goes over the mill race
+				x = World.CP.mill.x
+			w.rooms.keep_up(w.zone_at(x))
+			soon(x)
 	w.rooms.look()
 func limit() -> int:
-	return int(Q.v("mem"))*1048576
+	return int(float(Q.v("mem"))*squeeze)*1048576
+## What the graphics chip really holds, everybody's pictures and every surface that is drawn into, as the renderer counts it; not only ours
+static func real() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+func others() -> int:
+	return maxi(0,real()-have)
+var squeeze := 1.0                   # less than 1 when the phone runs out of memory, whoever uses it
+var low := 0.0                       # share of the phone's memory that is still free
+var meter := 0.0
+func weigh() -> void:
+	var m := OS.get_memory_info()
+	var all := float(m.get("physical",-1))
+	var free := float(m.get("available",-1))
+	low = free/all if all > 0.0 and free >= 0.0 else 1.0
+	var to := 1.0
+	if low < .07 or all > 0.0 and free >= 0.0 and free < 220.0*1048576.0:
+		to = .45
+	elif low < .12:
+		to = .7
+	# what others hold beyond half of the budget and the surfaces of a normal game is taken from ours
+	var mem := float(Q.v("mem"))*1048576.0
+	to = minf(to,clampf(1.0-(others()-mem*.5-160.0*1048576.0)/mem,.4,1.0))
+	squeeze = minf(to,lerpf(squeeze,to,.1)) if to > squeeze else to
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_OS_MEMORY_WARNING:
+		squeeze = .4
+		look()
 func waiting() -> int:
 	var s := 0
 	for q in line:
@@ -393,16 +599,11 @@ func share() -> float:
 	for q in need:
 		var s: int = q.full >> (2*cut_of(q))
 		b += s
-		if q.cut >= 0:
+		if here(q):
 			a += s
-	for q in line:
-		if not need.has(q) and q.pr >= 4.0 and q.cut < 0:
+	for q in open_:          # waiting, being read, or about to be tried again
+		if not need.has(q) and q.pr >= 4.0 and not here(q):
 			b += q.full >> (2*q.goal)
-	mx.lock()
-	for z in done_:
-		if not need.has(z[0]) and z[0].pr >= 4.0 and z[0].cut < 0:
-			b += z[0].full >> (2*z[0].goal)
-	mx.unlock()
 	return float(a)/b if b > 0 else 1.0
 func share_of(L: Dictionary) -> float:
 	var a := 0
@@ -410,53 +611,113 @@ func share_of(L: Dictionary) -> float:
 	for q in L:
 		var s: int = q.full >> (2*cut_of(q))
 		b += s
-		if q.cut >= 0:
+		if here(q):
 			a += s
 	return float(a)/b if b > 0 else 1.0
 func ready_now() -> bool:
 	return share() >= .9999
 # ------------------------------------------------------------------ work
+## How much may be sent to the graphics chip in one frame. Time is the limit: a part of the frame the player has asked for; the megabytes
+## follow from how fast this chip has taken the last ones
+var up_ms := .35                     # milliseconds for a megabyte, measured
+var sent := 0.0                      # megabytes, all together
+var sent_ms := 0.0
+var spike := 0.0                     # the longest a single picture has held up a frame of the game
+var spike_n := ""
+func room_ms() -> float:
+	return 14.0 if wide else 1000.0/float(G.cfg.fps)*.12
+func room_mb() -> float:
+	return clampf(room_ms()/maxf(up_ms,.01),1.0,64.0 if wide else 24.0)
+func calm() -> bool:
+	## nobody would notice a longer frame now
+	var m = G.main
+	return wide or m == null or m.paused or m.busy or m.world == null or m.world.pl == null or absf(m.world.pl.velocity.x) < 8.0 and m.world.fight == null
 func work(q: Pic, cut: int) -> void:
-	var im := read(q,cut)
+	var t := Time.get_ticks_usec()
+	var a := read(q,cut)
 	mx.lock()
-	done_.append([q,im,cut])
+	done_.append([q,a[0],cut,a[1],(Time.get_ticks_usec()-t)/1000.0])
 	mx.unlock()
+var disk := 60.0                     # megabytes a second that come out of the storage, measured
 func _process(dt: float) -> void:
-	# send what was read to the graphics chip, a few megabytes in every frame
-	var room := 7000000 if not wide else 60000000
-	while room > 0:
+	var room := room_mb()
+	var i := 0
+	while room > 0.0:
 		mx.lock()
-		var z = done_.pop_front() if not done_.is_empty() else null
+		var z = done_[i] if done_.size() > i else null
 		mx.unlock()
 		if z == null:
 			break
-		flying -= 1
 		var q: Pic = z[0]
+		var mb: float = z[1].get_data_size()/1048576.0 if z[1] != null else 0.0
+		if mb > room_mb() and room < room_mb():      # a large one goes alone
+			break
+		if q.heavy and mb > room_mb() and not calm() and Time.get_ticks_msec()-q.asked < 6000:
+			i += 1                                    # its small copy is here; the frame for the large one can wait until she stands still
+			continue
+		mx.lock()
+		done_.remove_at(i)
+		mx.unlock()
+		flying -= 1
 		WorkerThreadPool.wait_for_task_completion(jobs[q])
 		jobs.erase(q)
 		q.st = 0
+		var pr := q.pr
+		q.pr = 0.0
+		if z[1] == null:
+			if q.void_:
+				q.void_ = false
+				open_.erase(q)
+			else:
+				q.pr = pr
+				fail(q,z[3],z[2])
+			continue
+		if mb > .5 and z[4] > .5:
+			disk = lerpf(disk,mb/(z[4]/1000.0),.1)
 		if q.void_:
 			q.void_ = false
-		elif z[1] == null or z[2] == cut_of(q):
+			open_.erase(q)
+		elif z[2] == cut_of(q):
+			q.heavy = false
 			put(q,z[1],z[2])
-			room -= q.bytes
+			room -= mb
+		elif q.heavy and z[2] > cut_of(q) and q.cut < 0:
+			put(q,z[1],z[2])       # the small copy, and at once the way for the large one
+			room -= mb
+			ask(q,2.0)
 		else:
-			ask(q,q.pr)
-		q.pr = 0.0
-	if not line.is_empty() and flying < (12 if wide else 2):
+			ask(q,pr)
+	var now := Time.get_ticks_msec()
+	var most := 12 if wide else 2
+	if not line.is_empty() and flying < most:
 		line.sort_custom(func(a,b): return a.pr > b.pr)
-		while flying < (12 if wide else 2) and not line.is_empty():
-			var q: Pic = line.pop_front()
+		var k := 0
+		while flying < most and k < line.size():
+			var q: Pic = line[k]
+			if q.again > now:
+				k += 1
+				continue
+			line.remove_at(k)
 			q.goal = cut_of(q)
 			if q.cut == q.goal:
 				q.st = 0
+				open_.erase(q)
 				continue
+			# something very large is asked for in the middle of the game: a copy four times smaller first
+			var c := q.goal
+			if not wide and q.cut < 0 and (q.full >> (2*c))/1048576.0 > room_mb()*2.0 and q.mips > c+3:
+				q.heavy = true
+				c += 2
 			q.st = 2
 			flying += 1
-			jobs[q] = WorkerThreadPool.add_task(work.bind(q,q.goal),wide)
+			jobs[q] = WorkerThreadPool.add_task(work.bind(q,c),wide)
 	if not wide and line.is_empty() and flying == 0:
 		sing()
 	tick -= dt
+	meter -= dt
+	if meter < 0:
+		meter = 3.0
+		weigh()
 	if tick < 0:
 		tick = .5
 		look()
@@ -537,4 +798,6 @@ func again() -> void:
 		if q and q.cut >= 0 and q.cut != cut_of(q):
 			ask(q,5.0 if need.has(q) else 1.0)
 func report() -> String:
-	return "stream %d of %d MB, peak %d, %d pictures, %d reads, %d given back" % [have/1048576,limit()/1048576,peak/1048576,P.values().filter(func(q): return q and q.cut >= 0).size(),reads,gone]
+	var L := late_ms.duplicate()
+	L.sort()
+	return "stream %d of %d MB (peak %d), graphics chip %d MB in all, %d pictures, %d reads, %d given back; in time %d, late %d (middle %d ms); storage %.0f MB/s, %.2f ms for a MB, longest single one %.1f ms %s; trouble %s" % [have/1048576,limit()/1048576,peak/1048576,real()/1048576,P.values().filter(func(q): return q and q.cut >= 0).size(),reads,gone,hits,misses,L[L.size()/2] if not L.is_empty() else 0,disk,up_ms,spike,spike_n,trouble]

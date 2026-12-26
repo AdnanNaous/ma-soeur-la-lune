@@ -761,6 +761,8 @@ func true_end() -> void:
 	await e.letter()
 	await e.last()
 	print("THE END")
+	if OS.has_feature("editor"):
+		print("STREAM ",stream.report(),"\nSTREAM doors (place, MB needed, MB missing when the curtain fell) ",stream.doors_)
 	black(1.0,.01)
 	await get_tree().create_timer(.05 if G.bot else .8).timeout
 	if "--stay" in OS.get_cmdline_user_args():
@@ -833,11 +835,13 @@ func arrive() -> void:
 		world.snap_cam()
 	stream.at(world.cam_pos.x,true)
 	var z := world.zone_at(world.pl.position.x)
+	stream.wide = true        # behind the curtain only whole pictures count
+	stream.arrived(z)
 	if world.rooms.ready(z) and stream.ready_now():
+		stream.wide = false
 		return
 	world.rooms.want(z)
 	arriving = true
-	stream.wide = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
 	while not (world.rooms.ready(z) and stream.ready_now()):
