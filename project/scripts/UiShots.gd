@@ -139,7 +139,7 @@ func at(x: float, y := 1e9) -> void:
 	m.busy = false
 	W.pl.ctl = true
 	W.pl.inv = 9999
-	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x,-400.0 if x > 8700.0 and x < 17000.0 else 1e9)-4.0))
+	W.pl.place(Vector2(x,y if y < 1e8 else W.gy(x,-400.0 if x > 8700.0 and x < 17000.0 else INF)-4.0))
 	W.zone = ""
 	W.set_zone(W.zone_at(x),true)
 	W.snap_cam()
@@ -561,3 +561,9 @@ func do_water(z) -> void:
 			m.hud.shown = true
 	Liquid.down = false
 	await w(3)
+func do_ink(z) -> void:
+	## ink:.45  the dark between two places, half way
+	m.ink.visible = true
+	m.ink.material.set_shader_parameter("t",float(z[1]))
+	await snap("ui_ink_"+z[1].replace(".",""))
+	m.ink.visible = false
