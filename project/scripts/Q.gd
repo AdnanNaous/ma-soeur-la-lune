@@ -16,7 +16,7 @@ const T := {
 	"shaft":      [.40,    .60,   1.0,   1.0,   1.0,   1.0],      # share of the light shafts
 	"front":      [1.30,   1.50,  9.0,   9.0,   9.0,   9.0],      # planes nearer to the lens than this are left out
 	"far":        [.60,    .75,   1.0,   1.0,   1.0,   1.0],      # share of the trees in the far planes
-	"grass":      [.50,    .70,   1.0,   1.0,   1.0,   1.0],      # share of the blades
+	"grass":      [.50,    .70,   1.0,   1.0,   1.0,   1.0],      # share of the blades (when the world is built)
 	"casts":      [0,      1,     2,     2,     2,     2],        # 0 a dark spot under the feet, 1 thrown on the ground, 2 also on the walls of rooms
 	"glow":       [1,      1,     2,     2,     2,     2],        # bloom: 1 the narrow one, 2 the wide one too
 	"glow_h":     [180.0,  216.0, 270.0, 270.0, 300.0, 360.0],    # lines of the picture the glow is worked out on
@@ -55,7 +55,7 @@ static func migrate(c: Dictionary, cfg: Dictionary) -> void:
 	if cv >= 3:
 		return
 	# 1: the game lowered the picture by itself and saved that. 2: four levels, Low Medium High Best
-	cfg.quality = 4 if cv < 2 else [1,2,3,4][clampi(int(c.get("quality",3)),0,3)]
+	cfg.quality = 4 if cv < 2 and bool(c.get("auto",true)) else [1,2,3,4][clampi(int(c.get("quality",3)),0,3)]
 	cfg.fps = 120 if bool(c.get("hz",true)) else 60
 	cfg.auto = false
 	cfg.cv = 3

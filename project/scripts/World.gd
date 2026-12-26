@@ -206,6 +206,7 @@ func thin(n, on: bool) -> void:
 		n.set_meta("thin",true)
 func quality() -> void:
 	## the picture level (Q.gd) decides how many sheets of fog, planes and trees are shown, and how many leaves fly
+	casts = int(Q.v("casts"))
 	for i in fogs.size():
 		thin(fogs[i],Q.keep(i,"fog"))
 	for i in mists.size():
@@ -224,6 +225,7 @@ func quality() -> void:
 	for k in pfx:
 		pfx[k].amount = maxi(1,int(float(pfx[k].get_meta("base",pfx[k].amount))*float(Q.v("parts"))))
 var lamp_r := 1e9
+var casts := 2               # shadows: 0 none, 1 on the ground, 2 on the walls and in the puddles too
 var mists: Array = []
 var shafts: Array = []
 func shaft(L: Node, x: float, y: float, wd: float, ln: float, rot: float, pw: float, z := 0, col := Color(.58,.70,1.0)) -> void:
@@ -383,7 +385,7 @@ func grass(x0: float, x1: float, dens: float, h0: float, h1: float, z: int, row:
 	var x := x0
 	while x < x1:
 		var xe := minf(x+640.0, x1)
-		var n := int((xe-x)*dens/100.0)
+		var n := int((xe-x)*dens/100.0*float(Q.v("grass")))
 		var V := PackedVector3Array()
 		var U := PackedVector2Array()
 		var C := PackedColorArray()
@@ -3371,7 +3373,7 @@ class WallShadow extends Sprite2D:
 		if not is_instance_valid(src):
 			queue_free()
 			return
-		visible = absf(src.position.x-w.cam_pos.x) < 1300 and w.pl != null
+		visible = w.casts > 1 and absf(src.position.x-w.cam_pos.x) < 1300 and w.pl != null
 		if not visible:
 			return
 		var l: Vector2 = w.pl.act.lan.global_position if w.pl.act.lan else w.pl.position
@@ -3396,7 +3398,7 @@ class FoeShadow extends Sprite2D:
 		material = m
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	func _process(_dt: float) -> void:
-		visible = w.zone in World.INDOOR and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
+		visible = w.casts > 1 and w.zone in World.INDOOR and a.is_visible_in_tree() and w.pl != null and w.pl.act.lantern_on
 		if not visible:
 			return
 		var l: Vector2 = w.pl.act.lan.global_position
@@ -3469,7 +3471,7 @@ class Cast extends Sprite2D:
 		var g := w.gy(p.x,p.y)
 		var h := g-p.y
 		var f := clampf(1.0-h/320.0,0,1)*w.shk
-		visible = f > .02 and a.is_visible_in_tree()
+		visible = w.casts > 0 and f > .02 and a.is_visible_in_tree()
 		if rf and not visible:
 			rf.visible = false
 		dot.position.y = h+3.0
@@ -3492,7 +3494,7 @@ class Cast extends Sprite2D:
 			rf.light_mask = 0
 			rf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			get_parent().add_child(rf)
-		rf.visible = w.zone in ["village","crypt","cistern"]
+		rf.visible = w.casts > 1 and w.zone in ["village","crypt","cistern"]
 		if rf.visible:
 			rf.region_rect = region_rect
 			rf.offset = offset

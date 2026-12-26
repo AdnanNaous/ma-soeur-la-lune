@@ -788,12 +788,14 @@ func arrive() -> void:
 		if cine and cine.st and is_instance_valid(cine.st):
 			await gather(cine.st,"")
 		return
-	world.snap_cam()
+	if world.focus == null:
+		world.snap_cam()
 	stream.at(world.cam_pos.x,true)
 	var z := world.zone_at(world.pl.position.x)
 	if world.rooms.ready(z) and stream.ready_now():
 		return
 	world.rooms.want(z)
+	arriving = true
 	stream.wide = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
@@ -810,7 +812,9 @@ func arrive() -> void:
 	waited = Time.get_ticks_msec()-t0
 	if shown:
 		await loader.close()
+	arriving = false
 var waited := 0
+var arriving := false
 ## nothing is shown before it is true: she stands on the ground in a real pose, the camera has arrived, every picture the
 ## room needs has been drawn once behind the curtain, and the last frames came on time
 var settled := 0
