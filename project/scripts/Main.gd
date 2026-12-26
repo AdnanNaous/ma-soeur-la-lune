@@ -261,7 +261,7 @@ func boot() -> void:
 	if G.cfg.ended and not G.bot and not "--pilot" in OS.get_cmdline_user_args():
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":4.0})
 	else:
-		title = Stage.new()
+		title = TitleFilm.make()
 		vp.add_child(title)
 		Stream.lazy += 1
 		title.build_title()
@@ -295,15 +295,21 @@ func start(cont: bool) -> void:
 		G.d = G.fresh()
 	if tscreen:
 		tscreen.out()
-	await wipe_in()
-	cine.pics.close(.01)
-	if title and not cont:
-		pass
+	# from the title into the game there is no cut: the lens goes into the picture, fog comes up, and the first place stands in it
+	var fog: bool = not loader.quick() and (title != null or cine.pics.cur != null)
+	if fog:
+		loader.come = 1.5
+		if title and title.has_method("push"):
+			title.push()
+	else:
+		await wipe_in()
+		cine.pics.close(.01)
 	lscreen = Loading.new()
 	lscreen.full = true
 	lscreen.m = self
-	ui.add_child(lscreen)      # opens the loading scene, and the ink lets go of it
-	await get_tree().create_timer(.05 if G.bot else .6).timeout
+	ui.add_child(lscreen)      # opens the loading scene
+	await get_tree().create_timer(.05 if G.bot else (1.7 if fog else .6)).timeout
+	cine.pics.close(.01)
 	await load_world()
 	Snd.music("",1.2)
 	if not cont and not G.bot_skip_intro():
@@ -630,7 +636,7 @@ func to_title() -> void:
 	if G.cfg.ended:
 		cine.pics.open("s_last",{"dur":60.0,"z0":1.0,"z1":1.10,"fade":2.0})
 	else:
-		title = Stage.new()
+		title = TitleFilm.make()
 		vp.add_child(title)
 		Stream.lazy += 1
 		title.build_title()

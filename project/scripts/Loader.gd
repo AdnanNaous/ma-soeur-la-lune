@@ -38,6 +38,7 @@ var p := 0.0                 # what the thread shows
 var t := 0.0
 var least := 1.1             # it stays at least this long
 var gather := 0.0
+var come := .55              # how long the fog takes to close when there is no ink (used once)
 var melt := 0.0
 var going := false           # the scene thins now
 var vp: SubViewport
@@ -110,7 +111,8 @@ func open(pl: String, prog := Callable()) -> void:
 		tw.tween_callback(func(): m.ink.visible = false)
 	else:
 		var tw := create_tween()
-		tw.tween_property(self,"gather",1.0,.05 if quick() else .55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(self,"gather",1.0,.05 if quick() else come).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		come = .55
 		await tw.finished
 	covered = true
 func real() -> float:

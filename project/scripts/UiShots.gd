@@ -9,9 +9,12 @@ var m
 func snap(n: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true      # only what is photographed is drawn: seven frames fill every buffer of the lens
+	for i in 7:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out+n.replace(":","_")+".png")
 	print("SHOT ",n)
+	RenderingServer.render_loop_enabled = false
 func w(f: int) -> void:
 	for i in f:
 		await get_tree().process_frame
@@ -19,6 +22,7 @@ func go(main) -> void:
 	m = main
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DirAccess.make_dir_recursive_absolute(out)
+	RenderingServer.render_loop_enabled = false
 	var L: Array = []
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--ui="):
@@ -431,3 +435,16 @@ func do_face(z) -> void:
 	if m.tscreen:
 		m.tscreen.visible = true
 	await w(2)
+func do_push(_z) -> void:
+	## the way from the title into the first loading scene
+	await until(5.0)
+	if m.title is TitleFilm:
+		m.title.show_v = 1.0
+	m.start(false)
+	var i := 0
+	for s in [.35,.8,1.25,1.7,2.4]:
+		var t0: float = m.loader.t
+		while (m.loader.t if m.loader.live else 0.0) < s:
+			await get_tree().process_frame
+		await snap("ui_push_%d" % i)
+		i += 1
