@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8ai0dk2drci2"
-path="res://.godot/imported/ls_death_3.webp-7372a4b3ad9472277d084fbfcf1da82d.ctex"
+path.bptc="res://.godot/imported/ls_death_3.webp-7372a4b3ad9472277d084fbfcf1da82d.bptc.ctex"
+path.astc="res://.godot/imported/ls_death_3.webp-7372a4b3ad9472277d084fbfcf1da82d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://tex/ls_death_3.webp"
-dest_files=["res://.godot/imported/ls_death_3.webp-7372a4b3ad9472277d084fbfcf1da82d.ctex"]
+dest_files=["res://.godot/imported/ls_death_3.webp-7372a4b3ad9472277d084fbfcf1da82d.bptc.ctex", "res://.godot/imported/ls_death_3.webp-7372a4b3ad9472277d084fbfcf1da82d.astc.ctex"]
 
 [params]
 
