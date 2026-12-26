@@ -616,7 +616,13 @@ func fetch(L: Array, pr := 5.0) -> Array:
 		Z.append(q)
 	while Z.any(func(q): return q != null and q.cut < 0):
 		await get_tree().process_frame
-	return Z.map(func(q): return q.t if q != null and q.sub == "" else null)
+	var o := []
+	for i in L.size():
+		if Z[i] != null:
+			o.append(Z[i].t if Z[i].sub == "" else null)
+		else:            # imported in a way that cannot be taken apart: it is still a picture, and better than a bare wall
+			o.append(load(L[i]) if L[i] != "" and ResourceLoader.exists(L[i]) else null)
+	return o
 ## 0..1: how much of what must be there is there
 func share() -> float:
 	var a := 0

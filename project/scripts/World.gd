@@ -1151,8 +1151,8 @@ func bare(x0: float, x1: float, up0: float, up1: float) -> void:
 	fl.still = true
 	add_child(fl)
 	grounds.append({"pts":PackedVector2Array([Vector2(up0,-470),Vector2(up1,-470)]),"x0":up0,"x1":up1,"kind":"wood"})
-	wall(x0-24,-1500,60,60)
-	wall(x1+24,-1500,60,60)
+	wall(x0+10,-1500,60,60)       # her whole figure stays inside the picture
+	wall(x1+24,-1500,60,60)      # the stairs of the house begin close to it
 var shadows: Array = []
 func room_shadows(x0: float, x1: float) -> void:
 	shadows.append(Vector2(x0,x1))

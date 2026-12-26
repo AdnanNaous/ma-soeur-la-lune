@@ -212,7 +212,7 @@ func build_castle() -> void:
 		w.lamp_light(C0+x,-60,300,.5,Color(1,.10,.08),false)
 	for q in [[0,-700,260,1.0],[2685,-690,200,-1.0]]:
 		H.web(C0+q[0],q[1],q[2],q[3],-1.2)
-	w.wall(C0-24,-2600,200)
+	w.wall(C0+10,-2600,200)
 	w.wall(C0+3440,-1420,200)
 	w.wall(C0+2700,-2600,-330,60)
 	w.shrine("castle",C0+240)

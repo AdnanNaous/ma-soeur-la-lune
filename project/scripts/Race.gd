@@ -28,7 +28,7 @@ func build() -> void:
 	set_ = V
 	for q in PIER:
 		w.ground("crypt",[Vector2(X0+q[0]-(60 if q[0] == 0.0 else 0),0),Vector2(X0+(q[0]+q[1])*.5,5),Vector2(X0+q[1]+(60 if q[1] > 5600.0 else 0),0)],q[0] > 0,q[1] < 5600.0,1.0,1500.0,true)
-	for x in [-20.0,5720.0]:
+	for x in [20.0,5680.0]:
 		w.wall(X0+x,-1600,200)
 	# what lies side by side lies level: she can run over it without a thought. Where a board is missing the next ones may be higher or lower,
 	# and a full jump from the edge always finds wood

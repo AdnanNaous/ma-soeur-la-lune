@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2ilyad50ry4l"
-path="res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.ctex"
+path.bptc="res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.bptc.ctex"
+path.astc="res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://set/mill_w_87717b48.webp"
-dest_files=["res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.ctex"]
+dest_files=["res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.bptc.ctex", "res://.godot/imported/mill_w_87717b48.webp-eca88ffed60b2d35b4182c6b28b77705.astc.ctex"]
 
 [params]
 
