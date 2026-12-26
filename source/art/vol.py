@@ -554,7 +554,7 @@ def spire_b():
         C.box((hx,2.6,ht+.03),(1.2,1.2,.14))
         for q in(-.22,.22): lathe2([(.12,0),(.14,.05),(.11,.5),(.14,.55),(.11,.55),(.1,.1)],flat('pot2',(.16,.075,.05),.8),14,(hx+q,2.6,ht+.1))
     C.done(); shot1p('spire_b',(.2,2.9),9.8,10.6,120,(5.5,1.6),lit=True)
-def laid(P,x0,x1,z0,z1,y,th,rnd,skip=lambda x,z:False,h=(.24,.36),w=(.34,.78),wob=.014,side=None):
+def laid(P,x0,x1,z0,z1,y,th,rnd,skip=lambda x,z:False,h=(.24,.36),w=(.34,.78),wob=.014,side=None,inn=None):
     """like course(), but stones that would lie in an opening (or outside a gable) are cut or left out. side: a wall that runs back, x is fixed"""
     z=z0
     while z<z1-.04:
@@ -567,7 +567,7 @@ def laid(P,x0,x1,z0,z1,y,th,rnd,skip=lambda x,z:False,h=(.24,.36),w=(.34,.78),wo
                     while j<n and L[j]: j+=1
                     a,b=x+ww*i/n,x+ww*j/n; o=rnd.uniform(-wob,wob)
                     if side is None: P.box(((a+b)/2,y+th/2+o,z+hh/2),(b-a-.016,th,hh-.015),(rnd.uniform(-.8,.8),rnd.uniform(-.7,.7),rnd.uniform(-.8,.8)))
-                    else: P.box((side+math.copysign(th/2,-side)+o,y+(a+b)/2,z+hh/2),(th,b-a-.016,hh-.015),(rnd.uniform(-.8,.8),rnd.uniform(-.7,.7),rnd.uniform(-.8,.8)))
+                    else: P.box((side+(inn or -math.copysign(1,side))*th/2+o,y+(a+b)/2,z+hh/2),(th,b-a-.016,hh-.015),(rnd.uniform(-.8,.8),rnd.uniform(-.7,.7),rnd.uniform(-.8,.8)))
                     i=j
                 else: i+=1
             x+=ww
@@ -594,7 +594,7 @@ def chapel():
             t=(i+.5)/n; P.box((sx*(W_/2+.10)*(1-t),.12,H+GH*t+.12),(math.hypot(W_/2,GH)/n*.98,.86,.18),(0,sx*math.degrees(math.atan2(GH,W_/2))+r.uniform(-1.5,1.5),0))
     P.box((0,.12,H+GH+.35),(.16,.16,1.0)); P.box((0,.12,H+GH+.55),(.62,.15,.15),(0,6,0)); P.done('front')
     for i in range(5): arch_frame(2.0+i*.30,2.1+i*.05,.42-i*.13,-.3,st if i%2 else s2,.10)
-    box((0,2.5,2.0),(W_-1.1,4.5,4.6),dk,bevel=0); box((0,.62,7.0),(2.7,.04,2.7),gl,bevel=0)
+    arch_frame(1.98,2.1,.12,-.3,s2,.17); box((0,3.3,2.0),(W_-1.1,3.4,4.6),dk,bevel=0); box((0,.62,7.0),(2.7,.04,2.7),gl,bevel=0)
     for sx in(-1,1): box((sx*2.3,.36,4.5),(.8,.04,2.6),gl,bevel=0); arch_frame(.66,1.5,-.03,3.3,s2,.075,x=sx*2.3); I=Pile(M('iron'),0); [I.box((sx*2.3,.32,3.4+.3*k),(.62,.02,.022)) for k in range(8)]; I.box((sx*2.3,.32,4.4),(.022,.02,2.2)); I.done()
     for R_,t,y in((1.30,.13,-.05),(1.12,.06,.10),(.36,.06,.14)): m=MB(); m.tube([V(math.cos(a)*R_,y,7.0+math.sin(a)*R_) for a in [2*math.pi*i/44 for i in range(45)]],lambda u:t,9); m.obj('ro',s2)
     for i in range(8):
@@ -610,7 +610,7 @@ def chapel():
     Q.done(); slates(W_/2+.35,H-.38,.03,H+GH,.35,D+.3,sm,r); slates(-W_/2-.35,H-.38,-.03,H+GH,.35,D+.3,sm,r)
     # the tower stands a little behind and has lost a corner
     tx,ty,T_,TH_=-W_/2-1.45,1.7,3.0,12.6; T=Pile(st,.018,2); top=lambda x,z: z>11.2 and (x-(tx+T_/2))>-1.1-(12.6-z)*-.0 and r.random()<.75 and z>11.2+max(0,(tx+T_/2-x))*.9
-    laid(T,tx-T_/2,tx+T_/2,-.3,TH_,ty,.45,r,lambda x,z: inarch(x,z,tx,1.25,1.5,8.9) or inarch(x,z,tx,.5,1.2,5.0) or top(x,z)); laid(T,.45,T_,-.3,TH_-.6,ty,.45,r,lambda y,z:inarch(y,z,T_/2+.2,1.1,1.5,8.9),side=1.0)
+    laid(T,tx-T_/2,tx+T_/2,-.3,TH_,ty,.45,r,lambda x,z: inarch(x,z,tx,1.25,1.5,8.9) or inarch(x,z,tx,.5,1.2,5.0) or top(x,z)); laid(T,.45,T_,-.3,TH_-.6,ty,.45,r,lambda y,z:inarch(y,z,T_/2+.2,1.1,1.5,8.9),side=tx+T_/2,inn=-1)
     for q in T.v[-0:]: pass
     for z in(4.1,8.2,11.0): T.box((tx,ty+T_/2-.1,z),(T_+.34,T_+.4,.22))
     T.done('tower'); box((tx,ty+T_/2+.1,4.2),(T_-.95,T_-.9,8.6),dk,bevel=0); box((tx,ty+T_+.0,9.8),(T_-.3,.2,3.4),dk,bevel=0); arch_frame(1.28,1.5,ty-.05,8.9,s2,.11,x=tx); arch_frame(.52,1.2,ty-.03,5.0,s2,.07,x=tx); b=lathe2([(0,.62),(.12,.6),(.2,.5),(.24,.25),(.34,.05),(.42,0)],M('bronze')); b.location=(tx,ty+.9,9.35); b.scale=(1.3,1.3,1.5); W2=Pile(island(M('wood')),.01); W2.box((tx,ty+.9,10.45),(2.4,.2,.2)); W2.done()
