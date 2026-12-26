@@ -225,24 +225,18 @@ func fail(q: Pic, why: String, cut: int) -> void:
 		return
 	stand_in(q,why)
 static func kin(n: String) -> Array:
-	## who can stand in for whom. All of these are looked at by a test (TestStream), so a missing one is noticed at home
+	## who can stand in for whom: only what nobody would call wrong. The same person with a calm face, another piece of earth. A house is
+	## not another house: rather nothing than something false. All of these are looked at by a test (TestStream)
 	if n.ends_with("_n") or n.ends_with("_e"):
 		return []           # flat relief and no glow are right for everything
 	if n.begins_with("po_") and n.count("_") > 1:
-		return [n.substr(0,n.rfind("_")),"po_elodie"]
+		return [n.substr(0,n.rfind("_"))]
 	if n.begins_with("g_"):
 		return ["g_forest","g_village","g_crypt"].filter(func(k): return k != n)
-	if n.begins_with("tree_"):
-		return ["tree_a","tree_b","tree_c"].filter(func(k): return k != n)
-	if n.begins_with("fir_"):
-		return ["fir_a","fir_b"].filter(func(k): return k != n)
-	if n.begins_with("house_"):
-		return ["house_a","house_b"].filter(func(k): return k != n)
-	if n.begins_with("rocks_"):
-		return ["rocks_a","rocks_b"].filter(func(k): return k != n)
-	if n.begins_with("fg_branch"):
-		return ["fg_branch_a","fg_branch_b"].filter(func(k): return k != n)
+	if n.begins_with("splat"):
+		return ["splat0","splat1"].filter(func(k): return k != n)
 	return []
+const SOLID := ["p_","balcony","crate","gate_door","istairs","stairs_stone","wheel","mirror","thorns"]
 func stand_in(q: Pic, why: String) -> void:
 	for k in kin(q.n):
 		var z := pic(k)
@@ -257,6 +251,7 @@ func stand_in(q: Pic, why: String) -> void:
 			return
 	q.sub = "-"
 	trouble[q.n] = why+"; a drawn one stands in"
+	push_error("picture %s %s" % [q.n,why])
 	put(q,drawn(q),cut_of(q))
 static func drawn(q: Pic) -> Image:
 	if q.n.ends_with("_n"):
@@ -281,6 +276,13 @@ static func drawn(q: Pic) -> Image:
 							if d < 1.0:
 								im.set_pixel(x,y,Color(.030,.034,.050,smoothstep(1.0,.72,d)))
 		return im
+	for k in SOLID:
+		if q.n.begins_with(k) and not q.n.ends_with("_e"):      # what she can stand on or walk into is dark, but it is there
+			var im := Image.create(16,16,false,Image.FORMAT_RGBA8)
+			for y in 16:
+				for x in 16:
+					im.set_pixel(x,y,Color(.035,.040,.056,smoothstep(0.0,1.6,minf(minf(x+.5,15.5-x),minf(y+.5,15.5-y)))))
+			return im
 	return fresh(q.n)
 func drop(q: Pic) -> void:
 	FX.tex_cache.erase(q.n)

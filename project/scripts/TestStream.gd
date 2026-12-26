@@ -64,8 +64,31 @@ func run() -> void:
 	await t.frames(2)
 	var told := st.ready_for(["tree_b"]) or q.cut >= 0
 	var s2: float = await done(q,14.0)
-	t.ok("a file that never works: a relative stands in, and nobody waits for ever",not told and q.sub == "tree_a" and q.cut >= 0 and s2 < 12.0,"%.1f s, %s" % [s2,st.trouble.get("tree_b")])
+	t.ok("a file that never works: nothing false is shown, and nobody waits for ever",not told and q.sub == "-" and q.cut >= 0 and s2 < 12.0,"%.1f s, %s" % [s2,st.trouble.get("tree_b")])
 	st.broke.clear()
+	q = fresh("po_elodie_sad")
+	st.broke["po_elodie_sad"] = -1
+	st.ask(q,9.0)
+	await done(q,14.0)
+	t.ok("a face that can not be read: the same person, calm",q.sub == "po_elodie",q.sub)
+	st.broke.clear()
+	q = fresh("p_wood")
+	t.ok("something she can stand on is never invisible",Stream.drawn(q).get_pixel(8,8).a > .9)
+	# drawings and sheets belong together: no figure is cut out of the wrong place
+	var off: Array = []
+	for f in DirAccess.get_files_at("res://data"):
+		if f.begins_with("ch_") and f.ends_with(".json"):
+			var n := f.trim_suffix(".json")
+			var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/"+f))
+			for an in j.anims:
+				for g in j.anims[an].f:
+					var pg := int(g[6]) if g.size() > 6 else 0
+					var z := st.pic(n+("_p%d" % pg if pg > 0 else ""))
+					var zn := st.pic(n+("_p%d_n" % pg if pg > 0 else "_n"))
+					if z == null or zn == null or g[0] < 0 or g[1] < 0 or g[0]+g[2] > z.size.x+1 or g[1]+g[3] > z.size.y+1:
+						if not n+" "+an in off:
+							off.append(n+" "+an)
+	t.ok("every drawing lies inside its sheet",off.is_empty(),off.slice(0,8))
 	# the front of the file is gone but the small copies at its end are whole
 	for how in ["cut off","not a picture","other size","empty"]:
 		q = fresh("house_a")

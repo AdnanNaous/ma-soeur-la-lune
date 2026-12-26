@@ -39,6 +39,10 @@ func _process(dt: float) -> void:
 	var p: Player = w.pl
 	var q: bool = m.qte_ui.live
 	var telling: bool = m.dlg.live or m.cine.on or m.arriving or m.loader.live or screens() or not m.hud.shown
+	# she stands somewhere that has not been put up: the loading scene comes, never an empty picture
+	if since("no room",Set3.ALL.has(w.zone) and not telling and not w.rooms.ready(w.zone),rd) > .3:
+		m.arrive()
+		did("no room")
 	# his song, the last blow and his death are told slowly and without her hands: that is meant
 	var k: Keeper = w.keeper if w.keeper != null and is_instance_valid(w.keeper) else null
 	var staged: bool = k != null and k.active and k.mode in ["song","open","blow","turn","dead"]
