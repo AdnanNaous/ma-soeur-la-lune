@@ -1,18 +1,19 @@
 name: Build Ma Soeur la Lune APK
-# runs when BUILD changes; checks the game, exports it and publishes the APK as a pre-release
+# runs when BUILD changes. First job: checks the game, exports the APK and publishes it as a pre-release.
+# Second job: exports the same project for Windows and adds the zip to the same release. It starts after the APK is out, so nothing that goes wrong there can hold the APK back
 on:
   push:
     paths: ["BUILD"]
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: ma-soeur-apk
 defaults:
   run:
     shell: bash          # -e and pipefail: a failure inside a pipe fails the step
 jobs:
   apk:
     runs-on: ubuntu-latest
+    concurrency: ma-soeur-apk
     timeout-minutes: 150
     env:
       V: 4.6.3
@@ -99,9 +100,12 @@ jobs:
         # one address that never changes: every build, pre-release or not, replaces the file behind it
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
+          D=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/newest
           N="The newest build of the game, replaced by every update. This is version $VER.
 
-          Download: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/newest/MaSoeurLaLune.apk"
+          Phone (Android): $D/MaSoeurLaLune.apk
+
+          PC (Windows): $D/MaSoeurLaLune-Windows.zip (ready about an hour after the phone version)"
           N=$(printf '%s' "$N" | sed 's/^ *//')
           if gh release view newest > /dev/null 2>&1; then gh release edit newest --title "Newest build ($VER)" --notes "$N"
           else gh release create newest --target "$GITHUB_SHA" --prerelease --title "Newest build ($VER)" --notes "$N"; fi
@@ -112,3 +116,88 @@ jobs:
           OLD=$(printf '%s\n' "$A" | awk '$1=="MaSoeurLaLune.apk"{print $2}'); NEW=$(printf '%s\n' "$A" | awk '$1=="next.apk"{print $2}')
           [ -z "$OLD" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$NEW" -f name=MaSoeurLaLune.apk -q .browser_download_url
+  windows:
+    needs: apk
+    runs-on: ubuntu-latest
+    concurrency: ma-soeur-windows
+    timeout-minutes: 150
+    env:
+      V: 4.6.3
+      GH_TOKEN: "${{ github.token }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        # on main the release may already hold a zip from the working branch: then there is nothing to do
+        run: |
+          VER=$(tr -d '[:space:]' < BUILD); T=ma-soeur-la-lune-$VER; { echo "VER=$VER"; echo "T=$T"; } >> "$GITHUB_ENV"
+          if gh release view "$T" --json assets -q '.assets[].name' | grep -qx MaSoeurLaLune-Windows.zip; then echo "DONE=1" >> "$GITHUB_ENV"; echo "the zip is already there"; fi
+      - name: Imported textures cache
+        if: env.DONE != '1'
+        # filled by the first job. The key must be worked out before anything in the project is changed
+        uses: actions/cache/restore@v4
+        with:
+          path: project/.godot/imported
+          key: godot-${{ env.V }}-${{ hashFiles('project/tex/**', 'project/audio/**', 'project/fonts/**', 'project/project.godot') }}
+          restore-keys: godot-${{ env.V }}-
+      - name: Room and tools
+        if: env.DONE != '1'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+          B=https://github.com/godotengine/godot/releases/download/$V-stable
+          curl -fsSL --retry 4 -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip && unzip -q g.zip && mv Godot_v$V-stable_linux.x86_64 $RUNNER_TEMP/godot
+          curl -fsSL --retry 4 -o t.tpz $B/Godot_v$V-stable_export_templates.tpz
+          D=~/.local/share/godot/export_templates/$V.stable; mkdir -p $D && unzip -qj t.tpz templates/windows_release_x86_64.exe templates/linux_release.x86_64 templates/version.txt -d $D && rm -f g.zip t.tpz
+          W=$(printf '%s' "$VER" | grep -oE '^[0-9]+(\.[0-9]+){0,2}'); while [ "$(printf '%s' "$W" | tr -cd . | wc -c)" -lt 3 ]; do W=$W.0; done   # Windows wants four numbers
+          sed -i "s#^application/file_version=.*#application/file_version=\"$W\"#; s#^application/product_version=.*#application/product_version=\"$W\"#" project/export_presets.cfg
+          # a computer reads only the desktop texture format. If the cache is empty the phone format is not even made
+          sed -i 's#^textures/vram_compression/import_s3tc_bptc=.*#textures/vram_compression/import_s3tc_bptc=true#; s#^textures/vram_compression/import_etc2_astc=.*#textures/vram_compression/import_etc2_astc=false#' project/project.godot
+      - name: Import
+        if: env.DONE != '1'
+        run: |
+          $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i.log 2>&1 || true
+          $RUNNER_TEMP/godot --headless --path project --import > $RUNNER_TEMP/i2.log 2>&1
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/i2.log; then echo "::error::script errors on import"; exit 1; fi
+      - name: Keys, mouse and gamepad
+        if: env.DONE != '1'
+        # plays from the title with real key presses. A failed line is a warning, not a reason to have no PC version
+        run: |
+          timeout 600 $RUNNER_TEMP/godot --headless --fixed-fps 60 --path project -- --desk-test 2>&1 | grep -a "^DESK" > $RUNNER_TEMP/d.log || true
+          grep -v visit $RUNNER_TEMP/d.log || true
+          if ! grep -q "DESK DONE" $RUNNER_TEMP/d.log || grep -q "DESK FAIL" $RUNNER_TEMP/d.log; then echo "::warning::the keyboard test did not finish cleanly, see the lines with FAIL"; fi
+      - name: Export
+        if: env.DONE != '1'
+        run: |
+          P=out/MaSoeurLaLune; mkdir -p $P; $RUNNER_TEMP/godot --headless --path project --export-release Windows $GITHUB_WORKSPACE/$P/MaSoeurLaLune.exe 2>&1 | tee $RUNNER_TEMP/e.log | tail -5
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
+          test -s $P/MaSoeurLaLune.exe && test -s $P/MaSoeurLaLune.pck || { echo "::error::no game was written"; exit 1; }
+          rm -rf project/.godot/imported; ls -la $P; df -h / | tail -1
+      - name: Does the finished file start?
+        if: env.DONE != '1'
+        # the same data file, opened by the Linux build of the engine: the saved game proves that it came as far as the village
+        run: |
+          mkdir -p try; ln out/MaSoeurLaLune/MaSoeurLaLune.pck try/MaSoeurLaLune.pck; cp ~/.local/share/godot/export_templates/$V.stable/linux_release.x86_64 try/MaSoeurLaLune.x86_64; chmod +x try/MaSoeurLaLune.x86_64
+          export HOME=$RUNNER_TEMP/h; mkdir -p $HOME
+          timeout 400 try/MaSoeurLaLune.x86_64 --headless --fixed-fps 60 --quit-after 12000 -- --bot --fast > $RUNNER_TEMP/r.log 2>&1 || { tail -30 $RUNNER_TEMP/r.log; echo "::error::the exported game stopped by itself"; exit 1; }
+          if grep -A2 -E "SCRIPT ERROR|Parse Error|missing art" $RUNNER_TEMP/r.log | head -30 | grep .; then echo "::error::the exported game logs errors"; exit 1; fi
+          find $HOME -name save.json | grep . || { tail -30 $RUNNER_TEMP/r.log; echo "::error::the exported game never reached the village"; exit 1; }
+          rm -rf try
+      - name: Zip
+        if: env.DONE != '1'
+        run: |
+          sed "s/VERSION/$VER/; s/\r*$/\r/" source/pc_readme.txt > "out/MaSoeurLaLune/READ ME.txt"
+          cd out; zip -q -r -6 MaSoeurLaLune-Windows.zip MaSoeurLaLune; rm -rf MaSoeurLaLune; unzip -tq MaSoeurLaLune-Windows.zip; unzip -l MaSoeurLaLune-Windows.zip
+          N=$(stat -c %s MaSoeurLaLune-Windows.zip); if [ "$N" -ge 2147483648 ]; then echo "::error::the zip has $N bytes and GitHub takes less than 2 GiB for one file"; exit 1; fi
+      - name: Release
+        if: env.DONE != '1'
+        run: for i in 1 2 3 4; do timeout 600 gh release upload "$T" out/MaSoeurLaLune-Windows.zip --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
+      - name: Newest download
+        # the same quick exchange as for the APK. On main it also runs when the zip was built before, and then only looks
+        env: {F: MaSoeurLaLune-Windows.zip}
+        run: |
+          list() { gh api "repos/$GITHUB_REPOSITORY/releases/tags/newest" -q '.assets[]|[.name,.id]|@tsv'; }
+          if [ "$DONE" = 1 ]; then list | grep "$F" || echo "::warning::the newest release has no zip for Windows"; exit 0; fi
+          ln out/$F out/next.zip
+          for i in 1 2 3 4; do timeout 600 gh release upload newest out/next.zip --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
+          A=$(list); OLD=$(printf '%s\n' "$A" | awk -v f="$F" '$1==f{print $2}'); NEW=$(printf '%s\n' "$A" | awk '$1=="next.zip"{print $2}')
+          [ -z "$OLD" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$NEW" -f name=$F -f label="$F (version $VER)" -q .browser_download_url
