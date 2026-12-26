@@ -892,6 +892,8 @@ func sing(st: Strophe) -> void:
 			n["plan"] = randfn(.006,lerpf(.030,.128,z/.6)) if randf() > z*.28 else 9.0
 			if n.has("fin"):
 				n["plan"] = randf_range(-.05,.3)
+			if n.has("wait"):      # the first light of all waits for her: she takes it when it is full
+				n["plan"] = -randf_range(.02,.20)
 		var e: float = st.beat.pos-float(n.t)
 		if e >= float(n.plan):
 			var q0: int = n.q
