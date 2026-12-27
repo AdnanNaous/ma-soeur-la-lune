@@ -855,7 +855,11 @@ func arrive() -> void:
 			shown = true
 			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share()*.5+world.rooms.share(z)*.5)
 		if ms > 25000:
-			print("REPAIR a place that never came")
+			var miss := []
+			for q in stream.need:
+				if not stream.here(q):
+					miss.append("%s cut %d of %d st %d" % [q.n,q.cut,stream.cut_of(q),q.st])
+			print("REPAIR a place that never came: %s at %s, room %s, pictures %.4f, missing %s" % [z,world.pl.position,world.rooms.R.get(z),stream.share(),miss.slice(0,12)])
 			break
 		await get_tree().process_frame
 	stream.wide = false
