@@ -1,5 +1,5 @@
 """The buttons of the front page: a piece of night with pale words in it, like the ones in the game. Dark on every background.
-usage: python3 source/art/toon/button.py [folder]      writes phone.png pc.png (the two downloads), linktree.png github.png (small) into shots/
+usage: python3 source/art/toon/button.py [folder]      writes phone.png pc.png (the two downloads), share.png, whatsapp.png telegram.png (small), linktree.png github.png (small) into shots/
 needs: numpy opencv-python skia-python fonttools"""
 import os,sys,io
 import numpy as np,cv2,skia
@@ -68,5 +68,17 @@ def download(name,kind,word,sub):
 def link(name,word):
     W,H=440,110; col,a,xx,yy=night(W,H,34,len(word),False); f=skia.Font(BIG,50); w=width(word,f,1.5)
     col=ink(col,lay(W,H,lambda c:spaced(c,word,W/2-w/2,71,f,1.5)),[.93,.95,1.0],.7,9); save(name,col,a)
+def share(name):
+    """one light that goes on to two others; the first one is the moon"""
+    W,H=940,300; col,a,xx,yy=night(W,H,58,17,True); A,B,C=(126,150),(226,92),(226,208)
+    def f(c):
+        p=skia.Paint(AntiAlias=True,Color=0xFFFFFFFF,Style=skia.Paint.kStroke_Style,StrokeWidth=5.0,StrokeCap=skia.Paint.kRound_Cap)
+        for q in (B,C): d=np.subtract(q,A); d=d/np.hypot(*d); u=A+d*36; v=q-d*21; c.drawLine(*map(float,u),*map(float,v),p); c.drawCircle(*map(float,q),17,p)
+    col=moon(col,*A,27,xx,yy,3); col=ink(col,lay(W,H,f),[.80,.86,1.0],.55,9)
+    f0=skia.Font(SMALL,31); f1=skia.Font(BIG,128); f2=skia.Font(IT,42); x=336
+    col=ink(col,lay(W,H,lambda c:spaced(c,'TELL SOMEONE',x+4,76,f0,9)),[.60,.70,.94],.3,8)
+    col=ink(col,lay(W,H,lambda c:c.drawString('Share',x-3,187,f1,WHITE)),[.955,.965,1.0],.85,15)
+    col=ink(col,lay(W,H,lambda c:c.drawString('on X  ·  with the download page',x+2,241,f2,WHITE)),[.68,.77,.98],.35,9); save(name,col,a)
 if __name__=='__main__':
+    share('share'); link('whatsapp','WhatsApp'); link('telegram','Telegram')
     download('phone','phone','Phone','Android  ·  one file  ·  free'); download('pc','pc','PC','Windows  ·  one zip  ·  free'); link('linktree','Linktree'); link('github','GitHub')
