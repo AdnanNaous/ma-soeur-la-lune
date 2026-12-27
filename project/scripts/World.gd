@@ -400,7 +400,7 @@ func wall(x: float, y0: float, y1: float, wd := 60.0) -> StaticBody2D:
 	b.add_child(c)
 	add_child(b)
 	return b
-func chain(x: float, y0: float, y1: float, z := -2, w := 11.0) -> void:
+func chain(x: float, y0: float, y1: float, z := -2, w := 11.0, shine := 1.1) -> void:
 	var l := Line2D.new()
 	l.width = w
 	l.texture = FX.tex("chainlink")
@@ -408,7 +408,7 @@ func chain(x: float, y0: float, y1: float, z := -2, w := 11.0) -> void:
 	l.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	l.points = PackedVector2Array([Vector2(x,y0),Vector2(x,y1)])
 	l.z_index = z
-	l.material = FX.mat("env",{"use_nrm":0.0,"gain":1.1})
+	l.material = FX.mat("env",{"use_nrm":0.0,"gain":shine})
 	add_child(l)
 func post(x: float, y0: float, y1: float, z := -3, sc := .5) -> void:
 	## a timber leg from a platform down to the ground

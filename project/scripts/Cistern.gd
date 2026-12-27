@@ -129,7 +129,7 @@ func build() -> void:
 		steps.append(v)
 	w.plat("p_brick",HIGH_X,LEDGE,118)
 	for s in [-1.0,1.0]:
-		w.chain(HIGH_X+s*96.0,LEDGE-1200.0,LEDGE+6.0,-3)
+		w.chain(HIGH_X+s*96.0,LEDGE-1200.0,LEDGE+6.0,-3,19.0,4.2)
 	w.lamp_light(HIGH_X,LEDGE-190.0,420,.8,Color(1,.72,.42),false)
 	w.inter("valve0",Vector2(LOW_X,0),86,"Turn",func(): await let_in(),func(): return tank == 0 and not G.flag("cist_gate"))
 	w.inter("valve1",Vector2(HIGH_X,LEDGE),96,"Turn",func(): await let_out(),func(): return not G.flag("cist_gate"))
@@ -174,7 +174,7 @@ func build() -> void:
 		w.plat("p_brick" if i%3 else "p_stone_s",P[i][0],P[i][1],118.0 if i%3 else 92.0,i%2==0)
 		# slabs slung on chains from the vault
 		for s in [-1.0,1.0]:
-			w.chain(P[i][0]+s*(96.0 if i%3 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3)
+			w.chain(P[i][0]+s*(96.0 if i%3 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3,19.0,4.2)
 	water = ColorRect.new()
 	water.position = Vector2(38840,900)
 	water.size = Vector2(880,2600)

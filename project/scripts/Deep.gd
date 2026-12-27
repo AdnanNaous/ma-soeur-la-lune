@@ -249,7 +249,7 @@ func build_castle() -> void:
 	for i in P.size():
 		w.plat("p_brick" if i%2 else "p_stone_s",C0+P[i][0],P[i][1],118.0 if i%2 else 92.0,i%2==0)
 		for s in [-1.0,1.0]:
-			w.chain(C0+P[i][0]+s*(96.0 if i%2 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3)
+			w.chain(C0+P[i][0]+s*(96.0 if i%2 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3,19.0,4.2)
 	for i in 4:
 		bird(Vector2(C0+(2790 if i%2 else 3300),-420.0-i*250.0))
 	w.shaft(w,C0+2900,-1700,380,1700,.0,.55,-4,Color(1.0,.24,.18))
