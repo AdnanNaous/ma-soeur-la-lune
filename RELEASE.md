@@ -2,6 +2,10 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 4.1.1 — launcher icon refresh
+- Margaux and the blood moon now appear consistently in the Android installer, home-screen launcher, adaptive and themed icons. The original rendered character and moon assets are reused.
+- Windows is coming soon. No gameplay changes in this icon update.
+
 New in 4.1: everything has depth
 - The rooms are real 3D now: your room under the roof, Maison Aubert, the inn, the crypt, the mill, the hidden road and the Red House. Your lantern lights them for real and throws the shadows of the furniture on the walls.
 - Every cutscene is a film rendered in 3D. So is the picture behind the title, and every place has its own loading scene.

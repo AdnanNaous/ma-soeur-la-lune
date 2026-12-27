@@ -59,7 +59,9 @@ Godot 4.6 project, source assets, scripts and testing tools.
 
 **Made by [Adnan Naous · VC351](https://linktr.ee/VC351)**
 
-[GitHub](https://github.com/AdnanNaous)
+[GitHub](https://github.com/AdnanNaous) · [All rights reserved](LICENSE)
+
+<sub>Development assistance: Claude Code and OpenAI (ChatGPT / Codex).</sub>
 
 <sub>Engine: Godot. Characters, portraits, cutscenes, lettering and icon: made for this game. Models and textures: Poly Haven (CC0). Skeleton motion: Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
 

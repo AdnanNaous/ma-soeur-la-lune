@@ -68,6 +68,11 @@ jobs:
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/k.ks; P="$KP"; A="$KA"
           else echo "::warning::No release key in the repository secrets, so this APK is signed with the test key. It cannot update an APK signed with the release key: uninstall that one first."; cp source/ci-test.keystore $RUNNER_TEMP/k.ks; P=android; A=androiddebugkey; fi
           { echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.ks"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$A"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$P"; } >> $GITHUB_ENV
+      - name: Verify launcher icon sources
+        if: env.DONE != '1'
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 source/test/check_launcher_icons.py --project project
       - name: Import
         if: env.DONE != '1'
         run: |
@@ -90,6 +95,8 @@ jobs:
           test -s out/MaSoeurLaLune.apk || { echo "::error::no APK was written"; exit 1; }
           S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk
           $S/aapt dump badging out/MaSoeurLaLune.apk > $RUNNER_TEMP/b.txt; grep -E "sdkVersion|native-code|^package" $RUNNER_TEMP/b.txt; grep -q "sdkVersion:'30'" $RUNNER_TEMP/b.txt; ls -la out
+          python3 source/test/check_launcher_icons.py --project project --apk out/MaSoeurLaLune.apk
+          N=$(stat -c %s out/MaSoeurLaLune.apk); if [ "$N" -ge 2147483648 ]; then echo "::error::APK exceeds GitHub release asset limit"; exit 1; fi
       - name: Release
         if: env.DONE != '1'
         env: {GH_TOKEN: "${{ github.token }}"}
@@ -111,7 +118,7 @@ jobs:
 
           Phone (Android): $D/MaSoeurLaLune.apk
 
-          PC (Windows): $D/MaSoeurLaLune-Windows.zip (ready about an hour after the phone version)"
+          PC (Windows): Coming soon."
           N=$(printf '%s' "$N" | sed 's/^ *//')
           if gh release view newest > /dev/null 2>&1; then gh release edit newest --title "Newest build ($VER)" --notes "$N"
           else gh release create newest --target "$GITHUB_SHA" --prerelease --title "Newest build ($VER)" --notes "$N"; fi
@@ -123,6 +130,8 @@ jobs:
           [ -z "$OLD" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$NEW" -f name=MaSoeurLaLune.apk -q .browser_download_url
   windows:
+    # The owner has deferred Windows; enable explicitly once PC validation resumes.
+    if: ${{ vars.PUBLISH_WINDOWS == 'true' }}
     needs: apk
     runs-on: ubuntu-latest
     concurrency: ma-soeur-windows
