@@ -4,6 +4,27 @@ A complete guide for whoever continues this game, person or program. No code fro
 
 Other files: `ROADMAP.md` (plans), `TODO.md` (open work), `PLAY_RELEASE.md` (Google Play), `RELEASE.md` (notes shown with every download).
 
+## Where things stand (27 Dec 2026): read this first
+**Done.** Version 4.1.0, the phone version: complete from start to credits, seven rooms in 3D, every cutscene a rendered film, mobile quality pass. What was tested and how: the table in `MOBILE_PASS.md`. Pull request #5 brings it to `main`; the owner merges.
+
+**Order of work the owner has set:** 1. phone version (done), 2. a teaser of 9 to 10 seconds without spoilers for X (`source/art/bl/shots4.py` draws it, `source/art/tease.py` puts it together; the finished film is `teaser/teaser.mp4` once it is there), 3. the PC version last.
+
+**Next, in this order**
+1. Play it on a real phone. Nothing here has ever run on one: speed, heat, battery, memory are unknown.
+2. The two small faults at the top of `TODO.md`, then version 4.1.1.
+3. The cistern as a 3D room (`sets.py` already has a function `cistern`, unfinished).
+4. PC version: Forward+ renderer only for Windows (phones keep GL Compatibility): light from HDRI pictures, normal and roughness maps on everything, contact shadows, depth in the air, reflections, filmic tone, soft bloom, TAA, motion blur. Pictures from the same place before and after, until the difference is plain on a phone screen.
+
+**To test:** `source/test/run.sh` runs the suites; `source/test/run.sh long` also plays the whole game (about an hour). In the cloud: `source/test/run.sh --jobs NAMES > source/test/look.json`, wrap it as `{"jobs":[...]}` like the file that is there, push; the results are artifacts of the run. Before every push: `python3 source/test/levels.py` and `python3 source/test/shader_params.py`.
+**To build:** raise the number in `BUILD` and push. The build publishes the APK and the Windows zip behind the download buttons of the README. After the merge, `main` only marks that release as the latest; it refuses if anything inside `project/` has changed since, and then the number must be raised again.
+
+**Traps that cost hours**
+- New room pictures need: import, `python3 source/art/texset.py`, **import again**, commit the `.import` files. Without the second import they take four times the memory. `levels.py` and the `rooms` test notice it.
+- Never cut an import short. Never send on a picture that shows an empty or scrambled place.
+- Room models and pictures are installed only with `source/art/bl/put_set.py`, which stamps them as one set.
+- Packing `under` needs about 6 GB of memory: one at a time.
+- A picture run on a machine without a graphics card can need minutes for its first frame. That is not a hang.
+
 ## What the owner wants
 One finished horror adventure for Android flagship phones, about half an hour with a real ending, in the spirit of modern side-view gothic action games (Bloodstained, Hollow Knight, Silksong, Little Nightmares, Limbo), with original art and characters only. Several depth planes, uneven ground, enterable buildings, underground places, one castle in real 3D, a boss, a true ending. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images. No stats, no skill tree, no map; shrines give the skills. Simple English. Restraint: sad and quiet, never cheap.
 
@@ -33,7 +54,7 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 - Psychological horror, no jump scares and no stingers (`Snd.SOFT` turns the old one into a slow swell). Fear comes from things that are a little wrong: `Dread.gd`.
 - Rooms are real 3D models with rendered surfaces (see "Rooms in 3D"). Nothing flat may be hung into them without `pin()`.
 
-## Rooms in 3D (house, inn, attic, crypt, Red House)
+## Rooms in 3D (house, inn, attic, crypt, Red House, mill, hidden road)
 The rooms are built in Blender from code and shown by a real 3D camera; she walks on the plane z = 0 in front of the model. One metre is 100 pixels.
 1. `source/art/bl/sets.py` holds one function per room (`house`, `inn`, `attic`, `crypt`, `castle`). x runs along the street, y up, z towards the lens. Everything is an *item* (`with s.it('name')`); `part='gate1'` makes a piece the story can move on its own, `part='cloth'` moves in the draught, `shell=True` marks walls and floors. Lights with more blue than red (or `g='cold'`) are the moon, the others are fire; the game mixes the two. Look at a room with `python sets.py view house out.png 5.5 2.7`.
 2. `setkit.py render` photographs every layer of the room without perspective from the front and four tilted sides, denoised, with everything else invisible but still throwing light and shadow. On the build machines: put `{"sets":["house"],"spp":40,"ppm":160,"shards":14}` into `source/art/bl/job.json` and push.
