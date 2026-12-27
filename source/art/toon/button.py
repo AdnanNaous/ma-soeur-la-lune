@@ -57,12 +57,12 @@ def wood(kind,cx,cy):
                 b=y-10-t*k*.21; w=(11-2.3*k)*t/46; q=skia.Path(); q.moveTo(cx+dx-w,b); q.lineTo(cx+dx,b-t*.40); q.lineTo(cx+dx+w,b); q.close(); c.drawPath(q,WHITE)
         c.restore()
     return f
-def download(name,kind,word,sub):
+def download(name,kind,word,sub,label='DOWNLOAD'):
     W,H=940,300; col,a,xx,yy=night(W,H,58,{'phone':5,'pc':11}[kind],True); cx,cy=182,150
     my=cy if kind=='phone' else cy-11; S=lay(W,H,device(kind,cx,cy))
     col=moon(col,cx-8,my-9,25,xx,yy,3); T=lay(W,H,wood(kind,cx,cy))[...,None]; col=col*(1-T)+np.array([.012,.017,.040])*T; col=ink(col,S,[.80,.86,1.0],.55,9)
     f0=skia.Font(SMALL,31); f1=skia.Font(BIG,128); f2=skia.Font(IT,42); x=336
-    col=ink(col,lay(W,H,lambda c:spaced(c,'DOWNLOAD',x+4,76,f0,9)),[.60,.70,.94],.3,8)
+    col=ink(col,lay(W,H,lambda c:spaced(c,label,x+4,76,f0,9)),[.60,.70,.94],.3,8)
     col=ink(col,lay(W,H,lambda c:c.drawString(word,x-3,187,f1,WHITE)),[.955,.965,1.0],.85,15)
     col=ink(col,lay(W,H,lambda c:c.drawString(sub,x+2,241,f2,WHITE)),[.68,.77,.98],.35,9); save(name,col,a)
 def link(name,word):
@@ -81,4 +81,4 @@ def share(name):
     col=ink(col,lay(W,H,lambda c:c.drawString('on X  ·  with the download page',x+2,241,f2,WHITE)),[.68,.77,.98],.35,9); save(name,col,a)
 if __name__=='__main__':
     share('share'); link('whatsapp','WhatsApp'); link('telegram','Telegram')
-    download('phone','phone','Phone','Android  ·  one file  ·  free'); download('pc','pc','PC','Windows  ·  one zip  ·  free'); link('linktree','Linktree'); link('github','GitHub')
+    download('phone','phone','Phone','Android  ·  one file  ·  free'); download('pc','pc','PC','Windows  ·  one zip  ·  free'); download('pc-soon','pc','PC','Windows  ·  in development','COMING SOON'); link('linktree','Linktree'); link('github','GitHub')
