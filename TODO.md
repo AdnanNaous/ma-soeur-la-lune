@@ -13,6 +13,8 @@ Open work, most important first. Remove a line when it is done and tested.
 - [ ] `Cool.trial()` asks `screen() < 100` while the game itself has asked the phone for 60. A 120 Hz phone that obeys is then never tried at 120, and the choice never appears. Ask for the fast screen first, look a second later, or read the supported modes.
 
 ## Known limits
+- [ ] The check of the outdoor places for anything flat or floating is not finished (village, wood, chapel, lake, cliff).
+- [ ] The high-end PC version is not started (see "Where things stand" in `HANDOFF.md`).
 - [ ] The cistern is still flat inside (a 3D model is begun in `sets.py`).
 - [ ] The two layers of the 3D castle are drawn at 55 to 100 % of the screen resolution; check the front pillars on a large screen.
 - [ ] Text is English only.
