@@ -82,7 +82,7 @@ def model(S,name,limit):
         bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in L]; bpy.context.view_layer.objects.active=L[0]
         if len(L)>1: bpy.ops.object.join()
         o=bpy.context.view_layer.objects.active; bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0004)
-        bmesh.ops.triangulate(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free(); P.append((ii,o)); tot+=len(o.data.polygons)
+        bmesh.ops.dissolve_limit(bm,angle_limit=math.radians(12),verts=bm.verts,edges=bm.edges); bmesh.ops.triangulate(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free(); P.append((ii,o))      # faces in one plane become one: nothing tears; tot+=len(o.data.polygons)
     print('MODEL',len(P),'items',tot,'triangles',flush=True)
     def soup(o,ii):
         me=o.data; n=len(me.polygons); v=np.zeros(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); v=np.stack([v[:,0],v[:,2],-v[:,1]],1); f=np.zeros(n*3,np.int32); me.loops.foreach_get('vertex_index',f); N=np.zeros(n*9,np.float32); me.corner_normals.foreach_get('vector',N); N=N.reshape(-1,3,3); N=np.stack([N[...,0],N[...,2],-N[...,1]],-1); return v[f.reshape(-1,3)],N,np.full(n,ii)
@@ -90,7 +90,7 @@ def model(S,name,limit):
     def tree(T): return mathutils.bvhtree.BVHTree.FromPolygons(T.reshape(-1,3).tolist(),np.arange(len(T)*3).reshape(-1,3).tolist())
     # thin what is far too fine first
     for ii,o in P:
-        n=len(o.data.polygons); lim=60000 if S.items[ii]['shell'] else 26000 if S.items[ii]['name'] in('statue','mourner','mother') else 9000
+        n=len(o.data.polygons); nm_=S.items[ii]['name']; lim=400000 if S.items[ii]['shell'] else 90000 if nm_ in('statue','mourner','mother','giant','small','wheel','angel') else 36000 if nm_ in('ruin','ring','hole','teeth','teeth of the roof','broken edge','roots','rubble','stump') else 9000      # thinned feathers and arches tear into shards: they stay whole
         if n>lim: m=o.modifiers.new('d','DECIMATE'); m.ratio=lim/n; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
         bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm,faces=bm.faces)
         for _ in range(9):                      # no face longer than a step: a big one could hide behind a chair with its middle, and would waste room on the sheet
@@ -105,7 +105,10 @@ def model(S,name,limit):
             d=c-p; L=np.linalg.norm(d,axis=1); idx=np.where(((d*fn).sum(1)>0)&~see)[0]; D=d/L[:,None]; O=p+fn*.003+D*.003
             for i in idx:
                 if tr.ray_cast(V(O[i]),V(D[i]),L[i])[0] is None: see[i]=True
-    T,N,I,fn,ar=T[see],N[see],I[see],fn[see],ar[see]; print('SEEN',len(T),flush=True)
+    # a margin: whatever touches a seen face stays as well, two rounds. A hole in a rough wall is worse than a few triangles too many
+    K=np.unique(np.round(T.reshape(-1,3)*500).astype(np.int64),axis=0,return_inverse=True)[1].reshape(-1,3); n1=int(see.sum())
+    for _ in range(2): hot=np.zeros(K.max()+1,bool); hot[K[see].ravel()]=True; see|=hot[K].any(1)&((np.median(np.asarray(CAMS[name],float),0)-C)*fn).sum(1).__gt__(-6.)
+    T,N,I,fn,ar=T[see],N[see],I[see],fn[see],ar[see]; print('SEEN',n1,'with margin',len(T),flush=True)
     if len(T)>limit:                            # the smallest triangles of the most crowded items go: by thinning those items again
         k=limit/len(T); print('over the limit, density',round(k,2))
     return T,N,I,fn

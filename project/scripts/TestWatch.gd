@@ -183,8 +183,9 @@ func always(c: float, rd: float) -> void:
 	if is_nan(p.position.x) or is_nan(w.cam_pos.x) or is_nan(w.cam_z):
 		complain("not a number",str(p.position))
 		return
-	if since("no room",c < SEEN and Set3.ALL.has(w.zone) and not (Set3.ALL[w.zone].up and Set3.ALL[w.zone].whole),rd) > .25:
-		complain("the place is not there",w.zone)
+	if since("no room",c < SEEN and Set3.ALL.has(w.zone) and not (Set3.ALL[w.zone].up and Set3.ALL[w.zone].whole),rd) > (.6 if m.arriving else .25):      # the loading scene has .35 s to come (Main.arrive)
+		var r3: Set3 = Set3.ALL[w.zone]
+		complain("the place is not there","%s up %s whole %s, room %s, arriving %s, loader %s, curtain %.2f, busy %s, at %s" % [w.zone,r3.up,r3.whole,w.rooms.R.get(w.zone),m.arriving,m.loader.live,c,m.busy,p.position])
 		n["no room"] = -60.0
 	if c >= SEEN:
 		if since("dark talk",m.dlg.live and maxf(m.blkv if m.blk.visible else 0.0,ink_v()) > .985,rd) > .6:
