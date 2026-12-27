@@ -10,3 +10,21 @@ Continue from the existing Godot 4.6 project. Preserve the complete story, origi
 8. Extend the current pilot, touch, probe and regression tests. Capture matching before/after screenshots and a motion clip. Measure cold boot, transitions, median/p95/p99 frame time, peak memory and sustained thermal behavior over a full 30-minute session on real Android devices. Label unavailable device tests as pending.
 Do not publish a new APK until the existing gameplay and mobile validation gates pass. Continue the roadmap after the mobile quality pass.
 Order of the owner before that: first the complete phone version, then the PC version.
+
+## Gates for 4.1.0 (27 Dec 2026)
+Everything here ran on computers without a phone. What needs a real phone is PENDING, not passed.
+
+| Gate | Result |
+|---|---|
+| Whole game, start to credits | 6 of 6 automatic runs, skill 1 to .45, one with fingers on the glass, 29.6 to 32.7 min, 0 to 3 deaths, nobody stuck |
+| Random hands (mill, crypt, castle, hidden road, lake, cliff; mash, pogo) | 0 rules broken |
+| Touch, reach, fold and cut-outs, phone (calls, pauses) | 16, 45, 67, 52 ok, 0 failed |
+| Doors, loading, rooms, inside, broken files | 236, 85, 92, 90 ok, 0 failed |
+| Cutscenes, moments, title, Keeper, trail, edges, sound | 78, 384, 27, 103, 116, 136, 10 ok, 0 failed |
+| 5 and 240 pictures a second | 23 and 23 ok |
+| Adaptation to heat and slowness (simulated) | 16 ok |
+| Two hours of play, memory | ends level: +40 MB after two hours, a cache that fills once. She touched stone from all sides for 3 frames once in the cistern; 93 more minutes there with other hands: never |
+| Pictures of all seven 3D rooms | looked at, one by one |
+| Frame rate, heat, battery, memory on a real phone | PENDING |
+| A 30 minute session on a real phone | PENDING |
+| The Windows build on a real PC | PENDING |
