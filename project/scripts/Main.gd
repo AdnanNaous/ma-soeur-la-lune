@@ -208,11 +208,20 @@ func level() -> void:
 	stream.again()
 	resize()
 func set_fps(n: int) -> void:
+	# Clear the temporary thermal reduction, but keep the player's saved quality and cooling preference.
+	var restore_level := Q.ease != 0
+	var restore_scale := not is_equal_approx(cool_k, 1.0)
 	G.cfg.fps = n
+	Q.ease = 0
 	cool.fresh_start()
 	G.save_cfg()
 	Q.screen(cool.fps())
-	pace()
+	if restore_level:
+		level()
+	elif restore_scale:
+		resize()
+	else:
+		pace()
 func pace() -> void:
 	if away:
 		Engine.max_fps = 4

@@ -2,6 +2,11 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 4.1.2 — small mobile settings fixes
+- Changing the frame-rate setting now restores the selected image quality and scale after temporary cooling reductions, and cancels any in-progress high-refresh trial.
+- The 120 Hz ability is offered only after measured steady frames and an actual supported high-refresh mobile display. A screen currently requested at 60 Hz is allowed one bounded trial.
+- Focused desktop simulation: 21 checks passed, 0 failed. Actual 120 Hz behavior on physical Android devices remains unverified.
+
 New in 4.1.1 — launcher icon refresh
 - Margaux and the blood moon now appear consistently in the Android installer, home-screen launcher, adaptive and themed icons. The original rendered character and moon assets are reused.
 - Windows is coming soon. No gameplay changes in this icon update.

@@ -183,13 +183,21 @@ func fresh_start() -> void:
 	on_rung = 0.0
 	tried = -1.0
 	steady = 0.0
+	var cancel_trial := trial_t > 0.0
+	trial_t = 0.0
+	F.clear()
 	trial_done = false
 	due = false
 	m.cool_k = 1.0
+	if cancel_trial:
+		Q.screen(fps())
+		m.pace()
 # ------------------------------------------------------------------ a hundred and twenty
 func trial() -> void:
 	## five seconds in the middle of quiet play. Nobody notices more than that everything runs a little smoother
-	if trial_done or can() or screen() < 100.0 or m.world.fight != null:
+	# The displayed refresh rate can be 60 precisely because we requested 60.
+	# Ask for 120 once, then judge the actually reported refresh and measured frames.
+	if trial_done or can() or m.world.fight != null:
 		return
 	trial_done = true
 	trial_t = 5.0
@@ -197,6 +205,8 @@ func trial() -> void:
 	skip = 20
 	Q.screen(120)
 	m.pace()
+static func trial_passed(middle: float, late_share: float, samples: int, display_hz: float, mobile: bool) -> bool:
+	return samples >= 120 and middle > 0.0 and middle < 9.3 and late_share < .08 and (not mobile or display_hz >= 100.0)
 func judge() -> void:
 	trial_t = 0.0
 	med = share(F,.5)
@@ -205,9 +215,11 @@ func judge() -> void:
 	for x in F:
 		n += 1 if x > 12.5 else 0
 	late = float(n)/maxf(1.0,F.size())
+	var samples := F.size()
+	var hz := screen()
 	F.clear()
-	G.cfg.can120 = 1 if med < 9.3 and late < .08 else 0
-	print("COOL a hundred and twenty: middle %.1f ms, 95 of 100 under %.1f, late %.0f%% -> %s" % [med,p95,late*100.0,"offered" if G.cfg.can120 == 1 else "not offered"])
+	G.cfg.can120 = 1 if trial_passed(med,late,samples,hz,OS.has_feature("mobile")) else 0
+	print("COOL a hundred and twenty: middle %.1f ms, 95 of 100 under %.1f, late %.0f%%, display %.1f Hz, %d frames -> %s" % [med,p95,late*100.0,hz,samples,"offered" if G.cfg.can120 == 1 else "not offered"])
 	G.save_cfg()
 	Q.screen(fps())
 	m.pace()

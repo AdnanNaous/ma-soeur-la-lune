@@ -4,13 +4,8 @@ Open work, most important first. Remove a line when it is done and tested.
 
 ## Needs a person
 - [ ] Play it on a real phone. Everything so far was tested by the automatic player and with pictures from a computer without a graphics card. Frame rate, heat, memory and a 30-minute session can only be measured there (hidden switch "measure", see `HANDOFF.md`).
-- [ ] Decide the licence. There is none yet, which means: all rights reserved by default, but nobody is told so.
 - [ ] Add the three signing secrets (see "Signing" in `HANDOFF.md`). Until then downloads are signed with the public test key.
 - [ ] Delete the empty draft release "2.1.0" on the Releases page.
-
-## Small faults, found by a reviewer on pull request #5 and confirmed in the code
-- [ ] `Main.set_fps()` calls `cool.fresh_start()` but, unlike `set_quality()`, does not set `Q.ease = 0` and call `level()`. Whoever changes "Pictures a second" while the phone is cooling down keeps the lower picture until the quality is set again or the game restarts.
-- [ ] `Cool.trial()` asks `screen() < 100` while the game itself has asked the phone for 60. A 120 Hz phone that obeys is then never tried at 120, and the choice never appears. Ask for the fast screen first, look a second later, or read the supported modes.
 
 ## Known limits
 - [ ] The check of the outdoor places for anything flat or floating is not finished (village, wood, chapel, lake, cliff).
