@@ -22,30 +22,15 @@ A 2.5D horror adventure for Android phones and Windows. You wake in a wet bed. Y
 
 </div>
 
-## Install
+## Installation
 
-**Phone**
+- **Android:** download the APK using the phone button and open it. If prompted, allow installation from that source. If replacing an older build requires uninstalling, back up any progress first.
+- **Windows:** download and extract the ZIP, then open `MaSoeurLaLune.exe`. The preview is unsigned; download it only from this repository's [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases).
 
-1. Press the phone button. The whole game is one file (about 2 GB), so use Wi-Fi.
-2. Open the file. If Android asks, allow installs from your browser.
-3. Use headphones. Play in the dark.
+Headphones recommended.
 
-If Android says the app was not installed, remove the old version first and open the file again.
-
-**PC**
-
-1. Press the PC button and unpack the zip.
-2. Open `MaSoeurLaLune.exe`. The program is not signed, so Windows may warn you: choose "More info", then "Run anyway".
-3. Keyboard and mouse or a gamepad. The keys are shown in the game.
-
-### Other ways to get it
-
-- **Direct link, always the newest version:** `https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk`
-- **All versions:** open [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases) and take `MaSoeurLaLune.apk` under Assets.
-- **From a computer:** download the same file, connect the phone with a cable and run `adb install -r MaSoeurLaLune.apk`.
-- **On a phone with little space:** download on a computer, copy the file to the phone's Downloads folder and open it there.
-
-## Controls
+<details>
+<summary><strong>Controls &amp; alternative installation</strong></summary>
 
 | Do this | To |
 |---|---|
@@ -60,22 +45,25 @@ If Android says the app was not installed, remove the old version first and open
 
 A game pad works too.
 
-## For developers
+Find previous builds in [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases). Android users with ADB installed can also use `adb install -r MaSoeurLaLune.apk`. The APK can be downloaded on a computer and copied to the phone.
 
-Everything is in this repository: the Godot 4.6 project, the scripts that draw every picture, the sounds and the test player. Start with [HANDOFF.md](HANDOFF.md). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md), and the way to Google Play in [PLAY_RELEASE.md](PLAY_RELEASE.md).
+</details>
+
+<details>
+<summary><strong>Development</strong></summary>
+
+Godot 4.6 project, source assets, scripts and testing tools.
+
+[Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md) · [Open work](TODO.md) · [Google Play release](PLAY_RELEASE.md)
+
+</details>
 
 <div align="center">
 
-## Made by VC351
+**Made by [Adnan Naous · VC351](https://linktr.ee/VC351)**
 
-**Adnan Naous**
+[GitHub](https://github.com/AdnanNaous)
 
-<a href="https://linktr.ee/VC351"><img src="https://img.shields.io/badge/Linktree-VC351-0A0E1E?style=for-the-badge&logo=linktree&logoColor=DDE6FF&labelColor=0A0E1E" height="42" alt="Linktree VC351"></a>
-<a href="https://github.com/AdnanNaous"><img src="https://img.shields.io/badge/GitHub-AdnanNaous-0A0E1E?style=for-the-badge&logo=github&logoColor=DDE6FF&labelColor=0A0E1E" height="42" alt="GitHub AdnanNaous"></a>
-
-<img src="https://github-readme-stats.vercel.app/api?username=AdnanNaous&show_icons=true&bg_color=0A0E1E&title_color=DDE6FF&text_color=9FB2E0&icon_color=9FB2E0&hide_border=true" height="170" alt="GitHub stats">
-<img src="https://github-readme-stats.vercel.app/api/top-langs/?username=AdnanNaous&layout=compact&bg_color=0A0E1E&title_color=DDE6FF&text_color=9FB2E0&icon_color=9FB2E0&hide_border=true" height="170" alt="Top languages">
-
-<sub>Engine: Godot. Characters, portraits, cutscene pictures, title lettering and icon: made for this game. Models and textures: Poly Haven (CC0). Skeleton motion: Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
+<sub>Engine: Godot. Characters, portraits, cutscenes, lettering and icon: made for this game. Models and textures: Poly Haven (CC0). Skeleton motion: Quaternius (CC0). Moon map: NASA. Fonts: Cormorant Garamond, EB Garamond (OFL).</sub>
 
 </div>
