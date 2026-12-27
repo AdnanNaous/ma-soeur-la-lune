@@ -7,7 +7,7 @@ Other files: `ROADMAP.md` (plans), `TODO.md` (open work), `PLAY_RELEASE.md` (Goo
 ## Where things stand (27 Dec 2026): read this first
 **Done.** Version 4.1.0, the phone version: complete from start to credits, seven rooms in 3D, every cutscene a rendered film, mobile quality pass. What was tested and how: the table in `MOBILE_PASS.md`. Pull request #5 brings it to `main`; the owner merges.
 
-**Order of work the owner has set:** 1. phone version (done), 2. a teaser of 9 to 10 seconds without spoilers for X (`source/art/bl/shots4.py` draws it, `source/art/tease.py` puts it together; the finished film is `teaser/teaser.mp4` once it is there), 3. the PC version last.
+**Order of work the owner has set:** 1. phone version (done), 2. a teaser of 10 seconds without spoilers for X (done: `teaser/teaser.mp4`; `source/art/bl/shots4.py` draws it, `source/art/tease.py` puts it together; the owner posts it), 3. the PC version last.
 
 **Next, in this order**
 1. Play it on a real phone. Nothing here has ever run on one: speed, heat, battery, memory are unknown.
@@ -19,6 +19,7 @@ Other files: `ROADMAP.md` (plans), `TODO.md` (open work), `PLAY_RELEASE.md` (Goo
 **To build:** raise the number in `BUILD` and push. The build publishes the APK and the Windows zip behind the download buttons of the README. After the merge, `main` only marks that release as the latest; it refuses if anything inside `project/` has changed since, and then the number must be raised again.
 
 **Traps that cost hours**
+- The APK is 2.02 GB. GitHub takes no file above 2.147 GB, so about 120 MB are left. Before anything large is added, something must go: first look for flat art of rooms that are 3D now.
 - New room pictures need: import, `python3 source/art/texset.py`, **import again**, commit the `.import` files. Without the second import they take four times the memory. `levels.py` and the `rooms` test notice it.
 - Never cut an import short. Never send on a picture that shows an empty or scrambled place.
 - Room models and pictures are installed only with `source/art/bl/put_set.py`, which stamps them as one set.
