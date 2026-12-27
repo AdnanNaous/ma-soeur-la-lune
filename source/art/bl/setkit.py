@@ -143,14 +143,24 @@ def mixed(S,T,I,fn,A,FL,keys):
 def own(S,T,I,FL,r,B,ppm,c):
     """in a piece of the photograph, what belongs to something else is painted over with the nearest that is its own"""
     import cv2; it,(rr,u,n)=r[8],DIRS[r[6]]; tr,w=tree_of(S,r[5]); V=mathutils.Vector; H,W=c.shape[:2]; st=max(1,int(ppm/40)); ys=np.arange(0,H+st,st); xs=np.arange(0,W+st,st); M=np.zeros((len(ys),len(xs)),np.uint8)
+    Z=np.full(M.shape,1e3,np.float32)
     for a,y in enumerate(ys):
         for b,x in enumerate(xs):
-            p=rr*((x+r[1])/ppm+B[0])+u*(B[3]-(y+r[3])/ppm)+n*(80.-0.); h=tr.ray_cast(V(p),V(-n),200.)
-            M[a,b]=1 if h[0] is not None and w[h[2]]==it else 0
-    M=cv2.erode(M,np.ones((3,3),np.uint8)); M=cv2.resize(M,(len(xs)*st,len(ys)*st),interpolation=cv2.INTER_NEAREST)[:H,:W]
+            p=rr*((x+r[1])/ppm+B[0])+u*(B[3]-(y+r[3])/ppm)+n*80.; h=tr.ray_cast(V(p),V(-n),200.)
+            if h[0] is not None: Z[a,b]=h[3]; M[a,b]=1 if w[h[2]]==it else 0
+    def near(m): _,lb=cv2.distanceTransformWithLabels((1-m).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); y,x=np.where(m>0); q=np.zeros(lb.max()+1,np.int64); q[lb[y,x]]=np.arange(len(y)); q=q[lb]; return y[q],x[q]
     if M.all(): return c
-    if not M.any(): FB.append((it,H*W)); return base(S,r,c)
-    _,lb=cv2.distanceTransformWithLabels((1-M).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); y,x=np.where(M>0); q=np.zeros(lb.max()+1,np.int64); q[lb[y,x]]=np.arange(len(y)); q=q[lb]; BASE.setdefault(it,[]).append(np.median(c[y,x],0)); return c[y[q],x[q]]
+    if not M.any(): return base(S,r,c)
+    # the light shape of the game cuts corners that the photograph shows round: a wide margin beside whatever stands in front, a small one beside what is behind
+    yy,xx=near(M); front=((M==0)&(Z<Z[yy,xx]-.05)).astype(np.uint8); E=None
+    for k in (15,9,5,3):
+        E=M*(1-cv2.dilate(front,np.ones((k,k),np.uint8)))*cv2.erode(M,np.ones((3,3),np.uint8),borderValue=1)
+        if E.sum()>=max(4,.12*M.sum()): break
+    if not E.any(): return base(S,r,c)
+    M=cv2.resize(E,(len(xs)*st,len(ys)*st),interpolation=cv2.INTER_NEAREST)[:H,:W]
+    if not M.any(): return base(S,r,c)
+    yy,xx=near(M); f=np.ascontiguousarray(c[yy,xx]); BASE.setdefault(it,[]).append(np.median(c[M>0],0)); g=np.concatenate([cv2.GaussianBlur(np.ascontiguousarray(f[...,q:q+3]),(0,0),max(2.,ppm*.05)) for q in(0,3,6)],-1)
+    return np.where(M[...,None]>0,c,g).astype(np.float32)
 FB=[]; BASE={}
 def base(S,r,c):
     """nothing of its own in this piece: the middle colour of the same thing elsewhere"""

@@ -849,12 +849,21 @@ func arrive() -> void:
 	var t0 := Time.get_ticks_msec()
 	var shown := false
 	var here := world
+	var best := -1.0
+	var since := 0
+	var beats := 0
 	while world == here and is_instance_valid(here) and not (world.rooms.ready(z) and stream.ready_now()):      # the player may leave the game while it comes
 		var ms := Time.get_ticks_msec()-t0
+		var far: float = stream.share()+world.rooms.share(z)
+		beats += 1
+		if far > best+.0001:          # something has arrived: a slow phone is not a broken one
+			best = far
+			since = ms
+			beats = 0
 		if ms > 350 and not loader.live and not shown:
 			shown = true
 			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share()*.5+world.rooms.share(z)*.5)
-		if ms > 25000:
+		if ms-since > 25000 and beats > 120 or ms > 180000:      # nothing new for a long time, and not because the pictures are slow
 			var miss := []
 			for q in stream.need:
 				if not stream.here(q):
