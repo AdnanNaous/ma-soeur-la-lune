@@ -36,7 +36,7 @@ put(low(snd('stone'),1500.)[:int(2.6*SR)],4.85,.80,CUT); dr=snd('dread'); put(dr
 b=snd('bell_1'); put(low(b,2600.),CUT+.05,.62)
 mix*=(1-sst(9.6,9.99,T))[:,None]; mix=np.tanh(mix*1.05); mix*=.84/max(.84,np.abs(mix).max()); wv=OUT+'.wav'
 with wave.open(wv,'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((mix*32767).astype('<i2').tobytes())
-p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',wv,'-c:v','libx264','-preset','slow','-crf','16','-pix_fmt','yuv420p','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-ar',str(SR),'-movflags','+faststart','-t',str(DUR),OUT],stdin=subprocess.PIPE)
+p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',wv,'-c:v','libx264','-preset','slow','-crf',os.environ.get('CRF','19'),'-pix_fmt','yuv420p','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-ar',str(SR),'-movflags','+faststart','-t',str(DUR),OUT],stdin=subprocess.PIPE)
 rs=np.random.RandomState(5)
 for i in range(int(DUR*FPS)):
     t=i/FPS

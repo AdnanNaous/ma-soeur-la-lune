@@ -9,6 +9,10 @@ A 2.5D horror adventure for Android phones and Windows. You wake in a wet bed. Y
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/phone.png" width="400" alt="Download for phones"></a>
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune-Windows.zip"><img src="shots/pc.png" width="400" alt="Download for PC"></a>
 
+<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/blob/main/teaser/teaser.mp4"><img src="teaser/preview.webp" width="800" alt="The teaser, ten seconds. Press to play it with sound"></a>
+
+<sub>Press the picture to watch the teaser with sound.</sub>
+
 **Android 11 or newer, or 64-bit Windows 10 or newer · Made for strong devices · About half an hour, with a real ending · Adults only: blood and horror**
 
 </div>
