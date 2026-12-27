@@ -35,13 +35,21 @@ def main():
     print('Launcher source icons: all five dimensions, transparency, and export references OK')
     if a.apk:
         with ZipFile(a.apk) as z:
-            for name,(_,resource) in FILES.items():
-                if not resource:continue
-                path='res/mipmap-xxxhdpi-v4/'+resource
-                with Image.open(project/name) as ref, Image.open(BytesIO(z.read(path))) as got:
-                    assert close_to(ref,got), f'wrong packaged pixels: {path}'
-                    print('APK launcher resource OK:',path,got.size)
+            # Android may resolve a different density for the installer, launcher or splash.
+            # Verify every packaged variant, including the density-independent fallback.
+            densities={'mipmap':192,'mipmap-mdpi-v4':48,'mipmap-hdpi-v4':72,
+                       'mipmap-xhdpi-v4':96,'mipmap-xxhdpi-v4':144,'mipmap-xxxhdpi-v4':192}
+            for directory,legacy_size in densities.items():
+                for name,(source_size,resource) in FILES.items():
+                    if not resource:continue
+                    size=source_size*legacy_size//192
+                    path=f'res/{directory}/{resource}'
+                    with Image.open(project/name) as ref, Image.open(BytesIO(z.read(path))) as got:
+                        assert got.size==(size,size), f'wrong packaged dimensions: {path} {got.size}'
+                        expected=ref.convert('RGBA').resize(got.size,Image.Resampling.LANCZOS)
+                        assert close_to(expected,got), f'wrong packaged pixels: {path}'
+                        print('APK launcher resource OK:',path,got.size)
             assert 'res/mipmap-anydpi-v26/icon.xml' in z.namelist(), 'adaptive icon XML missing'
-        print('Actual APK launcher resources match all four Android source layers')
+        print('Actual APK launcher resources match all 24 Android density/layer variants')
 
 if __name__=='__main__':main()
