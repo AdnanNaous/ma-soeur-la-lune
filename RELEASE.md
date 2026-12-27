@@ -2,6 +2,17 @@ Install MaSoeurLaLune.apk (allow installs from this source). Android 11 (64-bit)
 
 If an older version is already installed and Android refuses the update, uninstall it first: this build may be signed with a different key.
 
+New in 4.1: everything has depth
+- The rooms are real 3D now: your room under the roof, Maison Aubert, the inn, the crypt, the mill, the hidden road and the Red House. Your lantern lights them for real and throws the shadows of the furniture on the walls.
+- Every cutscene is a film rendered in 3D. So is the picture behind the title, and every place has its own loading scene.
+- Outdoors, houses, bridges, graves and trees have sides and tops, and stand on the ground.
+- Blows, flares and listening ears send soft rings through the air, like drops in still water, and the picture bends with them.
+- The red windows of the Red House, the drawers in the crypt and the pictures on the walls tell the story better if you look closely.
+- Buttons can be moved, enlarged and mirrored for the left hand. Cut-outs, wide and folding screens are respected.
+- New switches: motion blur, and "Keep it cool" for a warm phone.
+- A picture that cannot be read is tried again and never shown wrong. A place is never shown before it is there.
+- Fixed: motion blur of the camera did nothing; the thumb lost the stick after falls and doors; the game could stay paused after a call; and many small things.
+
 New in 4.0.1
 - New films in Blender for the quarrel and the funeral. The people in them stand in a real place, in real light.
 - The graves are stone angels now, and the staircases in the houses are real stairs with depth: you walk behind the near rail.

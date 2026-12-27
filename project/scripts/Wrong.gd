@@ -70,12 +70,17 @@ func go(mm) -> void:
 	p.lost.connect(func(_y): hits += 1; last_hurt = T)
 	php = G.d.hp
 	if mode in ["pogo","mash","corner"]:
+		for i in ["brooch","feather"]:      # whoever stands on this ice has them: she was put here, she did not walk
+			G.give(i,false)
 		p.place(Vector2(13350,-482))
 		G.set_flag("chased")
 		await get_tree().create_timer(1.0).timeout
 	say("start %s" % mode)
 	set_physics_process(true)
 const NEED := {"house":["key","item"],"mill":["millopen","flag"],"crypt":["race","flag"],"cistern":["brooch","item"],"spirit":["feather","item"],"keep":["white","flag"],"castle":["keep_done","flag"],"roof":["candles","flag"],}
+var wedge := 0
+var wedge_all := 0
+var wedge_max := 0
 func rules() -> void:
 	## what must always be true, whoever is playing
 	var z := w.zone
@@ -93,7 +98,16 @@ func rules() -> void:
 	if w.fight != null and w.fight.i >= 0 and (p.position.x < w.fight.x0-40 or p.position.x > w.fight.x1+40):
 		flag_("arena "+w.fight.id,"outside the ring at %s" % p.position)
 	if p.is_on_floor() and p.test_move(p.global_transform,Vector2(4,0)) and p.test_move(p.global_transform,Vector2(-4,0)) and p.test_move(p.global_transform,Vector2(0,-6)):
-		flag_("inside stone "+z,str(p.position))
+		# settling at the edge of a stone takes a few frames (measured: 1 to 8). Caught is who does not come out again
+		wedge += 1
+		wedge_all += 1
+		wedge_max = maxi(wedge_max,wedge)
+		if wedge == 1:
+			say("WEDGE at %s" % p.position)
+		if wedge == 15:
+			flag_("inside stone "+z,str(p.position))
+	else:
+		wedge = 0
 	if is_nan(p.position.x):
 		flag_("nan","position")
 	if G.d.hp > G.max_hp():
@@ -207,7 +221,7 @@ func done() -> void:
 	var z := []
 	for q in zones:
 		z.append("%s %ds" % [q,int(zones[q])])
-	say("END %s: %d rules broken, hits taken %d, deaths %d, longest time untouched %.0f s, places %s" % [mode,bad.size(),hits,int(G.d.get("deaths",0)),safe_t,", ".join(z)])
+	say("END %s: %d rules broken, hits taken %d, deaths %d, longest time untouched %.0f s, wedged %d frames in all, longest %d, places %s" % [mode,bad.size(),hits,int(G.d.get("deaths",0)),safe_t,wedge_all,wedge_max,", ".join(z)])
 	for q in bad:
 		say("  %s x%d" % [q,bad[q]])
 	finished.emit()

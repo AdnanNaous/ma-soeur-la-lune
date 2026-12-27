@@ -42,14 +42,15 @@ var tscreen: Control
 var lscreen: Loading
 var scarei: TextureRect
 var warm: Node
-var slow_n := 0
-var fps_t := 0.0
 var stream: Stream
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
 func _ready() -> void:
 	G.main = self
 	stream = Stream.new()
 	add_child(stream)
+	cool = Cool.new()
+	cool.m = self
+	add_child(cool)
 	UI.setup()
 	f_it = UI.fi
 	get_tree().quit_on_go_back = false
@@ -195,7 +196,9 @@ func resize() -> void:
 func set_quality(i: int) -> void:
 	G.cfg.quality = clampi(i,0,Q.NAMES.size()-1)
 	G.cfg.auto = false
-	cool_k = 1.0
+	G.cfg.cool = false         # whoever chooses by hand gets what they chose; "Keep it cool" can be switched on again
+	Q.ease = 0
+	cool.fresh_start()
 	G.save_cfg()
 	level()
 func level() -> void:
@@ -206,8 +209,9 @@ func level() -> void:
 	resize()
 func set_fps(n: int) -> void:
 	G.cfg.fps = n
+	cool.fresh_start()
 	G.save_cfg()
-	Q.screen(n)
+	Q.screen(cool.fps())
 	pace()
 func pace() -> void:
 	if away:
@@ -215,7 +219,7 @@ func pace() -> void:
 	elif under_menu():
 		Engine.max_fps = 30
 	else:
-		Q.pace()
+		Q.pace(cool.fps())
 func boot() -> void:
 	medic = Medic.new()
 	medic.m = self
@@ -269,7 +273,7 @@ func boot() -> void:
 		Stream.lazy -= 1
 		title.quality()
 		await gather(title,"Gathering the night")
-	Q.screen(int(G.cfg.fps))
+	Q.screen(cool.fps())
 	if "--fast" in OS.get_cmdline_user_args():
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await get_tree().process_frame
@@ -836,6 +840,7 @@ func arrive() -> void:
 	var z := world.zone_at(world.pl.position.x)
 	stream.wide = true        # behind the curtain only whole pictures count
 	stream.arrived(z)
+	cool.curtain()
 	if world.rooms.ready(z) and stream.ready_now():
 		stream.wide = false
 		return
@@ -843,13 +848,27 @@ func arrive() -> void:
 	arriving = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
-	while not (world.rooms.ready(z) and stream.ready_now()):
+	var here := world
+	var best := -1.0
+	var since := 0
+	var beats := 0
+	while world == here and is_instance_valid(here) and not (world.rooms.ready(z) and stream.ready_now()):      # the player may leave the game while it comes
 		var ms := Time.get_ticks_msec()-t0
+		var far: float = stream.share()+world.rooms.share(z)
+		beats += 1
+		if far > best+.0001:          # something has arrived: a slow phone is not a broken one
+			best = far
+			since = ms
+			beats = 0
 		if ms > 350 and not loader.live and not shown:
 			shown = true
 			await loader.open(loader.place_for(world.pl.position.x,world.zone) if loader.has_method("place_for") else world.zone,func(): return stream.share()*.5+world.rooms.share(z)*.5)
-		if ms > 25000:
-			print("REPAIR a place that never came")
+		if ms-since > 25000 and beats > 120 or ms > 180000:      # nothing new for a long time, and not because the pictures are slow
+			var miss := []
+			for q in stream.need:
+				if not stream.here(q):
+					miss.append("%s cut %d of %d st %d" % [q.n,q.cut,stream.cut_of(q),q.st])
+			print("REPAIR a place that never came: %s at %s, room %s, pictures %.4f, missing %s" % [z,world.pl.position,world.rooms.R.get(z),stream.share(),miss.slice(0,12)])
 			break
 		await get_tree().process_frame
 	stream.wide = false
@@ -960,7 +979,7 @@ func _process(dt: float) -> void:
 	blk.visible = blkv > .002
 	var ps := pm
 	ps.set_shader_parameter("mem",memv)
-	Water.pass_(world if world and world.visible else null,ps,rd,int(Q.v("rings")))
+	Water.pass_(world if world and world.visible else (title if title and is_instance_valid(title) and title.visible else null),ps,rd,int(Q.v("rings")))
 	ps.set_shader_parameter("fear",clampf(FX.fear+hurtv*.6,0,1))
 	ps.set_shader_parameter("ab",hurtv*hurtv*.006+wv*.002)
 	ps.set_shader_parameter("black",darkv)
@@ -987,7 +1006,6 @@ func _process(dt: float) -> void:
 				wish = w0
 	if playing and not paused and not busy:
 		G.d.time += dt
-		auto_quality(rd)
 	passes()
 var ahead := 0.0
 func passes() -> void:
@@ -1053,38 +1071,7 @@ func wake(n := 4) -> void:
 	fresh = maxi(fresh,n)
 var cool_k := 1.0          # lowered for a tired or hot phone (Medic, Cool), never saved
 var medic: Medic
-func auto_quality(rd: float) -> void:
-	## average frame time over three seconds: step down when a phone cannot hold 60, creep up only after a long calm stretch
-	if not G.cfg.auto or rd > .25:
-		return
-	fps_t += rd
-	slow_n += 1
-	if fps_t < 3.0:
-		return
-	var ms := fps_t/slow_n*1000.0
-	fps_t = 0
-	slow_n = 0
-	var hz := minf(float(G.cfg.fps),DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0)
-	if ms > 1000.0/hz*1.12:
-		calm = 0
-		bad += 1
-		if bad >= 2 and G.cfg.quality > 0:
-			bad = 0
-			G.cfg.quality = Q.n()-1
-			dropped = true
-			level()
-			G.save_cfg()
-	else:
-		bad = 0
-		calm += 1
-		if calm > 40 and not dropped and G.cfg.quality < 2:
-			calm = 0
-			G.cfg.quality = Q.n()+1
-			level()
-			G.save_cfg()
-var bad := 0
-var calm := 0
-var dropped := false
+var cool: Cool
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and is_instance_valid(menu):
@@ -1344,7 +1331,7 @@ class TitleUI extends Control:
 		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
 		var ke: String = b[0].get_meta("kept","")
 		if ke != "":
-			draw_string(UI.fn,b[0].position+Vector2(40.0,124.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
+			draw_string(UI.fn,b[0].position+Vector2(40.0,136.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
 		var s := "18+   ·   blood and horror   ·   headphones"
 		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
 		if sa > .01:

@@ -34,8 +34,13 @@ jobs:
         run: |
           T=ma-soeur-la-lune-$VER
           [ "$GITHUB_REF_NAME" = main ] && gh release view "$T" > /dev/null 2>&1 || exit 0
-          C=$(gh api "repos/$GITHUB_REPOSITORY/commits/$T" -q .commit.tree.sha)
-          if [ "$C" != "$(git rev-parse 'HEAD^{tree}')" ]; then echo "::error::release $T was built from other files. Raise the number in BUILD."; exit 1; fi
+          # everything that goes into the game or its packing. Drawing tools, tests and notes may differ
+          C=$(gh api "repos/$GITHUB_REPOSITORY/git/trees/$T" -q '.tree[]|select(.path=="project").sha')
+          if [ -z "$C" ] || [ "$C" != "$(git rev-parse HEAD:project)" ]; then echo "::error::release $T was built from other files (project). Raise the number in BUILD."; exit 1; fi
+          for f in source/ci_template.py source/ci-test.keystore source/pc_readme.txt RELEASE.md; do
+            C=$(gh api "repos/$GITHUB_REPOSITORY/contents/$f?ref=$T" -q .sha)
+            if [ -z "$C" ] || [ "$C" != "$(git rev-parse "HEAD:$f")" ]; then echo "::error::release $T was built with another $f. Raise the number in BUILD."; exit 1; fi
+          done
           gh release edit "$T" --prerelease=false --latest
           echo "DONE=1" >> "$GITHUB_ENV"
       - name: Imported textures cache

@@ -38,7 +38,7 @@ void fragment(){
 	// the fog lies in the hollows first and closes over everything at the end
 	float f1 = texture(noise_tex,wpos*vec2(0.0010,0.0030)+vec2(TIME*0.012,-TIME*0.004)).g; float f = clamp((far*far*0.80+far*0.30*f1+0.10*f1)*(0.45+0.55*air_at(at.x)),0.0,1.0)*min(1.0,hazec.a*1.1); col = mix(col,hazec.rgb*(0.80+0.50*ms*f1),f);
 	thin = (1.0-f)*(1.0-0.45*far);
-	COLOR = vec4(col,c.a*COLOR.a*smoothstep(1.02,0.86,far));
+	COLOR = vec4(col,c.a*COLOR.a*smoothstep(1.0,ice > 0.5 ? 0.50 : 0.84,far));
 }
 void light(){
 	// the lamps of the street lie in pools on the grass behind it, long and flat, because that ground runs away from us

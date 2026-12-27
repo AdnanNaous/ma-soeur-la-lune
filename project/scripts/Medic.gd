@@ -6,7 +6,6 @@ var n := {}                 # how long each trouble has lasted, in real seconds
 var fixed: Array = []       # what was repaired, for the log and the tests
 var beat := 0.0
 var last := Vector2.ZERO
-var slow := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 func since(k: String, bad: bool, rd: float) -> float:
@@ -116,11 +115,3 @@ func _process(dt: float) -> void:
 			p.ctl = true
 			k.back(.8)
 			did("stunned keeper")
-	# when a phone cannot follow at all, the picture gets a little softer for tonight. The setting stays where it was put
-	var fps := Engine.get_frames_per_second()
-	slow = slow+rd if fps > 0 and fps < 22 and not G.bot and not m.busy else maxf(0.0,slow-rd*2.0)
-	if slow > 9.0 and m.cool_k > .62:
-		slow = 0.0
-		m.cool_k -= .13
-		m.resize()
-		did("slow picture")

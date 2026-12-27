@@ -10,8 +10,8 @@ var knock := 0.0
 func build() -> void:
 	var H := Set3.put(w,"attic",X0,X1-X0)
 	w.ground("crypt",[Vector2(X0-60,0),Vector2(X1+60,0)],false,false,.8,1500.0,true)
-	w.wall(X0-24,-1500,60,60)
-	w.wall(X1+24,-1500,60,60)
+	w.wall(X0+10,-1500,60,60)
+	w.wall(X1-10,-1500,60,60)
 	w.shaft(w,42850,-330,240,480,.42,1.0,-7,Color(.60,.74,1.0))
 	H.pin(w.get_child(-1),-1.8)
 	w.lamp_light(42960,-240,620,.95,Color(.55,.70,1.0),false)

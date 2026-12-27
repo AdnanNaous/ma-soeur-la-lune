@@ -215,16 +215,6 @@ static func txt(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Color
 	ci.draw_string(f,p,t,0,-1,z,c)
 static func txtc(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Color, ol := 8) -> void:
 	txt(ci,f,p-Vector2(f.get_string_size(t,0,-1,z).x/2,0),t,z,c,ol)
-## engraved corner flourishes, like a printed plate
-static func corners(ci: CanvasItem, r: Rect2, c: Color, s := 34.0) -> void:
-	for q in [[r.position,Vector2(1,1)],[r.position+Vector2(r.size.x,0),Vector2(-1,1)],[r.end,Vector2(-1,-1)],[r.position+Vector2(0,r.size.y),Vector2(1,-1)]]:
-		var o: Vector2 = q[0]
-		var d: Vector2 = q[1]
-		ci.draw_line(o+Vector2(0,s*d.y),o+Vector2(0,s*.35*d.y),c,1.5,true)
-		ci.draw_line(o+Vector2(s*d.x,0),o+Vector2(s*.35*d.x,0),c,1.5,true)
-		var st := 0.0 if d.x < 0 and d.y < 0 else (PI*.5 if d.x > 0 and d.y < 0 else (PI if d.x > 0 else PI*1.5))
-		ci.draw_arc(o+d*s*.35,s*.35,st,st+PI*.5,14,c,1.5,true)
-		ci.draw_circle(o+d*s*.44,2.2,c,true,-1,true)
 static func para(t: String, f: Font, s: int, c := SIL) -> Label:
 	var l := label(t,f,s,c)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -236,12 +226,9 @@ static func glass(r := 26.0, tint := Color(.018,.022,.045,.86)) -> ColorRect:
 	c.resized.connect(func(): c.material.set_shader_parameter("size",c.size))
 	return c
 static func orn(ci: CanvasItem, o: Vector2, w: float, c: Color) -> void:
-	ci.draw_line(o-Vector2(w,0),o-Vector2(26,0),c,1.2,true)
-	ci.draw_line(o+Vector2(26,0),o+Vector2(w,0),c,1.2,true)
-	World.draw_moon(ci,o,8,2,c)
-	ci.draw_arc(o,14,0,TAU,30,Color(c.r,c.g,c.b,c.a*.6),1.0,true)
-	for s in [-1,1]:
-		ci.draw_circle(o+Vector2(s*w,0),2.2,c,true,-1,true)
+	for x in [-1.0,1.0]:
+		line(ci,o+Vector2(x*24.0,0),o+Vector2(x*w,0),1.6,c,.0,.6)
+	Liquid.moon(ci,o,9.0,2.0,c)
 const TINT := {"ribbon":Color(.55,.70,1.0),"brooch":Color(.78,.86,1.0),"crow":Color(.70,.62,1.0),"lantern":Color(1,.88,.72)}
 static func icon(ci: CanvasItem, k: String, o: Vector2, r: float, c: Color, _w := 2.4) -> void:
 	## every sign is a small picture of light with no edge of its own (source/art/draw.py glyphs)

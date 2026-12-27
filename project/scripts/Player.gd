@@ -663,7 +663,9 @@ class Soul extends Node2D:
 		if tr.size() > 0:
 			G.main.cine.star(self,tr[0]-position,15.0,1.0)
 func fall_out() -> void:
-	if G.main.busy:
+	if G.main.busy:      # somebody is still speaking: she waits here, out of sight, and is fetched when it is over
+		position.y = w.kill_y(position)+1.0
+		velocity = Vector2.ZERO
 		return
 	G.d.hp = maxi(0, int(G.d.hp)-1)
 	lost.emit("fell")

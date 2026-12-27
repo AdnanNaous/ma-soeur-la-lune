@@ -151,8 +151,13 @@ func put(x: float, y := INF) -> void:
 	var q := Vector2(x,y if y != INF else w().gy(x)-4.0)
 	p().place(q)
 	w().zone = ""
-	w().set_zone(w().zone_at(x),true)
+	var z := w().zone_at(x)
+	w().set_zone(z,true)
 	w().snap_cam()
+	if not w().rooms.ready(z):       # no player gets anywhere like this: a door waits behind its curtain (Main.arrive). The room is fetched, and nobody calls it a fault
+		w().rooms.want(z)
+		watch.n["no room"] = -30.0
+		m.medic.n["no room"] = -30.0
 func quiet_world() -> void:
 	## nobody attacks and nothing wakes by itself, so one thing can be looked at alone
 	for z in w().trigs:

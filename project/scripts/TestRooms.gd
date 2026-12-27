@@ -20,7 +20,7 @@ func run() -> void:
 			continue
 		t.ok(id+" has its pictures",s.whole)
 		var M: ArrayMesh = load("res://set/%s.res" % id)
-		var box := M.get_aabb()
+		var box: AABB = M.get_meta("box",M.get_aabb())
 		t.ok(id+" is as long as its floor",box.position.x < .6 and box.end.x > s.len_/100.0-.6,box)
 		for k in 3:
 			var c: String = ["c","w","a"][k]
@@ -28,6 +28,8 @@ func run() -> void:
 			t.ok("%s %s carries the stamp" % [id,c],path.contains(str(M.get_meta("stamp","?"))) and ResourceLoader.exists(path),path)
 			if not ResourceLoader.exists(path):
 				continue
+			# not packed for the graphics chip: looks the same, and takes four times the memory of a phone
+			t.ok("%s %s is packed and streamed" % [id,c],Stream.I.pic(path) != null and load(path).get_image().is_compressed())
 			var i: Image = load(path).get_image()
 			if i.is_compressed():
 				i.decompress()

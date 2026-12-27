@@ -212,7 +212,7 @@ func build_castle() -> void:
 		w.lamp_light(C0+x,-60,300,.5,Color(1,.10,.08),false)
 	for q in [[0,-700,260,1.0],[2685,-690,200,-1.0]]:
 		H.web(C0+q[0],q[1],q[2],q[3],-1.2)
-	w.wall(C0-24,-2600,200)
+	w.wall(C0+10,-2600,200)
 	w.wall(C0+3440,-1420,200)
 	w.wall(C0+2700,-2600,-330,60)
 	w.shrine("castle",C0+240)
@@ -249,7 +249,7 @@ func build_castle() -> void:
 	for i in P.size():
 		w.plat("p_brick" if i%2 else "p_stone_s",C0+P[i][0],P[i][1],118.0 if i%2 else 92.0,i%2==0)
 		for s in [-1.0,1.0]:
-			w.chain(C0+P[i][0]+s*(96.0 if i%2 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3)
+			w.chain(C0+P[i][0]+s*(96.0 if i%2 else 70.0),P[i][1]-1500.0,P[i][1]+6.0,-3,19.0,4.2)
 	for i in 4:
 		bird(Vector2(C0+(2790 if i%2 else 3300),-420.0-i*250.0))
 	w.shaft(w,C0+2900,-1700,380,1700,.0,.55,-4,Color(1.0,.24,.18))

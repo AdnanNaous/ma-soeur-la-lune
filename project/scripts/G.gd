@@ -9,7 +9,7 @@ const CFG := "user://settings.json"
 var d := {}
 var lent := false            # the night on the table is a borrowed one (Gauge.walk): the disk is neither read nor written
 ## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
-var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "tap_ms":0, "measure":false}
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "cool":false, "can120":0, "tap_ms":0, "measure":false}
 var main: Node = null
 var bot := false
 
@@ -70,6 +70,8 @@ func load_cfg() -> void:
 	if not FileAccess.file_exists(CFG):
 		cfg.quality = Q.guess()
 		cfg.auto = OS.has_feature("mobile")
+		cfg.cool = cfg.auto
+		cfg.fps = 30 if cfg.quality == 0 else 60      # thirty that are steady, on a phone that would stumble at sixty
 		return
 	var js := JSON.new()
 	if js.parse(FileAccess.get_file_as_string(CFG)) != OK or not js.data is Dictionary:

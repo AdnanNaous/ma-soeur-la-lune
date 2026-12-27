@@ -82,7 +82,7 @@ def model(S,name,limit):
         bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in L]; bpy.context.view_layer.objects.active=L[0]
         if len(L)>1: bpy.ops.object.join()
         o=bpy.context.view_layer.objects.active; bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0004)
-        bmesh.ops.triangulate(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free(); P.append((ii,o)); tot+=len(o.data.polygons)
+        bmesh.ops.dissolve_limit(bm,angle_limit=math.radians(12),verts=bm.verts,edges=bm.edges); bmesh.ops.triangulate(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free(); P.append((ii,o)); tot+=len(o.data.polygons)      # faces in one plane become one: nothing tears
     print('MODEL',len(P),'items',tot,'triangles',flush=True)
     def soup(o,ii):
         me=o.data; n=len(me.polygons); v=np.zeros(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); v=np.stack([v[:,0],v[:,2],-v[:,1]],1); f=np.zeros(n*3,np.int32); me.loops.foreach_get('vertex_index',f); N=np.zeros(n*9,np.float32); me.corner_normals.foreach_get('vector',N); N=N.reshape(-1,3,3); N=np.stack([N[...,0],N[...,2],-N[...,1]],-1); return v[f.reshape(-1,3)],N,np.full(n,ii)
@@ -90,7 +90,7 @@ def model(S,name,limit):
     def tree(T): return mathutils.bvhtree.BVHTree.FromPolygons(T.reshape(-1,3).tolist(),np.arange(len(T)*3).reshape(-1,3).tolist())
     # thin what is far too fine first
     for ii,o in P:
-        n=len(o.data.polygons); lim=60000 if S.items[ii]['shell'] else 26000 if S.items[ii]['name'] in('statue','mourner','mother') else 9000
+        n=len(o.data.polygons); nm_=S.items[ii]['name']; lim=400000 if S.items[ii]['shell'] else 90000 if nm_ in('statue','mourner','mother','giant','small','wheel','angel') else 36000 if nm_ in('ruin','ring','hole','teeth','teeth of the roof','broken edge','roots','rubble','stump') else 9000      # thinned feathers and arches tear into shards: they stay whole
         if n>lim: m=o.modifiers.new('d','DECIMATE'); m.ratio=lim/n; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
         bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm,faces=bm.faces)
         for _ in range(9):                      # no face longer than a step: a big one could hide behind a chair with its middle, and would waste room on the sheet
@@ -105,16 +105,24 @@ def model(S,name,limit):
             d=c-p; L=np.linalg.norm(d,axis=1); idx=np.where(((d*fn).sum(1)>0)&~see)[0]; D=d/L[:,None]; O=p+fn*.003+D*.003
             for i in idx:
                 if tr.ray_cast(V(O[i]),V(D[i]),L[i])[0] is None: see[i]=True
-    T,N,I,fn,ar=T[see],N[see],I[see],fn[see],ar[see]; print('SEEN',len(T),flush=True)
+    FULL['T'],FULL['I']=T,I                     # whoever asks what stands in the way must ask the whole model: the sides nobody sees are in the photographs too
+    # a margin: whatever touches a seen face stays as well, two rounds. A hole in a rough wall is worse than a few triangles too many
+    K=np.unique(np.round(T.reshape(-1,3)*500).astype(np.int64),axis=0,return_inverse=True)[1].reshape(-1,3); n1=int(see.sum())
+    for _ in range(2): hot=np.zeros(K.max()+1,bool); hot[K[see].ravel()]=True; see|=hot[K].any(1)&((np.median(np.asarray(CAMS[name],float),0)-C)*fn).sum(1).__gt__(-6.)
+    T,N,I,fn,ar=T[see],N[see],I[see],fn[see],ar[see]; print('SEEN',n1,'with margin',len(T),flush=True)
     if len(T)>limit:                            # the smallest triangles of the most crowded items go: by thinning those items again
         k=limit/len(T); print('over the limit, density',round(k,2))
     return T,N,I,fn
+FULL={}; _TR={}
+def tree_of(S,k):
+    if k not in _TR: lay=np.array([it['layer'] for it in S.items])[FULL['I']]; m=np.where(lay==k)[0]; t=FULL['T'][m]; _TR[k]=(mathutils.bvhtree.BVHTree.FromPolygons(t.reshape(-1,3).tolist(),np.arange(len(t)*3).reshape(-1,3).tolist()),FULL['I'][m])
+    return _TR[k]
 def assign(S,T,I,fn):
     """the best side for every face, seen or not seen in its own layer"""
     A=np.zeros(len(T),np.int8); keys=list(DIRS); lay=np.array([it['layer'] for it in S.items])[I]; V=mathutils.Vector; C=T.mean(1)
     thin=np.array([not it['shell'] and it['z'][1]-it['z'][0]<=.07 for it in S.items])[I]
     for k in np.unique(lay):
-        m=np.where(lay==k)[0]; t=T[m]; tr=mathutils.bvhtree.BVHTree.FromPolygons(t.reshape(-1,3).tolist(),np.arange(len(t)*3).reshape(-1,3).tolist()); sc=np.full((len(m),5),-9.)
+        m=np.where(lay==k)[0]; tr,_=tree_of(S,k); sc=np.full((len(m),5),-9.)
         for j,d in enumerate(keys):
             n=DIRS[d][2]; q=fn[m]@n; bonus=.36 if d=='f' else 0.; sc[:,j]=q+bonus-np.where(q<.12,2.,0.); D=V(n)
             if j: sc[thin[m],j]=-5
@@ -123,6 +131,40 @@ def assign(S,T,I,fn):
                 if tr.ray_cast(V(p),D,60.)[0] is not None: sc[i,j]-=1.
         A[m]=sc.argmax(1)
     return A
+def mixed(S,T,I,fn,A,FL,keys):
+    """faces that something else of the same photograph covers, wholly or at a corner: they would wear its picture"""
+    C=T.mean(1); P=[C]+[T[:,i]*.96+C*.04 for i in range(3)]+[(T[:,i]+T[:,(i+1)%3])*.48+C*.04 for i in range(3)]; O=FL==0; V=mathutils.Vector      # walls and what stands before them share the first photograph: there always
+    for i in np.where(~O)[0]:
+        tr,w=tree_of(S,FL[i]); n=DIRS[keys[A[i]]][2]
+        for p in P:
+            h=tr.ray_cast(V(p[i]+fn[i]*.004+n*.004),V(n),60.)
+            if h[0] is not None and w[h[2]]!=I[i]: O[i]=True; break
+    print('COVERED',int(O.sum()),'of',len(T),flush=True); return O
+def own(S,T,I,FL,r,B,ppm,c):
+    """in a piece of the photograph, what belongs to something else is painted over with the nearest that is its own"""
+    import cv2; it,(rr,u,n)=r[8],DIRS[r[6]]; tr,w=tree_of(S,r[5]); V=mathutils.Vector; H,W=c.shape[:2]; st=max(1,int(ppm/40)); ys=np.arange(0,H+st,st); xs=np.arange(0,W+st,st); M=np.zeros((len(ys),len(xs)),np.uint8)
+    Z=np.full(M.shape,1e3,np.float32)
+    for a,y in enumerate(ys):
+        for b,x in enumerate(xs):
+            p=rr*((x+r[1])/ppm+B[0])+u*(B[3]-(y+r[3])/ppm)+n*80.; h=tr.ray_cast(V(p),V(-n),200.)
+            if h[0] is not None: Z[a,b]=h[3]; M[a,b]=1 if w[h[2]]==it else 0
+    def near(m): _,lb=cv2.distanceTransformWithLabels((1-m).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); y,x=np.where(m>0); q=np.zeros(lb.max()+1,np.int64); q[lb[y,x]]=np.arange(len(y)); q=q[lb]; return y[q],x[q]
+    if M.all(): return c
+    if not M.any(): return base(S,r,c)
+    # the light shape of the game cuts corners that the photograph shows round: a wide margin beside whatever stands in front, a small one beside what is behind
+    yy,xx=near(M); front=((M==0)&(Z<Z[yy,xx]-.05)).astype(np.uint8); E=None
+    for k in (15,9,5,3):
+        E=M*(1-cv2.dilate(front,np.ones((k,k),np.uint8)))*cv2.erode(M,np.ones((3,3),np.uint8),borderValue=1)
+        if E.sum()>=max(4,.12*M.sum()): break
+    if not E.any(): return base(S,r,c)
+    M=cv2.resize(E,(len(xs)*st,len(ys)*st),interpolation=cv2.INTER_NEAREST)[:H,:W]
+    if not M.any(): return base(S,r,c)
+    yy,xx=near(M); f=np.ascontiguousarray(c[yy,xx]); BASE.setdefault(it,[]).append(np.median(c[M>0],0)); g=np.concatenate([cv2.GaussianBlur(np.ascontiguousarray(f[...,q:q+3]),(0,0),max(2.,ppm*.05)) for q in(0,3,6)],-1)
+    return np.where(M[...,None]>0,c,g).astype(np.float32)
+FB=[]; BASE={}
+def base(S,r,c):
+    """nothing of its own in this piece: the middle colour of the same thing elsewhere"""
+    L=BASE.get(r[8]); return np.broadcast_to(np.median(L,0) if L else np.median(c.reshape(-1,9),0)*.5,c.shape).astype(np.float32).copy()
 def pack(name,inp,out,size=4096,limit=150000):
     import cv2; S=Set(); SETS_[name](S); plan(S); T,N,I,fn=model(S,name,limit); A=assign(S,T,I,fn); keys=list(DIRS); lay=np.array([it['layer'] for it in S.items]); C=T.mean(1); os.makedirs(out,exist_ok=True)
     IM={}
@@ -137,9 +179,9 @@ def pack(name,inp,out,size=4096,limit=150000):
     # rectangles: the faces of one item seen from one side, big ones cut in pieces
     cell=1.6; cu=np.zeros((len(T),2)); FL=lay[I]
     for a,d in enumerate(keys): m=A==a; cu[m]=np.stack([C[m]@DIRS[d][0],C[m]@DIRS[d][1]],1)
-    lowf=(C[:,1]<-.45).astype(int); key=np.stack([FL,A,np.floor(cu[:,0]/cell).astype(int),np.floor(cu[:,1]/cell).astype(int),lowf],1); U,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); R=[]
+    MX=mixed(S,T,I,fn,A,FL,keys); lowf=(C[:,1]<getattr(S,'low',-.45)).astype(int); key=np.stack([FL,A,np.floor(cu[:,0]/cell).astype(int),np.floor(cu[:,1]/cell).astype(int),lowf,np.where(MX,I+1,0)],1); U,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); R=[]
     for j,(ii,a,*_) in enumerate(U):
-        m=inv==j; d=keys[a]; r,u,_n=DIRS[d]; t=T[m]; X,B,ppm=load(ii,d); x=(t@r-B[0])*ppm; y=(B[3]-t@u)*ppm; low=.42 if U[j][4] else 1.; R.append([j,max(0,int(x.min())-3),min(X.shape[1],int(x.max())+4),max(0,int(y.min())-3),min(X.shape[0],int(y.max())+4),ii,d,low])
+        m=inv==j; d=keys[a]; r,u,_n=DIRS[d]; t=T[m]; X,B,ppm=load(ii,d); x=(t@r-B[0])*ppm; y=(B[3]-t@u)*ppm; low=.42 if U[j][4] else 1.; R.append([j,max(0,int(x.min())-3),min(X.shape[1],int(x.max())+4),max(0,int(y.min())-3),min(X.shape[0],int(y.max())+4),ii,d,low,int(U[j][5])-1])
     if os.environ.get('AREA'):
         q={}
         for r in R: n=f'{r[5]}.{r[6]}'; w,c=q.get(n,(0,0)); q[n]=(w+(r[2]-r[1])*(r[4]-r[3])*r[7]**2/1e3,c+1)
@@ -157,9 +199,9 @@ def pack(name,inp,out,size=4096,limit=150000):
         k=(a+b)/2
         if fit(k): a=k
         else: b=k
-    L=fit(a); print('SHEET',len(R),'pieces, scale',round(a,3),'of',load(0,'f')[2],'px per metre',flush=True); sh=np.zeros((size,size,9),np.float32); UV=np.zeros((len(T),3,2),np.float32)
+    L=fit(a); print('OWN',sum(r[8]>=0 for r in R),'pieces painted from their own'); print('SHEET',len(R),'pieces, scale',round(a,3),'of',load(0,'f')[2],'px per metre',flush=True); sh=np.zeros((size,size,9),np.float32); UV=np.zeros((len(T),3,2),np.float32)
     for r,x,y,w,h in L:
-        X,B,ppm=load(r[5],r[6]); c=X[r[3]:r[4],r[1]:r[2]]; w_,h_=w-2,h-2; z=np.concatenate([cv2.resize(np.ascontiguousarray(c[...,i:i+3]),(w_,h_),interpolation=cv2.INTER_AREA if a*r[7]<1 else cv2.INTER_CUBIC).reshape(h_,w_,3) for i in(0,3,6)],-1); sh[y:y+h,x:x+w]=np.pad(z,((1,1),(1,1),(0,0)),'edge'); m=inv==r[0]; q=T[m]; rr,u,_n=DIRS[r[6]]; UV[m]=np.stack([(((q@rr-B[0])*ppm-r[1])*w_/(r[2]-r[1])+x+1)/size,(((B[3]-q@u)*ppm-r[3])*h_/(r[4]-r[3])+y+1)/size],-1)
+        X,B,ppm=load(r[5],r[6]); c=X[r[3]:r[4],r[1]:r[2]]; c=own(S,T,I,FL,r,B,ppm,c) if r[8]>=0 else c; w_,h_=w-2,h-2; z=np.concatenate([cv2.resize(np.ascontiguousarray(c[...,i:i+3]),(w_,h_),interpolation=cv2.INTER_AREA if a*r[7]<1 else cv2.INTER_CUBIC).reshape(h_,w_,3) for i in(0,3,6)],-1); sh[y:y+h,x:x+w]=np.pad(z,((1,1),(1,1),(0,0)),'edge'); m=inv==r[0]; q=T[m]; rr,u,_n=DIRS[r[6]]; UV[m]=np.stack([(((q@rr-B[0])*ppm-r[1])*w_/(r[2]-r[1])+x+1)/size,(((B[3]-q@u)*ppm-r[3])*h_/(r[4]-r[3])+y+1)/size],-1)
     srgb=lambda x: np.where(x<=.0031308,x*12.92,1.055*np.maximum(x,1e-8)**(1/2.4)-.055)
     R_=np.random.RandomState(1)
     for i,(kk,g) in enumerate((('c',5.),('w',1.1),('a',0.))):

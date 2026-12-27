@@ -4,6 +4,28 @@ A complete guide for whoever continues this game, person or program. No code fro
 
 Other files: `ROADMAP.md` (plans), `TODO.md` (open work), `PLAY_RELEASE.md` (Google Play), `RELEASE.md` (notes shown with every download).
 
+## Where things stand (27 Dec 2026): read this first
+**Done.** Version 4.1.0, the phone version: complete from start to credits, seven rooms in 3D, every cutscene a rendered film, mobile quality pass. What was tested and how: the table in `MOBILE_PASS.md`. Pull request #5 brings it to `main`; the owner merges.
+
+**Order of work the owner has set:** 1. phone version (done), 2. a teaser of 10 seconds without spoilers for X (done: `teaser/teaser.mp4`; `source/art/bl/shots4.py` draws it, `source/art/tease.py` puts it together; the owner posts it), 3. the PC version last.
+
+**Next, in this order**
+1. Play it on a real phone. Nothing here has ever run on one: speed, heat, battery, memory are unknown.
+2. The two small faults at the top of `TODO.md`, then version 4.1.1.
+3. The cistern as a 3D room (`sets.py` already has a function `cistern`, unfinished).
+4. PC version: Forward+ renderer only for Windows (phones keep GL Compatibility): light from HDRI pictures, normal and roughness maps on everything, contact shadows, depth in the air, reflections, filmic tone, soft bloom, TAA, motion blur. Pictures from the same place before and after, until the difference is plain on a phone screen.
+
+**To test:** `source/test/run.sh` runs the suites; `source/test/run.sh long` also plays the whole game (about an hour). In the cloud: `source/test/run.sh --jobs NAMES > source/test/look.json`, wrap it as `{"jobs":[...]}` like the file that is there, push; the results are artifacts of the run. Before every push: `python3 source/test/levels.py` and `python3 source/test/shader_params.py`.
+**To build:** raise the number in `BUILD` and push. The build publishes the APK and the Windows zip behind the download buttons of the README. After the merge, `main` only marks that release as the latest; it refuses if anything inside `project/` has changed since, and then the number must be raised again.
+
+**Traps that cost hours**
+- The APK is 2.02 GB. GitHub takes no file above 2.147 GB, so about 120 MB are left. Before anything large is added, something must go: first look for flat art of rooms that are 3D now.
+- New room pictures need: import, `python3 source/art/texset.py`, **import again**, commit the `.import` files. Without the second import they take four times the memory. `levels.py` and the `rooms` test notice it.
+- Never cut an import short. Never send on a picture that shows an empty or scrambled place.
+- Room models and pictures are installed only with `source/art/bl/put_set.py`, which stamps them as one set.
+- Packing `under` needs about 6 GB of memory: one at a time.
+- A picture run on a machine without a graphics card can need minutes for its first frame. That is not a hang.
+
 ## What the owner wants
 One finished horror adventure for Android flagship phones, about half an hour with a real ending, in the spirit of modern side-view gothic action games (Bloodstained, Hollow Knight, Silksong, Little Nightmares, Limbo), with original art and characters only. Several depth planes, uneven ground, enterable buildings, underground places, one castle in real 3D, a boss, a true ending. Heavy is fine: never cut the picture for speed, a game of several gigabytes is acceptable. Full screen on every ratio, foldables included. Free (CC0) assets or code only, no AI images. No stats, no skill tree, no map; shrines give the skills. Simple English. Restraint: sad and quiet, never cheap.
 
@@ -33,7 +55,7 @@ One finished horror adventure for Android flagship phones, about half an hour wi
 - Psychological horror, no jump scares and no stingers (`Snd.SOFT` turns the old one into a slow swell). Fear comes from things that are a little wrong: `Dread.gd`.
 - Rooms are real 3D models with rendered surfaces (see "Rooms in 3D"). Nothing flat may be hung into them without `pin()`.
 
-## Rooms in 3D (house, inn, attic, crypt, Red House)
+## Rooms in 3D (house, inn, attic, crypt, Red House, mill, hidden road)
 The rooms are built in Blender from code and shown by a real 3D camera; she walks on the plane z = 0 in front of the model. One metre is 100 pixels.
 1. `source/art/bl/sets.py` holds one function per room (`house`, `inn`, `attic`, `crypt`, `castle`). x runs along the street, y up, z towards the lens. Everything is an *item* (`with s.it('name')`); `part='gate1'` makes a piece the story can move on its own, `part='cloth'` moves in the draught, `shell=True` marks walls and floors. Lights with more blue than red (or `g='cold'`) are the moon, the others are fire; the game mixes the two. Look at a room with `python sets.py view house out.png 5.5 2.7`.
 2. `setkit.py render` photographs every layer of the room without perspective from the front and four tilted sides, denoised, with everything else invisible but still throwing light and shadow. On the build machines: put `{"sets":["house"],"spp":40,"ppm":160,"shards":14}` into `source/art/bl/job.json` and push.
@@ -60,6 +82,9 @@ Furniture comes from Poly Haven (CC0) and is fetched when it is missing.
 - `Hunt.gd`: the moon's gaze and its cover list, ambush arenas, traps, falling stones, hauntings. `Cistern.gd`: the Drowned Stair. `Deep.gd`: the Dark (flare lights the level through `reveal`), the Red House, `Bird`. `Shade.gd`: all enemies.
 - `Q.gd`: the six picture levels (Battery, Low, Medium, High, Ultra, Extreme). One table says what each level does; ask `Q.v("rays")`, or in a shader `#if LQ >= 3` (needs the four lines with `#ifndef LQ` at its top; `FX.shader` writes the level in). The level is `G.cfg.quality` 0..5, the pictures a second `G.cfg.fps` (30, 60, 120); change them only through `Main.set_quality()` and `Main.set_fps()`. Old settings files are translated by `Q.migrate()`.
 - `Stream.gd`: pictures come and go. `FX.tex(name)` returns an empty shell with the right size; its pixels are read in a second thread when the camera comes near something that uses it (`at`, `doors`), and are given back when the memory of the level is full. Nothing has to be registered: `scan()` finds by itself which node needs what. A big picture asked for in the middle of the game appears a moment later; use `Stream.I.want([names])` some time before.
+  A picture that can not be read is never "ready": three tries with a pause in between, then a smaller part of the same file, then what nobody would call wrong (the same face, calm; another piece of earth), at the very end a drawn dark shape, so an enemy or a plank is never invisible. `--test=stream` damages files on purpose. How much is sent to the graphics chip in a frame follows from the time the last megabytes took (12 % of a frame); a very large picture comes small first and whole when she stands still. `Stream.real()` is what the chip holds in all, `weigh()` gives memory back when the phone runs low. `report()` tells how many pictures came in time.
+  The masters are packed as ASTC 4x4 and stay so (`source/test/compress.gd`, Margaux: colour 41.7 dB, outline 33.0 dB, relief 1.9 degrees off). ETC2 needs the same memory and bends the relief four times as much (7.9 degrees), ASTC 8x8 needs a quarter and loses the outline (22.4 dB). The two lowest levels read the halved copy out of the same file.
+- `Cool.gd`: the long evening ("Keep it cool" in the settings). It looks at the time of every frame of real play (middle, 95 of 100, share that came late) and at the heat where Android tells it, makes the picture softer step by step, then one level lower behind the next curtain, then steady thirty, and gives everything back after a rest. Never saved. Off as soon as a level is chosen by hand; only when the game itself chose the level does it learn from an evening. 120 pictures a second are offered only after five seconds of play have shown that this phone holds them. `--test=cool`.
 - `Rooms.gd`: places that are put up only when she comes near (the 3D castle), and rest for everything that stands in another part of the world (no thinking, no physics, nothing drawn). New heavy places: `rooms.add(zone, up, down)`.
 - `Main.settle()` begins with `arrive()`: it waits until the place and its pictures are there. If that takes longer than a third of a second it opens the loading scene (`Main.loader`, may be null).
 - `Main.background()`: phone put away or window left: saved, silent, nothing drawn, no time passes; the game comes back in the menu. Under an open menu the world is not drawn and the phone rests at 30 pictures a second.

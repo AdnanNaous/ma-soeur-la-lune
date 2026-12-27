@@ -39,8 +39,8 @@ uniform vec3 lift = vec3(0.010,0.014,0.026); // fog lies in the blacks
 uniform float lod_q = 1.0;            // 0 cheapest .. 1 everything
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 // four small corners round every point; the calmest one gives the colour. Edges stay, everything between them turns into a stroke
-vec3 stroke(vec2 uv, vec2 px){
-	vec3 c = texture(world,uv).rgb; vec3 sum = vec3(0.0); float ws = 0.0;
+vec3 stroke(vec2 uv, vec2 px, vec3 c){
+	vec3 sum = vec3(0.0); float ws = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 d = vec2(i == 0 || i == 3 ? 1.0 : -1.0, i < 2 ? 1.0 : -1.0)*px;
 		vec3 a = texture(world,uv+d*vec2(1.0,0.35)).rgb, b = texture(world,uv+d*vec2(0.35,1.0)).rgb, e = texture(world,uv+d*vec2(1.0,1.0)).rgb;
@@ -56,6 +56,7 @@ void fragment(){
 	vec3 glint = vec3(0.0); float trough = 0.0;
 	for (int i = 0; i < rip_n; i++) {
 		vec2 q = (uv-rip[i].xy)*vec2(asp,1.0); float d = length(q)+0.00001; vec2 n = q/d; float w = rip2[i].x;
+		if (abs(d-rip[i].z) > w*6.2) continue;      // far from this ring: nothing is read
 		float wob = (textureLod(noise_tex,n*0.11+vec2(rip2[i].y,TIME*0.03),1.0).r-0.5)*w*2.6+(textureLod(noise_tex,q*0.35+vec2(TIME*0.05,rip2[i].y),2.0).g-0.5)*w*1.6; // no ring in water is a circle
 		float x = (d-rip[i].z-wob)/w;
 		if (abs(x) < 4.0) {
@@ -77,7 +78,7 @@ void fragment(){
 #endif
 #if LQ >= 3
 	if (paint > 0.01) {
-		vec3 p = stroke(uv,px*unit*(1.15+1.5*edge)); c = mix(texture(world,uv).rgb,p,paint); c.r = mix(c.r,texture(world,uv+o).r,0.55); c.b = mix(c.b,texture(world,uv-o).b,0.55);
+		vec3 c0 = texture(world,uv).rgb; c = mix(c0,stroke(uv,px*unit*(1.15+1.5*edge),c0),paint); c.r = mix(c.r,texture(world,uv+o).r,0.55); c.b = mix(c.b,texture(world,uv-o).b,0.55);
 	} else
 #endif
 #if LQ >= 2
@@ -86,8 +87,15 @@ void fragment(){
 	c = texture(world,uv).rgb;
 #endif
 	if (xf > 0.001) { vec2 pu = 0.5+cc*(1.0-0.05*(1.0-xf)); vec3 pv = texture(prev,pu).rgb; float lm = dot(pv,vec3(0.3,0.6,0.1)); float n = h(floor(uv*vec2(asp,1.0)*540.0))*0.10; float mm = smoothstep(0.0,1.0,clamp(xf*1.5-0.5+lm*0.7+n,0.0,1.0))*smoothstep(0.0,0.35,xf); c = mix(c,pv,mm); }
+#if LQ <= 1
+	vec3 bl = texture(b1,uv).rgb*vec3(1.30,1.18,1.18);      // the wide glow and the rays are not worked out here: their pictures are old and must not be read
+#else
 	vec3 g1 = texture(b1,uv).rgb, g2 = texture(b2,uv).rgb; vec3 bl = g1*vec3(0.58,0.53,0.52) + g2*vec3(0.98,0.88,0.90);
-	c = mix(c,1.0-(1.0-min(c,1.0))*(1.0-min(bl*bloom,1.0)),0.45)+bl*bloom*0.62; c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
+#endif
+	c = mix(c,1.0-(1.0-min(c,1.0))*(1.0-min(bl*bloom,1.0)),0.45)+bl*bloom*0.62;
+#if LQ >= 2
+	if (ray > 0.001) c += texture(rays,uv).rgb*vec3(0.92,0.92,1.02)*ray;
+#endif
 	c = c*(1.0-min(trough,0.35))+glint;
 	c *= expo;
 	{ float mx = max(c.r,max(c.g,c.b)); float k2 = mx > 0.55 ? (0.55+(1.0-exp(-(mx-0.55)*1.35))*0.45)/mx : 1.0; c *= k2; }

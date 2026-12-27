@@ -167,34 +167,14 @@ func _process(dt: float) -> void:
 	queue_redraw()
 static func disc(ci: CanvasItem, o: Vector2, r: float, ph: float, col: Color) -> void:
 	## a moon with any face between new (0) and full (4), lit from the right while it grows
-	ph = fposmod(ph,8.0)
-	UI.dot(ci,o,r*2.1,Color(col.r,col.g,col.b,col.a*.22*(1.0-absf(ph-4.0)/4.0)))
-	ci.draw_circle(o,r,Color(.035,.040,.066,col.a),true,-1,true)
-	ci.draw_arc(o,r,0,TAU,44,Color(col.r,col.g,col.b,col.a*.45),1.6,true)
-	if ph < .06 or ph > 7.94:
-		return
-	var k := cos(ph/8.0*TAU)
-	var s := 1.0 if ph < 4.0 else -1.0
-	var P := PackedVector2Array()
-	for i in 25:
-		var q := -PI/2+PI*i/24.0
-		P.append(o+Vector2(s*cos(q)*r,sin(q)*r))
-	for i in range(1,24):
-		var q := PI/2-PI*i/24.0
-		P.append(o+Vector2(s*k*cos(q)*r,sin(q)*r))
-	UI.poly(ci,P,col)
-	for q in [[-.25,-.3,.18],[.3,.1,.13],[-.05,.42,.16],[.35,-.45,.09]]:   # the seas, only where there is light
-		var p := Vector2(q[0],q[1])
-		var edge: float = s*k*sqrt(maxf(0.0,1.0-p.y*p.y))
-		if (p.x-edge)*s > q[2]*.6:
-			ci.draw_circle(o+p*r,q[2]*r,Color(0,0,0,.16*col.a),true,-1,true)
+	Liquid.moon(ci,o,r,ph,col,.8)
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(.006,.008,.018,.92*a))
 	var S := Color(.82,.85,.95,a)
 	var L := pt(vsun,LR)
 	# the dial, and the light that falls across it
 	UI.dot(self,c,LR*1.5,Color(.10,.13,.24,.55*a))
-	draw_circle(c,R[0]+52*k_,Color(.040,.046,.074,a),true,-1,true)
+	Liquid.pool(self,c,R[0]+64*k_,Color(.044,.052,.086,a),.7,.35)
 	var ax := (c-L).normalized()
 	var sd := ax.orthogonal()
 	for q in [[.98,.10],[.62,.12],[.30,.12]]:
@@ -204,12 +184,12 @@ func _draw() -> void:
 		var w := 86.0*k_
 		var sh: float = sin(FX.t*70.0)*.010*jam if i == 0 else 0.0
 		var hot := 1.0 if drag == i else 0.0
-		draw_arc(c,R[i],0,TAU,120,Color(.13,.075,.075,a*.8) if i == 0 else Color(.10,.12,.19,a*.8).lerp(Color(.17,.21,.34,a),hot),w,true)
-		draw_arc(c,R[i]+w/2,0,TAU,120,Color(S.r,S.g,S.b,a*.30),2,true)
-		draw_arc(c,R[i]-w/2,0,TAU,120,Color(S.r,S.g,S.b,a*.18),1.4,true)
+		# every ring is a wave that stands still until a finger moves it
+		var stir := .30+.9*hot+(1.2*jam if i == 0 else 0.0)
+		Liquid.ripple(self,c,R[i],w*.40,Color(.15,.085,.085,a*.85) if i == 0 else Color(.11,.135,.22,a*.85).lerp(Color(.20,.25,.42,a),hot),stir,i*1.7,0.0,TAU,1.0,true)
+		Liquid.ripple(self,c,R[i]+w*.47,8.0*k_,Color(S.r,S.g,S.b,a*(.44+.30*hot)),stir,i*2.3+1.0)
 		for q in 8:
-			var an: float = q*STEP
-			draw_circle(pt(an,R[i]-w*.40),2.4*k_,Color(S.r,S.g,S.b,a*.35),true,-1,true)
+			UI.dot(self,pt(q*STEP,R[i]-w*.40),7.0*k_,Color(S.r,S.g,S.b,a*.42))
 		if i == 0:   # rust has grown over this ring
 			for q in 26:
 				var an := q*TAU/26.0+sin(q*5.3)*.1
@@ -225,11 +205,12 @@ func _draw() -> void:
 			if on > .05:
 				UI.dot(self,p,92*k_,Color(.70,.85,1,on*a*.35))
 		else:
-			draw_circle(p,36*k_,Color(.016,.018,.030,a),true,-1,true)
-			draw_arc(p,36*k_,0,TAU,40,Color(.5,.52,.62,a*.35),1.5,true)
+			Liquid.pool(self,p,36*k_,Color(.016,.018,.030,a),.9,1.0,i*1.0)
+			Liquid.ripple(self,p,38*k_,6*k_,Color(.55,.60,.74,a*.40),1.0,i*1.0)
 	# whoever stands in the middle is looking out
 	var bl := clampf(absf(sin(FX.t*.45))*9.0,.12,1.0)
-	draw_circle(c,58*k_,Color(.010,.012,.022,a),true,-1,true)
+	Liquid.pool(self,c,60*k_,Color(.010,.012,.022,a),1.0,.7)
+	Liquid.ripple(self,c,62*k_,9*k_,Color(S.r,S.g,S.b,a*.30),.7,3.0)
 	var eye := PackedVector2Array()
 	for i in 21:
 		var u := i/20.0
@@ -238,7 +219,7 @@ func _draw() -> void:
 		var u := 1.0-i/20.0
 		eye.append(c+Vector2(lerpf(-34,34,u),17*sin(u*PI)*bl)*k_)
 	UI.poly(self,eye,Color(.80,.87,1.0,a*.85))
-	draw_circle(c+(L-c).normalized()*6*k_,9*k_*bl,Color(.01,.012,.03,a),true,-1,true)
+	Liquid.pool(self,c+(L-c).normalized()*6*k_,8*k_*bl,Color(.01,.012,.03,a),1.4,.5)
 	# the lamp
 	var fl := 1.0+.05*sin(FX.t*11.0)+.03*sin(FX.t*23.0)
 	var pu := br*(.5+.5*sin(FX.t*3.4))

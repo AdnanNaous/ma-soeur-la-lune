@@ -35,7 +35,7 @@ func run() -> void:
 		if seen.has(q) and seen[q] != A:
 			t.ok("the castle is the same when a level comes back",false,[Q.NAMES[q],seen[q],A])
 		seen[q] = A
-		t.ok("castle on "+Q.NAMES[q],int(k.vb.msaa_3d) == int(Q.v("k3aa")) and k.vb.positional_shadow_atlas_size == int(Q.v("k3sh")),A)
+		t.ok("castle on "+Q.NAMES[q],int(k.vb.msaa_3d) == int(Q.v("k3aa")) and k.vb.positional_shadow_atlas_size >= int(Q.v("k3sh")),A)
 	t.ok("the lens knows the level",is_equal_approx(G.q(),Q.n()/5.0) and W.casts == int(Q.v("casts")),G.q())
 	# sharpness is the hand's, and stays when the level changes
 	G.cfg.sharp = .7

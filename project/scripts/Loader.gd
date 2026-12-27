@@ -27,6 +27,10 @@ const LINE := {
 ## the hands: only on the very first evening, and after she has fallen
 const HANDS := ["Left thumb: walk. Push further to run.","If it glows, you can touch it.","The lantern is a weapon. Tap to strike, hold to strike hard."]
 const AGAIN := ["When their eyes flash, strike. The blow goes back to them.","Hold the lantern button for a heavy blow. It shakes the ground.","Push up and tap: they fly. In the air, pull down and tap: you fall on them.","When the world goes grey, touch the light: tap it, hold it, or swipe the way it points.","When the moon opens its eye, stand in the cold blue light.","The tall ones cannot see you. They hear you run. Walk.","A trap closes on anybody. Lead them over it.","The Weeping Woman only moves when you turn your back.","The Moon Flare lights cold lamps, opens flowers and burns the dead.","Shrines heal you and remember you.","Pull the stick down to drop through thin floors.","Wipe the glass with your finger."]
+## the rendered scenes (tex/load_*, by source/art/bl): who stands there and is gone when you look again [middle, feet, height, from which
+## share of the way on it is empty], and which flames move [x, y, reach, strength]. On the same stage of 2400x1000
+const WHO := {"village":[1080,304,74,.60],"start":[922,690,62,.62],"dark":[1230,706,205,.55],"crypt":[1206,664,120,.58],"road":[1206,622,96,.60],"stair":[1200,470,128,.55],"redhouse":[1206,742,250,.60],"cistern":[1206,612,120,.60],"wood":[1690,760,170,.62],"inn":[1990,905,330,.58],"attic":[1352,600,150,.55],"chapel":[2010,770,190,.62],"lake":[1130,610,80,.60]}
+const LIT := {"village":[[1080,262,130,.30]],"start":[[922,654,110,.30]],"attic":[[1300,548,120,.42]],"home":[[1272,628,130,.42]],"inn":[[880,690,120,.34],[712,630,90,.30],[1072,618,80,.26],[1730,664,90,.30],[1748,240,120,.30]],"crypt":[[2062,682,110,.40]],"cistern":[[1058,410,120,.32],[1346,450,110,.30]],"dark":[[1230,560,210,.26]],"redhouse":[[280,484,170,.34],[2120,484,170,.34],[668,500,90,.26],[1732,500,90,.26]],"road":[[1266,706,120,.42]],"lake":[[880,860,110,.36]],"chapel":[[988,860,120,.36],[1478,850,120,.36]],"stair":[[820,760,110,.24],[1580,760,110,.24]]}
 const SW := 2400.0
 const SH := 1000.0
 var m: Node
@@ -265,13 +269,15 @@ class Scene extends Node2D:
 			s.centered = false
 			var ts := s.texture.get_size()
 			s.scale = Vector2(SW,SH)/ts.max(Vector2(1,1))
-			if float(q.get("sway",0.0)) > 0.0 or float(q.get("wet",0.0)) > 0.0:
+			if not own and (float(q.get("sway",0.0)) > 0.0 or float(q.get("wet",0.0)) > 0.0):
 				s.material = FX.mat("lslayer",{"sway":float(q.get("sway",0.0)),"wet":float(q.get("wet",0.0))})
 			node.add_child(s)
-			var par: float = float(q.par) if not own else lerpf(.08,1.5,float(i)/maxf(1.0,n-1))
+			var par: float = float(q.par) if not own else lerpf(.10,.95,float(i)/maxf(1.0,n-1))
 			L.append({"n":node,"par":par})
 			if not own:
 				living(node,i)
+			elif i == 0:
+				haunt(node)
 			var mi: Array = q.get("mist",[])
 			if mi.size() == 3 or i < n-1:
 				var c := ColorRect.new()
@@ -279,7 +285,7 @@ class Scene extends Node2D:
 					mi = [.16,820,170]
 				c.position = Vector2(-300,float(mi[1])-float(mi[2])*2.2)
 				c.size = Vector2(SW+600,float(mi[2])*4.4)
-				c.material = FX.mat("lsmist",{"col":fogc,"k":float(mi[0]),"sp":1.0+i*.5+(1.4 if d.get("windy",0.0) else 0.0),"seed":i*1.7})
+				c.material = FX.mat("lsmist",{"col":fogc,"k":float(mi[0])*(.55 if own else 1.0),"sp":1.0+i*.5+(1.4 if d.get("windy",0.0) else 0.0),"seed":i*1.7})
 				node.add_child(c)
 		var air := Air.new()
 		air.kind = str(d.get("air","dust"))
@@ -287,6 +293,26 @@ class Scene extends Node2D:
 		add_child(air)
 		if L.size() > 1:
 			move_child(air,get_child_count()-2)
+	func haunt(node: Node2D) -> void:
+		## the same life in a rendered scene: somebody who does not stay, and flames that breathe
+		var q: Array = Loader.WHO.get(pl,[])
+		var g: Array = D.get("gone",[])
+		if q.size() == 4 and not g.is_empty():
+			var s := Sprite2D.new()
+			s.texture = Scene.pic(g[0].tex)
+			var ts := s.texture.get_size()
+			var k: float = float(q[2])/maxf(1.0,ts.y)
+			s.scale = Vector2(k,k)
+			s.offset = Vector2(0,-ts.y*.5)
+			s.position = Vector2(q[0],q[1])
+			s.modulate = Color(.42,.42,.50) if pl != "wood" else Color(1,1,1)
+			node.add_child(s)
+			gone.append({"n":s,"at":float(q[3]),"sink":0.0,"y":float(q[1]),"a":1.0})
+		var gl := Glow.new()
+		gl.material = FX.add_mat()
+		for z in Loader.LIT.get(pl,[]):
+			gl.Q.append([z[0],z[1],z[2],[1.0,.60,.26],z[3],.34,0])
+		node.add_child(gl)
 	func living(node: Node2D, i: int) -> void:
 		for q in D.get("gone",[]):
 			if int(q.l) == i:
@@ -479,11 +505,7 @@ class Air extends Node2D:
 					bit("dot",Vector2(o.x,o.y*v*v),3.0*k,0.0,Color(.80,.92,1.0,.75),.6)
 				else:
 					var v := (u-.34)/.66
-					var pts := PackedVector2Array()
-					for j in 33:
-						var an := TAU*j/32.0
-						pts.append(o+Vector2(cos(an)*120.0,sin(an)*16.0)*v*k)
-					draw_polyline(pts,Color(.70,.86,1.0,.30*(1.0-v)*(1.0-v)),2.0*k,true)
+					Liquid.ripple(self,o,150.0*v*k,(5.0+15.0*v)*k,Color(.74,.88,1.0,.75*(1.0-v)*(1.0-v)),.6,i*1.0,0.0,TAU,.15)
 
 class Face extends Control:
 	## the words and the thread
@@ -513,12 +535,12 @@ class Face extends Control:
 		Face.thread(self,Vector2(x0,y),x1-x0,k,out*smoothstep(0.0,.4,l.gather),l.p,l.t,l.melt)
 		var yy := y-62.0*k-up
 		var nm: String = Loader.NAME.get(l.place,"")
-		var z2 := UI.z(34.0*k)
+		var z2 := UI.z(40.0*k)
 		var w := minf(x1-x0,1180.0*k)
 		var tail: Array = Loader.HANDS if l.ctrl else ([l.tip] if l.tip != "" else [])
 		for i in range(tail.size()-1,-1,-1):
 			var e := smoothstep(.55+i*.18,1.25+i*.18,u)
-			var zz := UI.z(29.0*k)
+			var zz := UI.read(37.0*k,2.7)
 			var hh := UI.fn.get_multiline_string_size(tail[i],0,w,zz).y
 			UI.dot(self,Vector2(x0+5.0*k,yy-9.0*k),9.0*k,Color(.80,.88,1.0,.75*a*e))
 			draw_multiline_string(UI.fn,Vector2(x0+26.0*k,yy-hh+UI.fn.get_height(zz)*.98+2.0),tail[i],0,w,zz,-1,Color(.74,.81,.96,a*e))
@@ -528,7 +550,7 @@ class Face extends Control:
 		# the line comes up word after word, the way a thought does
 		var big: bool = nm == ""
 		var f: Font = UI.fi
-		var z := UI.z((56.0 if big else 36.0)*k)
+		var z := UI.read((60.0 if big else 45.0)*k,3.2)
 		var rows: Array = rows_of(f,l.line,z,w)
 		var i0 := 0
 		var tot: int = l.line.split(" ").size()
