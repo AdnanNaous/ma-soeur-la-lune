@@ -65,6 +65,21 @@ func run() -> void:
 	c.fresh_start()
 	feed(26.0,.5,OK_,400.0)
 	t.ok("where the game has chosen the level, it learns from a whole evening",int(G.cfg.quality) < 3 and G.cfg.auto,G.cfg.quality)
+	# A frame-rate choice restores the configured picture even after adaptive cooling.
+	G.cfg.cool = true
+	G.cfg.quality = 3
+	c.rung = 3
+	Q.ease = 1
+	m.cool_k = .80
+	m.set_fps(30)
+	t.ok("changing fps clears temporary quality and scale reduction",Q.ease == 0 and Q.n() == 3 and c.rung == 0 and is_equal_approx(m.cool_k,1.0) and int(G.cfg.fps) == 30 and G.cfg.cool)
+	c.trial_t = 5.0
+	c.F.append(8.3)
+	m.set_fps(60)
+	t.ok("changing fps cancels an in-flight high refresh trial",c.trial_t == 0.0 and c.F.is_empty() and int(G.cfg.fps) == 60)
+	t.ok("mobile trial accepts measured high-refresh display",Cool.trial_passed(8.4,.02,500,120.0,true))
+	t.ok("mobile trial rejects display that stayed at 60 Hz",not Cool.trial_passed(8.4,.02,500,60.0,true))
+	t.ok("trial requires enough samples and steady frame time",not Cool.trial_passed(8.4,.02,5,120.0,true) and not Cool.trial_passed(16.7,.2,300,120.0,true))
 	# 120
 	G.cfg.can120 = 0
 	m.set_quality(3)
