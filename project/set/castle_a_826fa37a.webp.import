@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0cuc3sk3rd08"
-path="res://.godot/imported/castle_a_826fa37a.webp-c1efb766505f5eefc0897b451f62834a.ctex"
+path.bptc="res://.godot/imported/castle_a_826fa37a.webp-c1efb766505f5eefc0897b451f62834a.bptc.ctex"
+path.astc="res://.godot/imported/castle_a_826fa37a.webp-c1efb766505f5eefc0897b451f62834a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://set/castle_a_826fa37a.webp"
-dest_files=["res://.godot/imported/castle_a_826fa37a.webp-c1efb766505f5eefc0897b451f62834a.ctex"]
+dest_files=["res://.godot/imported/castle_a_826fa37a.webp-c1efb766505f5eefc0897b451f62834a.bptc.ctex", "res://.godot/imported/castle_a_826fa37a.webp-c1efb766505f5eefc0897b451f62834a.astc.ctex"]
 
 [params]
 

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3aowwbncjkm"
-path="res://.godot/imported/attic_a_c866716d.webp-09a3d882bb90acf47da3614b6097e394.ctex"
+path.bptc="res://.godot/imported/attic_a_c866716d.webp-09a3d882bb90acf47da3614b6097e394.bptc.ctex"
+path.astc="res://.godot/imported/attic_a_c866716d.webp-09a3d882bb90acf47da3614b6097e394.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://set/attic_a_c866716d.webp"
-dest_files=["res://.godot/imported/attic_a_c866716d.webp-09a3d882bb90acf47da3614b6097e394.ctex"]
+dest_files=["res://.godot/imported/attic_a_c866716d.webp-09a3d882bb90acf47da3614b6097e394.bptc.ctex", "res://.godot/imported/attic_a_c866716d.webp-09a3d882bb90acf47da3614b6097e394.astc.ctex"]
 
 [params]
 

@@ -64,4 +64,5 @@ for f in sorted(T):
         if '/set/' in f or '/tex3/' in f:
             c=open(os.path.join(R,f+'.import')).read()
             if 'compress/mode=2' not in c or 'mipmaps/generate=true' not in c: no(f,'is not compressed for the graphics chip, or has no small copies')
+            elif '"vram_texture": true' not in c: no(f,'was not imported again after texset.py: import once more, commit')
 print('LEVELS problems',bad); sys.exit(1 if bad else 0)

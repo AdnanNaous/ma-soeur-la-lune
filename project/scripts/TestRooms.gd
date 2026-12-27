@@ -28,6 +28,8 @@ func run() -> void:
 			t.ok("%s %s carries the stamp" % [id,c],path.contains(str(M.get_meta("stamp","?"))) and ResourceLoader.exists(path),path)
 			if not ResourceLoader.exists(path):
 				continue
+			# not packed for the graphics chip: looks the same, and takes four times the memory of a phone
+			t.ok("%s %s is packed and streamed" % [id,c],Stream.I.pic(path) != null and load(path).get_image().is_compressed())
 			var i: Image = load(path).get_image()
 			if i.is_compressed():
 				i.decompress()

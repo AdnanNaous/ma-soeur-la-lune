@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bat5vkg1x3c1o"
-path="res://.godot/imported/crypt_a_fe43ebfc.webp-ce5e0720f81300d7c149139257826d89.ctex"
+path.bptc="res://.godot/imported/crypt_a_fe43ebfc.webp-ce5e0720f81300d7c149139257826d89.bptc.ctex"
+path.astc="res://.godot/imported/crypt_a_fe43ebfc.webp-ce5e0720f81300d7c149139257826d89.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://set/crypt_a_fe43ebfc.webp"
-dest_files=["res://.godot/imported/crypt_a_fe43ebfc.webp-ce5e0720f81300d7c149139257826d89.ctex"]
+dest_files=["res://.godot/imported/crypt_a_fe43ebfc.webp-ce5e0720f81300d7c149139257826d89.bptc.ctex", "res://.godot/imported/crypt_a_fe43ebfc.webp-ce5e0720f81300d7c149139257826d89.astc.ctex"]
 
 [params]
 
