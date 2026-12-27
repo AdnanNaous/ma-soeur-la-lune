@@ -2,35 +2,32 @@
 
 <img src="shots/title.jpg" width="100%" alt="Ma Sœur, la Lune">
 
-A 2.5D horror adventure for Android phones and Windows. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
+A 2.5D horror adventure for Android phones. You wake in a wet bed. Your sister is gone, the door is nailed shut, and the moon has not moved for nine nights.
 
 <br>
 
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune.apk"><img src="shots/phone.png" width="400" alt="Download for phones"></a>
-<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/newest/MaSoeurLaLune-Windows.zip"><img src="shots/pc.png" width="400" alt="Download for PC"></a>
+<br>\n<img src="https://img.shields.io/badge/Windows-Coming%20Soon-25283a?style=for-the-badge&amp;logo=windows&amp;logoColor=9ca3af&amp;labelColor=141826" height="32" alt="Windows — Coming Soon (not yet available)">
 
-<a href="https://x.com/intent/post?text=Ma%20S%C5%93ur%2C%20la%20Lune%3A%20a%20free%202.5D%20horror%20game%20for%20Android%20and%20Windows.&url=https%3A%2F%2Fgithub.com%2FAdnanNaous%2Fma-soeur-la-lune"><img src="shots/share.png" width="400" alt="Share the game on X"></a>
+<a href="https://x.com/intent/post?text=Ma%20S%C5%93ur%2C%20la%20Lune%3A%20a%20free%202.5D%20horror%20game%20for%20Android.&url=https%3A%2F%2Fgithub.com%2FAdnanNaous%2Fma-soeur-la-lune"><img src="shots/share.png" width="400" alt="Share the game on X"></a>
 <br>
-<a href="https://wa.me/?text=Ma%20S%C5%93ur%2C%20la%20Lune%3A%20a%20free%202.5D%20horror%20game%20for%20Android%20and%20Windows.%20https%3A%2F%2Fgithub.com%2FAdnanNaous%2Fma-soeur-la-lune"><img src="shots/whatsapp.png" width="160" alt="Share on WhatsApp"></a>
-<a href="https://t.me/share/url?url=https%3A%2F%2Fgithub.com%2FAdnanNaous%2Fma-soeur-la-lune&text=Ma%20S%C5%93ur%2C%20la%20Lune%3A%20a%20free%202.5D%20horror%20game%20for%20Android%20and%20Windows."><img src="shots/telegram.png" width="160" alt="Share on Telegram"></a>
+<a href="https://wa.me/?text=Ma%20S%C5%93ur%2C%20la%20Lune%3A%20a%20free%202.5D%20horror%20game%20for%20Android.%20https%3A%2F%2Fgithub.com%2FAdnanNaous%2Fma-soeur-la-lune"><img src="shots/whatsapp.png" width="160" alt="Share on WhatsApp"></a>
+<a href="https://t.me/share/url?url=https%3A%2F%2Fgithub.com%2FAdnanNaous%2Fma-soeur-la-lune&text=Ma%20S%C5%93ur%2C%20la%20Lune%3A%20a%20free%202.5D%20horror%20game%20for%20Android."><img src="shots/telegram.png" width="160" alt="Share on Telegram"></a>
 
 <a href="https://cdn.jsdelivr.net/gh/AdnanNaous/ma-soeur-la-lune@f2e0491d15df6f72b466ba81ad4f27d0e7a3cab1/teaser/teaser.mp4"><img src="teaser/preview.webp" width="800" alt="The teaser, ten seconds. Press to play it with sound"></a>
 
 <sub>Press the picture to watch the teaser with sound.</sub>
 
-**Android 11 or newer, or 64-bit Windows 10 or newer · Made for strong devices · About half an hour, with a real ending · Adults only: blood and horror**
+**Android 11+ · Strong devices recommended · 30 min · 18+ horror**
 
 </div>
 
 ## Installation
 
-- **Android:** download the APK using the phone button and open it. If prompted, allow installation from that source. If replacing an older build requires uninstalling, back up any progress first.
-- **Windows:** download and extract the ZIP, then open `MaSoeurLaLune.exe`. The preview is unsigned; download it only from this repository's [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases).
-
-Headphones recommended.
+Download the Android APK and open it. Back up your progress before uninstalling an older version. Headphones recommended.
 
 <details>
-<summary><strong>Controls &amp; alternative installation</strong></summary>
+<summary><strong>Controls &amp; installation help</strong></summary>
 
 | Do this | To |
 |---|---|
