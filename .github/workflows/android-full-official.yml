@@ -1,0 +1,51 @@
+name: Mark verified Android Full as official
+on:
+  push:
+    branches: [kiriko/full-official-20261230]
+    paths: [ANDROID-FULL-OFFICIAL-APPROVED]
+permissions:
+  contents: write
+jobs:
+  official:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/full-official-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify exact public Full and preserve old stable and Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["ANDROID-FULL-OFFICIAL-APPROVED"]' >/dev/null
+          gh api "$repo/contents/ANDROID-FULL-OFFICIAL-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$RUNNER_TEMP/marker"
+          printf '%s\n' 'OFFICIAL-FULL-4.2.0-995137970-OWNER-APPROVED' | cmp -s - "$RUNNER_TEMP/marker"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-4.2.0" > "$RUNNER_TEMP/full-before.json"
+          gh api "$repo/releases/latest" > "$RUNNER_TEMP/stable-before.json"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only" > "$RUNNER_TEMP/windows-before.json"
+          jq -e '.draft==false and .prerelease==true and .target_commitish=="72df8c0e2c734854e07043e135fef82f16557a40" and (.assets|length)==1 and .assets[0].name=="MaSoeurLaLune.apk" and .assets[0].size==995137970 and .assets[0].digest=="sha256:dbc22c49f962bec1343f9437230873c5d89092dba127fde36650fe9f0b67afc3"' "$RUNNER_TEMP/full-before.json" >/dev/null
+          jq -e '.draft==false and (.tag_name|contains("4.1.2")) and ([.assets[]|select(.name=="MaSoeurLaLune.apk" and .size==2021819656)]|length)==1' "$RUNNER_TEMP/stable-before.json" >/dev/null
+          jq -e '.draft==false and .assets[0].size==1044228557 and .assets[0].digest=="sha256:5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2"' "$RUNNER_TEMP/windows-before.json" >/dev/null
+          id=$(jq -er .id "$RUNNER_TEMP/full-before.json")
+          body=$(cat <<'NOTES'
+          ## Android Full edition — 4.2.0
+          Official complete game, 995.1 MB, Android 10+ (minimum SDK 29). About 51% smaller than 4.1.2. Full story, maps, puzzles and the existing mobile quality options.
+          
+          Automated world/touch, 20 rendered-scene comparisons, 11 cinematics, launcher resources and Android API 29–36 signature checks passed. Real-device installation, save migration, frame pacing and thermal acceptance have not been independently verified. Back up important saves, install over the existing app, and stop if Android rejects the package. Do not uninstall or clear app data. The previous 4.1.2 remains available.
+          
+          [Build evidence](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52585257066).
+          NOTES
+          )
+          jq -n --arg body "$body" '{name:"Ma Sœur, la Lune 4.2.0 — Android Full",body:$body,draft:false,prerelease:false,make_latest:"false"}' > "$RUNNER_TEMP/official.json"
+          gh api --method PATCH "$repo/releases/$id" --input "$RUNNER_TEMP/official.json" > "$RUNNER_TEMP/full-after.json"
+          jq -e --slurpfile old "$RUNNER_TEMP/full-before.json" '.draft==false and .prerelease==false and .id==$old[0].id and .tag_name==$old[0].tag_name and .assets[0].id==$old[0].assets[0].id and .assets[0].size==$old[0].assets[0].size and .assets[0].digest==$old[0].assets[0].digest' "$RUNNER_TEMP/full-after.json" >/dev/null
+          gh api "$repo/releases/latest" > "$RUNNER_TEMP/stable-after.json"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only" > "$RUNNER_TEMP/windows-after.json"
+          for name in stable windows; do
+            jq -S '{id,tag_name,prerelease,assets:[.assets[]|{id,name,size,digest}]}' "$RUNNER_TEMP/$name-before.json" > "$RUNNER_TEMP/$name-before"
+            jq -S '{id,tag_name,prerelease,assets:[.assets[]|{id,name,size,digest}]}' "$RUNNER_TEMP/$name-after.json" > "$RUNNER_TEMP/$name-after"
+            cmp -s "$RUNNER_TEMP/$name-before" "$RUNNER_TEMP/$name-after"
+          done
+          jq -r '[.html_url,.assets[0].browser_download_url,(.assets[0].size|tostring),.assets[0].digest]|@tsv' "$RUNNER_TEMP/full-after.json"
+          echo "Official Full verified; old stable Latest and Windows unchanged."
