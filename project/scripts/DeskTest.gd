@@ -75,12 +75,26 @@ func run() -> void:
 	await until(func(): return G.main != null)
 	m = G.main
 	print("DESK exported: ",not OS.has_feature("editor"),"  desktop: ",Desk.pc,"  mode: ",Desk.mode)
-	if "--desk-test=visit" in OS.get_cmdline_user_args():
+	if "--desk-test=letter" in OS.get_cmdline_user_args():
+		await until(func(): return is_instance_valid(m.tscreen),20000)
+		await w(200)
+		m.hud.shown = false
+		if is_instance_valid(m.tscreen):
+			m.tscreen.queue_free()
+		await w(2)
+		await letter_mouse()
+		Desk.release_on_focus_loss()
+		await w(10)
+		await letter_stick()
+	elif "--desk-test=visit" in OS.get_cmdline_user_args():
 		await until(func(): return m.playing,20000)
 		await visit()
 	else:
 		await title()
 		await hands()
+		Desk.release_on_focus_loss()
+		await clear()
+		await until(func(): return not m.busy and not m.loader.live and not m.cine.on and not m.qte_ui.live and m.world.pl.ctl,600)
 		await gates()
 		await gamepad()
 		await sentences()
@@ -330,12 +344,24 @@ func gates() -> void:
 	say("arrows and E choose an answer",got[0] == 1,got[0])
 	await w(30)
 	# the menu, and back
+	Desk.release_on_focus_loss()
+	await clear()
+	var ready := await until(func(): return not m.busy and not m.loader.live and not m.cine.on and not m.qte_ui.live and m.world.pl.ctl,600)
+	say("menu fixture is a controllable world",ready)
+	if not ready:
+		print("MENU STATE busy=",m.busy," loader=",m.loader.live," cine=",m.cine.on," ctl=",m.world.pl.ctl," qte=",m.qte_ui.live," world=",m.world.zone," pos=",m.world.pl.position)
+		get_tree().quit(1)
+		return
 	await tap(KEY_ESCAPE)
 	await w(50)
 	say("Escape opens the menu",m.menu != null and is_instance_valid(m.menu) and get_tree().paused)
 	await tap(KEY_ESCAPE)
 	await w(60)
 	say("and closes it",(m.menu == null or not is_instance_valid(m.menu)) and not get_tree().paused)
+	Desk.release_on_focus_loss()
+	await letter_mouse()
+	await remaining_gates()
+func letter_mouse() -> void:
 	# her letter, put together with the mouse
 	m.busy = true
 	var over := [false]
@@ -382,7 +408,13 @@ func gates() -> void:
 		mouse(at,false)
 		await w(6)
 		say("the letter, with the mouse",L.fin)
-	await until(func(): return over[0],900)
+	var closed := await until(func(): return over[0],900)
+	say("letter closes after lamp reveal",closed)
+	if not closed:
+		get_tree().quit(1)
+		return
+func remaining_gates() -> void:
+	var over := [false]
 	# the moon lock
 	var res := [null]
 	(func(): res[0] = await m.moonlock()).call()
@@ -493,6 +525,8 @@ func gamepad() -> void:
 	pad(JOY_BUTTON_B,false)
 	await w(60)
 	say("B goes back",m.menu == null or not is_instance_valid(m.menu))
+	await letter_stick()
+func letter_stick() -> void:
 	# a puzzle without a mouse: the light is moved with the stick
 	m.busy = true
 	(func(): await m.letter()).call()
@@ -501,6 +535,7 @@ func gamepad() -> void:
 	for c in m.ui.get_children():
 		if c is LetterPz:
 			L = c
+	say("letter cut rows fit the sheet",L.cut[0] == 0.0 and L.cut[-1] == L.H and L.cut[0] < L.cut[1] and L.cut[1] < L.cut[2] and L.cut[2] < L.cut[3] and L.cut[3] < L.cut[4])
 	var n0: int = L.P.filter(func(z): return z.ok).size()
 	var p: Dictionary = L.P.filter(func(z): return not z.ok and not z.no)[-1]
 	for n in 4:        # a press without a movement turns the scrap round
@@ -518,7 +553,8 @@ func gamepad() -> void:
 		await w(4)
 	say("a piece of the letter, with the stick",L.P.filter(func(z): return z.ok).size() == n0+1)
 	L.finish()
-	await until(func(): return not is_instance_valid(L),900)
+	var lr: WeakRef = weakref(L)
+	await until(func(): return lr.get_ref() == null,900)
 	m.busy = false
 	key(KEY_D,true)
 	await w(3)
@@ -553,8 +589,10 @@ func sentences() -> void:
 		say("sentences for keys","press E" in Desk.words("tap the eye"))
 		return
 	var q := RegEx.create_from_string("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"")
+	# SwipePrompt is a mobile-only visual helper; desktop QTE/Strophe
+	# select their own key/gamepad prompts, not these touch labels.
 	for f in seen:
-		if not f.ends_with(".gd") or f.begins_with("Test") or f.ends_with("Shots.gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd"]:
+		if not f.ends_with(".gd") or f.begins_with("Test") or f.ends_with("Shots.gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd","SwipePrompt.gd"]:
 			continue
 		for x in q.search_all(FileAccess.get_file_as_string("res://scripts/"+f)):
 			if " " in x.get_string(1):

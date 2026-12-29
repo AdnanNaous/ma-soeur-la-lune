@@ -391,6 +391,31 @@ func pick(c: Control, sound := true) -> void:
 	cur = c
 	at = c.get_global_rect().get_center()
 	ptr = at
+func scroll_focus(d: String) -> bool:
+	# Scrollable settings hide offscreen rows from the ordinary geometric
+	# scan. For vertical navigation within one page, reach the next authored
+	# row before picking it, so keyboard and gamepad can access every option.
+	if not pc or d not in ["up","down"] or not is_instance_valid(cur):
+		return false
+	var parent := cur.get_parent()
+	var page := parent.get_parent() as Menu.Page if parent else null
+	if not is_instance_valid(page) or parent != page.inner or page.most <= 0.0:
+		return false
+	var rows: Array[Control] = []
+	for child in parent.get_children():
+		if child is Control and not child.is_queued_for_deletion() and (child.has_signal("tapped") or child.has_signal("moved")):
+			rows.append(child)
+	var at_row := rows.find(cur)
+	var next := at_row+(-1 if d == "up" else 1)
+	if at_row < 0 or next < 0 or next >= rows.size():
+		return false
+	page.v = 0.0
+	page.reach(rows[next])
+	page._process(0.0)
+	if not rows[next].visible:
+		return false
+	pick(rows[next])
+	return true
 func move(d: String) -> void:
 	virt = true
 	scan()
@@ -398,6 +423,8 @@ func move(d: String) -> void:
 		return
 	if cur == null:
 		pick(T[0])
+		return
+	if scroll_focus(d):
 		return
 	if cur.has_signal("moved") and d in ["left","right"]:
 		cur.set("v",clampf(cur.get("v")+(cur.get("hi")-cur.get("lo"))*.05*DIR[d].x,cur.get("lo"),cur.get("hi")))
