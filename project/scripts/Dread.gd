@@ -44,8 +44,11 @@ func build() -> void:
 	# what is written on the walls is not finished
 	var M := {"she looked up":["she looked up","she looked down","she is looking at you"],"wake up":["wake up","you did not wake up"],"DON'T LOOK AWAY":["DON'T LOOK AWAY","LOOK AWAY"],"it still has her face":["it still has her face","it still has your face"],"there are two of us now":["there are two of us now","there are three of us now"],"4 5 3 1 2 3":["4 5 3 1 2 3"]}
 	for c in w.get_children():
-		if c is Label and M.has(c.text):
-			words.append([c,M[c.text],0,false])
+		if c is Label:
+			for key in M:
+				if c.text == key or c.text == I18n.tr_text(key):
+					words.append([c,M[key],0,false])
+					break
 func calm() -> bool:
 	return w.fight == null and w.gaze.ph == 0 and not G.main.busy and w.pl.ctl
 func say(z: Array) -> void:
@@ -169,7 +172,10 @@ func _process(dt: float) -> void:
 		elif d > 1500.0 and q[3] and q[2] < q[1].size()-1:
 			q[2] += 1
 			q[3] = false
-			l.text = q[1][q[2]]
+			UI.set_label_text(l,str(q[1][q[2]]),G.main.f_it)
+			l.text_direction = I18n.control_direction(l.text)
+			l.language = "ar" if I18n.contains_arabic(l.text) else "en"
+			l.add_theme_font_override("font",I18n.font_for(l.get_theme_font("font"),l.text))
 	for q in hums:
 		if q[3]:
 			continue

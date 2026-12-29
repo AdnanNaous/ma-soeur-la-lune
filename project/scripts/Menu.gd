@@ -40,7 +40,7 @@ func _ready() -> void:
 		tab = "set"
 	var L: Array = [["_x","Continue"],["goal","Goals"],["bag","Bag"],["quest","Journal"],["set","Settings"],["_t","Leave"]]
 	if title:
-		L = [["_x","Back"]]
+		L = [["_x","×" if part == "updates" else "Back"]]
 		for q in PARTS:
 			L.append(["p:"+q[0],q[1]])
 		if OS.has_feature("android"):
@@ -148,8 +148,8 @@ func goals() -> void:
 	var y := maxf(8.0,body.size.y*.10)
 	y = head(G.QUESTS.main.n,y)
 	var z := UI.z(60)
-	put(Ink.new(G.goal(),UI.fi,z,Color(.97,.97,1.0)),Vector2(0,y),Vector2(w,UI.fi.get_multiline_string_size(G.goal(),0,w,z).y+16))
-	y += UI.fi.get_multiline_string_size(G.goal(),0,w,z).y+60.0
+	put(Ink.new(G.goal(),UI.fi,z,Color(.97,.97,1.0)),Vector2(0,y),Vector2(w,LocalizedDraw.block_size(UI.fi,G.goal(),0,w,z).y+16))
+	y += LocalizedDraw.block_size(UI.fi,G.goal(),0,w,z).y+60.0
 	var side := false
 	for id in ["salt","lamps","crows"]:
 		var st := G.qstep(id)
@@ -190,7 +190,7 @@ func bag() -> void:
 	var t := UI.para(G.item_text(sel),UI.fb,UI.read(39,2.6),Color(.82,.85,.94))
 	put(t,Vector2(w*.10,by+big+UI.z(58)*1.3),Vector2(w*.80,170))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var ty := by+big+UI.z(58)*1.3+UI.fb.get_multiline_string_size(G.item_text(sel),0,w*.80,UI.read(39,2.6)).y+24.0
+	var ty := by+big+UI.z(58)*1.3+LocalizedDraw.block_size(UI.fb,G.item_text(sel),0,w*.80,UI.read(39,2.6)).y+24.0
 	if sel == "book":
 		var tg := Word.new("Put it away, and take the lantern" if G.flag("book_on") else "Carry it instead of the lantern",42,1)
 		put(tg,Vector2(w*.5-420,ty),Vector2(840,92))
@@ -239,7 +239,7 @@ func quests() -> void:
 		var new: bool = i == G.d.shards.size()-1
 		var z := UI.z(50 if new else 42)
 		var f: Font = UI.fi if new else UI.fn
-		var h: float = f.get_multiline_string_size(tx,0,w-40.0,z).y
+		var h: float = LocalizedDraw.block_size(f,tx,0,w-40.0,z).y
 		var al := maxf(.62,1.0-.07*(G.d.shards.size()-1-i))
 		put(UI.para(tx,f,z,Color(.96,.97,1.0) if new else Color(.80,.84,.95,al)),Vector2(0,y),Vector2(w-40.0,h+8.0))
 		y += h+(34.0 if new else 24.0)
@@ -252,16 +252,16 @@ func settings() -> void:
 		var f := UI.z(44)
 		var tw := 0.0
 		for q in PARTS:
-			tw += UI.fi.get_string_size(q[1],0,-1,f).x
+			tw += LocalizedDraw.measure(UI.fi,q[1],0,-1,f).x
 		while tw > w-PARTS.size()*18.0 and f > 26:
 			f -= 1
 			tw = 0.0
 			for q in PARTS:
-				tw += UI.fi.get_string_size(q[1],0,-1,f).x
+				tw += LocalizedDraw.measure(UI.fi,q[1],0,-1,f).x
 		var gap := (w-tw)/PARTS.size()
 		var x := 0.0
 		for q in PARTS:
-			var ww := UI.fi.get_string_size(q[1],0,-1,f).x+gap
+			var ww := LocalizedDraw.measure(UI.fi,q[1],0,-1,f).x+gap
 			var b := Word.new(q[1],f,1)
 			b.raw = true
 			b.on = q[0] == part
@@ -280,6 +280,8 @@ func settings() -> void:
 			put(lv,Vector2(0,y),Vector2(w,Level.high(w)))
 			lv.moved.connect(func(i): UI.set_level(i); cool_off(); look(lv,1.1))
 			y += lv.size.y+6.0
+			if title and OS.has_feature("android"):
+				y = hd_background_row(y)
 			var br := slider("Brightness","Turn it up until you can only just see the third girl","bright",.6,1.6,y,true)
 			br.moved.connect(func(_v): UI.apply())
 			y = low
@@ -342,6 +344,7 @@ func settings() -> void:
 			y = toggle("Vibration","It beats with your heart","haptics",y)
 			put(UI.para("The walking thumb can rest anywhere on its half of the screen. The stick comes to it.",UI.fn,UI.read(39,2.6),Color(.60,.67,.83)),Vector2(0,y+10),Vector2(w,90))
 		"text":
+			y += choice("Language",{"English":"English","العربية":"العربية"},["English","العربية"],"العربية" if G.cfg.language == "ar" else "English",y,func(v): G.set_language("ar" if v == "العربية" else "en"); show_tab.call_deferred("set"))
 			var ex := Sample.new()
 			put(ex,Vector2(0,y),Vector2(w,330.0))
 			y += 346.0
@@ -358,31 +361,80 @@ func settings() -> void:
 			y += UI.z(62)*1.35
 			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.read(42,2.8),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
 			y += UI.read(42,2.8)*1.9
-			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond and EB Garamond."]:
+			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL)."]:
 				var z := UI.read(42,2.8)
 				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
-				y += UI.fb.get_multiline_string_size(t,0,w,z).y+22.0
+				y += LocalizedDraw.block_size(UI.fb,t,0,w,z).y+22.0
 			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
+func hd_background_row(y: float) -> float:
+	var manager: HDBackgroundDownload = G.main.hd_backgrounds.download
+	var w := body.size.x
+	var row := Row.new("HD backgrounds","Optional high-resolution scenery (up to 5.7 MB). Applies on the next High, Ultra or Extreme game start.",42)
+	var refresh := func():
+		if is_instance_valid(row):
+			row.right = "Cancel" if manager.active else ("Ready" if HDBackgroundPack.all_ready() else "Download")
+			row.queue_redraw()
+	refresh.call()
+	put(row,Vector2(0,y),Vector2(w,maxf(150,Row.high(row,w))))
+	var prog := func(done: int,total: int):
+		if is_instance_valid(row):
+			row.sub = I18n.fmt("Downloading: %.1f / %.1f MB",[done/1000000.0,total/1000000.0])
+			row.right = "Cancel"
+			row.queue_redraw()
+	var end := func(ok: bool, message: String):
+		if is_instance_valid(row):
+			row.sub = "Ready for the next High, Ultra or Extreme game start." if ok else message
+			refresh.call()
+	manager.progress.connect(prog)
+	manager.finished.connect(end)
+	row.tree_exiting.connect(func():
+		if is_instance_valid(manager):
+			if manager.progress.is_connected(prog): manager.progress.disconnect(prog)
+			if manager.finished.is_connected(end): manager.finished.disconnect(end),CONNECT_ONE_SHOT)
+	row.tapped.connect(func():
+		if manager.active:
+			manager.cancel()
+			return
+		var missing := HDBackgroundPack.missing_bytes(HDBackgroundPack.missing_files())
+		if missing <= 0:
+			refresh.call()
+			return
+		confirm(I18n.fmt("Download %.1f MB of optional HD backgrounds? Wi-Fi recommended. Continue on your current connection?",missing/1000000.0),"Download","Cancel",func():
+			var free := DirAccess.open("user://")
+			var err := manager.start(true,false,true,free.get_space_left() if free else 0)
+			if err != OK and is_instance_valid(row):
+				row.sub = "Could not start. Check your connection and available space."
+				refresh.call()))
+	return y+row.size.y+6.0
+static func localized_update_summary(update: UpdateCheck) -> String:
+	match update.state:
+		"checking": return I18n.fmt("%s · Checking…",update.version_label())
+		"current": return I18n.fmt("%s · You're up to date.",update.version_label())
+		"available": return I18n.fmt("%s · v%s is available (%s).",[update.version_label(),str(update.available.version),update.size_text()])
+		"offline": return I18n.fmt("%s · Could not connect. Play offline.",update.version_label())
+		"unavailable": return I18n.fmt("%s · No verified update available.",update.version_label())
+		"preview": return I18n.tr_text("Test build · Public updates are disabled.")
+		_: return I18n.fmt("%s · Check for a published update.",update.version_label())
 func update_page(y: float) -> void:
 	var update: UpdateCheck = G.main.updates
 	var w := body.size.x
 	# The exact installed version's notes work even if offline.
 	if not update.notes.is_empty():
-		y = head("What's new · "+update.version_label(),y)
+		y = head(I18n.fmt("What's new · %s",update.version_label()),y)
 		for note in update.notes:
 			var z := UI.read(39,2.6)
 			var line := "• "+note
-			var h := UI.fn.get_multiline_string_size(line,0,w,z).y+16.0
+			var h := LocalizedDraw.block_size(UI.fn,line,0,w,z).y+16.0
 			put(UI.para(line,UI.fn,z,Color(.86,.91,1.0)),Vector2(0,y),Vector2(w,h))
 			y += h+5.0
 		y += 24.0
 	y = head("Game updates",y)
-	var row := Row.new("Published version",update.summary(),42)
+	var row := Row.new("Published version",localized_update_summary(update),42)
 	row.right = "Download" if update.state == "available" else "Check"
 	put(row,Vector2(0,y),Vector2(w,maxf(150.0,Row.high(row,w))))
 	var refresh := func():
 		if is_instance_valid(row):
-			row.sub = update.summary()
+			row.sub = localized_update_summary(update)
 			row.right = "Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check")
 			row.queue_redraw()
 	update.changed.connect(refresh)
@@ -391,7 +443,7 @@ func update_page(y: float) -> void:
 			update.changed.disconnect(refresh),CONNECT_ONE_SHOT)
 	row.tapped.connect(func():
 		if update.state == "available":
-			confirm("Download the official Android update ("+update.size_text()+")? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.","Download","Cancel",func():
+			confirm(I18n.fmt("Download the official Android update (%s)? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.",update.size_text()),"Download","Cancel",func():
 				if update.download() != OK:
 					update.state = "offline"
 					update.changed.emit())
@@ -442,7 +494,7 @@ func edit() -> void:
 var low := 0.0                  # where the last row ended
 static func tall(sub: String, w: float) -> float:
 	## a row is as high as its words need, in the size the player reads them
-	return maxf(122.0,UI.read(48,3.1)*1.02+(UI.fn.get_multiline_string_size(sub,0,w,UI.read(37,2.5)).y if sub != "" else 0.0)+30.0)
+	return maxf(122.0,UI.read(48,3.1)*1.02+(LocalizedDraw.block_size(UI.fn,sub,0,w,UI.read(37,2.5)).y if sub != "" else 0.0)+30.0)
 func slider(l: String, sub: String, k: String, lo: float, hi: float, y: float, see: bool) -> Sld:
 	var s := Sld.new()
 	s.text = l
@@ -707,7 +759,10 @@ class Word extends UI.Btn:
 		fo = lerpf(fo,1.0 if focused() else 0.0,1.0-exp(-rd*12.0))
 		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-rd*8.0))
 		var zz := sz if raw else UI.z(sz)
-		var w := f.get_string_size(text,0,-1,zz).x
+		var w := LocalizedDraw.measure(f,text,0,-1,zz).x
+		while I18n.is_arabic() and w > size.x-40 and zz > 22:
+			zz -= 1
+			w = LocalizedDraw.measure(f,text,0,-1,zz).x
 		var x := (size.x-w)*.5 if al == 1 else 26.0*m
 		aura_n.hold(Rect2(x-8.0,size.y*.5-zz*.42,w+16.0,zz*.84))
 		aura_n.material.set_shader_parameter("night",maxf(pool,.55*maxf(m,h)))
@@ -719,15 +774,18 @@ class Word extends UI.Btn:
 		queue_redraw()
 	func _draw() -> void:
 		var zz := sz if raw else UI.z(sz)
-		var w := f.get_string_size(text,0,-1,zz).x
+		var w := LocalizedDraw.measure(f,text,0,-1,zz).x
+		while I18n.is_arabic() and w > size.x-40 and zz > 22:
+			zz -= 1
+			w = LocalizedDraw.measure(f,text,0,-1,zz).x
 		var x := (size.x-w)*.5 if al == 1 else 26.0*m
 		var y := size.y*.5+zz*.30-(zz*.18 if sub != "" else 0.0)
 		var g := maxf(maxf(m*.7,h),fo)
 		if g > .01:
 			UI.ray(self,Vector2(x-14,y+zz*.36),Vector2(x+w+14,y+zz*.36),4.0,Color(.86,.92,1.0,.75*g))
-		draw_string(f,Vector2(x,y),text,0,-1,zz,base.lerp(Color(1,1,1,1),clampf(m+h+fo,0,1)))
+		LocalizedDraw.line(self,f,Vector2(x,y),text,0,-1,zz,base.lerp(Color(1,1,1,1),clampf(m+h+fo,0,1)))
 		if sub != "":
-			draw_string(UI.fn,Vector2(x+2.0,y+zz*.62),sub,0,-1,int(zz*.46),Color(.62,.69,.85,.85))
+			LocalizedDraw.line(self,UI.fn,Vector2(x+2.0,y+zz*.62),sub,0,-1,int(zz*.46),Color(.62,.69,.85,.85))
 class RowL extends Control:
 	var text := ""
 	var sub := ""
@@ -741,11 +799,11 @@ static func row(c: Control, text: String, sub: String, w: float, g := 0.0) -> vo
 	## the name of a setting and a plain sentence, one under the other, always in the middle of the row
 	var z := UI.read(48,3.1)
 	var zs := UI.read(37,2.5)
-	var hs := UI.fn.get_multiline_string_size(sub,0,w,zs).y if sub != "" else 0.0
+	var hs := LocalizedDraw.block_size(UI.fn,sub,0,w,zs).y if sub != "" else 0.0
 	var y := (c.size.y-(z*1.02+hs))*.5
-	c.draw_string(UI.fi,Vector2(0,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
+	LocalizedDraw.line(c,UI.fi,Vector2(0,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
 	if sub != "":
-		c.draw_multiline_string(UI.fn,Vector2(0,y+z*1.02+zs*.95),sub,0,w,zs,-1,Color(.64,.70,.85))
+		LocalizedDraw.block(c,UI.fn,Vector2(0,y+z*1.02+zs*.95),sub,0,w,zs,-1,Color(.64,.70,.85))
 class Row extends UI.Btn:
 	## a whole line that is one button
 	var right := ""
@@ -754,7 +812,7 @@ class Row extends UI.Btn:
 		sub = s
 		flat = true
 	static func high(r: Row, w: float) -> float:
-		return maxf(122.0,UI.read(48,3.1)*1.02+UI.fn.get_multiline_string_size(r.sub,0,w-300.0,UI.read(37,2.5)).y+30.0)
+		return maxf(122.0,UI.read(48,3.1)*1.02+LocalizedDraw.block_size(UI.fn,r.sub,0,w-300.0,UI.read(37,2.5)).y+30.0)
 	func _ready() -> void:
 		aura_n = UI.Aura.new(48.0,.0)
 		add_child(aura_n)
@@ -769,8 +827,8 @@ class Row extends UI.Btn:
 	func _draw() -> void:
 		Menu.row(self,text,sub,size.x-300.0,maxf(h,fo))
 		var z := UI.read(48,3.1)
-		var w := UI.fi.get_string_size(right,0,-1,z).x
-		draw_string(UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
+		var w := LocalizedDraw.measure(UI.fi,right,0,-1,z).x
+		LocalizedDraw.line(self,UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
 		UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
 class Tog extends Row:
 	## a moon that is full or dark
@@ -787,7 +845,7 @@ class Tog extends Row:
 		Liquid.pool(self,o,17.0+2.0*k,Color(.50,.57,.76,.34).lerp(Color(.96,.98,1,1),k),1.2,1.2,global_position.y)
 		var s := "On" if on else "Off"
 		var z := UI.read(44,2.9)
-		draw_string(UI.fi,Vector2(size.x-130-UI.fi.get_string_size(s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
+		LocalizedDraw.line(self,UI.fi,Vector2(size.x-130-LocalizedDraw.measure(UI.fi,s,0,-1,z).x,size.y*.5+z*.32),s,0,-1,z,Color(.60,.66,.80).lerp(Color(1,1,1),k))
 class Slot extends UI.Btn:
 	var id := ""
 	func _init(i: String, o: bool) -> void:
@@ -814,34 +872,34 @@ class Errand extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func high(w: float) -> float:
-		return maxf(104.0,UI.z(45)*1.2+UI.fb.get_multiline_string_size(t,0,w-110.0,UI.read(39,2.6)).y+12.0)
+		return maxf(104.0,UI.z(45)*1.2+LocalizedDraw.block_size(UI.fb,t,0,w-110.0,UI.read(39,2.6)).y+12.0)
 	func _draw() -> void:
 		var al := .55 if ok else 1.0
 		UI.dot(self,Vector2(44,46),64,Color(.62,.74,1.0,.14*al))
 		UI.icon(self,ic,Vector2(44,46),27,Color(.90,.93,1.0,.95*al))
 		var z := UI.z(45)
-		draw_string(UI.fi,Vector2(108,z*.92),n,0,-1,z,Color(.94,.95,1.0,al))
-		var x := 108.0+UI.fi.get_string_size(n,0,-1,z).x+46.0
+		LocalizedDraw.line(self,UI.fi,Vector2(108,z*.92),n,0,-1,z,Color(.94,.95,1.0,al))
+		var x := 108.0+LocalizedDraw.measure(UI.fi,n,0,-1,z).x+46.0
 		for i in of:
 			var o := Vector2(x+i*44.0,z*.66)
 			if i < k:
 				UI.dot(self,o,30,Color(.60,.74,1.0,.6*al))
 			Liquid.pool(self,o,9.0,Color(1,1,1,al) if i < k else Color(.55,.62,.80,.26),1.3,1.0,i*2.0)
-		draw_multiline_string(UI.fb,Vector2(108,z*1.16+UI.read(39,2.6)*.92),t,0,size.x-110.0,UI.read(39,2.6),-1,Color(.74,.79,.92,al))
+		LocalizedDraw.block(self,UI.fb,Vector2(108,z*1.16+UI.read(39,2.6)*.92),t,0,size.x-110.0,UI.read(39,2.6),-1,Color(.74,.79,.92,al))
 class HelpI extends Control:
 	var q: Array
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func high(w: float) -> float:
-		return maxf(104.0,UI.z(45)*1.15+UI.fb.get_multiline_string_size(q[2],0,w-112.0,UI.read(42,2.8)).y+10.0)
+		return maxf(104.0,UI.z(45)*1.15+LocalizedDraw.block_size(UI.fb,q[2],0,w-112.0,UI.read(42,2.8)).y+10.0)
 	func _process(_d: float) -> void:
 		queue_redraw()
 	func _draw() -> void:
 		UI.dot(self,Vector2(46,46),72,Color(.62,.74,1.0,.13+.04*sin(FX.t*1.6+position.y)))
 		UI.icon(self,q[0],Vector2(46,46),26,Color(.94,.96,1.0))
 		var z := UI.z(45)
-		draw_string(UI.fi,Vector2(110,z*.86),q[1],0,-1,z,Color(.94,.96,1.0))
-		draw_multiline_string(UI.fb,Vector2(110,z*1.10+UI.read(42,2.8)*.9),q[2],0,size.x-112.0,UI.read(42,2.8),-1,Color(.73,.78,.90))
+		LocalizedDraw.line(self,UI.fi,Vector2(110,z*.86),q[1],0,-1,z,Color(.94,.96,1.0))
+		LocalizedDraw.block(self,UI.fb,Vector2(110,z*1.10+UI.read(42,2.8)*.9),q[2],0,size.x-112.0,UI.read(42,2.8),-1,Color(.73,.78,.90))
 class Ink extends Control:
 	## a sentence that writes itself, letter after letter
 	var s := ""
@@ -1012,18 +1070,18 @@ class Level extends Control:
 			Liquid.moon(self,o,r,4.0*(i+1.0)/n,Color(.66,.73,.90,.62).lerp(Color(1,1,1,1),k),.6+.8*k)
 			var z := UI.read(38,2.6)
 			var nm := str(names[i][0])
-			while UI.fi.get_string_size(nm,0,-1,z).x > size.x/n-8.0 and z > 18:
+			while LocalizedDraw.measure(UI.fi,nm,0,-1,z).x > size.x/n-8.0 and z > 18:
 				z -= 1
 			UI.txtc(self,UI.fi,o+Vector2(0,58.0+z*.8),nm,z,Color(.70,.76,.91,.88).lerp(Color(1,1,1),k),0)
 			if i == best:      # what this phone can hold
 				var zb := UI.z(29)
 				var s := "best here"
-				var w := UI.fn.get_string_size(s,0,-1,zb).x
+				var w := LocalizedDraw.measure(UI.fn,s,0,-1,zb).x
 				UI.txtc(self,UI.fn,o-Vector2(0,48.0),s,zb,Color(.80,.88,1.0,.95),0)
 				UI.line(self,o+Vector2(-w*.5,-40.0),o+Vector2(w*.5,-40.0),1.6,Color(.80,.88,1.0,.45),.3,.3)
 		# in plain words, what the chosen one means
 		var zs := UI.read(38,2.6)
-		draw_multiline_string(UI.fn,Vector2(0,at(0).y+78.0+UI.read(38,2.6)+zs*1.1),str(names[v][1]),HORIZONTAL_ALIGNMENT_CENTER,size.x,zs,2,Color(.80,.85,.97))
+		LocalizedDraw.block(self,UI.fn,Vector2(0,at(0).y+78.0+UI.read(38,2.6)+zs*1.1),str(names[v][1]),HORIZONTAL_ALIGNMENT_CENTER,size.x,zs,2,Color(.80,.85,.97))
 class Calib extends Control:
 	## three girls in the dark, each darker than the one before
 	var tx: Texture2D
@@ -1053,8 +1111,8 @@ class Sample extends Control:
 		var o := Vector2(size.x*.5,0)
 		UI.dot(self,size*.5,size.x*.60,Color(.004,.006,.014,.60),size.y*.70)
 		var z := UI.z(50)
-		draw_string(UI.fi,Vector2(20,z),"Monsieur Vautrin",0,-1,z,Color(.68,.82,1.0))
-		draw_multiline_string(UI.fb,Vector2(20,z*1.2+UI.z(44)),"The tall house, back up the street. You know the way.",0,size.x-40.0,UI.z(44),2,UI.SIL)
+		LocalizedDraw.line(self,UI.fi,Vector2(20,z),"Monsieur Vautrin",0,-1,z,Color(.68,.82,1.0))
+		LocalizedDraw.block(self,UI.fb,Vector2(20,z*1.2+UI.z(44)),"The tall house, back up the street. You know the way.",0,size.x-40.0,UI.z(44),2,UI.SIL)
 		UI.txtc(self,UI.fi,Vector2(o.x,size.y-24.0),"Nine nights ago, the moon stopped moving.",UI.z(44),Color(.96,.96,1.0),0)
 class Thumb extends Control:
 	## the buttons as they are now, small
@@ -1295,5 +1353,5 @@ class Ask extends Control:
 		UI.dot(self,size*Vector2(.5,.48),size.x*.55,Color(.10,.14,.26,.30),size.y*.50)
 		var z := UI.z(62)
 		var w := minf(size.x*.80,1300.0)
-		var h := UI.fi.get_multiline_string_size(q,HORIZONTAL_ALIGNMENT_CENTER,w,z).y
-		draw_multiline_string(UI.fi,Vector2((size.x-w)*.5,size.y*.50-h+z*.6),q,HORIZONTAL_ALIGNMENT_CENTER,w,z,-1,Color(.96,.97,1.0))
+		var h := LocalizedDraw.block_size(UI.fi,q,HORIZONTAL_ALIGNMENT_CENTER,w,z).y
+		LocalizedDraw.block(self,UI.fi,Vector2((size.x-w)*.5,size.y*.50-h+z*.6),q,HORIZONTAL_ALIGNMENT_CENTER,w,z,-1,Color(.96,.97,1.0))

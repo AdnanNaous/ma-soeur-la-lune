@@ -44,12 +44,16 @@ var scarei: TextureRect
 var warm: Node
 var stream: Stream
 var updates: UpdateCheck
+var hd_backgrounds: HDBackgroundRuntime
 var title_update_poll := false
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
 func _ready() -> void:
 	G.main = self
+	G.language_changed.connect(_language_changed)
 	updates = UpdateCheck.new()
 	add_child(updates)
+	hd_backgrounds = HDBackgroundRuntime.new()
+	add_child(hd_backgrounds)
 	stream = Stream.new()
 	add_child(stream)
 	cool = Cool.new()
@@ -300,6 +304,18 @@ func boot() -> void:
 		start(OS.has_feature("editor") and load("res://scripts/Pilot.gd").preset())
 		return
 	show_title()
+func _language_changed(_language: String) -> void:
+	# Keep authored geometry and action IDs; refresh visible localized labels
+	# already created in the world and remeasure title controls.
+	for node in get_tree().get_nodes_in_group("localized_labels"):
+		if node is Label and node.has_meta("source_text") and node.has_meta("source_font"):
+			UI.set_label_text(node,str(node.get_meta("source_text")),node.get_meta("source_font") as Font)
+	if is_instance_valid(tscreen) and tscreen.has_method("lay"):
+		tscreen.lay()
+	if is_instance_valid(hud):
+		hud.layout()
+	if is_instance_valid(dlg):
+		dlg.layout()
 func show_title() -> void:
 	tscreen = TitleUI.new()
 	tscreen.m = self
@@ -311,6 +327,9 @@ func show_title() -> void:
 		if updates.has_unseen_notes(str(G.cfg.updates_seen)):
 			tscreen.page.call_deferred("updates")
 func start(cont: bool) -> void:
+	# Do not carry optional network transfers into gameplay.
+	if is_instance_valid(hd_backgrounds) and is_instance_valid(hd_backgrounds.download):
+		hd_backgrounds.download.cancel()
 	if cont:
 		if not G.load_save():
 			G.d = G.fresh()
@@ -334,6 +353,7 @@ func start(cont: bool) -> void:
 	ui.add_child(lscreen)      # opens the loading scene
 	await get_tree().create_timer(.05 if G.bot else (1.7 if fog else .6)).timeout
 	cine.pics.close(.01)
+	await hd_backgrounds.prepare(OS.has_feature("android") and Q.n() >= 3)
 	await load_world()
 	Snd.music("",1.2)
 	if not cont and not G.bot_skip_intro():
@@ -1245,7 +1265,7 @@ class TitleUI extends Control:
 		var n := ""
 		for k in World.ZN:
 			if p.x >= World.ZN[k].x[0] and p.x < World.ZN[k].x[1]:
-				n = World.ZN[k].n
+				n = I18n.tr_text(World.ZN[k].n)
 				break
 		return n+"  ·  "+UI.clock(float(d.get("time",0.0)))
 	func anew() -> void:
@@ -1281,7 +1301,7 @@ class TitleUI extends Control:
 		var w := 0.0
 		var W := []
 		for c in b:
-			var q: float = UI.fi.get_string_size(c.text,0,-1,UI.z(c.sz)).x+76.0
+			var q: float = LocalizedDraw.measure(UI.fi,c.text,0,-1,UI.z(c.sz)).x+76.0
 			W.append(q)
 			w += q
 		var room := size.x-sf.x-sf.z-60.0
@@ -1372,11 +1392,11 @@ class TitleUI extends Control:
 		draw_texture_rect(FX.tex("dot"),Rect2(-size.x*.35,y0-150.0,size.x*1.7,size.y-y0+420.0),false,Color(.004,.006,.014,.72*au*(1.0-ov)))
 		var ke: String = b[0].get_meta("kept","")
 		if ke != "":
-			draw_string(UI.fn,b[0].position+Vector2(40.0,136.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
+			LocalizedDraw.line(self,UI.fn,b[0].position+Vector2(40.0,136.0),ke,0,-1,UI.read(36,2.5),Color(.76,.83,.98,.9*b[0].modulate.a))
 		var s := "18+   ·   blood and horror   ·   headphones"
 		var sa := smoothstep(2.0,3.2,t)*smoothstep(14.0,11.0,t)*(1.0-ov)
 		if sa > .01:
-			draw_string(UI.fn,Vector2(size.x-sf.z-UI.fn.get_string_size(s,0,-1,UI.z(30)).x-26,sf.y+48.0),s,0,-1,UI.z(30),Color(.80,.84,.94,.75*a*sa))
+			LocalizedDraw.line(self,UI.fn,Vector2(size.x-sf.z-LocalizedDraw.measure(UI.fn,s,0,-1,UI.z(30)).x-26,sf.y+48.0),s,0,-1,UI.z(30),Color(.80,.84,.94,.75*a*sa))
 class Ability extends Control:
 	signal done
 	var n := ""
@@ -1421,7 +1441,7 @@ class Ability extends Control:
 		UI.spaced(self,n,Vector2(size.x/2,size.y*.63),z,Color(.95,.96,1.0,a),lerpf(18.0,6.0,UI.soft(u/1.8)),false,UI.ft)
 		var w := minf(size.x*.72,1040.0)
 		var zz := UI.z(37)
-		var tw := minf(w,UI.fb.get_string_size(t,0,-1,zz).x)
+		var tw := minf(w,LocalizedDraw.measure(UI.fb,t,0,-1,zz).x)
 		UI.ink(self,UI.fb,t,Vector2(size.x/2-tw/2,size.y*.72),w,zz,Color(.86,.88,.95,a),(u-.7)*52.0)
 		if u > 1.2:
 			var tt := Desk.words("tap to continue")

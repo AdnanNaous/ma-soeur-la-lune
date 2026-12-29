@@ -584,9 +584,9 @@ class Face extends Control:
 		for i in range(tail.size()-1,-1,-1):
 			var e := smoothstep(.55+i*.18,1.25+i*.18,u)
 			var zz := UI.read(37.0*k,2.7)
-			var hh := UI.fn.get_multiline_string_size(tail[i],0,w,zz).y
+			var hh := LocalizedDraw.block_size(UI.fn,tail[i],0,w,zz).y
 			UI.dot(self,Vector2(x0+5.0*k,yy-9.0*k),9.0*k,Color(.80,.88,1.0,.75*a*e))
-			draw_multiline_string(UI.fn,Vector2(x0+26.0*k,yy-hh+UI.fn.get_height(zz)*.98+2.0),tail[i],0,w,zz,-1,Color(.74,.81,.96,a*e))
+			LocalizedDraw.block(self,UI.fn,Vector2(x0+26.0*k,yy-hh+UI.fn.get_height(zz)*.98+2.0),tail[i],0,w,zz,-1,Color(.74,.81,.96,a*e))
 			yy -= hh+7.0*k
 		if not tail.is_empty():
 			yy -= 14.0*k
@@ -594,22 +594,28 @@ class Face extends Control:
 		var big: bool = nm == ""
 		var f: Font = UI.fi
 		var z := UI.read((60.0 if big else 45.0)*k,3.2)
-		var rows: Array = rows_of(f,l.line,z,w)
-		var i0 := 0
-		var tot: int = l.line.split(" ").size()
-		yy -= (rows.size()-1)*z*1.22
-		for r in rows.size():
-			var x := x0
-			for q in rows[r]:
-				var e := smoothstep(0.0,1.0,(l.t-born_l-.40-.55*i0/maxf(1.0,tot))/.45)
-				draw_string(f,Vector2(x,yy+r*z*1.22+(1.0-e)*12.0*k),q,0,-1,z,Color(.88,.91,1.0,a*e))
-				x += f.get_string_size(q+" ",0,-1,z).x
-				i0 += 1
+		var translated := I18n.tr_text(l.line)
+		if I18n.contains_arabic(translated):
+			var rh := LocalizedDraw.block_size(f,translated,0,w,z).y
+			yy -= maxf(0.0,rh-z)
+			LocalizedDraw.block(self,f,Vector2(x0,yy),translated,0,w,z,-1,Color(.88,.91,1.0,a*smoothstep(.35,1.1,u)))
+		else:
+			var rows: Array = rows_of(f,l.line,z,w)
+			var i0 := 0
+			var tot: int = l.line.split(" ").size()
+			yy -= (rows.size()-1)*z*1.22
+			for r in rows.size():
+				var x := x0
+				for q in rows[r]:
+					var e := smoothstep(0.0,1.0,(l.t-born_l-.40-.55*i0/maxf(1.0,tot))/.45)
+					LocalizedDraw.line(self,f,Vector2(x,yy+r*z*1.22+(1.0-e)*12.0*k),q,0,-1,z,Color(.88,.91,1.0,a*e))
+					x += LocalizedDraw.measure(f,q+" ",0,-1,z).x
+					i0 += 1
 		yy -= z*1.62
 		if nm != "":
 			var e := smoothstep(.12,1.0,u)
 			var zn := UI.z(84.0*k)
-			var fw := UI.ft.get_string_size(nm,0,-1,zn).x
+			var fw := LocalizedDraw.measure(UI.ft,nm,0,-1,zn).x
 			if fw > x1-x0:
 				zn = int(zn*(x1-x0)/fw*.96)
 			UI.spaced(self,nm,Vector2(x0-3.0*k-(1.0-e)*18.0*k,yy),zn,Color(.95,.96,1.0,a*e),(3.0-3.0*e)*k,true,UI.ft)
@@ -617,7 +623,7 @@ class Face extends Control:
 		var R: Array = [[]]
 		var x := 0.0
 		for q in s.split(" "):
-			var d := f.get_string_size(q+" ",0,-1,z).x
+			var d := LocalizedDraw.measure(f,q+" ",0,-1,z).x
 			if x+d > w and not R[-1].is_empty():
 				R.append([])
 				x = 0.0

@@ -25,6 +25,8 @@ var cut := [0.0,205.0,392.0,590.0,780.0]     # the tears run between the lines
 var lan := Vector2.ZERO       # the lamp on the desk
 var lanh := Vector2.ZERO
 var lang := false
+var reveal_font: Font
+var reveal_size := 38
 var seen: Array = []          # every pressed letter: [char, place, how much of it has been read]
 var whole := false
 var help: Pz.Help
@@ -50,21 +52,43 @@ func _ready() -> void:
 	nr.stretch_mode = TextureRect.STRETCH_TILE
 	sv.add_child(nr)
 	var l := UI.para(TXT,UI.fi,38,Color(.13,.07,.09))
+	var localized := I18n.tr_text(TXT)
+	reveal_font = UI.display_font(UI.fi,localized)
+	if I18n.contains_arabic(localized):
+		# Preserve authored explicit line breaks; the torn strips depend on these rows.
+		# Fit on the same 620x780 paper with the true font instead of reflowing Arabic.
+		for text_line in localized.split("\n"):
+			while reveal_size > 20 and reveal_font.get_string_size(text_line,0,-1,reveal_size,0,TextServer.DIRECTION_RTL).x > 528.0:
+				reveal_size -= 1
+		while reveal_size > 20 and (reveal_font.get_height(reveal_size)+4.0)*localized.split("\n").size() > 690.0:
+			reveal_size -= 1
+		l.add_theme_font_size_override("font_size",reveal_size)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.remove_theme_color_override("font_shadow_color")
 	l.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
 	l.position = Vector2(48,54)
 	l.size = Vector2(540,700)
 	sv.add_child(l)
 	# the tears follow the lines, whatever the font measures on this phone
-	var lh := UI.fi.get_height(38)+4.0
+	var lh := reveal_font.get_height(reveal_size)+4.0
 	cut = [0.0,54.0+lh*3.0+4.0,54.0+lh*7.3,54.0+lh*10.2,780.0]
 	for i in LOST.size():
-		var x := 48.0
-		for ch in LOST[i]:
-			var cw := UI.fi.get_string_size(ch,0,-1,38).x
-			if ch != " ":
-				seen.append([ch,Vector2(x+cw*.5,54.0+lh*(8.0+i)+UI.fi.get_ascent(38)),0.0])
-			x += cw
+		var line := I18n.tr_text(str(LOST[i]))
+		var baseline := 54.0+lh*(8.0+i)+reveal_font.get_ascent(reveal_size)
+		if I18n.contains_arabic(line):
+			var x := 588.0
+			var spacer := reveal_font.get_string_size(" ",0,-1,reveal_size).x
+			for part in line.split(" ",false):
+				var cw := reveal_font.get_string_size(part,0,-1,reveal_size,0,TextServer.DIRECTION_RTL).x
+				seen.append([part,Vector2(x-cw*.5,baseline),0.0])
+				x -= cw+spacer
+		else:
+			var x := 48.0
+			for ch in line:
+				var cw := reveal_font.get_string_size(ch,0,-1,reveal_size).x
+				if ch != " ":
+					seen.append([ch,Vector2(x+cw*.5,baseline),0.0])
+				x += cw
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	var n := 0
@@ -296,11 +320,12 @@ func _draw() -> void:
 			v = lerpf(v,1.0,glow)
 		if v < .02:
 			continue
-		var fs := int(38*k)
-		var w := UI.fi.get_string_size(z[0],0,-1,fs).x
+		var fs := maxi(1,int(reveal_size*k))
+		var direction := I18n.shaping_direction(str(z[0]))
+		var w := reveal_font.get_string_size(str(z[0]),0,-1,fs,0,direction).x
 		var sh := (p-lan).normalized()*2.0
-		draw_string(UI.fi,p+Vector2(-w*.5,0)+sh,z[0],0,-1,fs,Color(.01,.006,.004,v*a))
-		draw_string(UI.fi,p+Vector2(-w*.5,0),z[0],0,-1,fs,Color(1,.84,.60,v*.92*a))
+		draw_string(reveal_font,p+Vector2(-w*.5,0)+sh,z[0],0,-1,fs,Color(.01,.006,.004,v*a),0,direction)
+		draw_string(reveal_font,p+Vector2(-w*.5,0),z[0],0,-1,fs,Color(1,.84,.60,v*.92*a),0,direction)
 	for q in P:
 		var pts := PackedVector2Array()
 		var uv := PackedVector2Array()
@@ -320,8 +345,7 @@ func _draw() -> void:
 		if q.no:
 			UI.poly(self,pts,Color(.60,.57,.52,a))
 			draw_set_transform(q.p,q.r,Vector2.ONE)
-			draw_string(UI.fr,Vector2(-UI.fr.get_string_size("No.",0,-1,int(92*k)).x*.5,30*k),"No.",0,-1,int(92*k),Color(.05,.03,.05,a))
-			draw_string_outline(UI.fr,Vector2(-UI.fr.get_string_size("No.",0,-1,int(92*k)).x*.5,30*k),"No.",0,-1,int(92*k),2,Color(.05,.03,.05,a*.8))
+			UI.txtc(self,UI.fr,Vector2(0,30*k),"No.",int(92*k),Color(.05,.03,.05,a),2)
 			draw_set_transform(Vector2.ZERO)
 		elif not Geometry2D.triangulate_polygon(pts).is_empty():
 			draw_polygon(pts,PackedColorArray([warm]),uv,sv.get_texture())

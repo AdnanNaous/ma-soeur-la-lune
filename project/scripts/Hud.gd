@@ -623,7 +623,7 @@ func goal_line(L: float, T: float) -> void:
 	var qa := a*minf(1,quest_t/1.2)*(1.0 if clear() > .5 else 0.0)
 	var z := UI.read(42,2.9)
 	var w := minf(760.0,size.x*.40)
-	var qh := UI.fi.get_multiline_string_size(goal_s,0,w,z)
+	var qh := LocalizedDraw.block_size(UI.fi,goal_s,0,w,z)
 	UI.dot(self,Vector2(L+qh.x*.42,y+qh.y*.55),qh.x*.86+150.0,Color(.005,.007,.017,.80*qa*UI.soft(goal_u*1.4)),qh.y*1.05+66.0)
 	UI.ink(self,UI.fi,goal_s,Vector2(L+16,y+z*.92),w,z,Color(.95,.96,1.0,qa),goal_u*44.0-6.0)
 func goal_halo() -> void:
@@ -711,7 +711,7 @@ func signs() -> void:
 			var tx: String = m.world.near.l
 			var z := UI.read(48,3.3)
 			var o: Vector2 = m.world.to_uv(m.world.near.p+Vector2(0,-208))*size
-			var hw: float = UI.fi.get_string_size(tx,0,-1,z).x/2
+			var hw: float = LocalizedDraw.measure(UI.fi,tx,0,-1,z).x/2
 			o = o.clamp(Vector2(hw+20,150),size-Vector2(hw+20,220))
 			var e := UI.soft(q.v)
 			o.y += (1.0-e)*16.0
@@ -743,7 +743,7 @@ func picked(cl: float) -> void:
 	UI.icon(self,q[0],o+Vector2(0,6),sz,Color(0,0,.01,.5*al))
 	UI.icon(self,q[0],o,sz,Color(1,1,1,al))
 	var z := UI.z(60)
-	var w := UI.fi.get_string_size(q[1],0,-1,z).x
+	var w := LocalizedDraw.measure(UI.fi,q[1],0,-1,z).x
 	UI.ink(self,UI.fi,q[1],c+Vector2(-w*.5,z*2.75),w+40.0,z,Color(.97,.97,1.0,bed*smoothstep(1.0,.80,go)),pick_t*34.0-7.0)
 func whispers(T: float, cl: float) -> void:
 	var ty := T+18.0
@@ -756,22 +756,22 @@ func whispers(T: float, cl: float) -> void:
 		var cw := minf(size.x*.46,860.0)
 		var z := UI.read(44,3.0)
 		var zs := UI.read(39,2.7)
-		var hs := UI.fn.get_multiline_string_size(sub,HORIZONTAL_ALIGNMENT_CENTER,cw,zs).y if sub != "" else 0.0
+		var hs := LocalizedDraw.block_size(UI.fn,sub,HORIZONTAL_ALIGNMENT_CENTER,cw,zs).y if sub != "" else 0.0
 		var h := z*1.4+hs+14.0
 		var o := Vector2(size.x*.5,ty-(1.0-UI.soft(q.u/.5))*26.0)
-		var tw := UI.fi.get_string_size(q.t,0,-1,z).x
-		var hw := maxf(tw*.5+60.0,(minf(cw,UI.fn.get_string_size(sub,0,-1,zs).x)*.5) if sub != "" else 0.0)
+		var tw := LocalizedDraw.measure(UI.fi,q.t,0,-1,z).x
+		var hw := maxf(tw*.5+60.0,(minf(cw,LocalizedDraw.measure(UI.fn,sub,0,-1,zs).x)*.5) if sub != "" else 0.0)
 		UI.dot(self,o+Vector2(0,h*.5),hw*1.5+130.0,Color(.004,.006,.016,.82*u),h*1.05+30.0)
 		UI.dot(self,o+Vector2(-tw*.5-34.0,z*.72),46.0,Color(.60,.74,1.0,.30*u))
 		UI.icon(self,ic,o+Vector2(-tw*.5-34.0,z*.72),z*.40,Color(1,1,1,u))
-		draw_string(UI.fi,o+Vector2(-tw*.5,z),q.t,0,-1,z,Color(.80,.88,1.0,u))
+		LocalizedDraw.line(self,UI.fi,o+Vector2(-tw*.5,z),q.t,0,-1,z,Color(.80,.88,1.0,u))
 		if sub != "":
-			draw_multiline_string(UI.fn,o+Vector2(-cw*.5,z*1.25+zs),sub,HORIZONTAL_ALIGNMENT_CENTER,cw,zs,-1,Color(.93,.94,1.0,u*smoothstep(.3,1.1,q.u)))
+			LocalizedDraw.block(self,UI.fn,o+Vector2(-cw*.5,z*1.25+zs),sub,HORIZONTAL_ALIGNMENT_CENTER,cw,zs,-1,Color(.93,.94,1.0,u*smoothstep(.3,1.1,q.u)))
 		ty += (h+14.0)*u
 	if hint_t > 0 and cl > .02:
 		var u := minf(1,hint_t)*smoothstep(5.5,5.2,hint_t)*cl
 		var z := UI.read(48,3.3)
-		var w := UI.fi.get_string_size(hint_s,0,-1,z).x
+		var w := LocalizedDraw.measure(UI.fi,hint_s,0,-1,z).x
 		if w > size.x*.86:
 			z = int(z*size.x*.86/w)
 			w = size.x*.86
@@ -796,17 +796,24 @@ func whispers(T: float, cl: float) -> void:
 		var u: float = smoothstep(0.0,.9,q.t)*smoothstep(q.l,q.l-1.3,q.t)
 		var tr: float = 1.0+q.t*.9
 		var z := UI.read(52,3.6)
+		var translated := I18n.tr_text(str(q.s))
+		if I18n.contains_arabic(translated):
+			var ww := minf(size.x*.80,UI.text_size(UI.fi,translated,z).x+24.0)
+			var target: Vector2 = (m.world.to_uv(q.p)*size).clamp(Vector2(ww*.5+40,170),size-Vector2(ww*.5+40,300))
+			UI.dot(self,target-Vector2(0,14),ww*.5+150,Color(.004,.006,.016,.60*u),74)
+			UI.ink(self,UI.fi,translated,target-Vector2(ww*.5,0),ww,z,Color(q.c.r,q.c.g,q.c.b,u),float(translated.length()))
+			continue
 		var w := 0.0
 		for ch in q.s:
-			w += UI.fi.get_string_size(ch,0,-1,z).x+tr
+			w += LocalizedDraw.measure(UI.fi,ch,0,-1,z).x+tr
 		var o: Vector2 = (m.world.to_uv(q.p)*size).clamp(Vector2(w*.5+40,170),size-Vector2(w*.5+40,300))
 		UI.dot(self,o-Vector2(0,14),w*.5+150,Color(.004,.006,.016,.60*u),74)
 		var x := o.x-w*.5
 		var k := 0
 		for ch in q.s:
 			# the letters do not agree about where the line is
-			draw_string(UI.fi,Vector2(x,o.y-q.t*5.0+sin(q.t*1.7+k*.8)*2.6),ch,0,-1,z,Color(q.c.r,q.c.g,q.c.b,u*(.78+.22*sin(q.t*3.0+k*1.9))))
-			x += UI.fi.get_string_size(ch,0,-1,z).x+tr
+			LocalizedDraw.line(self,UI.fi,Vector2(x,o.y-q.t*5.0+sin(q.t*1.7+k*.8)*2.6),ch,0,-1,z,Color(q.c.r,q.c.g,q.c.b,u*(.78+.22*sin(q.t*3.0+k*1.9))))
+			x += LocalizedDraw.measure(UI.fi,ch,0,-1,z).x+tr
 			k += 1
 	for q in pops:
 		var u: float = q[2]
@@ -849,7 +856,7 @@ func fight_signs(T: float) -> void:
 					UI.dot(self,p,(34.0+30.0*k),Color(.46,.64,1.0,a*.34*k),(16.0+10.0*k))
 					UI.dot(self,p,6.0+5.0*k,Color(.90,.96,1.0,a*.75*k))
 				UI.dot(self,Vector2(size.x*.5,size.y*.30-14.0),330.0,Color(.004,.006,.016,.66*a),70.0)
-				UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.30),"to "+str(cv[0]),UI.z(44),Color(.80,.89,1.0,a),0)
+				UI.txtc(self,UI.fi,Vector2(size.x*.5,size.y*.30),I18n.fmt("to %s",I18n.tr_text(str(cv[0]))),UI.z(44),Color(.80,.89,1.0,a),0)
 		else:
 			UI.dot(self,Vector2(size.x*.5,size.y*.30-14.0),330.0,Color(.004,.006,.016,.60*a),70.0)
 			if area_s == "":
@@ -861,7 +868,7 @@ func titles(cl: float) -> void:
 		var al := smoothstep(0.0,1.0,area_t)*smoothstep(4.6,3.3,area_t)*cl
 		var z := UI.z(78)
 		var o := Vector2(size.x*.5,size.y*.34-6.0*area_t)
-		var w := UI.ft.get_string_size(area_s,0,-1,z).x
+		var w := LocalizedDraw.measure(UI.ft,area_s,0,-1,z).x
 		UI.dot(self,o-Vector2(0,z*.30),w*.80+240.0,Color(.004,.006,.016,.70*al),z*2.2)
 		UI.spaced(self,area_s,o,z,Color(.93,.95,1.0,al),lerpf(16.0,3.0,u),false,UI.ft)
 		var th := minf(w*.62,420.0)*u
@@ -885,5 +892,5 @@ func titles(cl: float) -> void:
 		# quiet, small and pale: the danger is in the picture, not in the lettering
 		var u := smoothstep(0,.9,big_t)*smoothstep(0,.35,2.6-big_t)
 		var z := UI.z(64)
-		UI.dot(self,Vector2(size.x*.5,size.y*.30-z*.3),UI.fi.get_string_size(big_s,0,-1,z).x+180.0,Color(.004,.006,.016,.60*u),z*1.7)
+		UI.dot(self,Vector2(size.x*.5,size.y*.30-z*.3),LocalizedDraw.measure(UI.fi,big_s,0,-1,z).x+180.0,Color(.004,.006,.016,.60*u),z*1.7)
 		UI.spaced(self,big_s,Vector2(size.x*.5,size.y*.30),z,Color(.94,.94,.99,u),3.0+(2.6-big_t)*2.2,false,UI.fi)

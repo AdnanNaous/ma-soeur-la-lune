@@ -274,14 +274,13 @@ func _draw() -> void:
 		io = o
 	else:
 		UI.icon(self,"hand",io,r*(.62-.10*sin(t*6.0)),Color(1,1,1,.95*on))
-	var w := 0.0
-	for ch in lab:
-		w += UI.fi.get_string_size(ch,0,-1,58).x+5.0
-	var x := s.x/2-w/2
+	var translated := I18n.tr_text(lab)
+	var w := UI.text_size(UI.fi,translated,58).x
 	UI.dot(self,Vector2(s.x/2,bh+92),w*.5+190,Color(.004,.006,.016,.75*bar),84)
-	for ch in lab:
-		draw_string(UI.fi,Vector2(x,bh+112),ch,0,-1,58,Color(.94,.95,1.0,bar))
-		x += UI.fi.get_string_size(ch,0,-1,58).x+5.0
+	if I18n.contains_arabic(translated):
+		UI.txtc(self,UI.fi,Vector2(s.x/2,bh+112),translated,58,Color(.94,.95,1.0,bar),0)
+	else:
+		UI.spaced(self,lab,Vector2(s.x/2,bh+112),58,Color(.94,.95,1.0,bar),5.0,false,UI.fi)
 	if n > 1:
 		for k in n:
 			var q := Vector2(s.x/2+(k-(n-1)/2.0)*46,bh+150)

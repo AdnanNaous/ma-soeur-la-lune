@@ -149,6 +149,10 @@ func _draw() -> void:
 					var z: int = {"t":92,"h":36,"i":46}.get(q[0],46)
 					var c := Color(.62,.74,.96) if q[0] == "h" else Color(.96,.95,.99)
 					c.a = smoothstep(-20,size.y*.20,o)*smoothstep(size.y+20,size.y*.82,o)
+					if I18n.is_arabic():
+						var tw := UI.text_size(f,str(q[1]),z).x
+						if tw > size.x*.86:
+							z = maxi(18,roundi(float(z)*size.x*.86/tw))
 					UI.txtc(self,f,Vector2(size.x/2,o),q[1],z,c,10)
 				o += h
 		"last":
@@ -179,13 +183,14 @@ class Sheet extends Control:
 		var yy := 210.0
 		var words := 0
 		for q in Epilogue.PAGE:
-			var f: Font = UI.fi
+			var value := I18n.tr_text(str(q[1]))
+			var f: Font = UI.display_font(UI.fi,value)
 			var z := 62 if q[0] == "p" else (52 if q[0] == "d" else 92)
 			var W := 1400.0-300.0
 			var ln := ""
 			var ls: Array = []
-			for w in String(q[1]).split(" "):
-				if f.get_string_size((ln+" "+w).strip_edges(),0,-1,z).x > W and ln != "":
+			for w in value.split(" "):
+				if f.get_string_size((ln+" "+w).strip_edges(),0,-1,z,0,I18n.shaping_direction(value)).x > W and ln != "":
 					ls.append(ln)
 					ln = w
 				else:
@@ -196,7 +201,7 @@ class Sheet extends Control:
 			for s in ls:
 				L.append([s,150.0 if q[0] != "s" else 760.0,yy,f,z,words])
 				words += s.split(" ").size()
-				yy += 66.0 if q[0] == "p" else 92.0
+				yy += maxf(66.0 if q[0] == "p" else 92.0,f.get_height(z)+8.0) if I18n.contains_arabic(value) else (66.0 if q[0] == "p" else 92.0)
 			yy += 22.0
 			words += 3
 		end_y = yy
@@ -256,6 +261,14 @@ class Sheet extends Control:
 		for q in L:
 			var u: float = clampf((t-q[5])/2.4,0,1)
 			if u <= 0.0:
+				continue
+			# Arabic joining/RTL require an entire shaped line, never isolated letters.
+			# Keep the original ink animation for English typography.
+			if I18n.contains_arabic(str(q[0])):
+				var f: Font = q[3]
+				var width := f.get_string_size(str(q[0]),0,-1,int(q[4]),0,TextServer.DIRECTION_RTL).x
+				var right := 550.0 if float(q[1]) <= 150.0 else -60.0
+				draw_string(f,Vector2(right-width,q[2]),q[0],0,-1,q[4],Color(.09,.09,.22,u*.94),0,TextServer.DIRECTION_RTL)
 				continue
 			# ink arriving from the left, as if the pen were still moving
 			var x: float = q[1]-700.0

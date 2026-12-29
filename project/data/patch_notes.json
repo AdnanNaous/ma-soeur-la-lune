@@ -1,13 +1,13 @@
 {
-  "version": "UNRELEASED",
+  "version": "4.2.0",
   "changes": [
-    "Candidate only: Bound Android streaming, room construction and current-camera decorative lights; reduce frame-time sampling overhead.",
-    "Candidate only: Improve touch ownership, buffered jumps, flare input throttling and safe stair landings.",
-    "Candidate only: Simplify the bell response, improve shadow puzzle visibility and directional hints.",
-    "Candidate only: Replace precise mobile boss timing with directional swipes and shorten the ending.",
-    "Candidate only: Read the letter before the mobile credits, with optional scroll and skip.",
-    "Candidate only: Replace named religious/casket props; use lighter lantern trails and disappearing shades.",
-    "Candidate only: Protect settings with recoverable writes and show installed-version change summaries.",
-    "Candidate only: Verify release identity and complete uploads, and measure actual Android package size."
+    "Smoother jumps, stairs and lantern controls.",
+    "Clearer cliff, wind and quest guidance.",
+    "Directional boss actions with a forgiving rhythm.",
+    "Reduced loading effects, camera work and decorative lighting.",
+    "Android 10 support target and automatic Potato quality.",
+    "Optional high-resolution backgrounds, downloaded only with consent.",
+    "Arabic and English language options.",
+    "Secure update identity and dismissible patch notes."
   ]
 }

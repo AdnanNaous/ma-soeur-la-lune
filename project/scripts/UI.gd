@@ -98,8 +98,8 @@ static func clock(sec: float) -> String:
 	## time as people say it
 	var mi := int(sec/60.0)
 	if mi < 1:
-		return "less than a minute"
-	return ("%d minute" % mi)+("" if mi == 1 else "s") if mi < 60 else "%d h %02d min" % [mi/60,mi%60]
+		return I18n.tr_text("less than a minute")
+	return I18n.fmt("%d minute" if mi == 1 else "%d minutes",mi) if mi < 60 else I18n.fmt("%d h %02d min",[mi/60,mi%60])
 # the picture levels live in Q.gd (six of them). Without it the four old ones are offered
 static func table():
 	return load("res://scripts/Q.gd") if ResourceLoader.exists("res://scripts/Q.gd") else null
@@ -150,6 +150,15 @@ static func sharp() -> void:
 		G.main.wake(6)
 static func ink(ci: CanvasItem, f: Font, s: String, o: Vector2, w: float, z: int, c: Color, n: float, gap := 1.22) -> float:
 	## a sentence that is being written: the letters behind the pen are dry, the ones under it still wet. Returns its height
+	var translated := I18n.tr_text(s)
+	if I18n.contains_arabic(translated):
+		# Whole shaped paragraphs, never per-character Arabic draw calls.
+		# Fade over the original reveal duration without breaking joins.
+		var ar := I18n.font_for(f,translated)
+		var block := I18n.paragraph(translated,ar,z,w,HORIZONTAL_ALIGNMENT_RIGHT,maxf(0.0,z*(gap-1.14)))
+		var reveal := soft(n/maxf(1.0,s.length()))
+		block.draw(ci.get_canvas_item(),o-Vector2(0,ar.get_ascent(z)),Color(c.r,c.g,c.b,c.a*reveal))
+		return block.get_size().y
 	var x := 0.0
 	var y := 0.0
 	var i := 0
@@ -194,11 +203,20 @@ static func mk(f: Font, w: int, sp: int) -> FontVariation:
 	v.base_font = f
 	v.variation_opentype = {"wght":w}
 	v.spacing_glyph = sp
+	var ar := I18n.arabic_font()
+	if ar != null:
+		v.fallbacks = [ar]
 	return v
 static func label(t: String, f: Font, s: int, c := SIL, al := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
-	l.text = t
-	l.add_theme_font_override("font",f)
+	l.set_meta("source_text",t)
+	l.set_meta("source_font",f)
+	l.add_to_group("localized_labels")
+	l.text = I18n.tr_text(t)
+	l.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	l.text_direction = I18n.control_direction(l.text)
+	l.language = "ar" if I18n.contains_arabic(l.text) else "en"
+	l.add_theme_font_override("font",I18n.font_for(f,l.text))
 	l.add_theme_font_size_override("font_size",s)
 	l.add_theme_color_override("font_color",c)
 	l.horizontal_alignment = al
@@ -206,18 +224,44 @@ static func label(t: String, f: Font, s: int, c := SIL, al := HORIZONTAL_ALIGNME
 	l.add_theme_color_override("font_shadow_color",Color(0,0,0,.65))
 	l.add_theme_constant_override("shadow_offset_y",2)
 	return l
+static func set_label_text(l: Label, t: String, f: Font) -> void:
+	l.set_meta("source_text",t)
+	l.set_meta("source_font",f)
+	if not l.is_in_group("localized_labels"): l.add_to_group("localized_labels")
+	l.text = I18n.tr_text(t)
+	l.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	l.text_direction = I18n.control_direction(l.text)
+	l.language = "ar" if I18n.contains_arabic(l.text) else "en"
+	l.add_theme_font_override("font",I18n.font_for(f,l.text))
+static func display_text(t: String) -> String:
+	return I18n.tr_text(t)
+static func display_font(f: Font,t: String) -> Font:
+	return I18n.font_for(f,I18n.tr_text(t))
+static func text_size(f: Font,t: String,z_: int) -> Vector2:
+	var value := I18n.tr_text(t)
+	return I18n.font_for(f,value).get_string_size(value,0,-1,z_,0,I18n.shaping_direction(value))
+static func paragraph_size(f: Font,t: String,w: float,z_: int) -> Vector2:
+	var value := I18n.tr_text(t)
+	if I18n.contains_arabic(value):
+		return I18n.paragraph(value,f,z_,w,HORIZONTAL_ALIGNMENT_RIGHT,4.0).get_size()
+	return f.get_multiline_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,w,z_)
 static func outline(l: Label, w: int, c := Color(0,0,0,.62)) -> void:
 	l.add_theme_constant_override("outline_size",w)
 	l.add_theme_color_override("font_outline_color",c)
 static func txt(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Color, ol := 8) -> void:
+	var value := I18n.tr_text(t)
+	var font := I18n.font_for(f,value)
+	var direction := I18n.shaping_direction(value)
 	if ol > 0:
-		ci.draw_string_outline(f,p,t,0,-1,z,ol,Color(.008,.004,.010,c.a*.62))
-	ci.draw_string(f,p,t,0,-1,z,c)
+		ci.draw_string_outline(font,p,value,0,-1,z,ol,Color(.008,.004,.010,c.a*.62),0,direction)
+	ci.draw_string(font,p,value,0,-1,z,c,0,direction)
 static func txtc(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Color, ol := 8) -> void:
-	txt(ci,f,p-Vector2(f.get_string_size(t,0,-1,z).x/2,0),t,z,c,ol)
+	txt(ci,f,p-Vector2(text_size(f,t,z).x/2,0),t,z,c,ol)
 static func para(t: String, f: Font, s: int, c := SIL) -> Label:
 	var l := label(t,f,s,c)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if I18n.contains_arabic(l.text):
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.add_theme_constant_override("line_spacing",4)
 	return l
 static func glass(r := 26.0, tint := Color(.018,.022,.045,.86)) -> ColorRect:
@@ -247,6 +291,13 @@ static func spaced(ci: CanvasItem, s: String, o: Vector2, z: int, c: Color, gap:
 	## letters with air between them; the air can move
 	if f == null:
 		f = fn
+	var shown := I18n.tr_text(s)
+	if I18n.contains_arabic(shown):
+		if left:
+			txt(ci,f,o,shown,z,c,0)
+		else:
+			txtc(ci,f,o,shown,z,c,0)
+		return
 	var w := 0.0
 	for ch in s:
 		w += f.get_string_size(ch,0,-1,z).x+gap
@@ -376,19 +427,21 @@ class Btn extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var c := (UI.SIL if enabled else UI.DIM*Color(1,1,1,.6)).lerp(Color(1,.98,.96),maxf(h,fo))
-		var ff: Font = f if f else UI.fr
+		var value := I18n.tr_text(text)
+		var sub_value := I18n.tr_text(sub)
+		var ff: Font = I18n.font_for(f if f else UI.fr,value)
 		if not flat and aura_n == null:
 			draw_style(h)
 		var zz := UI.z(sz)
 		if ic != "":
 			UI.icon(self,ic,Vector2(size.y*.5+6,size.y*.5),size.y*.30,c)
-		var tw := ff.get_string_size(text,0,-1,zz).x
+		var tw := ff.get_string_size(value,0,-1,zz,0,I18n.shaping_direction(value)).x
 		if tw > size.x-20.0 and size.x > 40.0:
 			zz = int(zz*(size.x-20.0)/tw)
-			tw = ff.get_string_size(text,0,-1,zz).x
+			tw = ff.get_string_size(value,0,-1,zz,0,I18n.shaping_direction(value)).x
 		var x := (size.x-tw)/2 if al == 1 else (size.y+18 if ic != "" else 26.0)
-		draw_string(ff,Vector2(x,size.y*.5+zz*.32-(zz*.22 if sub != "" else 0.0)),text,0,-1,zz,c)
+		draw_string(ff,Vector2(x,size.y*.5+zz*.32-(zz*.22 if sub != "" else 0.0)),value,0,-1,zz,c,0,I18n.shaping_direction(value))
 		if sub != "":
-			draw_string(UI.fn,Vector2(x,size.y*.5+zz*.86),sub,0,size.x-x-12,int(zz*.66),UI.DIM)
+			draw_string(I18n.font_for(UI.fn,sub_value),Vector2(x,size.y*.5+zz*.86),sub_value,0,size.x-x-12,int(zz*.66),UI.DIM,0,I18n.shaping_direction(sub_value))
 	func draw_style(hh: float) -> void:
 		UI.aura(self,Rect2(Vector2.ZERO,size),hh,enabled)

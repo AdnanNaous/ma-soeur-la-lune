@@ -3,13 +3,14 @@ extends Node
 signal changed
 signal toast(kind, title, text)
 signal quest_changed
+signal language_changed(language: String)
 
 const SAVE := "user://save.json"
 const CFG := "user://settings.json"
 var d := {}
 var lent := false            # the night on the table is a borrowed one (Gauge.walk): the disk is neither read nor written
 ## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
-var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "cool":false, "can120":0, "tap_ms":0, "measure":false,"updates_auto":true,"updates_seen":""}
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "cool":false, "can120":0, "tap_ms":0, "measure":false,"updates_auto":true,"updates_seen":"","language":"en"}
 var main: Node = null
 var bot := false
 
@@ -69,6 +70,8 @@ func _ready() -> void:
 func load_cfg() -> void:
 	var c = SettingsStore.read(CFG)
 	if c == null:
+		cfg.language = "en"
+		I18n.set_language(cfg.language)
 		cfg.quality = Q.guess()
 		cfg.auto = OS.has_feature("mobile")
 		cfg.cool = cfg.auto
@@ -77,6 +80,8 @@ func load_cfg() -> void:
 	for k in c:
 		if cfg.has(k) and (num(cfg[k]) and num(c[k]) or cfg[k] is bool and c[k] is bool):   # a setting that makes no sense stays as it was
 			cfg[k] = c[k]
+	cfg.language = I18n.normalize(c.get("language","en"))
+	I18n.set_language(cfg.language)
 	if c.get("updates_seen") is String and not UpdateCheck.version_parts(c.updates_seen).is_empty():
 		cfg.updates_seen = c.updates_seen
 	Q.migrate(c,cfg)
@@ -189,6 +194,17 @@ func wipe_save() -> void:
 	for p in [SAVE,SAVE+".bak"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
+func set_language(value: String) -> bool:
+	if not value in I18n.LANGUAGES:
+		return false
+	if cfg.language == value:
+		return true
+	cfg.language = value
+	I18n.set_language(value)
+	save_cfg()
+	language_changed.emit(value)
+	return true
+
 func save_cfg() -> void:
 	var err := SettingsStore.write(CFG,cfg)
 	if err != OK:

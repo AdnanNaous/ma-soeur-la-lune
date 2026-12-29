@@ -61,6 +61,10 @@ func tex(n: String) -> Texture2D:
 		if t0 != null:
 			return t0
 	if tex_cache.get(n) == null:
+		var compact := Stream.compact_fallback(n)
+		if compact != null:
+			tex_cache[n] = compact
+			return compact
 		var p := "res://tex/%s.png" % n
 		if ResourceLoader.exists(p):
 			tex_cache[n] = load(p)

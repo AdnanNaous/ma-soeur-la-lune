@@ -79,7 +79,13 @@ func _ready() -> void:
 	for c in [box,deco,nm,tx,por,cap]:
 		c.modulate.a = 0
 func font_for(s: String) -> void:
-	tx.add_theme_font_override("normal_font",UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb))
+	var rtl := I18n.contains_arabic(plain_line)
+	tx.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	tx.text_direction = I18n.control_direction(plain_line)
+	tx.language = "ar" if rtl else "en"
+	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT
+	tx.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING if rtl else TextServer.VC_CHARS_BEFORE_SHAPING
+	tx.add_theme_font_override("normal_font",I18n.font_for(UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb),plain_line))
 	tx.add_theme_font_size_override("normal_font_size",UI.read(60 if s == "k" else 52,3.9 if s == "k" else 3.5))
 	nm.add_theme_font_size_override("font_size",UI.read(52,3.4))
 func layout() -> void:
@@ -99,6 +105,16 @@ func layout() -> void:
 	var f: Font = tx.get_theme_font("normal_font")
 	var fs: int = tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(plain_line,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
+	if I18n.contains_arabic(plain_line):
+		var block := I18n.paragraph(plain_line,f,fs,tw_-6,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
+		th = block.get_size().y
+		# The font has taller ascenders than the Latin serif. Keep large
+		# Arabic paragraphs within the dialogue region even at large scale.
+		while th > s.y*.56 and fs > 34:
+			fs -= 2
+			block = I18n.paragraph(plain_line,f,fs,tw_-6,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
+			th = block.get_size().y
+		tx.add_theme_font_size_override("normal_font_size",fs)
 	bh = maxf(236.0,th+(68.0+UI.read(52,3.4) if nm.text != "" else 92.0))
 	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
 	# the dusk itself runs from edge to edge and has no border
@@ -124,6 +140,8 @@ func place() -> void:
 	por.position = Vector2(cx-por.size.x*.52,size.y-ph*float(q[2])-por.size.y*float(q[1]))
 	var x := bx.x+50.0+(pw if left else 0.0)
 	nm.position = Vector2(x,bx.y+16)
+	nm.size.x = tw
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if I18n.contains_arabic(nm.text) else HORIZONTAL_ALIGNMENT_LEFT
 	tx.position = Vector2(x,bx.y+(34.0+UI.read(52,3.4) if nm.text != "" else maxf(40.0,(bh-tx.get_content_height())*.5-4.0)))
 	tx.size = Vector2(tw,bh-70)
 	deco.tx = x-bx.x
@@ -290,11 +308,16 @@ func pose_face() -> void:
 func say(s: String, t: String, e := "") -> void:
 	if e != "":
 		expr[s] = e
+	UI.set_label_text(nm,Story.N.get(s,""),UI.fi)
+	var spoken := Desk.words(t)
+	plain_line = I18n.tr_text(spoken)
+	if plain_line == spoken:
+		plain_line = I18n.tr_text(t)
+		if plain_line == t:
+			plain_line = spoken
 	font_for(s)
-	nm.text = Story.N.get(s,"")
-	plain_line = Desk.words(t)
 	tx.clear()
-	var r := CombatReadability.highlight_range(plain_line) if OS.has_feature("mobile") and s in ["v","b","c"] else Vector2i(-1,0)
+	var r := CombatReadability.highlight_range(plain_line) if OS.has_feature("mobile") and s in ["v","b","c"] and not I18n.contains_arabic(plain_line) else Vector2i(-1,0)
 	if r.x >= 0:
 		tx.add_text(plain_line.substr(0,r.x))
 		tx.push_color(Color(1.0,.84,.55))
@@ -369,7 +392,7 @@ func bot_pick() -> void:
 	chosen.emit(0)
 func caption(t: String, dur: float) -> void:
 	if t != "":
-		cap.text = t
+		cap.text = I18n.tr_text(t)
 	ct = dur
 func _process(dt: float) -> void:
 	if G.main and G.main.paused:
@@ -395,7 +418,7 @@ func _process(dt: float) -> void:
 		var n := int(vt)
 		if not G.bot:
 			for i in range(maxi(0,tx.visible_characters),mini(n,plain_line.length()-1)):
-				var pause: float = {".":.17,"!":.17,"?":.17,"…":.42,",":.07}.get(plain_line[i],0.0)
+				var pause: float = {".":.17,"!":.17,"?":.17,"؟":.17,"…":.42,",":.07,"،":.07,"؛":.10}.get(plain_line[i],0.0)
 				if pause > 0.0:
 					br_ = pause
 					n = i+1
@@ -440,6 +463,15 @@ class Cap extends Control:
 	func _draw() -> void:
 		var f: Font = UI.fi
 		var z := UI.read(60,3.9)
+		if I18n.contains_arabic(text):
+			f = I18n.font_for(f,text)
+			var block := I18n.paragraph(text,f,z,size.x,HORIZONTAL_ALIGNMENT_CENTER,5.0)
+			var h := block.get_size().y
+			var opacity := smoothstep(0.0,.55,t)
+			draw_texture_rect(FX.tex("dot"),Rect2(Vector2(-30,size.y-h-55),Vector2(size.x+60,h+100)),false,Color(0,0,.01,.76*opacity))
+			block.draw_outline(get_canvas_item(),Vector2(0,size.y-h-24),12,Color(.004,.005,.012,.62*opacity))
+			block.draw(get_canvas_item(),Vector2(0,size.y-h-24),Color(.97,.96,1.0,opacity))
+			return
 		var sp := f.get_string_size(" ",0,-1,z).x
 		var L: Array = [[]]
 		var W: Array = [0.0]
@@ -471,14 +503,17 @@ class Answer extends UI.Btn:
 	func _draw() -> void:
 		var e := maxf(h,fo)
 		var zz := UI.read(sz+6,3.4)
-		var tw := f.get_string_size(text,0,-1,zz).x
+		var value := I18n.tr_text(text)
+		var font := I18n.font_for(f,value)
+		var direction := I18n.shaping_direction(value)
+		var tw := font.get_string_size(value,0,-1,zz,0,direction).x
 		if tw > size.x-60.0:
 			zz = int(zz*(size.x-60.0)/tw)
-			tw = f.get_string_size(text,0,-1,zz).x
+			tw = font.get_string_size(value,0,-1,zz,0,direction).x
 		var x := (size.x-tw)*.5
 		if e > .02:
 			UI.ray(self,Vector2(x-20.0,size.y*.5+zz*.62),Vector2(x+tw+20.0,size.y*.5+zz*.62),3.6,Color(.86,.92,1.0,.7*e))
-		draw_string(f,Vector2(x,size.y*.5+zz*.32),text,0,-1,zz,Color(.90,.93,1.0,.92).lerp(Color(1,1,1),e))
+		draw_string(font,Vector2(x,size.y*.5+zz*.32),value,0,-1,zz,Color(.90,.93,1.0,.92).lerp(Color(1,1,1),e),0,direction)
 class Deco extends Control:
 	var d: Dlg
 	var tx := 50.0

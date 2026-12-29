@@ -1,0 +1,64 @@
+extends Node
+var checks := 0
+var fails := 0
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+		push_error(label)
+func _ready() -> void:
+	I18n.set_language("ar")
+	var f := I18n.arabic_font()
+	check(f != null,"bundled Arabic font")
+	if f == null:
+		get_tree().quit(1)
+		return
+	var localized := I18n.tr_text(LetterPz.TXT)
+	check(I18n.contains_arabic(localized),"torn letter translated")
+	check(localized.split("\n").size()==LetterPz.TXT.split("\n").size(),"authored row count preserved")
+	var fs := 38
+	for line in localized.split("\n"):
+		while fs > 20 and f.get_string_size(line,0,-1,fs,0,TextServer.DIRECTION_RTL).x > 528.0:
+			fs -= 1
+	while fs > 20 and (f.get_height(fs)+4.0)*localized.split("\n").size() > 690.0:
+		fs -= 1
+	var lh := f.get_height(fs)+4.0
+	for line in localized.split("\n"):
+		check(f.get_string_size(line,0,-1,fs,0,TextServer.DIRECTION_RTL).x <= 528.0,"torn letter line width")
+	for i in LetterPz.LOST.size():
+		var line := I18n.tr_text(LetterPz.LOST[i])
+		check(line == localized.split("\n")[8+i],"burned strip matches physical paper row")
+		var y := 54.0+lh*(8+i)+f.get_ascent(fs)
+		check(y>54+lh*7.3 and y<54+lh*10.2,"burned word baseline fits gap")
+		var x := 588.0
+		for part in line.split(" ",false):
+			var w := f.get_string_size(part,0,-1,fs,0,TextServer.DIRECTION_RTL).x
+			check(w>0 and x-w>48.0,"RTL word positioned within paper")
+			x -= w+f.get_string_size(" ",0,-1,fs).x
+	for q in Epilogue.PAGE:
+		var value := I18n.tr_text(q[1])
+		check(I18n.contains_arabic(value),"epilogue paragraph translated")
+		var b := I18n.paragraph(value,f,62,1100,HORIZONTAL_ALIGNMENT_RIGHT,4)
+		check(b.get_line_count()>0 and b.get_size().x<=1100.5,"epilogue wrapped paragraph")
+	for q in Pz.SAY.values():
+		for part in q:
+			check(I18n.contains_arabic(I18n.tr_text(part[1])) or part[1]=="…","puzzle story text translated")
+	# Actual UI labels, not synthetic fixtures; test the narrow authored column
+	# and three logical screen widths without changing menu placement.
+	for lexical in ["Continue","Settings","Updates","Goals","Bag","Journal","Picture","Sound","Buttons","Letters","Language","Potato","Extreme","HD backgrounds"]:
+		var shown := I18n.tr_text(lexical)
+		check(I18n.contains_arabic(shown),"translated visible UI "+lexical)
+		for width in [200.0,290.0,380.0]:
+			var z := 54
+			while z > 22 and f.get_string_size(shown,0,-1,z,0,TextServer.DIRECTION_RTL).x > width:
+				z -= 1
+			check(f.get_string_size(shown,0,-1,z,0,TextServer.DIRECTION_RTL).x <= width,"UI label fits "+lexical)
+	for sentence in ["Optional high-resolution scenery (up to 5.7 MB). Applies on the next High, Ultra or Extreme game start.","Hold the lamp over the empty strip.","Could not start. Check your connection and available space."]:
+		var shown := I18n.tr_text(sentence)
+		check(I18n.contains_arabic(shown),"translated long UI row")
+		var block := I18n.paragraph(shown,f,37,320,HORIZONTAL_ALIGNMENT_RIGHT,4)
+		check(block.get_line_count()>0 and block.get_size().x<=320.5,"wrapped UI row fits")
+	I18n.set_language("en")
+	check(I18n.tr_text(LetterPz.TXT)==LetterPz.TXT,"English original unchanged")
+	print("STORY_ARABIC_GODOT_CHECKS=",checks," FAILURES=",fails)
+	get_tree().quit(1 if fails else 0)

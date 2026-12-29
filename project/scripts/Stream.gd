@@ -87,6 +87,55 @@ static func fresh(n: String) -> Image:
 	var im := Image.create(4,4,false,Image.FORMAT_RGBA8)
 	im.fill(Color(.5,.5,1.0,1.0) if n.ends_with("_n") else Color(0,0,0,0))
 	return im
+static var compact_atlases: Dictionary = {}
+static var compact_manifest_read := false
+static func atlas_logical_size(data: Dictionary, base: String, imported: Vector2i) -> Vector2i:
+	# Reject any unanticipated logical/physical pair, rather than reinterpret
+	# authored sprite regions with a wrong coordinate system.
+	var entry = data.get(base)
+	if not entry is Dictionary:
+		return imported
+	var logical = entry.get("logical")
+	var physical = entry.get("physical")
+	if not logical is Array or not physical is Array or logical.size() != 2 or physical.size() != 2:
+		return Vector2i.ZERO
+	var L := Vector2i(int(logical[0]),int(logical[1]))
+	var R := Vector2i(int(physical[0]),int(physical[1]))
+	if L != R*2 or R != imported or R.x < 1 or R.y < 1:
+		return Vector2i.ZERO
+	return L
+static func compact_entry(base: String):
+	if not OS.has_feature("mobile_preview") and not OS.has_feature("mobile_compact") and not (OS.has_feature("editor") and "--compact-atlas-preview-test" in OS.get_cmdline_user_args()):
+		return null
+	if not compact_manifest_read:
+		compact_manifest_read = true
+		var path := "res://data/mobile_compact_atlases.json"
+		if FileAccess.file_exists(path):
+			var obj = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if obj is Dictionary:
+				compact_atlases = obj
+	return compact_atlases.get(base)
+static func compact_fallback(n: String) -> Texture2D:
+	var i := n.find("~")
+	var base := n if i < 0 else n.substr(0,i)+n.substr(i+2)
+	var entry = compact_entry(base)
+	if not entry is Dictionary:
+		return null
+	var p = entry.get("physical")
+	if not p is Array or p.size() != 2:
+		return null
+	var logical := atlas_logical_size(compact_atlases,base,Vector2i(int(p[0]),int(p[1])))
+	if logical == Vector2i.ZERO:
+		return null
+	# Wrong imported dimensions/header may never silently use an undersized
+	# atlas; draw the existing coordinate-aware silhouette instead.
+	push_error("compact atlas coordinate recovery: "+base)
+	var q := Pic.new()
+	q.n = base
+	q.size = logical
+	var t := ImageTexture.create_from_image(drawn(q))
+	t.set_size_override(logical)
+	return t
 func pic(n: String) -> Pic:
 	## the shell, or null when this picture is not one we can take apart (small lossless ones, missing ones)
 	if P.has(n):
@@ -95,17 +144,22 @@ func pic(n: String) -> Pic:
 	var q: Pic = null
 	var i := n.find("~")
 	var base := n if i < 0 else n.substr(0,i)+n.substr(i+2)
-	if c.load(("res://tex/%s.png.import" % base) if not base.begins_with("res://") else base+".import") == OK:      # a name, or the whole way to a file
+	var entry = compact_entry(base)
+	if c.load(("res://tex/%s.png.import" % base) if not base.begins_with("res://") else base+".import") == OK:
 		var f := ""
 		for k in c.get_section_keys("remap"):
 			if k == "path" or k.begins_with("path.") and OS.has_feature(k.substr(5)) and f == "":
 				f = c.get_value("remap",k)
+		if f == "" and entry != null and OS.has_feature("editor") and "--compact-atlas-preview-test" in OS.get_cmdline_user_args():
+			f = c.get_value("remap","path.astc",c.get_value("remap","path.etc2",""))
 		var a := FileAccess.open(f,FileAccess.READ) if f != "" else null
 		if a and a.get_length() > 60 and a.get_buffer(4).get_string_from_ascii() == "GST2":
 			a.get_32()
 			var s := Vector2i(a.get_32(),a.get_32())
+			if entry != null:
+				s = atlas_logical_size(compact_atlases,base,s)
 			a.seek(36)
-			if a.get_32() == 0:
+			if a.get_32() == 0 and s != Vector2i.ZERO:
 				q = Pic.new()
 				q.n = n
 				q.soft = 0 if i < 0 else int(n[i+1])
@@ -313,7 +367,10 @@ func here(q: Pic) -> bool:
 func tex(n: String) -> Texture2D:
 	var q := pic(n)
 	if q == null:
-		return null
+		var replacement := compact_fallback(n)
+		if replacement != null:
+			FX.tex_cache[n] = replacement
+		return replacement
 	if q.cut < 0 and lazy <= 0:
 		if q.full >> (2*cut_of(q)) < SMALL:
 			if q.st == 1:
@@ -630,8 +687,13 @@ func fetch(L: Array, pr := 5.0) -> Array:
 	for i in L.size():
 		if Z[i] != null:
 			o.append(Z[i].t if Z[i].sub == "" else null)
-		else:            # imported in a way that cannot be taken apart: it is still a picture, and better than a bare wall
-			o.append(load(L[i]) if L[i] != "" and ResourceLoader.exists(L[i]) else null)
+		else:            # imported in a way that cannot be taken apart
+			if compact_entry(L[i]) != null:
+				# Never silently bypass compact logical-size validation for Set3.
+				push_error("compact atlas coordinate recovery: "+L[i])
+				o.append(null)
+			else:
+				o.append(load(L[i]) if L[i] != "" and ResourceLoader.exists(L[i]) else null)
 	return o
 ## 0..1: how much of what must be there is there
 func share() -> float:

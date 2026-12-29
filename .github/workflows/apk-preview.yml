@@ -54,6 +54,17 @@ jobs:
           sed -i "s#^custom_template/release=.*#custom_template/release=\"$RUNNER_TEMP/template.apk\"#" project/export_presets.cfg
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
+      - name: Render-validate compact atlas coordinates before import
+        run: |
+          if ! command -v xvfb-run >/dev/null; then (sudo apt-get update -qq && sudo apt-get install -y xvfb libgl1-mesa-dri) || true; fi
+          if command -v xvfb-run >/dev/null && LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a "$RUNNER_TEMP/godot" --path source/test/atlas-render --rendering-method gl_compatibility --audio-driver Dummy --script atlas_render.gd > "$RUNNER_TEMP/atlas-render.log" 2>&1 && grep -q "ATLAS_RENDER_CHECKS=4 FAILURES=0" "$RUNNER_TEMP/atlas-render.log" && grep -q "SET3_RENDER_CHECKS=4 FAILURES=0" "$RUNNER_TEMP/atlas-render.log"; then
+            python3 -B source/test/stage_mobile_imports.py --project project --compact-npcs
+            echo "Compact NPC staging enabled after framebuffer proof" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Compact atlas framebuffer proof unavailable or failed; NPC atlases remain original"
+            echo "NPC atlas baseline retained; see render log" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          test -e "$RUNNER_TEMP/atlas-render.log" || echo "xvfb-run unavailable" > "$RUNNER_TEMP/atlas-render.log"
       - name: Source tests
         run: GODOT="$RUNNER_TEMP/godot" timeout 240 bash source/test/run-mobile-source-checks.sh
       - name: Import Android-only preview
@@ -62,11 +73,12 @@ jobs:
           sed -i 's#^textures/vram_compression/import_s3tc_bptc=.*#textures/vram_compression/import_s3tc_bptc=false#' project/project.godot
           timeout 3000 "$RUNNER_TEMP/godot" --headless --path project --import > "$RUNNER_TEMP/import.log" 2>&1
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/import.log"; then exit 1; fi
+          python3 -B source/test/check_compact_imports.py --project project
       - name: Exercise authored world and touch controls
         run: |
-          timeout 420 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160,42700:-4,46600:-4,53200:-4,54950:-740,56300:-1466,61200:-4,70400:-4,78200:-4 > "$RUNNER_TEMP/areas.log" 2>&1
-          if grep -E "SCRIPT ERROR|Parse Error|missing art" "$RUNNER_TEMP/areas.log"; then exit 1; fi
-          timeout 240 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --bot --frames=4 --at=900 --do=touch > "$RUNNER_TEMP/touch.log" 2>&1
+          timeout 420 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --compact-atlas-preview-test --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160,42700:-4,46600:-4,53200:-4,54950:-740,56300:-1466,61200:-4,70400:-4,78200:-4 > "$RUNNER_TEMP/areas.log" 2>&1
+          if grep -E "SCRIPT ERROR|Parse Error|missing art|compact atlas coordinate recovery" "$RUNNER_TEMP/areas.log"; then exit 1; fi
+          timeout 240 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --compact-atlas-preview-test --bot --frames=4 --at=900 --do=touch > "$RUNNER_TEMP/touch.log" 2>&1
           if grep -E "TOUCH FAIL|SCRIPT ERROR" "$RUNNER_TEMP/touch.log" || [ "$(grep -c "TOUCH OK" "$RUNNER_TEMP/touch.log")" -lt 16 ]; then exit 1; fi
       - name: Build with ephemeral preview-only key
         run: |
@@ -107,6 +119,7 @@ jobs:
           path: |
             ${{ runner.temp }}/preview-size.json
             ${{ runner.temp }}/preview-badging.txt
+            ${{ runner.temp }}/atlas-render.log
             ${{ runner.temp }}/atlas-report.json
       - uses: actions/upload-artifact@v4
         if: steps.measure.outputs.under_gb == 'true' && (github.event_name == 'push' || inputs.upload_apk)

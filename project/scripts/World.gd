@@ -216,7 +216,10 @@ func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, fli
 	var s := Sprite2D.new()
 	# out-of-focus things in front of the lens use a baked soft copy at a quarter the size
 	var soft: bool = u.get("blur",0.0) > 2.0 and ResourceLoader.exists("res://tex/%s_b.png" % n)
-	s.texture = FX.tex(n+"_b" if soft else n)
+	var hd: Texture2D = null
+	if not soft and OS.has_feature("android") and Q.n() >= 3 and G.main and is_instance_valid(G.main.hd_backgrounds):
+		hd = G.main.hd_backgrounds.image_texture(n)
+	s.texture = hd if hd != null else FX.tex(n+"_b" if soft else n)
 	s.centered = false
 	var m := meta(n)
 	if soft:
@@ -1814,8 +1817,7 @@ func shine(x: float) -> float:
 	return 0.0
 func writing(x: float, y: float, txt: String, sz := 44, rot := 0.0) -> void:
 	var l := Label.new()
-	l.text = txt
-	l.add_theme_font_override("font", G.main.f_it)
+	UI.set_label_text(l,txt,G.main.f_it)
 	l.add_theme_font_size_override("font_size", sz)
 	l.add_theme_color_override("font_color", Color(.42,.012,.014))
 	l.position = Vector2(x,y)

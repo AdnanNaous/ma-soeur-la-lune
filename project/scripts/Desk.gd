@@ -135,7 +135,7 @@ func skip_word() -> void:
 	if m == null or m.get("skip_btn") == null or m.hud == null:
 		return
 	var b: UI.Btn = m.skip_btn
-	b.text = "Skip" if mode == "touch" else name_of("menu")+"  ·  Skip"
+	b.text = "Skip" if mode == "touch" else I18n.fmt("%s  ·  Skip",I18n.tr_text(name_of("menu")))
 	b.size.x = 150.0 if mode == "touch" else 260.0
 	b.position.x = m.lsize.x-m.hud.sf.z-20.0-b.size.x
 func ctx() -> String:
@@ -664,6 +664,21 @@ func words(s: String) -> String:
 		return s
 	var i := 2 if mode == "pad" else 1
 	var o := s
+	# A whole narrative sentence is translated first. For keyboard/gamepad,
+	# replace the translated touchscreen phrases with translated device phrases.
+	# Keep the English source transformation exactly as authored otherwise.
+	if I18n.is_arabic():
+		var display := I18n.tr_text(s)
+		if display != s:
+			o = display
+			for q in SAY:
+				var touch_phrase := I18n.tr_text(q[0])
+				if touch_phrase in o:
+					o = o.replace(touch_phrase,I18n.tr_text(q[i]))
+			for a in KEYS:
+				o = o.replace("{"+a+"}",I18n.tr_text(spoken(a)))
+			o = o.replace("{Strike}",I18n.tr_text(spoken("strike")))
+			return o
 	for q in SAY:
 		if q[0] in o:
 			o = o.replace(q[0],q[i])
@@ -678,7 +693,7 @@ func qte_word(kind: String, dir: String) -> String:
 	if mode == "touch":
 		return kind
 	if mode == "pad":
-		return {"tap":name_of("jump"),"hold":"hold "+name_of("jump"),"swipe":"stick "+dir}.get(kind,kind)
+		return {"tap":name_of("jump"),"hold":I18n.fmt("hold %s",I18n.tr_text(name_of("jump"))),"swipe":I18n.fmt("stick %s",I18n.tr_text(dir))}.get(kind,kind)
 	return {"tap":"click","hold":"hold the button","swipe":dir+" arrow"}.get(kind,kind)
 func sign_(ci: CanvasItem, a: String, o: Vector2, r: float, c: Color, w := 2.4) -> void:
 	## the picture of the button, or the name of the key; the name ends where the picture would
@@ -687,12 +702,12 @@ func sign_(ci: CanvasItem, a: String, o: Vector2, r: float, c: Color, w := 2.4) 
 		return
 	var z := int(r*1.25)
 	var s := name_of(a)
-	var x := UI.fi.get_string_size(s,0,-1,z).x
+	var x := UI.text_size(UI.fi,s,z).x
 	cap(ci,o+Vector2(r-x*.5,0),a,c.a,z)
 func cap(ci: CanvasItem, o: Vector2, a: String, k: float, z := 36) -> void:
 	## the name of a key in a little cold light, without a frame
 	var s := name_of(a)
-	var x := UI.fi.get_string_size(s,0,-1,z).x
+	var x := UI.text_size(UI.fi,s,z).x
 	UI.dot(ci,o,x*.5+z*1.7,Color(.006,.009,.022,.66*k),z*1.15)
 	UI.dot(ci,o,x*.5+z*.95,Color(.62,.76,1.0,(.26+.05*sin(FX.t*2.4))*k),z*.82)
 	UI.txtc(ci,UI.fi,o+Vector2(0,z*.31),s,z,Color(1,1,1,.96*k),0)
@@ -701,18 +716,18 @@ func page(y: float, w: float, h: float, all: bool) -> Control:
 	var t := Table.new()
 	t.position = Vector2(0,y)
 	t.size = Vector2(w,h)
-	var L := [["Walk and run",name_of("left","key")+"  "+name_of("right","key")+"  or arrows.  Ctrl: slowly","Left stick"],
+	var L := [["Walk and run",I18n.fmt("%s  %s  or arrows.  Ctrl: slowly",[I18n.tr_text(name_of("left","key")),I18n.tr_text(name_of("right","key"))]),"Left stick"],
 		["Jump","Space. Hold it to go higher",name_of("jump","pad")],
 		["Three blows","Left mouse, or J",name_of("strike","pad")],
-		["Heavy blow","Hold it, then let go","Hold "+name_of("strike","pad")+", then let go"],
-		["Lift them",name_of("up","key")+"  and  left mouse","Up  and  "+name_of("strike","pad")],
-		["Fall on them","In the air: "+name_of("down","key")+"  and  left mouse","In the air: down  and  "+name_of("strike","pad")]]
+		["Heavy blow","Hold it, then let go",I18n.fmt("Hold %s, then let go",I18n.tr_text(name_of("strike","pad")))],
+		["Lift them",I18n.fmt("%s  and  left mouse",I18n.tr_text(name_of("up","key"))),I18n.fmt("Up  and  %s",I18n.tr_text(name_of("strike","pad")))],
+		["Fall on them",I18n.fmt("In the air: %s  and  left mouse",I18n.tr_text(name_of("down","key"))),I18n.fmt("In the air: down  and  %s",I18n.tr_text(name_of("strike","pad")))]]
 	if all or G.flag("flare"):
 		L.append(["Moon Flare","Right mouse, or L",name_of("flare","pad")])
 	if all or G.has("brooch"):
 		L.append(["Moth Step","Shift, or K",name_of("dash","pad")])
-	L.append_array([["Use, talk, kneel","E",name_of("use","pad")],["Drop through thin floors","Hold "+name_of("down","key"),"Hold down"],
-		["The slow moment","Click, hold, or the arrow it shows",name_of("jump","pad")+", or the stick the way it points"],
+	L.append_array([["Use, talk, kneel","E",name_of("use","pad")],["Drop through thin floors",I18n.fmt("Hold %s",I18n.tr_text(name_of("down","key"))),"Hold down"],
+		["The slow moment","Click, hold, or the arrow it shows",I18n.fmt("%s, or the stick the way it points",I18n.tr_text(name_of("jump","pad")))],
 		["Wipe the glass","Move the mouse","Right stick"],["Menu, skip a scene","Esc",name_of("menu","pad")],["Full screen","F11, or Alt and Enter",""]])
 	t.L = L
 	return t
@@ -725,15 +740,24 @@ class Table extends Control:
 		var h := minf(size.y/n,64.0)
 		var z := int(minf(34.0,h*.62))
 		var x := [0.0,size.x*.30,size.x*.70]
-		draw_string(UI.fi,Vector2(x[1],h*.66),"Keyboard and mouse",0,-1,z,Color(.62,.74,1.0))
-		draw_string(UI.fi,Vector2(x[2],h*.66),"Gamepad",0,-1,z,Color(.62,.74,1.0))
+		draw_cell(UI.fi,Vector2(x[1],h*.66),"Keyboard and mouse",x[2]-x[1]-20,z,Color(.62,.74,1.0))
+		draw_cell(UI.fi,Vector2(x[2],h*.66),"Gamepad",size.x-x[2],z,Color(.62,.74,1.0))
 		for i in L.size():
 			var y := h*(i+1)
 			if i%2 == 0:
 				UI.dot(self,Vector2(size.x*.5,y+h*.5),size.x*.62,Color(.50,.62,1.0,.055),h*.62)
-			draw_string(UI.fi,Vector2(x[0],y+h*.66),L[i][0],0,x[1]-20.0,z+2,Color(.94,.96,1.0))
-			draw_string(UI.fb,Vector2(x[1],y+h*.66),L[i][1],0,x[2]-x[1]-20.0,z-2,Color(.80,.85,.96))
-			draw_string(UI.fb,Vector2(x[2],y+h*.66),L[i][2],0,size.x-x[2],z-2,Color(.80,.85,.96))
+			draw_cell(UI.fi,Vector2(x[0],y+h*.66),L[i][0],x[1]-20.0,z+2,Color(.94,.96,1.0))
+			draw_cell(UI.fb,Vector2(x[1],y+h*.66),L[i][1],x[2]-x[1]-20.0,z-2,Color(.80,.85,.96))
+			draw_cell(UI.fb,Vector2(x[2],y+h*.66),L[i][2],size.x-x[2],z-2,Color(.80,.85,.96))
+	func draw_cell(font: Font, at: Vector2, source: String, width: float, size_: int, color: Color) -> void:
+		var rendered := I18n.tr_text(source)
+		var f := I18n.font_for(font,rendered)
+		var direction := I18n.shaping_direction(rendered)
+		var actual := maxi(12,size_)
+		var measured := f.get_string_size(rendered,0,-1,actual,0,direction).x
+		if measured > width:
+			actual = maxi(12,int(float(actual)*width/measured))
+		draw_string(f,at,rendered,0,maxf(1.0,width),actual,color,0,direction)
 class Light extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
