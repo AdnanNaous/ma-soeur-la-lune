@@ -24,5 +24,13 @@ func _initialize() -> void:
 	check(not GoalGuide.on_screen(Vector2(10,200),bounds))
 	check(not GoalGuide.on_screen(Vector2(500,600),bounds))
 	check(not GoalGuide.on_screen(Vector2(INF,200),bounds))
+	var center := Vector2(500,220)
+	for phase in [0.0,0.75,1.5,3.0,6.0]:
+		var pts := GoalGuide.marker_points(center,phase)
+		check(pts.size()==5 and pts[0]==pts[4])
+		check(pts[0].x==center.x and pts[2].x==center.x)
+		check(absf(pts[1].x+pts[3].x-center.x*2.0)<.001)
+		for point in pts:
+			check(point.distance_to(center)<24.0)
 	print("GOAL_GUIDE_CHECKS=%d FAILURES=%d" % [checks,failures])
 	quit(failures)

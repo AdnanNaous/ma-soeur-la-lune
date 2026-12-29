@@ -1,13 +1,11 @@
 {
-  "version": "4.2.0",
+  "version": "4.2.1",
   "changes": [
-    "Smoother jumps, stairs and lantern controls.",
-    "Clearer cliff, wind and quest guidance.",
-    "Directional boss actions with a forgiving rhythm.",
-    "Reduced loading effects, camera work and decorative lighting.",
-    "Android 10 support target and automatic Potato quality.",
-    "Optional high-resolution backgrounds, downloaded only with consent.",
-    "Arabic and English language options.",
-    "Secure update identity and dismissible patch notes."
+    "Mobile lantern strike trails are clearer and continuous.",
+    "The opening village adapts render resolution when severe stutter persists.",
+    "Visible textures take priority over heavy detail upgrades while moving.",
+    "Clear Back and Language labels, improved Arabic dialogue and subtle objective markers.",
+    "Windows Ultra and Extreme support higher render resolution and an optional 8x room anti-aliasing setting.",
+    "The original story, puzzles, water and protected world geometry are retained."
   ]
 }

@@ -102,17 +102,22 @@ func layout() -> void:
 	cap.position = Vector2((s.x-cap.size.x)/2,s.y*.92-220)
 	var hasp := por.texture != null and WHO.has(sp)
 	var tw_ := w-100.0-(ph*float(q[3]) if hasp else 0.0)   # a figure on the right holds its hands in front of it
+	var rtl := I18n.contains_arabic(plain_line)
+	if rtl:
+		tw_ = maxf(1.0,tw_-40.0)
+	var display_line := I18n.dialogue_display(plain_line)
 	var f: Font = tx.get_theme_font("normal_font")
-	var fs: int = tx.get_theme_font_size("normal_font_size")
+	# Reset to the configured size rather than retaining a prior narrow-screen shrink.
+	var fs: int = UI.read(60 if sp == "k" else 52,3.9 if sp == "k" else 3.5) if rtl else tx.get_theme_font_size("normal_font_size")
 	var th := f.get_multiline_string_size(plain_line,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
-	if I18n.contains_arabic(plain_line):
-		var block := I18n.paragraph(plain_line,f,fs,tw_-6,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
+	if rtl:
+		var block := I18n.paragraph(display_line,f,fs,tw_-6,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
 		th = block.get_size().y
 		# The font has taller ascenders than the Latin serif. Keep large
 		# Arabic paragraphs within the dialogue region even at large scale.
 		while th > s.y*.56 and fs > 34:
 			fs -= 2
-			block = I18n.paragraph(plain_line,f,fs,tw_-6,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
+			block = I18n.paragraph(display_line,f,fs,tw_-6,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
 			th = block.get_size().y
 		tx.add_theme_font_size_override("normal_font_size",fs)
 	bh = maxf(236.0,th+(68.0+UI.read(52,3.4) if nm.text != "" else 92.0))
@@ -138,7 +143,7 @@ func place() -> void:
 	var pw := ph*float(q[3]) if hasp else 0.0
 	var cx := (bx.x+ph*.27 if left else bx.x+bs.x-ph*.30)+px*d       # the middle of the face
 	por.position = Vector2(cx-por.size.x*.52,size.y-ph*float(q[2])-por.size.y*float(q[1]))
-	var x := bx.x+50.0+(pw if left else 0.0)
+	var x := bx.x+50.0+(pw if left else 0.0)+(20.0 if I18n.contains_arabic(plain_line) else 0.0)
 	nm.position = Vector2(x,bx.y+16)
 	nm.size.x = tw
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if I18n.contains_arabic(nm.text) else HORIZONTAL_ALIGNMENT_LEFT
@@ -325,7 +330,7 @@ func say(s: String, t: String, e := "") -> void:
 		tx.pop()
 		tx.add_text(plain_line.substr(r.x+r.y))
 	else:
-		tx.text = plain_line
+		tx.text = I18n.dialogue_display(plain_line)
 	tx.visible_characters = 0
 	typing = true
 	vt = 0

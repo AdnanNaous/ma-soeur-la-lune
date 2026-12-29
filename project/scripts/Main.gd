@@ -166,7 +166,10 @@ func resize() -> void:
 	var win := Vector2(DisplayServer.window_get_size())
 	var k: float = maxf(.4,win.y/lsize.y)
 	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*float(G.cfg.sharp)*cool_k
-	s = TransitionBudget.medium_world_scale(OS.has_feature("mobile"),Q.n(),lsize.y,s)
+	var mobile_render := OS.has_feature("mobile") or (OS.has_feature("editor") and "--mobile-perf-test" in OS.get_cmdline_user_args())
+	s = TransitionBudget.medium_world_scale(mobile_render,Q.n(),lsize.y,s)
+	if OS.has_feature("mobile") and cool != null:
+		s *= cool.village_scale()
 	if OS.has_feature("windows") and not OS.has_feature("mobile"):
 		s = DesktopQuality.bound_world_scale(s,lsize)
 	vp.size_2d_override = Vector2i(lsize)
@@ -221,7 +224,7 @@ func level() -> void:
 func set_fps(n: int) -> void:
 	# Clear the temporary thermal reduction, but keep the player's saved quality and cooling preference.
 	var restore_level := Q.ease != 0
-	var restore_scale := not is_equal_approx(cool_k, 1.0)
+	var restore_scale := not is_equal_approx(cool_k, 1.0) or cool.village_rung != 0
 	G.cfg.fps = n
 	Q.ease = 0
 	cool.fresh_start()
@@ -1390,7 +1393,11 @@ class TitleUI extends Control:
 		logo.position = Vector2(sf.x+34*k,sf.y+8*k)+tl*Vector2(-9,-6)
 		logo.out_ = gone
 		var au := smoothstep(1.6,2.6,t)
-		UI.spaced(self,"NINE NIGHTS" if not G.cfg.ended else "They are both home now",Vector2(sf.x+86*k,sf.y+528*k),int(27*k),Color(.74,.82,.98,.85*a*au*(1.0-ov)),lerpf(22.0,9.0,au)*k if not G.cfg.ended else 2.0,true)
+		var subtitle := "NINE NIGHTS" if not G.cfg.ended else "They are both home now"
+		var rtl := I18n.contains_arabic(I18n.tr_text(subtitle))
+		var x := logo.position.x+logo.size.x*.5 if rtl else sf.x+86*k
+		var z := LocalizedDraw.fit_size(UI.fn,subtitle,maxi(int(35*k),UI.read(36,2.5)),logo.size.x-32.0) if rtl else int(27*k)
+		UI.spaced(self,subtitle,Vector2(x,sf.y+528*k),z,Color(.82,.88,1.0,.95*a*au*(1.0-ov)) if rtl else Color(.74,.82,.98,.85*a*au*(1.0-ov)),lerpf(22.0,9.0,au)*k if not G.cfg.ended else 2.0,not rtl)
 		if "--poster" in OS.get_cmdline_user_args():
 			return
 		# the ground under the words is a little darker than the rest of the night

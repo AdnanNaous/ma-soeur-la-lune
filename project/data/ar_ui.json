@@ -780,5 +780,11 @@
   "Android installer could not open. Retry or choose the official full update.": "تعذّر فتح مثبّت أندرويد. أعِد المحاولة أو اختر التحديث الرسمي الكامل.",
   "Android package identity could not be verified. You may choose the official full update.": "تعذّر التحقق من هوية الحزمة في أندرويد. يمكنك اختيار التحديث الرسمي الكامل.",
   "Could not retain verified update metadata.": "تعذّر حفظ بيانات التحديث الموثّق.",
-  "Verifying the retained update.": "جارٍ التحقق من التحديث المحفوظ."
+  "Verifying the retained update.": "جارٍ التحقق من التحديث المحفوظ.",
+  "Mobile lantern strike trails are clearer and continuous.": "أصبحت آثار ضربات الفانوس على الجوال أوضح ومتّصلة.",
+  "The opening village adapts render resolution when severe stutter persists.": "تتكيّف دقّة عرض قرية البداية مؤقتًا عند استمرار التقطيع الشديد.",
+  "Visible textures take priority over heavy detail upgrades while moving.": "تُعطى الخامات الظاهرة أولوية على ترقيات التفاصيل الثقيلة أثناء الحركة.",
+  "Clear Back and Language labels, improved Arabic dialogue and subtle objective markers.": "تسميات واضحة للرجوع واللغة، وحوار عربي أوضح وعلامات أهداف هادئة.",
+  "Windows Ultra and Extreme support higher render resolution and an optional 8x room anti-aliasing setting.": "يدعم وضعا الجودة الفائقة والقصوى على ويندوز دقّة عرض أعلى وتنعيم حواف حتى ثمانية أضعاف في الغرف.",
+  "The original story, puzzles, water and protected world geometry are retained.": "تبقى القصة والألغاز والماء وتفاصيل العالم المحمية كما هي."
 }

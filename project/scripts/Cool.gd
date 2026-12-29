@@ -28,6 +28,28 @@ var trial_t := 0.0                   # > 0 while a hundred and twenty are being 
 var trial_done := false
 var steady := 0.0                    # seconds at sixty without a stumble
 var said := false
+# Independent mobile-village safety scale; never changes the chosen quality
+# or Q.ease. Manual settings retain their art/puzzle features; only pixel count
+# adapts after sustained actual frame lateness, with 30-second recovery.
+var village_rung := 0
+var village_good := 0.0
+func village_scale() -> float:
+	return TransitionBudget.village_scale(village_rung) if OS.has_feature("mobile") and not G.cfg.cool and m.world != null and m.world.zone == "village" else 1.0
+func village_guard(sec: float,b: float) -> void:
+	var active: bool = OS.has_feature("mobile") and not G.cfg.cool and m.world != null and m.world.zone == "village"
+	var prior := village_rung
+	if active:
+		var next := TransitionBudget.village_step(village_rung,village_good,sec,med,p95,late,b)
+		village_rung = int(next.rung)
+		village_good = float(next.good)
+	else:
+		village_rung = 0
+		village_good = 0.0
+	if prior != village_rung:
+		print("VILLAGE render scale ",TransitionBudget.village_scale(village_rung)," median ",med," p95 ",p95)
+		m.resize()
+		skip = 40
+
 func _init() -> void:
 	name = "Cool"
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -105,6 +127,7 @@ func look(sec: float) -> void:
 	decide(sec)
 func decide(sec: float) -> void:
 	var b := beat()
+	village_guard(sec,b)
 	var tired := late > .12 or med > b*1.15
 	var hot: bool = int(heat.state) >= 2 or float(heat.headroom) >= .95
 	var fresh: bool = int(heat.state) <= 1 and float(heat.headroom) < .85 and late < .03
@@ -192,6 +215,8 @@ func fresh_start() -> void:
 	on_rung = 0.0
 	tried = -1.0
 	steady = 0.0
+	village_rung = 0
+	village_good = 0.0
 	var cancel_trial := trial_t > 0.0
 	trial_t = 0.0
 	reset_samples()

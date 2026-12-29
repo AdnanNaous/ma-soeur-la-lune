@@ -50,3 +50,25 @@ static func medium_world_scale(mobile: bool, quality: int, logical_height: float
 ## Initial art, downgrades and the loading curtain must proceed; no starvation.
 static func defer_resident_upgrade(mobile: bool, wide: bool, resident_upgrade: bool, size_mb: float, cap_mb: float, calm: bool, age_ms: int) -> bool:
 	return mobile and not wide and resident_upgrade and size_mb > cap_mb and not calm and age_ms < 6000
+
+## First village render-only safeguard for a manually chosen mobile preset.
+## No Q/ease, lighting, shadow, water, geometry, texture residency or puzzle changes.
+const VILLAGE_SCALES := [1.0,.90,.80,.70]
+static func village_scale(rung: int) -> float:
+	return VILLAGE_SCALES[clampi(rung,0,VILLAGE_SCALES.size()-1)]
+
+static func village_step(rung: int, good_seconds: float, observed_seconds: float, median_ms: float, p95_ms: float, late_share: float, budget_ms: float) -> Dictionary:
+	var n := clampi(rung,0,VILLAGE_SCALES.size()-1)
+	var good := maxf(0.0,good_seconds)
+	if budget_ms <= 0.0 or median_ms <= 0.0 or observed_seconds <= 0.0:
+		return {"rung":n,"good":good}
+	var severe := median_ms > budget_ms*1.35 or (late_share > .25 and p95_ms > budget_ms*1.60)
+	if severe:
+		return {"rung":mini(n+1,VILLAGE_SCALES.size()-1),"good":0.0}
+	if median_ms <= budget_ms*1.03 and p95_ms <= budget_ms*1.25 and late_share < .04:
+		good += observed_seconds
+		if n > 0 and good >= 30.0:
+			return {"rung":n-1,"good":0.0}
+	else:
+		good = 0.0
+	return {"rung":n,"good":minf(good,30.0)}

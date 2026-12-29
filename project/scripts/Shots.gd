@@ -407,7 +407,7 @@ func proof_issues(state: Dictionary) -> Array[String]:
 	if not state.room_ready: bad.append("room_not_ready")
 	if not state.textures_ready: bad.append("textures_not_ready")
 	if absf(float(state.x)-float(state.wanted_x)) > 128.0: bad.append("wrong_location")
-	var expected_quality := 1 if "--lite-proof-low" in OS.get_cmdline_user_args() else 4
+	var expected_quality := 2 if "--mobile-perf-test" in OS.get_cmdline_user_args() else (1 if "--lite-proof-low" in OS.get_cmdline_user_args() else 4)
 	if state.quality != expected_quality: bad.append("wrong_quality")
 	return bad
 
@@ -544,6 +544,8 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 				break
 			print("SHOT ",name," draws=",draws," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
 			print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
+			if "--mobile-perf-test" in OS.get_cmdline_user_args():
+				print("MOBILE_VILLAGE_RENDER ",name," world_height=",m.vp.size.y," world_width=",m.vp.size.x)
 			ok = true
 			break
 		if not proof_texture_only(issues):
