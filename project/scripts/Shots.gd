@@ -311,11 +311,12 @@ func go(m) -> void:
 		if proof:
 			var zone: String = m.world.zone_at(x)
 			if not proof_ready(m,zone,x):
-				print("SCENE_PROOF_FAIL ",q," reason=not_ready_after_arrive")
+				proof_fail(q,"after_arrive",proof_state(m,zone,x))
 				get_tree().quit(1)
 				return
-			# Fixed simulation time, then two real draws to warm the render targets and a third for the capture.
-			await w(N,2)
+			# Advance exactly the same simulation time; the capture helper then
+			# photographs that state, waiting only for real full-detail texture uploads.
+			await w(N,0)
 			if not await proof_snap(m,q,zone,x):
 				get_tree().quit(1)
 				return
@@ -373,35 +374,142 @@ func go(m) -> void:
 		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
 
-## CI-only full-world visual proof. Never substitute a headless image, a loader card, or a stale capture.
-func proof_ready(m, zone: String, x: float) -> bool:
-	# Require full requested texture detail, not the relaxed "small copy is fine while walking" predicate.
+## CI-only full-world visual proof. Keep every real readiness predicate and expose
+## the exact failed one. The renderer may request an actor/texture on its first draw.
+func proof_state(m, zone: String, x: float) -> Dictionary:
 	var previous_wide: bool = m.stream.wide
 	m.stream.wide = true
 	var full_textures: bool = m.stream.ready_now()
+	var share_: float = m.stream.share()
+	var missing: Array[String] = []
+	if not full_textures:
+		for q in m.stream.need:
+			if not m.stream.here(q):
+				missing.append("%s cut=%d requested=%d" % [q.n,q.cut,m.stream.cut_of(q)])
+		for q in m.stream.open_:
+			if not m.stream.need.has(q) and q.pr >= 4.0 and not m.stream.here(q):
+				missing.append("%s pending cut=%d requested=%d" % [q.n,q.cut,m.stream.cut_of(q)])
 	m.stream.wide = previous_wide
-	return m.playing and m.world.visible and not m.arriving and not m.loader.live and m.world.zone == zone and m.world.rooms.ready(zone) and full_textures and absf(float(m.world.pl.position.x)-x) <= 128.0 and Q.n() == 4
+	return {"playing":m.playing,"world_visible":m.world.visible,"arriving":m.arriving,
+		"loader_live":m.loader.live,"menu_paused":m.paused,"zone":m.world.zone,"wanted_zone":zone,
+		"room_ready":m.world.rooms.ready(zone),"textures_ready":full_textures,"texture_share":share_,
+		"pending_bytes":m.stream.pending_read_bytes,"missing_count":missing.size(),"missing":missing.slice(0,20),
+		"x":m.world.pl.position.x,"wanted_x":x,"quality":Q.n()}
+
+func proof_issues(state: Dictionary) -> Array[String]:
+	var bad: Array[String] = []
+	if not state.playing: bad.append("not_playing")
+	if not state.world_visible: bad.append("world_hidden")
+	if state.arriving: bad.append("arriving")
+	if state.loader_live: bad.append("loader_live")
+	if state.menu_paused: bad.append("menu_paused")
+	if state.zone != state.wanted_zone: bad.append("wrong_zone")
+	if not state.room_ready: bad.append("room_not_ready")
+	if not state.textures_ready: bad.append("textures_not_ready")
+	if absf(float(state.x)-float(state.wanted_x)) > 128.0: bad.append("wrong_location")
+	if state.quality != 4: bad.append("wrong_quality")
+	return bad
+
+func proof_ready(m, zone: String, x: float) -> bool:
+	return proof_issues(proof_state(m,zone,x)).is_empty()
+
+func proof_fail(q: String, phase: String, state: Dictionary, reason := "") -> void:
+	print("SCENE_PROOF_FAIL ",q," phase=",phase," reason=",reason," issues=",JSON.stringify(proof_issues(state))," state=",JSON.stringify(state))
+
+func proof_texture_only(issues: Array[String]) -> bool:
+	return issues.size() == 1 and issues[0] == "textures_not_ready"
+
+## Only wait on texture residency. Every other failed predicate stays a hard failure.
+func proof_wait_full(m, zone: String, x: float, deadline: int) -> Dictionary:
+	var state := proof_state(m,zone,x)
+	while proof_texture_only(proof_issues(state)) and Time.get_ticks_msec() < deadline and get_tree().paused:
+		await get_tree().process_frame
+		state = proof_state(m,zone,x)
+	return state
 
 func proof_snap(m, q: String, zone: String, x: float) -> bool:
 	if DisplayServer.get_name() == "headless":
 		print("SCENE_PROOF_FAIL ",q," reason=headless")
 		return false
-	await RenderingServer.frame_post_draw
-	if not proof_ready(m,zone,x):
-		print("SCENE_PROOF_FAIL ",q," reason=not_ready_after_draw")
+	var state := proof_state(m,zone,x)
+	var issues := proof_issues(state)
+	if not issues.is_empty() and not proof_texture_only(issues):
+		proof_fail(q,"before_capture",state)
 		return false
-	var image: Image = get_viewport().get_texture().get_image()
-	var draws: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
-	if image == null or image.is_empty() or image.get_height() < 360 or image.get_width() < 640 or draws <= 0:
-		print("SCENE_PROOF_FAIL ",q," reason=invalid_frame draws=",draws)
+	# This is a still photograph, after all eight fixed simulation frames.
+	# Pause only the photographed state; the actual Stream child inherits Main's
+	# PROCESS_MODE_ALWAYS and continues its real disk reads/uploads. Suspend Medic
+	# only during the intentional snapshot pause so its normal unpause watchdog
+	# does not change the snapshot. Restore every temporarily changed setting.
+	var previous_pause := get_tree().paused
+	var previous_scale := Engine.time_scale
+	if previous_pause:
+		proof_fail(q,"before_capture",state,"already_paused")
 		return false
-	var name := "at_"+q.replace(":","_")
-	if image.save_png(out+name+".png") != OK:
-		print("SCENE_PROOF_FAIL ",q," reason=save_failed")
-		return false
-	print("SHOT ",name," draws=",draws," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
-	print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
-	return true
+	var previous_medic: int = m.medic.process_mode
+	var previous_wide: bool = m.stream.wide
+	var previous_render := RenderingServer.render_loop_enabled
+	var player_pos: Vector2 = m.world.pl.position
+	var camera_pos: Vector2 = m.world.cam_pos
+	m.medic.process_mode = Node.PROCESS_MODE_DISABLED
+	get_tree().paused = true
+	Engine.time_scale = 0.0  # also stop scaled timers/FX while the real Stream continues
+	m.stream.wide = true
+	var deadline := Time.get_ticks_msec()+45000
+	var ok := false
+	var reason := "strict_ready_deadline"
+	var drawn_frames := 0
+	for attempt in 3:
+		RenderingServer.render_loop_enabled = false
+		state = proof_state(m,zone,x)
+		issues = proof_issues(state)
+		if proof_texture_only(issues):
+			print("SCENE_PROOF_WAIT ",q," attempt=",attempt+1," state=",JSON.stringify(state))
+		state = await proof_wait_full(m,zone,x,deadline)
+		issues = proof_issues(state)
+		if not get_tree().paused or Engine.time_scale > .001 or m.world.pl.position.distance_to(player_pos) > .01 or m.world.cam_pos.distance_to(camera_pos) > .01 or not m.stream.wide:
+			reason = "snapshot_changed"
+			break
+		if not issues.is_empty() or Time.get_ticks_msec() >= deadline:
+			break
+		RenderingServer.render_loop_enabled = true
+		drawn_frames = 0
+		for frame in 3:
+			await RenderingServer.frame_post_draw
+			state = proof_state(m,zone,x)
+			issues = proof_issues(state)
+			if not issues.is_empty():
+				break
+			drawn_frames += 1
+		if not get_tree().paused or Engine.time_scale > .001 or m.world.pl.position.distance_to(player_pos) > .01 or m.world.cam_pos.distance_to(camera_pos) > .01 or not m.stream.wide:
+			reason = "snapshot_changed"
+			break
+		if drawn_frames == 3 and issues.is_empty():
+			var image: Image = get_viewport().get_texture().get_image()
+			var draws: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			if image == null or image.is_empty() or image.get_height() < 360 or image.get_width() < 640 or draws <= 0:
+				reason = "invalid_frame draws=%d" % draws
+				break
+			var name := "at_"+q.replace(":","_")
+			if image.save_png(out+name+".png") != OK:
+				reason = "save_failed"
+				break
+			print("SHOT ",name," draws=",draws," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
+			print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
+			ok = true
+			break
+		if not proof_texture_only(issues):
+			reason = "non_texture_state_changed"
+			break
+		print("SCENE_PROOF_DRAW_RECHECK ",q," attempt=",attempt+1," state=",JSON.stringify(state))
+	m.stream.wide = previous_wide
+	get_tree().paused = previous_pause
+	Engine.time_scale = previous_scale
+	m.medic.process_mode = previous_medic
+	RenderingServer.render_loop_enabled = previous_render
+	if not ok:
+		proof_fail(q,"capture",state,reason)
+	return ok
 
 ## --do=medic: break things on purpose and see whether the game lets go of them by itself
 func medic_test(m) -> void:
