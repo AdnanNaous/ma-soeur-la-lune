@@ -7,10 +7,10 @@ func snap(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out+n+".png")
 	print("SHOT ",n," draws=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
-func w(f: int) -> void:
+func w(f: int, render_tail := 7) -> void:
 	# nothing is drawn while time passes, only the last frames before the picture. Many times faster without a graphics card
 	for i in f:
-		RenderingServer.render_loop_enabled = f-i <= 7
+		RenderingServer.render_loop_enabled = f-i <= render_tail
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
 func go(m) -> void:
@@ -19,6 +19,7 @@ func go(m) -> void:
 	var pts := []
 	var N := 8
 	var ex := ""
+	var proof := "--second-stage-scene-proof" in OS.get_cmdline_user_args()
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--at="):
 			pts.append_array(x.substr(5).split(","))
@@ -30,7 +31,8 @@ func go(m) -> void:
 	while not m.playing:
 		await get_tree().process_frame
 	print("PLAYING after ",Time.get_ticks_msec()," ms")
-	await w(3)
+	# Startup is already checked by the game. Do not spend GL frames on disposable startup in the proof mode.
+	await w(3,0 if proof else 7)
 	G.d.items = ["lantern","ribbon","key","musicbox","brooch","feather"]
 	G.d.flags["flare"] = true
 	G.changed.emit()
@@ -291,6 +293,10 @@ func go(m) -> void:
 		get_tree().quit()
 		return
 	for q in pts:
+		# Render no disposable transition frames on software Mesa. Actual room/texture readiness is still required.
+		if proof:
+			RenderingServer.render_loop_enabled = false
+			print("SCENE_BEGIN ",q)
 		var xy: PackedStringArray = q.split(":")
 		var x := float(xy[0])
 		var y = float(xy[1]) if xy.size() > 1 else m.world.gy(x)-4.0
@@ -302,6 +308,19 @@ func go(m) -> void:
 		m.world.set_zone(m.world.zone_at(x),true)
 		m.world.snap_cam()
 		await m.arrive()          # the 3D room and its pictures
+		if proof:
+			var zone: String = m.world.zone_at(x)
+			if not proof_ready(m,zone,x):
+				print("SCENE_PROOF_FAIL ",q," reason=not_ready_after_arrive")
+				get_tree().quit(1)
+				return
+			# Fixed simulation time, then two real draws to warm the render targets and a third for the capture.
+			await w(N,2)
+			if not await proof_snap(m,q,zone,x):
+				get_tree().quit(1)
+				return
+			RenderingServer.render_loop_enabled = false
+			continue
 		if ex == "clean":
 			m.hud.visible = false   # pictures for the front page
 		if ex == "traces":   # late in the story, and with a flare in the Dark
@@ -353,6 +372,36 @@ func go(m) -> void:
 			await w(3)
 		await snap("at_%s%s" % [q.replace(":","_"),ex])
 	get_tree().quit()
+
+## CI-only full-world visual proof. Never substitute a headless image, a loader card, or a stale capture.
+func proof_ready(m, zone: String, x: float) -> bool:
+	# Require full requested texture detail, not the relaxed "small copy is fine while walking" predicate.
+	var previous_wide: bool = m.stream.wide
+	m.stream.wide = true
+	var full_textures: bool = m.stream.ready_now()
+	m.stream.wide = previous_wide
+	return m.playing and m.world.visible and not m.arriving and not m.loader.live and m.world.zone == zone and m.world.rooms.ready(zone) and full_textures and absf(float(m.world.pl.position.x)-x) <= 128.0 and Q.n() == 4
+
+func proof_snap(m, q: String, zone: String, x: float) -> bool:
+	if DisplayServer.get_name() == "headless":
+		print("SCENE_PROOF_FAIL ",q," reason=headless")
+		return false
+	await RenderingServer.frame_post_draw
+	if not proof_ready(m,zone,x):
+		print("SCENE_PROOF_FAIL ",q," reason=not_ready_after_draw")
+		return false
+	var image: Image = get_viewport().get_texture().get_image()
+	var draws: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	if image == null or image.is_empty() or image.get_height() < 360 or image.get_width() < 640 or draws <= 0:
+		print("SCENE_PROOF_FAIL ",q," reason=invalid_frame draws=",draws)
+		return false
+	var name := "at_"+q.replace(":","_")
+	if image.save_png(out+name+".png") != OK:
+		print("SCENE_PROOF_FAIL ",q," reason=save_failed")
+		return false
+	print("SHOT ",name," draws=",draws," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
+	print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
+	return true
 
 ## --do=medic: break things on purpose and see whether the game lets go of them by itself
 func medic_test(m) -> void:

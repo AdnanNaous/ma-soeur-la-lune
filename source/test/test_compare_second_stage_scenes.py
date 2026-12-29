@@ -1,4 +1,4 @@
-import pathlib,tempfile,unittest
+import contextlib,io,pathlib,tempfile,unittest
 from PIL import Image, ImageDraw
 from compare_second_stage_scenes import compare,POINTS
 class CompareSceneTest(unittest.TestCase):
@@ -9,7 +9,11 @@ class CompareSceneTest(unittest.TestCase):
             for p in POINTS:
                 name='at_'+p.replace(':','_')+'.png'
                 im.save(a/name);im.save(b/name)
-            compare(a,b,out)
+            with contextlib.redirect_stdout(io.StringIO()):
+                compare(a,b,out)
+            self.assertEqual(len(list((out/'baseline').glob('*.png'))),20)
+            self.assertEqual(len(list((out/'compact').glob('*.png'))),20)
+            self.assertEqual((out/'baseline'/('at_'+POINTS[0].replace(':','_')+'.png')).read_bytes(),(a/('at_'+POINTS[0].replace(':','_')+'.png')).read_bytes())
             name='at_'+POINTS[0].replace(':','_')+'.png'
             Image.new('RGB',(640,360)).save(b/name)
             with self.assertRaisesRegex(ValueError,'blank compact'):
