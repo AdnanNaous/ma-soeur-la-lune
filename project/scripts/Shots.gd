@@ -427,6 +427,33 @@ func proof_wait_full(m, zone: String, x: float, deadline: int) -> Dictionary:
 		state = proof_state(m,zone,x)
 	return state
 
+## Real software-rendered frames may be expensive. Preserve a cumulative
+## 45s residency-wait budget independently of drawing, never replenishing it.
+## The overall real-wall deadline and outer per-chunk process timeout remain
+## hard bounds. Readiness thresholds and every actual frame predicate stay strict.
+func proof_wait_window(m, zone: String, x: float, wait_left: int, wall_deadline: int) -> Dictionary:
+	var begin := Time.get_ticks_msec()
+	var state := proof_state(m,zone,x)
+	if proof_texture_only(proof_issues(state)) and wait_left > 0 and begin < wall_deadline:
+		state = await proof_wait_full(m,zone,x,mini(begin+wait_left,wall_deadline))
+	var elapsed := Time.get_ticks_msec()-begin
+	return {"state":state,"elapsed_ms":elapsed,"left_ms":maxi(0,wait_left-elapsed),"expired":elapsed >= wait_left or Time.get_ticks_msec() >= wall_deadline}
+
+## Diagnostics are editor-only and emitted only at wait boundaries. A completed
+## worker is not equivalent to resident art; the latter is still required.
+func proof_queue_snapshot(m) -> Dictionary:
+	var stream = m.stream
+	var active := []
+	for pic in stream.jobs:
+		var task: int = stream.jobs[pic]
+		active.append({"name":pic.n,"worker_complete":WorkerThreadPool.is_task_completed(task),"stage":pic.st,"goal":pic.goal,"priority":pic.pr})
+		if active.size() == 20:
+			break
+	stream.mx.lock()
+	var completed: int = stream.done_.size()
+	stream.mx.unlock()
+	return {"active_limit20":active,"flying":stream.flying,"queued":stream.line.size(),"done_waiting_upload":completed,"read_count":stream.reads,"pending_bytes":stream.pending_read_bytes}
+
 func proof_snap(m, q: String, zone: String, x: float) -> bool:
 	if DisplayServer.get_name() == "headless":
 		print("SCENE_PROOF_FAIL ",q," reason=headless")
@@ -455,7 +482,9 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 	get_tree().paused = true
 	Engine.time_scale = 0.0  # also stop scaled timers/FX while the real Stream continues
 	m.stream.wide = true
-	var deadline := Time.get_ticks_msec()+45000
+	var wall_start := Time.get_ticks_msec()
+	var wall_deadline := wall_start+90000
+	var wait_left := 45000
 	var ok := false
 	var reason := "strict_ready_deadline"
 	var drawn_frames := 0
@@ -464,23 +493,35 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 		state = proof_state(m,zone,x)
 		issues = proof_issues(state)
 		if proof_texture_only(issues):
-			print("SCENE_PROOF_WAIT ",q," attempt=",attempt+1," state=",JSON.stringify(state))
-		state = await proof_wait_full(m,zone,x,deadline)
+			print("SCENE_PROOF_WAIT ",q," attempt=",attempt+1," wait_left_ms=",wait_left," queue=",JSON.stringify(proof_queue_snapshot(m))," state=",JSON.stringify(state))
+			var waited := await proof_wait_window(m,zone,x,wait_left,wall_deadline)
+			state = waited.state
+			wait_left = waited.left_ms
+			print("SCENE_PROOF_WAIT_DONE ",q," elapsed_ms=",waited.elapsed_ms," wait_left_ms=",wait_left," queue=",JSON.stringify(proof_queue_snapshot(m)))
+			if waited.expired:
+				reason = "strict_wall_deadline" if Time.get_ticks_msec() >= wall_deadline else "strict_ready_deadline"
+				break
 		issues = proof_issues(state)
 		if not get_tree().paused or Engine.time_scale > .001 or m.world.pl.position.distance_to(player_pos) > .01 or m.world.cam_pos.distance_to(camera_pos) > .01 or not m.stream.wide:
 			reason = "snapshot_changed"
 			break
-		if not issues.is_empty() or Time.get_ticks_msec() >= deadline:
+		if not issues.is_empty() or Time.get_ticks_msec() >= wall_deadline:
+			reason = "strict_wall_deadline" if Time.get_ticks_msec() >= wall_deadline else "strict_ready_deadline"
 			break
 		RenderingServer.render_loop_enabled = true
 		drawn_frames = 0
+		var draw_start := Time.get_ticks_msec()
 		for frame in 3:
 			await RenderingServer.frame_post_draw
 			state = proof_state(m,zone,x)
 			issues = proof_issues(state)
-			if not issues.is_empty():
+			if not issues.is_empty() or Time.get_ticks_msec() >= wall_deadline:
 				break
 			drawn_frames += 1
+		print("SCENE_PROOF_DRAW_TIME ",q," elapsed_ms=",Time.get_ticks_msec()-draw_start," wall_elapsed_ms=",Time.get_ticks_msec()-wall_start," completed_frames=",drawn_frames)
+		if Time.get_ticks_msec() >= wall_deadline:
+			reason = "strict_wall_deadline"
+			break
 		if not get_tree().paused or Engine.time_scale > .001 or m.world.pl.position.distance_to(player_pos) > .01 or m.world.cam_pos.distance_to(camera_pos) > .01 or not m.stream.wide:
 			reason = "snapshot_changed"
 			break
@@ -493,6 +534,9 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 			var name := "at_"+q.replace(":","_")
 			if image.save_png(out+name+".png") != OK:
 				reason = "save_failed"
+				break
+			if Time.get_ticks_msec() >= wall_deadline:
+				reason = "strict_wall_deadline"
 				break
 			print("SHOT ",name," draws=",draws," vram=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576)
 			print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
@@ -508,6 +552,7 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 	m.medic.process_mode = previous_medic
 	RenderingServer.render_loop_enabled = previous_render
 	if not ok:
+		print("SCENE_PROOF_QUEUE_FINAL ",q," elapsed_ms=",Time.get_ticks_msec()-wall_start," wait_left_ms=",wait_left," queue=",JSON.stringify(proof_queue_snapshot(m)))
 		proof_fail(q,"capture",state,reason)
 	return ok
 
