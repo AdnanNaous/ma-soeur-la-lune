@@ -14,6 +14,12 @@ LIMIT = 1024
 NORMAL_LIMIT = 512
 # Compact only these large non-player atlases. Every other atlas is unchanged.
 NPC = {"ch_keeper", "ch_shade", "ch_watchman", "ch_weeper"}
+# Explicit second-stage, after real authored sprite and normal framebuffer proof.
+# These are world sprite sheets only: portraits, cinematic art and player remain.
+SMALL_NPC = {"ch_bastien", "ch_corbeau", "ch_crawler", "ch_elodie"}
+DECOR_NORMALS = {"wallcrypt", "iwall", "mill", "fg_canopy_a", "fg_canopy_b",
+                 "fg_branch_a", "fg_branch_b", "spire_a", "spire_b", "arch_street",
+                 "archway", "fg_trunk", "rootsv", "rocks_b", "battle", "tent", "laundry_pole"}
 def limit_import(p, bound):
     sidecar=p.with_suffix(p.suffix+".import")
     text=sidecar.read_text()
@@ -24,7 +30,9 @@ def limit_import(p, bound):
     sidecar.write_text(re.sub(r"(?m)^process/size_limit=\d+$",f"process/size_limit={target}",text))
     return target
 
-def stage(project, compact_npcs=False):
+def stage(project, compact_npcs=False, compact_small_npcs=False):
+    if compact_small_npcs and not compact_npcs:
+        raise ValueError("Second-stage atlas reduction requires existing compact gate")
     sizes = {}
     for name in sorted(BACKGROUND):
         png = project/"tex"/f"{name}.png"
@@ -41,9 +49,13 @@ def stage(project, compact_npcs=False):
     out=project/"data/mobile_background_sizes.json"
     out.write_text(json.dumps(sizes,indent=2)+"\n")
     stage_webp(project)
-    stage_environment_maps(project)
+    normal_limits=stage_environment_maps(project,compact_small_npcs)
+    if compact_small_npcs:
+        second={name:limit for name,limit in normal_limits.items()
+                if pathlib.Path(name).stem.removesuffix("_n") in DECOR_NORMALS}
+        (project/"data/mobile_second_normals.json").write_text(json.dumps(second,indent=2)+"\n")
     if compact_npcs:
-        manifest=stage_npcs(project)
+        manifest=stage_npcs(project,compact_small_npcs)
         manifest.update(stage_set3(project))
         (project/"data/mobile_compact_atlases.json").write_text(json.dumps(manifest,indent=2)+"\n")
     return sizes
@@ -78,9 +90,9 @@ SET3 = {"attic":"c866716d","castle":"826fa37a","crypt":"fe43ebfc","house":"c85cb
 SET_NAMES = {f"{room}_{kind}_{tag}.webp": (2048 if kind=="a" else 4096)
              for room,tag in SET3.items() for kind in ("a","c","w")}
 
-def stage_environment_maps(project):
+def stage_environment_maps(project,additional=False):
     result={}
-    for name in sorted(ENV_NORMALS):
+    for name in sorted(ENV_NORMALS | (DECOR_NORMALS if additional else set())):
         png=project/"tex"/f"{name}_n.png"
         if png.exists() and max(png_size(png))>1024:
             result["tex/"+png.name]=limit_import(png,1024)
@@ -127,16 +139,16 @@ def stage_set3(project):
         manifest["res://set/"+name]={"logical":[size,size],"physical":[physical,physical]}
     return manifest
 
-def stage_npcs(project):
+def stage_npcs(project,small=False):
     rows = audit(project)
     manifest = {}
     for row in rows:
         name=row["atlas"]
-        if name not in NPC:
+        if name not in NPC and not (small and name in SMALL_NPC):
             continue
         for idx, wh in enumerate(row["pages"]):
             # Leave pages already in the common<=4096 size window untouched.
-            if max(wh) <= 4096:
+            if max(wh) <= 4096 and not (small and name in SMALL_NPC):
                 continue
             page=name if idx==0 else f"{name}_p{idx}"
             for suffix, logical in (("",wh),("_n",row["normal_pages"][idx])):
@@ -156,5 +168,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--project",type=pathlib.Path,required=True)
     p.add_argument("--compact-npcs",action="store_true",help="Preview only, after actual framebuffer proof passes")
+    p.add_argument("--compact-small-npcs",action="store_true",help="Second stage only, after actual authored sprite/normal framebuffer gate")
     ns=p.parse_args()
-    print(json.dumps(stage(ns.project,ns.compact_npcs)))
+    print(json.dumps(stage(ns.project,ns.compact_npcs,ns.compact_small_npcs)))

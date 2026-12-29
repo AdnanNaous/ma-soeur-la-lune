@@ -6,6 +6,7 @@ const API := "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases/
 const DOWNLOAD_BASE := "https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/"
 const TAG_PREFIX := "ma-soeur-la-lune-"
 const ASSET := "MaSoeurLaLune.apk"
+const DELTA_PREFIX := "MaSoeurLaLune-from-"
 const MAX_RESPONSE := 262144
 var installed := ""
 var state := "idle"
@@ -15,6 +16,7 @@ var last_check_ms := -1
 var available := {}
 var request: HTTPRequest
 var notes: Array[String] = []
+var delta_manager: AndroidDeltaDownload
 const NOTES_PATH := "res://data/patch_notes.json"
 const MAX_NOTES_BYTES := 16384
 
@@ -29,6 +31,10 @@ func _ready() -> void:
 	request.max_redirects = 0
 	add_child(request)
 	request.request_completed.connect(finished)
+	if OS.has_feature("android") and OS.has_feature("android_delta_enabled") and not OS.has_feature("mobile_preview"):
+		delta_manager = AndroidDeltaDownload.new()
+		add_child(delta_manager)
+		delta_manager.changed.connect(func(): changed.emit())
 
 static func version_parts(text: String) -> PackedInt32Array:
 	# Strict stable semver used by this repository's BUILD and CI.
@@ -97,6 +103,37 @@ static func inspect_release(payload: Variant, local_version: String) -> Dictiona
 	if found.is_empty(): return {"state":"unavailable"}
 	if order <= 0: return {"state":"current","version":version}
 	found["state"] = "available"
+	var delta := inspect_delta(assets,local_version,found)
+	if not delta.is_empty(): found["delta"] = delta
+	return found
+
+# Optional exact-version patch metadata. The installed APK SHA must still
+# match the delta's embedded base digest; this is not an install authorization.
+static func inspect_delta(assets: Array, local_version: String, target: Dictionary) -> Dictionary:
+	if version_parts(local_version).is_empty() or compare_versions(str(target.get("version","")),local_version) != 1:
+		return {}
+	# Target versionCode is encoded into the uniquely named official asset;
+	# release tooling derives it from aapt on the already-verified exact APK.
+	var pattern := RegEx.create_from_string("^"+DELTA_PREFIX+local_version.replace(".","\\.")+"-vc([1-9][0-9]{0,9})\\.msld$")
+	var found := {}
+	for entry in assets:
+		if not entry is Dictionary or not entry.get("name") is String:
+			continue
+		var name: String = entry.name
+		var hit := pattern.search(name)
+		if hit == null: continue
+		var target_code := int(hit.get_string(1))
+		if not AndroidApkIdentity.valid_code(target_code): return {}
+		var url := DOWNLOAD_BASE+TAG_PREFIX+str(target.version)+"/"+name
+		if not found.is_empty():
+			return {}
+		var size = entry.get("size")
+		var digest = entry.get("digest")
+		if not (size is int or size is float) or not is_finite(float(size)) or float(size) != floorf(float(size)) or size < 92 or size*5 >= int(target.get("bytes",0))*4:
+			return {}
+		if entry.get("state") != "uploaded" or entry.get("browser_download_url") != url or not digest is String or not RegEx.create_from_string("^sha256:[0-9a-fA-F]{64}$").search(digest):
+			return {}
+		found = {"name":name,"bytes":int(size),"url":url,"digest":digest.to_lower(),"base_version":local_version,"target_version":target.version,"target_bytes":target.bytes,"target_digest":target.digest,"target_code":target_code}
 	return found
 
 static func auto_due(now_ms: int, last_ms: int, current_state: String, eligible: bool) -> bool:
@@ -110,6 +147,7 @@ func auto_check(eligible: bool) -> void:
 		check()
 
 func check() -> void:
+	if delta_busy(): return
 	if OS.has_feature("mobile_preview"):
 		state = "preview"
 		available.clear()
@@ -154,7 +192,37 @@ func summary() -> String:
 		"unavailable": return version_label()+" · No verified update available."
 		_: return version_label()+" · Check for a published update."
 
+# Feature-gated delta controls. A failed optional patch never starts a full APK
+# automatically. The menu asks the player again, using the exact full size.
+func delta_busy() -> bool:
+	return is_instance_valid(delta_manager) and delta_manager.state in ["downloading","reconstructing","ready"]
+func delta_action() -> String:
+	if not is_instance_valid(delta_manager): return ""
+	match delta_manager.state:
+		"downloading": return "Cancel"
+		"reconstructing": return "Wait"
+		"ready": return "Install"
+		"failed": return "Full download"
+	if state == "available" and available.has("delta") and delta_manager.eligible():
+		return "Patch"
+	return ""
+func delta_summary() -> String:
+	if not is_instance_valid(delta_manager): return ""
+	if delta_manager.state == "downloading":
+		return I18n.fmt("%.1f / %.1f MB",[delta_manager.downloaded/1000000.0,float(delta_manager.candidate.get("bytes",0))/1000000.0])
+	return I18n.tr_text(delta_manager.detail)
+func delta_size_text() -> String:
+	return I18n.fmt("%.1f MB",float(available.get("delta",{}).get("bytes",0))/1000000.0)
+func start_delta() -> bool:
+	return not delta_busy() and is_instance_valid(delta_manager) and available.has("delta") and delta_manager.start(available.delta)
+func install_delta() -> Error:
+	return delta_manager.install() if is_instance_valid(delta_manager) else ERR_UNAVAILABLE
+func cancel_delta() -> void:
+	if is_instance_valid(delta_manager): delta_manager.cancel()
+
 func download() -> Error:
+	if is_instance_valid(delta_manager) and delta_manager.state == "reconstructing": return ERR_BUSY
+	if is_instance_valid(delta_manager) and delta_manager.state in ["downloading","ready"]: delta_manager.cancel()
 	if OS.has_feature("mobile_preview"): return ERR_UNAVAILABLE
 	if state != "available" or available.is_empty(): return ERR_UNAVAILABLE
 	var version := str(available.get("version",""))
@@ -163,3 +231,5 @@ func download() -> Error:
 	if available.get("url") != url: return ERR_INVALID_DATA
 	# User deliberately confirms before this action. The official OS installer checks package signature.
 	return OS.shell_open(url)
+
+

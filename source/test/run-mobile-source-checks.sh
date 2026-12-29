@@ -13,7 +13,7 @@ config/name="MSLL Source Unit Tests"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 GODOT
-for script in I18n MusicBlend TestMusicBlend GoalGuide TestGoalGuide TransitionBudget MobileTransitionCard UpdateCheck SettingsStore PuzzleRules LanternFxBudget CameraPresentationBudget TestCameraPresentationBudget TestLanternFxBudget TestTransitionBudget TestUpdateCheck TestSettingsStore TestPuzzleRules; do
+for script in I18n MusicBlend TestMusicBlend GoalGuide TestGoalGuide TransitionBudget MobileTransitionCard UpdateCheck AndroidDeltaDownload ApkDelta AndroidApkIdentity SettingsStore PuzzleRules LanternFxBudget CameraPresentationBudget TestCameraPresentationBudget TestLanternFxBudget TestTransitionBudget TestUpdateCheck TestSettingsStore TestPuzzleRules; do
     cp "$repo/project/scripts/$script.gd" "$tmp/pure/scripts/"
 done
 # Optional verified public metadata fixture, never required to hit the live network in unit tests.
@@ -60,3 +60,4 @@ python3 -B "$repo/source/test/test_check_compact_imports.py"
 python3 -B "$repo/source/test/test_audit_texture_atlases.py"
 python3 -B "$repo/source/test/test_stage_mobile_imports.py"
 echo "MOBILE SOURCE SUITE PASSED"
+

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Reject compact preview pack if any Godot texture header cannot be streamed safely."""
 import argparse,json,pathlib,re,struct
-from stage_mobile_imports import SET_NAMES
+from stage_mobile_imports import SET_NAMES, DECOR_NORMALS
+from audit_texture_atlases import png_size
 
 # Godot 4.6 Image.Format values, not Android GPU enum values. Both shader
 # UVs and the authored Sprite2D frame coordinates use the original logical
@@ -60,7 +61,7 @@ def verify(project):
             if tuple(entry["logical"])!=(SET_NAMES[leaf],)*2:
                 raise ValueError(f"{name}: Set3 logical dimensions mismatch")
         else:
-            if name.startswith("ch_margaux") or not re.fullmatch(r"ch_(keeper|shade|watchman|weeper)(?:_p[0-9]+)?(?:_n)?",name):
+            if name.startswith("ch_margaux") or not re.fullmatch(r"ch_(keeper|shade|watchman|weeper|bastien|corbeau|crawler|elodie)(?:_p[0-9]+)?(?:_n)?",name):
                 raise ValueError(f"{name}: player or invalid atlas in compact manifest")
             imported=(project/"tex"/f"{name}.png.import").read_text()
         found=re.findall(r'(?m)^path\.(etc2|astc)="res://([^"]+)"$',imported)
@@ -72,7 +73,45 @@ def verify(project):
         check_header(name,h,entry,codec,(project/relpath).stat().st_size-52)
     print(f"COMPACT_ATLAS_IMPORTS={len(rows)} validated")
     return len(rows)
+def verify_second_normals(project):
+    path=project/"data/mobile_second_normals.json"
+    if not path.exists():
+        return 0
+    rows=json.loads(path.read_text())
+    for name,limit in rows.items():
+        source=project/name
+        if not re.fullmatch(r"tex/[a-z_]+_n\.png",name) or source.stem.removesuffix("_n") not in DECOR_NORMALS or limit!=1024:
+            raise ValueError("Unexpected second-stage normal "+name)
+        w,h=png_size(source)
+        if max(w,h)<=limit:
+            raise ValueError("No real reduction of "+name)
+        expected=(limit,max(1,h*limit//w)) if w>=h else (max(1,w*limit//h),limit)
+        imported=source.with_suffix(".png.import").read_text()
+        found=re.findall(r'(?m)^path\.(etc2|astc)="res://([^"]+)"$',imported)
+        if len(found)!=1:
+            raise ValueError("Normal import not unambiguous "+name)
+        codec,rel=found[0]
+        with (project/rel).open("rb") as f:
+            header=f.read(52)
+        if len(header)!=52 or header[:4]!=b"GST2":
+            raise ValueError("Invalid normal CTEX "+name)
+        logical=struct.unpack_from("<II",header,8)
+        mode=struct.unpack_from("<I",header,36)[0]
+        real=struct.unpack_from("<HH",header,40)
+        mips,fmt=struct.unpack_from("<II",header,44)
+        block=FORMAT_BLOCKS.get(fmt)
+        padded=tuple(((n+block-1)//block)*block for n in expected) if block else ()
+        format_ok=(codec=="etc2" and 25<=fmt<=33) or (codec=="astc" and 35<=fmt<=38)
+        if logical!=expected or mode!=0 or not format_ok or real not in (expected,padded):
+            raise ValueError(f"Unexpected second-stage normal header {name} {logical=} {expected=} {real=}")
+        if mips>max(real).bit_length()-1 or (project/rel).stat().st_size-52!=chain_bytes(real,mips,fmt):
+            raise ValueError("Invalid second-stage normal mip chain "+name)
+    print(f"SECOND_STAGE_NORMAL_IMPORTS={len(rows)} validated")
+    return len(rows)
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--project",type=pathlib.Path,required=True)
-    verify(p.parse_args().project)
+    ns=p.parse_args()
+    verify(ns.project)
+    verify_second_normals(ns.project)

@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from stage_mobile_imports import stage, BACKGROUND, stage_webp, stage_set3, SET_NAMES, stage_environment_maps
+from stage_mobile_imports import stage, BACKGROUND, stage_webp, stage_set3, SET_NAMES, stage_environment_maps, stage_npcs, SMALL_NPC
 from test_audit_texture_atlases import png
 class StageTest(unittest.TestCase):
     def test_allowlist_only(self):
@@ -67,4 +67,32 @@ class StageTest(unittest.TestCase):
             self.assertEqual(set(rows),{"tex/fir_a_n.png","tex/tree_a_n.png","tex3/castle_wall_slates_n.jpg","tex3/castle_wall_slates_r.jpg","tex3/castle_wall_slates_d.jpg"})
             self.assertEqual((p/"tex/ch_keeper_n.png.import").read_text(),cfg)
             self.assertEqual((p/"tex3/puzzle_n.jpg.import").read_text(),cfg)
+    def test_second_stage_small_actor_only(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);(p/"tex").mkdir();(p/"data").mkdir()
+            original='[remap]\nimporter="texture"\n[params]\nprocess/size_limit=0\n'
+            for name in (*sorted(SMALL_NPC),"ch_margaux","ch_keeper"):
+                wh=(8192,4096) if name=="ch_keeper" else (2560,2048)
+                (p/"data"/(name+".json")).write_text(json.dumps({"anims":{"idle":{"f":[[0,0,128,128,0,0]]}}}))
+                for suffix,dim in (("",wh),("_n",tuple(n//2 for n in wh))):
+                    q=p/"tex"/(name+suffix+".png");q.write_bytes(png(*dim));q.with_suffix(".png.import").write_text(original)
+            first=stage_npcs(p)
+            self.assertEqual(set(first),{"ch_keeper","ch_keeper_n"})
+            second=stage_npcs(p,True)
+            self.assertEqual(set(second),{"ch_keeper","ch_keeper_n"} | {n+s for n in SMALL_NPC for s in ("","_n")})
+            for suffix in ("","_n"):
+                q=p/"tex"/("ch_margaux"+suffix+".png.import");self.assertEqual(q.read_text(),original)
+            self.assertEqual(second,stage_npcs(p,True))
+    def test_second_stage_normal_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);(p/"tex").mkdir()
+            cfg='[remap]\nimporter="texture"\n[params]\nprocess/size_limit=0\n'
+            for n in ("wallcrypt_n","wallcrypt","gate_n","ch_margaux_n"):
+                q=p/"tex"/(n+".png");q.write_bytes(png(2048,2048));q.with_suffix(".png.import").write_text(cfg)
+            self.assertEqual(stage_environment_maps(p),{})
+            got=stage_environment_maps(p,True)
+            self.assertEqual(set(got),{"tex/wallcrypt_n.png"})
+            for n in ("wallcrypt","gate_n","ch_margaux_n"):
+                self.assertEqual((p/"tex"/(n+".png.import")).read_text(),cfg)
 if __name__=="__main__": unittest.main()
