@@ -8,7 +8,10 @@ import csv
 import json
 import os
 import pathlib
+import re
+import pck_delta as D
 import subprocess
+import time
 import sys
 import urllib.error
 import urllib.parse
@@ -20,9 +23,10 @@ from update_core import (MAX_MANIFEST, CHUNK, CHUNK_NAMESPACE, MANIFEST_NAME, SI
 
 # Build-time provisioned immutable publisher public key. Never accept a
 # public key from a server, downloaded file, command line or settings.
-from publisher_trust import PINNED_PUBLISHER_PUBLIC_KEY_PEM, PREVIEW_BUILD
+from publisher_trust import PINNED_PUBLISHER_PUBLIC_KEY_PEM, PREVIEW_BUILD, RESOURCE_DELTA_ENABLED
 
 API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases/latest"
+TAG_API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases/tags/"
 LIST_API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases?per_page=5&page="
 MAX_RELEASE_PAGES = 6
 BASE = "https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/"
@@ -39,20 +43,75 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def cdn_allowed(url: str) -> bool:
     if not isinstance(url, str) or len(url) > 8192 or any(ord(c) <= 32 or ord(c) == 127 for c in url) or "\\" in url:
         return False
-    p = urllib.parse.urlsplit(url)
-    return p.scheme == "https" and p.netloc == CDN and p.path.startswith("/github-production-release-asset/") and not p.fragment
+    try:
+        p = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return p.scheme == "https" and p.netloc == CDN and re.fullmatch(r"/github-production-release-asset/[0-9]+/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",p.path) is not None and not p.fragment
+
+class ReleaseNotFound(UpdateError):
+    """Only an exact canonical patch-tag API HTTP 404 indicates absence."""
+
+def patch_release_api(base_version:str,target_version:str) -> str:
+    return TAG_API+D.release_tag(base_version,target_version)
+
+def literal_asset_url(base_version:str,target_version:str,name:str) -> str:
+    if not isinstance(name,str) or re.fullmatch(r"winpck-[0-9a-f]{64}\.bin",name) is None:
+        raise UpdateError("Invalid signed PCK literal basename")
+    return BASE+D.release_tag(base_version,target_version)+"/"+name
+
+def approved_asset_url(url:str) -> bool:
+    if not isinstance(url,str) or not url.startswith(BASE):
+        return False
+    # Construct only literal ASCII canonical paths, never accept alternate
+    # encodings, query strings, traversal, credentials, or arbitrary names.
+    suffix=url[len(BASE):]
+    parts=suffix.split("/")
+    if len(parts)!=2:
+        return False
+    tag,name=parts
+    try:
+        if tag.startswith(CHUNK_NAMESPACE):
+            return url==chunk_asset_url(tag[len(CHUNK_NAMESPACE):],name)
+        prefix="ma-soeur-la-lune-windows-pck-delta-"
+        if tag.startswith(prefix):
+            pair=tag[len(prefix):].split("-to-")
+            if len(pair)!=2 or tag!=D.release_tag(*pair):
+                return False
+            return name in (D.RECIPE_NAME,D.SIGNATURE_NAME) or url==literal_asset_url(*pair,name)
+        if tag.startswith(TAG_PREFIX):
+            version(tag[len(TAG_PREFIX):])
+            return name in (MANIFEST_NAME,SIGNATURE_NAME)
+    except (UpdateError,TypeError,ValueError):
+        return False
+    return False
+
+def approved_patch_api(url:str) -> bool:
+    if not isinstance(url,str) or not url.startswith(TAG_API+"ma-soeur-la-lune-windows-pck-delta-"):
+        return False
+    pair=url[len(TAG_API+"ma-soeur-la-lune-windows-pck-delta-"):].split("-to-")
+    try:
+        return len(pair)==2 and url==patch_release_api(*pair)
+    except (UpdateError,TypeError,ValueError):
+        return False
 
 def bounded_get(url: str, max_size: int, *, asset: bool = False, exact: int | None = None) -> bytes:
     # Caller creates initial GitHub URL from validated version and filename;
     # this function also rejects any unapproved initial origin/path.
-    if url != API and not any(url == LIST_API+str(page) for page in range(1,MAX_RELEASE_PAGES+1)) and not (asset and url.startswith(BASE) and urllib.parse.urlsplit(url).netloc == "github.com"):
+    if url != API and not any(url == LIST_API+str(page) for page in range(1,MAX_RELEASE_PAGES+1)) and not (asset and approved_asset_url(url)) and not (not asset and approved_patch_api(url)):
         raise UpdateError("Unapproved initial update URL")
+    if type(max_size) is not int or not 0<max_size<=max(CHUNK,MAX_RELEASE_JSON) or exact is not None and (type(exact) is not int or not 0<exact<=max_size):
+        raise UpdateError("Invalid download byte limit")
+    deadline=time.monotonic()+180.0
     opener = urllib.request.build_opener(NoRedirect())
     def open_one(address):
         return opener.open(urllib.request.Request(address, headers={"User-Agent":"MaSoeurLaLune-WindowsUpdater","Accept-Encoding":"identity","Accept":"application/octet-stream" if asset else "application/vnd.github+json"}),timeout=30)
     try:
         response = open_one(url)
     except urllib.error.HTTPError as err:
+        if err.code==404 and not asset and approved_patch_api(url):
+            err.close()
+            raise ReleaseNotFound("No dedicated compatible patch release") from None
         locations = err.headers.get_all("Location") or []
         if not asset or err.code not in (301,302,303,307,308) or len(locations) != 1 or not cdn_allowed(locations[0]):
             err.close()
@@ -63,11 +122,16 @@ def bounded_get(url: str, max_size: int, *, asset: bool = False, exact: int | No
     with response:
         if response.status != 200 or response.headers.get("Content-Encoding","identity").lower() != "identity":
             raise UpdateError("Unexpected update body")
-        length = response.headers.get("Content-Length")
+        lengths=response.headers.get_all("Content-Length") or []
+        if len(lengths)>1:
+            raise UpdateError("Ambiguous update Content-Length")
+        length=lengths[0] if lengths else None
         if length is not None and (not length.isdecimal() or int(length) > max_size or exact is not None and int(length) != exact):
             raise UpdateError("Update length rejected")
         data = bytearray()
         while True:
+            if time.monotonic()>deadline:
+                raise UpdateError("Update download deadline exceeded")
             chunk = response.read(min(65536, max_size+1-len(data)))
             if not chunk:
                 break
@@ -165,17 +229,18 @@ def needs_consent(plan:dict, settings:dict, unmetered:bool=False) -> bool:
         return False
     return (missing>=LARGE_UPDATE or missing==plan["unique_payload_bytes"] or not settings["automatic_downloads"] or not unmetered and not settings["allow_metered_or_unknown"])
 
-def approve_download(plan:dict, settings:dict, unmetered:bool=False) -> bool:
+def approve_download(plan:dict, settings:dict, unmetered:bool=False, *, force_fresh:bool=False, resource:bool=False) -> bool:
     missing=plan["missing_bytes"]
     total=plan["payload_bytes"]
+    print("Resource-level compressed patch:" if resource else "Fixed-block update:")
     print(f"Update size: {missing:,} bytes ({missing/1_000_000:.1f} MB) to download; {total:,} bytes new installed files.")
     print(f"Free space: {plan['free_space']:,} bytes; required for rollback-safe staging: {plan['required_space']:,} bytes.")
     if plan["free_space"]<plan["required_space"]:
         print("Not enough space. Current game kept.")
         return False
-    if missing==plan["unique_payload_bytes"] and missing>0:
+    if not resource and missing==plan["unique_payload_bytes"] and missing>0:
         print("No reusable local blocks; this is a full game-data download.")
-    if not needs_consent(plan,settings,unmetered):
+    if not force_fresh and not needs_consent(plan,settings,unmetered):
         return True
     if not sys.stdin.isatty():
         return False
@@ -189,11 +254,61 @@ def chunk_asset_url(origin:str,name:str) -> str:
         raise UpdateError("Invalid content-addressed chunk name")
     return BASE+CHUNK_NAMESPACE+origin+"/"+name
 
-def check_and_update(root: pathlib.Path, key: bytes, settings:dict) -> dict | None:
+def patch_metadata(base_version:str,target_version:str,key:bytes,target_raw:bytes,target_sig:bytes,root:pathlib.Path):
+    tag=D.release_tag(base_version,target_version)
+    try:
+        payload=json.loads(bounded_get(patch_release_api(base_version,target_version),MAX_RELEASE_JSON))
+    except ReleaseNotFound:
+        return None
+    if not isinstance(payload,dict) or payload.get("tag_name")!=tag or payload.get("draft") is not False or payload.get("prerelease") is not True:
+        raise UpdateError("Resource patch release must be exact immutable dedicated prerelease")
+    assets=payload.get("assets")
+    if not isinstance(assets,list) or not 2<=len(assets)<=D.MAX_ASSETS+2:
+        raise UpdateError("Resource patch asset list invalid")
+    index={}
+    for a in assets:
+        if not isinstance(a,dict):
+            raise UpdateError("Malformed resource patch asset")
+        name=a.get("name")
+        if not isinstance(name,str) or name in index:
+            raise UpdateError("Duplicate resource patch asset")
+        url=BASE+tag+"/"+name
+        size=a.get("size");sha=a.get("digest")
+        limit=D.MAX_MANIFEST if name==D.RECIPE_NAME else 64 if name==D.SIGNATURE_NAME else CHUNK
+        if not approved_asset_url(url) or a.get("state")!="uploaded" or a.get("browser_download_url")!=url or type(size) is not int or not 0<size<=limit or name==D.SIGNATURE_NAME and size!=64 or not isinstance(sha,str) or re.fullmatch(r"sha256:[0-9a-f]{64}",sha) is None:
+            raise UpdateError("Resource patch metadata asset rejected")
+        index[name]=(url,size,sha[7:])
+    if D.RECIPE_NAME not in index or D.SIGNATURE_NAME not in index:
+        raise UpdateError("Signed resource recipe missing")
+    def get(name):
+        url,size,sha=index[name]
+        blob=bounded_get(url,size,asset=True,exact=size)
+        if digest(blob)!=sha:
+            raise UpdateError("Resource patch metadata checksum mismatch")
+        return blob
+    recipe_raw,recipe_sig=get(D.RECIPE_NAME),get(D.SIGNATURE_NAME)
+    recipe=D.authenticate_recipe(recipe_raw,recipe_sig,key)
+    base_raw,base_sig=D.installed_metadata(root,base_version)
+    D.bind_recipe(recipe,base_raw,base_sig,target_raw,target_sig,key)
+    expected={D.asset_name(a):(a["size"],a["sha256"]) for a in recipe["assets"]}
+    if set(index)!=set(expected)|{D.RECIPE_NAME,D.SIGNATURE_NAME}:
+        raise UpdateError("Resource patch asset set differs from authenticated recipe")
+    for name,(size,sha) in expected.items():
+        if index[name][1:]!=(size,sha):
+            raise UpdateError("Resource literal remote size/digest differs from authenticated recipe")
+    return recipe_raw,recipe_sig,expected
+
+def check_and_update(root: pathlib.Path,key:bytes,settings:dict,*,resource_enabled:bool=False,launcher_lock_held:bool=False,force_fixed:bool=False) -> dict | None:
     if not key:
         return None
+    if not launcher_lock_held:
+        raise UpdateError("Launcher update lock required")
     pointer=read_pointer(root)
-    found=latest_windows_release(pointer["active"])
+    active=pointer["active"]
+    base=authenticated_installed_manifest(root,active,key)
+    if base["schema"]!=2 or base.get("chunk_namespace")!=CHUNK_NAMESPACE or not verified_folder(root/"versions"/active,base):
+        raise UpdateError("Installed base is not an authenticated compatible Windows release; initial installer required")
+    found=latest_windows_release(active)
     if not found:
         return None
     latest, assets=found
@@ -207,16 +322,35 @@ def check_and_update(root: pathlib.Path, key: bytes, settings:dict) -> dict | No
     manifest=authenticate_manifest(raw,sig,key)
     if manifest["version"]!=latest or manifest["schema"]!=2 or manifest["chunk_namespace"]!=CHUNK_NAMESPACE:
         raise UpdateError("Signed manifest version or chunk namespace invalid")
-    plan=plan_update(root,raw,sig,key)
-    # No OS metered detection is assumed; treat unknown as metered.
-    if not approve_download(plan,settings):
-        return None
     def fetch(name,length,origin):
-        if not name.startswith("winchunk-") or not name.endswith(".bin") or len(name)!=77 or not 0<length<=CHUNK:
+        if not 0<length<=CHUNK or version(origin)>version(latest):
             raise UpdateError("Unapproved download chunk")
-        if version(origin)>version(latest):
-            raise UpdateError("Unapproved chunk origin")
         return bounded_get(chunk_asset_url(origin,name),length,asset=True,exact=length)
+    if resource_enabled and not force_fixed:
+        selected=patch_metadata(active,latest,key,raw,sig,root)
+        if selected is not None:
+            recipe_raw,recipe_sig,expected=selected
+            plan=D.plan_update(root,recipe_raw,recipe_sig,raw,sig,key)
+            if not approve_download(plan,settings,force_fresh=True,resource=True):
+                return None
+            tag=D.release_tag(active,latest)
+            def literal(name,length,exact_tag):
+                if exact_tag!=tag or name not in expected or expected[name][0]!=length or not 0<length<=CHUNK:
+                    raise UpdateError("Unapproved resource literal download")
+                return bounded_get(literal_asset_url(active,latest,name),length,asset=True,exact=length)
+            result=D.apply_update(root,recipe_raw,recipe_sig,raw,sig,key,literal,fetch,
+                approved_download_bytes=plan["missing_bytes"],approved_consent_id=plan["consent_id"],launcher_lock_held=True,
+                progress=lambda done,total:print(f"Downloaded {done:,} / {total:,} bytes"))
+            # Only after authenticated activation, preserve current+previous.
+            from update_core import prune_verified_old_versions
+            result["removed"]=prune_verified_old_versions(root,key)
+            return result
+        print("No compatible resource patch; fixed-block update requires fresh approval.")
+    elif force_fixed:
+        print("Explicit fixed-block update requested; fresh approval required.")
+    plan=plan_update(root,raw,sig,key)
+    if not approve_download(plan,settings,force_fresh=resource_enabled or force_fixed):
+        return None
     return apply_update(root,raw,sig,key,fetch,approved_download_bytes=plan["missing_bytes"],local_index=plan["index"],progress=lambda done,total:print(f"Downloaded {done:,} / {total:,} bytes"))
 
 def game_running() -> bool:
@@ -227,6 +361,19 @@ def game_running() -> bool:
         if any(row and row[0].lower()==executable.lower() for row in csv.reader(result.stdout.splitlines())):
             return True
     return False
+
+def verified_game_path(root:pathlib.Path,key:bytes) -> tuple[str,pathlib.Path]:
+    current=read_pointer(root)["active"]
+    directory=root/"versions"/current
+    require_plain(root/"versions")
+    require_plain(directory)
+    exe=directory/"MaSoeurLaLune.exe"
+    require_plain(exe)
+    if key and not verified_folder(directory,authenticated_installed_manifest(root,current,key)):
+        raise UpdateError("Installed version verification failed; no game executed")
+    if not exe.is_file():
+        raise UpdateError("Installed game executable missing")
+    return current,exe
 
 def main() -> int:
     if os.name != "nt":
@@ -264,9 +411,9 @@ def main() -> int:
         # Preview and unprovisioned stable launchers are offline-only.
         if key and not PREVIEW_BUILD and settings["automatic_checks"] and "--offline" not in sys.argv and "--rollback" not in sys.argv and "--verify-only" not in sys.argv:
             try:
-                result=check_and_update(root,key,settings)
+                result=check_and_update(root,key,settings,resource_enabled=RESOURCE_DELTA_ENABLED,launcher_lock_held=True,force_fixed="--fixed-update" in sys.argv)
                 if result:
-                    print("Updated to",result["version"],"Downloaded bytes:",result["downloaded"],"Reused bytes:",result["reused"])
+                    print("Updated to",result["version"],"Downloaded bytes:",result["downloaded"],"Reused bytes:",result.get("reused","resource-level"))
                     for note in result["changes"]:
                         print("•",note)
             except Exception as e:
@@ -278,17 +425,12 @@ def main() -> int:
                 print("Authenticated rollback unavailable in preview.")
                 return 1
             rollback(root,key)
-        current=read_pointer(root)["active"]
-        directory=root/"versions"/current
-        require_plain(root/"versions")
-        require_plain(directory)
-        exe=directory/"MaSoeurLaLune.exe"
-        require_plain(exe)
-        if key and not verified_folder(directory,authenticated_installed_manifest(root,current,key)):
-            print("Installed version verification failed; no game executed.")
+        try:
+            current,exe=verified_game_path(root,key)
+        except (UpdateError,OSError) as exc:
+            print(str(exc))
             return 1
-        if not exe.is_file():
-            raise UpdateError("Installed game executable missing")
+        directory=exe.parent
         if "--verify-only" in sys.argv:
             if not key:
                 raise UpdateError("Publisher trust not provisioned")

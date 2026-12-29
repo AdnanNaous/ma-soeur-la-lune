@@ -41,6 +41,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Updater dependency failed" }
           python -B source/test/test_windows_update.py
           if ($LASTEXITCODE -ne 0) { throw "Updater tests failed" }
+          python -B source/test/test_windows_pck_delta.py
+          if ($LASTEXITCODE -ne 0) { throw "Resource recipe module tests failed" }
+          python -B source/test/test_windows_resource_launcher.py
+          if ($LASTEXITCODE -ne 0) { throw "Resource launcher integration tests failed" }
           $v=(Get-Content project/data/patch_notes.json -Raw | ConvertFrom-Json).version
           # BUILD remains the last published mobile sentinel; the candidate
           # uses its bundled notes version without changing BUILD.

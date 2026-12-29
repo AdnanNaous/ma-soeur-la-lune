@@ -1,0 +1,123 @@
+name: Windows resource patch staging (manual protected, no publication)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_recipe_commit:
+        description: Exact reviewed generator commit SHA / selected ref
+        required: true
+        type: string
+      base_version:
+        description: Previous published signed Windows stable version
+        required: true
+        type: string
+      target_version:
+        description: Newer signed Windows version staged privately
+        required: true
+        type: string
+      target_stage_run:
+        description: Successful protected Windows stable staging run ID
+        required: true
+        type: string
+      target_stage_commit:
+        description: Exact reviewed target staging head SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: windows-resource-patch-stage
+  cancel-in-progress: false
+jobs:
+  resource-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: windows-release-signing
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_VERSION: ${{ inputs.base_version }}
+      TARGET_VERSION: ${{ inputs.target_version }}
+      TARGET_RUN: ${{ inputs.target_stage_run }}
+      TARGET_COMMIT: ${{ inputs.target_stage_commit }}
+      EXPECTED_RECIPE_COMMIT: ${{ inputs.expected_recipe_commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gate exact owner-reviewed revision and independent synthetic tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_RECIPE_COMMIT" =~ ^[a-f0-9]{40}$ && "$EXPECTED_RECIPE_COMMIT" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_RECIPE_COMMIT" ]]
+          [[ "$TARGET_COMMIT" =~ ^[a-f0-9]{40}$ && "$TARGET_RUN" =~ ^[0-9]{1,20}$ ]]
+          python -m pip install --disable-pip-version-check cryptography==50.0.0
+          PYTHONPATH=source/windows python - <<'PY'
+          import os,update_core as U
+          assert U.version(os.environ["TARGET_VERSION"])>U.version(os.environ["BASE_VERSION"])
+          PY
+          python -B source/test/test_windows_update.py
+          python -B source/test/test_windows_pck_delta.py
+          python -B source/test/test_windows_resource_launcher.py
+      - name: Verify approved target run and published signed base release identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=AdnanNaous/ma-soeur-la-lune
+          gh api "repos/$repo/actions/runs/$TARGET_RUN" > "$RUNNER_TEMP/target-run.json"
+          gh api "repos/$repo/releases/tags/ma-soeur-la-lune-$BASE_VERSION" > "$RUNNER_TEMP/base-release.json"
+          python - <<'PY'
+          import json,os,pathlib,re
+          t=pathlib.Path(os.environ["RUNNER_TEMP"])
+          run=json.loads((t/"target-run.json").read_text());base=json.loads((t/"base-release.json").read_text())
+          assert run["head_sha"]==os.environ["TARGET_COMMIT"] and run["conclusion"]=="success" and run["status"]=="completed"
+          assert run["event"]=="workflow_dispatch" and run["path"]==".github/workflows/windows-stable-stage.yml"
+          assert run["head_repository"]["full_name"]=="AdnanNaous/ma-soeur-la-lune"
+          assert not base["draft"] and not base["prerelease"] and base["tag_name"]=="ma-soeur-la-lune-"+os.environ["BASE_VERSION"]
+          assets=[a for a in base["assets"] if a["name"]=="MaSoeurLaLune-Windows.zip"]
+          assert len(assets)==1 and assets[0]["state"]=="uploaded" and 0<assets[0]["size"]<2147483648
+          assert re.fullmatch(r"sha256:[0-9a-f]{64}",assets[0]["digest"])
+          (t/"base-asset.json").write_text(json.dumps({"size":assets[0]["size"],"sha256":assets[0]["digest"][7:]}))
+          PY
+      - name: Retrieve exact approved portable packages (no execution)
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=AdnanNaous/ma-soeur-la-lune
+          mkdir "$RUNNER_TEMP/target-stage" "$RUNNER_TEMP/base-package"
+          gh run download "$TARGET_RUN" --repo "$repo" --name Windows-signed-stable-package --dir "$RUNNER_TEMP/target-stage"
+          gh release download "ma-soeur-la-lune-$BASE_VERSION" --repo "$repo" --pattern MaSoeurLaLune-Windows.zip --dir "$RUNNER_TEMP/base-package"
+          python - <<'PY'
+          import pathlib,os,hashlib,json
+          t=pathlib.Path(os.environ["RUNNER_TEMP"])
+          p=t/"base-package/MaSoeurLaLune-Windows.zip";a=json.loads((t/"base-asset.json").read_text())
+          with p.open("rb") as f: assert hashlib.file_digest(f,"sha256").hexdigest()==a["sha256"]
+          assert p.stat().st_size==a["size"]
+          targets=list((t/"target-stage").rglob("MaSoeurLaLune-Windows.zip"))
+          assert len(targets)==1 and targets[0].is_file()
+          (t/"target-path.txt").write_text(str(targets[0]))
+          PY
+      - name: Independently authenticate both portable signed full manifests
+        env:
+          WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B source/windows/prepare_pck_recipe_inputs.py --zip "$RUNNER_TEMP/base-package/MaSoeurLaLune-Windows.zip" --version "$BASE_VERSION" --out "$RUNNER_TEMP/base-verified"
+          python -B source/windows/prepare_pck_recipe_inputs.py --zip "$(cat "$RUNNER_TEMP/target-path.txt")" --version "$TARGET_VERSION" --out "$RUNNER_TEMP/target-verified"
+      - name: Generate and verify deterministic signed resource recipe
+        env:
+          WINDOWS_UPDATE_SIGNING_KEY_PEM_B64: ${{ secrets.WINDOWS_UPDATE_SIGNING_KEY_PEM_B64 }}
+          WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B source/windows/build_pck_delta.py --base-game "$RUNNER_TEMP/base-verified" --base-meta "$RUNNER_TEMP/base-verified" --target-game "$RUNNER_TEMP/target-verified" --target-meta "$RUNNER_TEMP/target-verified" --out "$RUNNER_TEMP/verified-resource-patch"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Windows-signed-resource-patch
+          path: ${{ runner.temp }}/verified-resource-patch/*
+          compression-level: 0
+          retention-days: 2

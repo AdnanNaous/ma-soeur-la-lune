@@ -289,7 +289,7 @@ class WindowsUpdate(unittest.TestCase):
         with self.assertRaises(U.UpdateError):
             validate_zip(target,manifest,raw,sig)
     def test_unapproved_cdn(self):
-        self.assertTrue(L.cdn_allowed("https://release-assets.githubusercontent.com/github-production-release-asset/a?x=y"))
+        self.assertTrue(L.cdn_allowed("https://release-assets.githubusercontent.com/github-production-release-asset/123/a0ef5922-c43b-429e-b116-e4a1ea2bfb1c?x=y"))
         for url in ["http://release-assets.githubusercontent.com/github-production-release-asset/a","https://release-assets.githubusercontent.com.evil.test/a","https://release-assets.githubusercontent.com@evil.test/a","https://release-assets.githubusercontent.com/github-production-release-asset/a#x","https://example.com/assets","https://release-assets.githubusercontent.com/github-production-release-asset/a\\evil"]:
             self.assertFalse(L.cdn_allowed(url))
     def test_stable_release_requires_complete_assets(self):
