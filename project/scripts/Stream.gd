@@ -22,6 +22,7 @@ class Pic extends RefCounted:
 	var mips := 0
 	var fmt := 0
 	var full := 0                    # bytes in the file
+	var lite_top_cut := 0             # original highest mip levels omitted in Android Lite only
 	var bytes := 0                   # bytes on the graphics chip
 	var cut := -1                    # how many times halved, -1 when away
 	var st := 0                      # 0 at rest, 1 waiting, 2 being read
@@ -136,6 +137,37 @@ static func compact_fallback(n: String) -> Texture2D:
 	var t := ImageTexture.create_from_image(drawn(q))
 	t.set_size_override(logical)
 	return t
+# Android Lite keeps exact existing mip tails, not re-encoded or resized art.
+# Full, PC, source geometry and all visibility/light/water/puzzle logic stay unchanged.
+static var lite_tail_manifest_read := false
+static var lite_tails: Dictionary = {}
+static func lite_tail_active() -> bool:
+	return OS.has_feature("mobile_lite") or (OS.has_feature("editor") and "--lite-tail-preview-test" in OS.get_cmdline_user_args())
+static func lite_tail_cut(base: String, path: String, logical: Vector2i, real: Vector2i, mips: int, fmt: int, size: int) -> int:
+	if not lite_tail_active():
+		return 0
+	if not lite_tail_manifest_read:
+		lite_tail_manifest_read = true
+		var data_path := "res://data/mobile_lite_tail.json"
+		if FileAccess.file_exists(data_path):
+			var doc = JSON.parse_string(FileAccess.get_file_as_string(data_path))
+			if doc is Dictionary and doc.get("format") == 1 and doc.get("entries") is Dictionary:
+				lite_tails = doc.entries
+	var e = lite_tails.get(base)
+	if not e is Dictionary:
+		return 0
+	var cut := int(e.get("cut",0))
+	if cut == 0:
+		return 0
+	var a: Dictionary = e
+	if OS.has_feature("editor") and e.get("editor") is Dictionary and e.editor.get("cache","") == path:
+		a = e.editor
+	var L = a.get("logical",[])
+	var R = a.get("real",[])
+	if cut not in [1,2] or a.get("cache","") != path or L.size()!=2 or R.size()!=2 or Vector2i(int(L[0]),int(L[1]))!=logical or Vector2i(int(R[0]),int(R[1]))!=real or int(a.get("mips",-1))!=mips or int(a.get("format",-1))!=fmt or int(a.get("bytes",-1))!=size:
+		push_error("Lite texture manifest mismatch: "+base)
+		return 0
+	return cut
 func pic(n: String) -> Pic:
 	## the shell, or null when this picture is not one we can take apart (small lossless ones, missing ones)
 	if P.has(n):
@@ -155,7 +187,8 @@ func pic(n: String) -> Pic:
 		var a := FileAccess.open(f,FileAccess.READ) if f != "" else null
 		if a and a.get_length() > 60 and a.get_buffer(4).get_string_from_ascii() == "GST2":
 			a.get_32()
-			var s := Vector2i(a.get_32(),a.get_32())
+			var imported_size := Vector2i(a.get_32(),a.get_32())
+			var s := imported_size
 			if entry != null:
 				s = atlas_logical_size(compact_atlases,base,s)
 			a.seek(36)
@@ -170,6 +203,7 @@ func pic(n: String) -> Pic:
 				q.mips = a.get_32()
 				q.fmt = a.get_32()
 				q.full = a.get_length()-52
+				q.lite_top_cut = lite_tail_cut(base,f,imported_size,q.real,q.mips,q.fmt,a.get_length())
 				q.t = ImageTexture.create_from_image(fresh(n))
 				q.t.set_size_override(s)
 				byid[q.t.get_instance_id()] = q
@@ -225,7 +259,7 @@ func read(q: Pic, cut: int) -> Array:
 		return [null,"can not be understood"]
 	return [im,""]
 func cut_of(q: Pic) -> int:
-	var k := int(Q.v("texn" if q.n.ends_with("_n") else "texd"))+q.soft+q.hurt
+	var k := LiteMipMath.relative_cut(int(Q.v("texn" if q.n.ends_with("_n") else "texd"))+q.soft+q.hurt,q.lite_top_cut)
 	while k > 0 and (mini(q.real.x,q.real.y) >> k < 64 or q.mips < k+2 or q.fmt < Image.FORMAT_DXT1):
 		k -= 1
 	return k

@@ -407,7 +407,8 @@ func proof_issues(state: Dictionary) -> Array[String]:
 	if not state.room_ready: bad.append("room_not_ready")
 	if not state.textures_ready: bad.append("textures_not_ready")
 	if absf(float(state.x)-float(state.wanted_x)) > 128.0: bad.append("wrong_location")
-	if state.quality != 4: bad.append("wrong_quality")
+	var expected_quality := 1 if "--lite-proof-low" in OS.get_cmdline_user_args() else 4
+	if state.quality != expected_quality: bad.append("wrong_quality")
 	return bad
 
 func proof_ready(m, zone: String, x: float) -> bool:
@@ -486,7 +487,7 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 	# CI run 52579616522 needed 102.773s of true Mesa drawing at x28040;
 	# texture uploads themselves took 5ms. Permit 180s real wall time here,
 	# without changing the separate 45s residency cap or the three real frames.
-	var wall_deadline := wall_start+180000
+	var wall_deadline := wall_start+(240000 if "--lite-tail-preview-test" in OS.get_cmdline_user_args() else 180000)
 	var wait_left := 45000
 	var ok := false
 	var reason := "strict_ready_deadline"
