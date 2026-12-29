@@ -483,7 +483,10 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 	Engine.time_scale = 0.0  # also stop scaled timers/FX while the real Stream continues
 	m.stream.wide = true
 	var wall_start := Time.get_ticks_msec()
-	var wall_deadline := wall_start+90000
+	# CI run 52579616522 needed 102.773s of true Mesa drawing at x28040;
+	# texture uploads themselves took 5ms. Permit 180s real wall time here,
+	# without changing the separate 45s residency cap or the three real frames.
+	var wall_deadline := wall_start+180000
 	var wait_left := 45000
 	var ok := false
 	var reason := "strict_ready_deadline"

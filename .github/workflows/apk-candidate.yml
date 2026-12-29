@@ -95,6 +95,9 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/second-stage-eligible" ]; then
             python3 -m pip install --quiet Pillow
+            GODOT="$RUNNER_TEMP/godot" python3 -B source/test/test_scene_proof_state.py
+            python3 -B source/test/test_second_stage_scene_plan.py
+            python3 -B source/test/test_verify_second_stage_capture.py
             python3 -B source/test/test_compare_second_stage_scenes.py
             if GODOT="$RUNNER_TEMP/godot" bash source/test/run-second-stage-scenes.sh "$RUNNER_TEMP/second-stage-baseline"; then
               python3 -B source/test/stage_mobile_imports.py --project project --compact-npcs --compact-small-npcs
