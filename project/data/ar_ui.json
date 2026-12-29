@@ -780,5 +780,6 @@
   "Android installer could not open. Retry or choose the official full update.": "تعذّر فتح مثبّت أندرويد. أعِد المحاولة أو اختر التحديث الرسمي الكامل.",
   "Android package identity could not be verified. You may choose the official full update.": "تعذّر التحقق من هوية الحزمة في أندرويد. يمكنك اختيار التحديث الرسمي الكامل.",
   "Could not retain verified update metadata.": "تعذّر حفظ بيانات التحديث الموثّق.",
-  "Verifying the retained update.": "جارٍ التحقق من التحديث المحفوظ."
+  "Verifying the retained update.": "جارٍ التحقق من التحديث المحفوظ.",
+  "Reduced Android download size with carefully tested decorative texture compression.": "تقليل حجم تنزيل أندرويد بضغط مدروس لخامات الزينة."
 }

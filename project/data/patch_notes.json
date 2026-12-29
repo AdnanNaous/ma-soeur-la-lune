@@ -1,13 +1,6 @@
 {
-  "version": "4.2.0",
+  "version": "4.2.1",
   "changes": [
-    "Smoother jumps, stairs and lantern controls.",
-    "Clearer cliff, wind and quest guidance.",
-    "Directional boss actions with a forgiving rhythm.",
-    "Reduced loading effects, camera work and decorative lighting.",
-    "Android 10 support target and automatic Potato quality.",
-    "Optional high-resolution backgrounds, downloaded only with consent.",
-    "Arabic and English language options.",
-    "Secure update identity and dismissible patch notes."
+    "Reduced Android download size with carefully tested decorative texture compression."
   ]
 }

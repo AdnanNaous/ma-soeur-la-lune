@@ -1,13 +1,5 @@
-# Ma Sœur, la Lune — 4.2.0
+# Ma Sœur, la Lune — Android 4.2.1 Preview
 
-A mobile-first gameplay, readability and accessibility update.
+An incremental Android-only download-size experiment based on the public 4.2.0 preview. Selected decorative color textures use a smaller GPU-native ASTC block format only when the actual source, original cache identity, logical dimensions, streaming mip cuts, and visible pixel/alpha comparison pass. Rejected assets stay identical. Player art, normal maps, puzzle clues, gameplay, cinematics, Windows and the stable release are unchanged.
 
-- More responsive jump, stair, lantern and interaction behavior; the cliff and rooftop wind challenge now have clearer guidance.
-- Forgiving directional boss gestures that still pulse with the music, clearer combat and dialogue clues, shorter ending and puzzles.
-- Android 10 compatibility target, conservative Potato defaults, bounded streaming and lighter lighting/title/loading presentation.
-- Optional verified high-resolution scenery download on the title; normal gameplay remains playable offline.
-- English and Arabic language options, with the original menu layout and shaped Arabic text.
-- In-game official update notice and patch notes with a close button; the Android installer handles package installation.
-- Secure signing migration from the previous publicly exposed test signer to a new private release identity. Install over the existing version; never uninstall solely to force an update.
-
-The release candidate is not Latest until the exact APK, size and signed migration have passed the release checks. On actual devices, validate the transition from the old package and save recovery before promotion.
+The signed APK must contain the exact approved cache bytes and be at least 20 MB smaller than the public 4.2.0 APK before a draft is retained. Real phone GPU performance, install and save migration remain unverified. Back up important saves; install over the existing app without uninstalling or clearing its data. This is not the stable release.
