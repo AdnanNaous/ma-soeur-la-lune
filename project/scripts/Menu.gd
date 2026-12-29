@@ -430,19 +430,29 @@ func update_page(y: float) -> void:
 		y += 24.0
 	y = head("Game updates",y)
 	var row := Row.new("Published version",localized_update_summary(update),42)
-	row.right = "Download" if update.state == "available" else "Check"
+	row.right = update.delta_action() if not update.delta_action().is_empty() else ("Download" if update.state == "available" else "Check")
 	put(row,Vector2(0,y),Vector2(w,maxf(150.0,Row.high(row,w))))
 	var refresh := func():
 		if is_instance_valid(row):
-			row.sub = localized_update_summary(update)
-			row.right = "Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check")
+			row.sub = update.delta_summary() if not update.delta_summary().is_empty() else localized_update_summary(update)
+			row.right = update.delta_action() if not update.delta_action().is_empty() else ("Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check"))
 			row.queue_redraw()
 	update.changed.connect(refresh)
 	row.tree_exiting.connect(func():
 		if is_instance_valid(update) and update.changed.is_connected(refresh):
 			update.changed.disconnect(refresh),CONNECT_ONE_SHOT)
 	row.tapped.connect(func():
-		if update.state == "available":
+		var patch_action := update.delta_action()
+		if patch_action == "Cancel":
+			update.cancel_delta()
+		elif patch_action == "Wait":
+			return
+		elif patch_action == "Patch":
+			confirm(I18n.fmt("Download and verify a smaller update (%s)? The installed APK must match exactly. Android will ask before installation.",update.delta_size_text()),"Download","Cancel",func(): update.start_delta())
+		elif patch_action == "Install":
+			confirm("Install the verified update? Keep your existing app to preserve saves. Android will ask before installation.","Install","Cancel",func():
+				update.install_delta())
+		elif update.state == "available":
 			confirm(I18n.fmt("Download the official Android update (%s)? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.",update.size_text()),"Download","Cancel",func():
 				if update.download() != OK:
 					update.state = "offline"
@@ -450,6 +460,16 @@ func update_page(y: float) -> void:
 		elif update.state != "checking":
 			update.check())
 	y += row.size.y+12.0
+	# Feature-enabled Android builds always retain a separate full-download
+	# consent route, including after install permission denial or patch failure.
+	if is_instance_valid(update.delta_manager):
+		var full := Row.new("Full package","Optional fallback. Uses more data than a patch.",42)
+		full.right = "Download"
+		put(full,Vector2(0,y),Vector2(w,maxf(120.0,Row.high(full,w))))
+		full.tapped.connect(func():
+			if update.state == "available" and update.delta_manager.state != "reconstructing":
+				confirm(I18n.fmt("Download the official Android update (%s)? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.",update.size_text()),"Download","Cancel",func(): update.download()))
+		y += full.size.y+12.0
 	y = toggle("Check automatically","Check at the title and periodically while you remain there. No APK is downloaded automatically; playing works offline.","updates_auto",y)
 	put(UI.para("Updates are installed by Android. Do not uninstall the existing game. You can keep playing offline.",UI.fn,UI.read(37,2.6),Color(.64,.70,.85)),Vector2(0,y+14),Vector2(w,116))
 func look(c: Control, s: float) -> void:
@@ -1355,3 +1375,4 @@ class Ask extends Control:
 		var w := minf(size.x*.80,1300.0)
 		var h := LocalizedDraw.block_size(UI.fi,q,HORIZONTAL_ALIGNMENT_CENTER,w,z).y
 		LocalizedDraw.block(self,UI.fi,Vector2((size.x-w)*.5,size.y*.50-h+z*.6),q,HORIZONTAL_ALIGNMENT_CENTER,w,z,-1,Color(.96,.97,1.0))
+
