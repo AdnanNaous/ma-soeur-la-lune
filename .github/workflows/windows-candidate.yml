@@ -1,0 +1,138 @@
+name: Windows x64 candidate (no publication)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["kiriko/windows-candidate-*"]
+permissions:
+  contents: read
+concurrency:
+  group: windows-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GODOT_VERSION: 4.6.3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gate source and updater tests
+        run: |
+          python -m pip install --disable-pip-version-check cryptography==50.0.0 PyInstaller==6.16.0
+          if ($LASTEXITCODE -ne 0) { throw "Updater dependency failed" }
+          python -B source/test/test_windows_update.py
+          if ($LASTEXITCODE -ne 0) { throw "Updater tests failed" }
+          $v=(Get-Content project/data/patch_notes.json -Raw | ConvertFrom-Json).version
+          # BUILD remains the last published mobile sentinel; the candidate
+          # uses its bundled notes version without changing BUILD.
+          python -B source/windows/stage_windows.py --project project --version $v
+          if ($LASTEXITCODE -ne 0) { throw "Windows staging failed" }
+          "VER=$v" >> $env:GITHUB_ENV
+      - name: Fetch official Godot 4.6.3 and Windows-compatible templates
+        run: |
+          $v=$env:GODOT_VERSION
+          $base="https://github.com/godotengine/godot/releases/download/$v-stable"
+          curl.exe -fLsS --retry 3 --max-time 420 "$base/Godot_v$v-stable_win64.exe.zip" -o "$env:RUNNER_TEMP/godot.zip"
+          if ($LASTEXITCODE -ne 0) { throw "Godot download failed" }
+          Expand-Archive "$env:RUNNER_TEMP/godot.zip" "$env:RUNNER_TEMP/godot"
+          $console=(Get-ChildItem "$env:RUNNER_TEMP/godot" -Recurse -Filter "*_console.exe" | Select-Object -First 1).FullName
+          if (!(Test-Path $console)) { throw "Godot console executable unavailable" }
+          "GODOT_EXE=$console" >> $env:GITHUB_ENV
+          curl.exe -fLsS --retry 3 --max-time 900 "$base/Godot_v$v-stable_export_templates.tpz" -o "$env:RUNNER_TEMP/templates.zip"
+          if ($LASTEXITCODE -ne 0) { throw "Godot template download failed" }
+          $d="$env:APPDATA/Godot/export_templates/$v.stable"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          # 7-Zip is preinstalled on windows-latest. Extract only pinned
+          # Windows templates and compatibility dependencies, never APKs.
+          $z="${env:ProgramFiles}/7-Zip/7z.exe"
+          & $z e "$env:RUNNER_TEMP/templates.zip" "templates/windows_release_x86_64.exe" "templates/windows_release_x86_64_console.exe" "templates/libEGL.x86_64.dll" "templates/libGLESv2.x86_64.dll" "templates/accesskit.x86_64.dll" "templates/version.txt" "-o$d" -y
+          if ($LASTEXITCODE -gt 1) { throw "Windows template extraction failed" }
+          # Official 4.6.3 templates have statically linked ANGLE; optional DLLs may be absent.
+          foreach ($f in @("windows_release_x86_64.exe","windows_release_x86_64_console.exe","version.txt")) {
+            if (!(Test-Path "$d/$f")) { throw "Missing required template $f" }
+          }
+          Remove-Item "$env:RUNNER_TEMP/templates.zip"
+      - name: Import original PC art and verify desktop profile tests
+        run: |
+          & $env:GODOT_EXE --headless --path project --import *> "$env:RUNNER_TEMP/import.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/import.log" -Pattern "SCRIPT ERROR|Parse Error|Failed to load script")) { Get-Content "$env:RUNNER_TEMP/import.log" -Tail 80; throw "Import failed" }
+          & $env:GODOT_EXE --headless --path project --script res://scripts/TestDesktopQuality.gd *> "$env:RUNNER_TEMP/quality.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/quality.log" -Pattern "DESKTOP_QUALITY_CHECKS=\d+ FAILURES=0")) { throw "Desktop quality checks failed" }
+          # Import may regenerate .import metadata; original PNG/audio
+          # payloads must never change for the PC edition.
+          $art=git diff --name-only -- project/tex project/audio | Where-Object { $_ -match '\.(png|ogg|wav|mp3|webp|glb|gltf)$' }
+          if ($art) { throw "Original asset changed in PC staging: $art" }
+      - name: Keyboard, mouse, gamepad, puzzles and source world regression
+        run: |
+          $env:APPDATA="$env:RUNNER_TEMP/desk-test-appdata"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          & $env:GODOT_EXE --headless --fixed-fps 60 --path project -- --desk-test *> "$env:RUNNER_TEMP/desk.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/desk.log" -Pattern "DESK FAIL|SCRIPT ERROR|Parse Error|missing art") -or !(Select-String -Path "$env:RUNNER_TEMP/desk.log" -Pattern "DESK DONE\s+\d+ ok, 0 failed")) {
+            Get-Content "$env:RUNNER_TEMP/desk.log" -Tail 100
+            throw "Desktop interaction gate failed"
+          }
+      - name: Export Windows x64 candidate with original full art
+        run: |
+          New-Item -ItemType Directory -Force "out/MaSoeurLaLune" | Out-Null
+          $exe=(Join-Path (Get-Location) "out/MaSoeurLaLune/MaSoeurLaLune.exe")
+          & $env:GODOT_EXE --headless --path project --export-release Windows $exe *> "$env:RUNNER_TEMP/export.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/export.log" -Pattern "SCRIPT ERROR|Parse Error|Failed to load script")) { throw "Windows export failed" }
+          foreach ($f in @("MaSoeurLaLune.exe","MaSoeurLaLune.pck","MaSoeurLaLune.console.exe")) {
+            if (!(Test-Path "out/MaSoeurLaLune/$f")) { throw "Missing Windows package file $f" }
+          }
+      - name: Authenticate candidate manifest with independently provisioned publisher key
+        env:
+          WINDOWS_UPDATE_SIGNING_KEY_PEM_B64: ${{ secrets.WINDOWS_UPDATE_SIGNING_KEY_PEM_B64 }}
+          WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+        run: |
+          python -B source/windows/publisher_sign.py --game out/MaSoeurLaLune --out "$env:RUNNER_TEMP/windows-chunks" --public-output "$env:RUNNER_TEMP/windows-publisher-public.pem" --version $env:VER --notes project/data/patch_notes.json
+          if ($LASTEXITCODE -ne 0) { throw "Publisher signature gate failed" }
+      - name: Verify binary and build offline-only portable preview launcher
+        run: |
+          python -B source/windows/validate_package.py out/MaSoeurLaLune --report "$env:RUNNER_TEMP/windows-size.json"
+          if ($LASTEXITCODE -ne 0) { throw "Windows binary structure failed" }
+          python -B source/windows/build_launcher.py --preview --publisher-public-key "$env:RUNNER_TEMP/windows-publisher-public.pem" --out out/launcher
+          if ($LASTEXITCODE -ne 0) { throw "Launcher build failed" }
+          python -B source/windows/package_install.py --game out/MaSoeurLaLune --launcher out/launcher/MaSoeurLaLuneLauncher.exe --out out/MaSoeurLaLune-Windows-Preview.zip --version $env:VER --notes project/data/patch_notes.json --preview --signed-manifest-dir "$env:RUNNER_TEMP/windows-chunks" --publisher-public-key "$env:RUNNER_TEMP/windows-publisher-public.pem" --report "$env:RUNNER_TEMP/portable-size.json"
+          if ($LASTEXITCODE -ne 0) { throw "Portable initial install failed" }
+      - name: Launch actual portable Windows preview and reach a save
+        run: |
+          $env:APPDATA="$env:RUNNER_TEMP/exported-appdata"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          # Exercise the complete initial install, pointer and launcher,
+          # not merely a source scene. Preview embeds the real public key, but network is disabled.
+          Expand-Archive out/MaSoeurLaLune-Windows-Preview.zip "$env:RUNNER_TEMP/portable-smoke"
+          $exe=(Resolve-Path "$env:RUNNER_TEMP/portable-smoke/MaSoeurLaLune/MaSoeurLaLuneLauncher.exe").Path
+          $p=Start-Process $exe -ArgumentList "--preview-smoke" -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/exported.log" -RedirectStandardError "$env:RUNNER_TEMP/exported.err"
+          if (!$p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force; throw "Exported Windows smoke timed out" }
+          if ($p.ExitCode -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/exported.log","$env:RUNNER_TEMP/exported.err" -Pattern "SCRIPT ERROR|Parse Error|missing art")) { throw "Exported game failed" }
+          if (!(Get-ChildItem "$env:APPDATA" -Recurse -Filter save.json | Select-Object -First 1)) { throw "Exported game never reached a saved scene" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-preview-evidence
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/quality.log
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/desk.log
+            ${{ runner.temp }}/export.log
+            ${{ runner.temp }}/exported.log
+            ${{ runner.temp }}/exported.err
+            ${{ runner.temp }}/windows-size.json
+            ${{ runner.temp }}/portable-size.json
+            ${{ runner.temp }}/windows-chunks/MaSoeurLaLune-Windows-update.json
+            ${{ runner.temp }}/windows-chunks/MaSoeurLaLune-Windows-update.sig
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: MaSoeurLaLune-Windows-Preview
+          path: out/MaSoeurLaLune-Windows-Preview.zip
+          retention-days: 7
+          compression-level: 0

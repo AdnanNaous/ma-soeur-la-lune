@@ -71,7 +71,7 @@ static func migrate(c: Dictionary, cfg: Dictionary) -> void:
 ## The game never begins on Extreme: that is a wish, not a guess
 static func guess() -> int:
 	if not OS.has_feature("mobile"):
-		return 4
+		return DesktopQuality.tier(RenderingServer.get_video_adapter_name(),float(OS.get_memory_info().get("physical",0))/1073741824.0)
 	var suggested := rate(RenderingServer.get_video_adapter_name(),float(OS.get_memory_info().get("physical",0))/1073741824.0)
 	# The Android 10 path is deliberately conservative. User can raise quality.
 	return initial_tier(suggested,OS.get_version(),OS.has_feature("android"))

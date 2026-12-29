@@ -326,6 +326,8 @@ func show_title() -> void:
 		updates.auto_check.call_deferred(bool(G.cfg.updates_auto))
 		if updates.has_unseen_notes(str(G.cfg.updates_seen)):
 			tscreen.page.call_deferred("updates")
+	elif OS.has_feature("windows") and not OS.has_feature("windows_preview") and not testing() and not G.bot and updates.has_unseen_notes(str(G.cfg.updates_seen)):
+		tscreen.page.call_deferred("updates")
 func start(cont: bool) -> void:
 	# Do not carry optional network transfers into gameplay.
 	if is_instance_valid(hd_backgrounds) and is_instance_valid(hd_backgrounds.download):
@@ -1230,7 +1232,7 @@ class TitleUI extends Control:
 		L.append(["Settings",func(): page("set"),""])
 		L.append(["How to play",func(): page("help"),""])
 		L.append(["Credits",func(): page("about"),""])
-		if OS.has_feature("android"):
+		if OS.has_feature("android") or OS.has_feature("windows"):
 			L.append(["Updates",func(): page("updates"),""])
 		if Desk.pc and not Desk.lock:
 			L.append(["Quit",func(): m.get_tree().quit(),""])

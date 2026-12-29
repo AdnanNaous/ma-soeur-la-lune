@@ -71,8 +71,9 @@ func _ready() -> void:
 	l.add_child(light)
 	if pc and not lock:
 		if first:
-			# a computer starts with everything it has, sixty pictures a second
-			G.cfg.quality = top_quality()
+			# Suggest a conservative preset, not Extreme, on a new desktop.
+			G.cfg.quality = Q.guess()
+			G.cfg.fps = DesktopQuality.fps_for(G.cfg.quality)
 			if G.cfg.has("hz"):
 				G.cfg.hz = false
 		full_on = G.cfg.full and not OS.has_feature("editor")
@@ -555,14 +556,26 @@ func cursor(c: String) -> void:
 	var w := Input.MOUSE_MODE_VISIBLE if see else (Input.MOUSE_MODE_CONFINED_HIDDEN if full_on and get_window().has_focus() else Input.MOUSE_MODE_HIDDEN)
 	if Input.mouse_mode != w:
 		Input.mouse_mode = w
+func release_on_focus_loss() -> void:
+	# A release can arrive while another application has focus. Reset
+	# only the game's existing action states; no OS input injection.
+	down.clear()
+	for a in held.keys():
+		let(a)
+	for a in KEYS:
+		if InputMap.has_action(a):
+			Input.action_release(a)
+	fed = {"left":0.0,"right":0.0}
+	stick = Vector2.ZERO
+	stick2 = Vector2.ZERO
+	trig.clear()
+	last_x = 0
+	rep = 0.0
 func _notification(w: int) -> void:
 	if not pc or lock:
 		return
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		down.clear()
-		for a in held.keys():
-			let(a)
-		stick = Vector2.ZERO
+		release_on_focus_loss()
 		if G.main and G.main.get("world") and ctx() == "play":
 			G.main.open_menu()       # nobody dies while they answer the door
 	elif w == NOTIFICATION_WM_CLOSE_REQUEST:
