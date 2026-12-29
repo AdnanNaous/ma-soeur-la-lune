@@ -11,6 +11,8 @@ class Pic:
 	var n := "ch_weeper"
 	var cut := -1
 	var pr := 6.0
+	var st := 2
+	var goal := 0
 class Stream extends Node:
 	var wide := false
 	var full := false
@@ -19,6 +21,12 @@ class Stream extends Node:
 	var open_ := []
 	var frames := 0
 	var resolve_at := 3
+	var jobs := {}
+	var mx := Mutex.new()
+	var done_ := []
+	var flying := 0
+	var line := []
+	var reads := 0
 	func _ready():
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		need[Pic.new()] = true
@@ -98,6 +106,45 @@ func exercise():
 	# Permanent shortage stops at the deadline, remains failed.
 	state=await h.proof_wait_full(v,"crypt",21000.0,Time.get_ticks_msec()+20)
 	assert(h.proof_issues(state)==["textures_not_ready"])
+	# A dedicated residency budget is spent only inside these bounded waits.
+	# Simulate a slow render call between waits, keeping the overall wall cap.
+	v.stream.full=false
+	v.stream.resolve_at=v.stream.frames+2
+	var wall := Time.get_ticks_msec()+1500
+	var first: Dictionary = await h.proof_wait_window(v,"crypt",21000.0,500,wall)
+	assert(first.state.textures_ready and not first.expired)
+	assert(first.left_ms == 500-first.elapsed_ms)
+	var left: int = first.left_ms
+	OS.delay_msec(80) # stand-in for an expensive software draw, not an actual GL frame
+	v.stream.full=false
+	v.stream.resolve_at=v.stream.frames+2
+	var second: Dictionary = await h.proof_wait_window(v,"crypt",21000.0,left,wall)
+	assert(second.state.textures_ready and not second.expired)
+	assert(second.left_ms == left-second.elapsed_ms)
+	# No reset of wait budget, no wait when the wall or residency budget is used.
+	v.stream.full=false
+	v.stream.resolve_at=-1
+	var third: Dictionary = await h.proof_wait_window(v,"crypt",21000.0,20,Time.get_ticks_msec()+1000)
+	assert(third.expired and third.left_ms == 0 and not third.state.textures_ready)
+	before=v.stream.frames
+	var expired: Dictionary = await h.proof_wait_window(v,"crypt",21000.0,500,Time.get_ticks_msec()-1)
+	assert(expired.expired and before == v.stream.frames and not expired.state.textures_ready)
+	# Actual worker task ID and a completed-queue snapshot are separate from residency.
+	var pic := Pic.new()
+	var task := WorkerThreadPool.add_task(func(): OS.delay_msec(40),true)
+	v.stream.jobs[pic]=task
+	v.stream.flying=1
+	v.stream.line.append(pic)
+	v.stream.done_.append(pic)
+	var queue: Dictionary=h.proof_queue_snapshot(v)
+	assert(queue.flying==1 and queue.queued==1 and queue.done_waiting_upload==1 and queue.active_limit20.size()==1)
+	assert(queue.active_limit20[0].name==pic.n and queue.active_limit20[0].stage==2)
+	WorkerThreadPool.wait_for_task_completion(task)
+	v.stream.jobs.clear()
+	v.stream.line.clear()
+	v.stream.done_.clear()
+	v.stream.flying=0
+	assert(not v.stream.full)
 	paused=false
 	Engine.time_scale=1.0
 	v.stream.wide=false
@@ -107,7 +154,7 @@ func exercise():
 		quit(1)
 		return
 	assert(not paused and not v.stream.wide)
-	print("SCENE_PROOF_STATE_FIXTURE_CHECKS=15 FAILURES=0")
+	print("SCENE_PROOF_STATE_FIXTURE_CHECKS=24 FAILURES=0")
 	quit()
 '''
 def main():
@@ -122,6 +169,6 @@ def main():
         (p/"run.gd").write_text(FIXTURE)
         result=subprocess.run([os.environ.get("GODOT","godot"),"--headless","--path",str(p),"--script","run.gd"],capture_output=True,text=True,timeout=45)
         print(result.stdout,end="")
-        if result.returncode or "SCRIPT ERROR" in result.stdout+result.stderr or "SCENE_PROOF_STATE_FIXTURE_CHECKS=15 FAILURES=0" not in result.stdout or "reason=headless" not in result.stdout:
+        if result.returncode or "SCRIPT ERROR" in result.stdout+result.stderr or "SCENE_PROOF_STATE_FIXTURE_CHECKS=24 FAILURES=0" not in result.stdout or "reason=headless" not in result.stdout:
             raise SystemExit(result.stderr or "scene readiness fixture failed")
 if __name__=="__main__":main()
