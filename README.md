@@ -10,9 +10,9 @@ A free 2.5D horror adventure. Your sister is gone, and the moon has not moved fo
 
 **Version 4.2.0 Preview · Android 10+ · Windows PC**
 
-<a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.0/MaSoeurLaLune.apk"><img src="shots/phone.png" width="400" alt="Download Android 4.2.0 preview APK"></a>
+<a href="ANDROID-DOWNLOADS.md"><img src="shots/phone.png" width="400" alt="Choose your Android edition"></a>
 <br>
-995.1 MB · [Android release notes](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/tag/ma-soeur-la-lune-4.2.0)
+[Choose Android edition](ANDROID-DOWNLOADS.md) · Full preview 995.1 MB · Lite in development
 <br>
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only/MaSoeurLaLune-Windows-Preview.zip"><img src="shots/pc.png" width="400" alt="Download Windows 4.2.0 preview ZIP"></a>
 <br>
