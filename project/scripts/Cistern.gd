@@ -130,7 +130,7 @@ func build() -> void:
 	w.plat("p_brick",HIGH_X,LEDGE,118)
 	for s in [-1.0,1.0]:
 		w.chain(HIGH_X+s*96.0,LEDGE-1200.0,LEDGE+6.0,-3,19.0,4.2)
-	w.lamp_light(HIGH_X,LEDGE-190.0,420,.8,Color(1,.72,.42),false)
+	w.lamp_light(HIGH_X,LEDGE-190.0,420,.8,Color(1,.72,.42),false,true)
 	w.inter("valve0",Vector2(LOW_X,0),86,"Turn",func(): await let_in(),func(): return tank == 0 and not G.flag("cist_gate"))
 	w.inter("valve1",Vector2(HIGH_X,LEDGE),96,"Turn",func(): await let_out(),func(): return not G.flag("cist_gate"))
 	w.inter("chigh",Vector2(HIGH_X,0),90,"Look",func(): await Pz.note(w,"cist_high"),func(): return tank == 0 and not G.flag("cist_gate"))

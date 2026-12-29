@@ -16,7 +16,7 @@ var help: Pz.Help
 var br := 0.0
 const HER := Vector2(8850.0,-760.0)
 func build() -> void:
-	far_l = w.lamp_light(HER.x,HER.y,520,0.0,Color(1,.72,.40),false)
+	far_l = w.lamp_light(HER.x,HER.y,520,0.0,Color(1,.72,.40),false,true)
 	far_g = FX.glow(Color(1,.76,.46,0.0),150)
 	far_g.position = HER
 	far_g.z_index = -9

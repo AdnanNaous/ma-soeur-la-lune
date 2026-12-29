@@ -14,6 +14,15 @@ signed package with a new BUILD version is ready.
   memory-pressure-aware; frame measurements are accumulated without scanning
   the whole sample window each frame, reset after loading and pauses, and
   bounded. Loading uses a native lightweight card on lower/pressured devices.
+- **Camera presentation:** For mobile, point-light candidates are selected against
+  the current two-dimensional camera rectangle and their actual light radius.
+  Budget only visible decorative lights; preserve on-screen interaction/rest/
+  puzzle lights. No stale prior-frame threshold at doors or fast turns. Hidden
+  foreground art skips unnecessary fade updates; it reappears using current
+  camera bounds and a conservative overlap margin. Logical enemies, collision,
+  triggers, story timers and near-camera prefetch remain independent of render
+  visibility. The existing Stream requests nearby cells and bounded predictive
+  residency, not only pixels currently visible.
 - **Controls:** Fresh finger ownership, unlock/pause cleanup, buffered short
   jump taps, repeated-flare throttling before spending resources or spawning
   effects, and collision-validated recovery to authored stair landings in
@@ -61,11 +70,12 @@ Godot 4.8 headless source-only suite, no complete game art download:
 | Transition budgets | 30 |
 | Puzzle rules | 97 |
 | Lantern effects limits | 12 |
+| Current-camera presentation rules | 11 |
 | Real production input/player classes and authored stair colliders | 96 |
 | Frame sampling | 10 |
 | Mobile swipe states | 22 |
 | Ending boundaries | 11 |
-| **Total Godot assertions** | **339** |
+| **Total Godot assertions** | **350** |
 
 Python tests cover release identity negatives, neutral decoration references,
 and APK size reporting. The tests are shipped as source, not included in
@@ -78,6 +88,20 @@ Run the source suite:
 ```sh
 GODOT=godot bash source/test/run-mobile-source-checks.sh
 ```
+
+## Pinned Studio Research Lab route
+
+Applied principles from the owner's public [GAME-STUDIO-DEV-KIT Research Lab,
+commit 499326d](https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT/tree/499326dbbcd19cff8725405a36b45aa19f46b288/research):
+[streaming and persistent world](https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT/blob/499326dbbcd19cff8725405a36b45aa19f46b288/research/STREAMING-WORLD.md),
+[embodied motion](https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT/blob/499326dbbcd19cff8725405a36b45aa19f46b288/research/EMBODIED-MOTION.md),
+[native game UI](https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT/blob/499326dbbcd19cff8725405a36b45aa19f46b288/research/NATIVE-GAME-UI.md),
+[resource management](https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT/blob/499326dbbcd19cff8725405a36b45aa19f46b288/RESOURCE-MANAGEMENT.md),
+and [small-agent protocol](https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT/blob/499326dbbcd19cff8725405a36b45aa19f46b288/SMALL-AGENT-PROTOCOL.md).
+No educational fixtures, duplicate assets or engine changes are imported into the game.
+The current-camera presentation test covers two-axis light culling, protected essential
+lights, radius overlap, stable ties, rapid camera relocation, and unchanged logical data.
+Visibility rules are not evidence of measured FPS; profile the actual game as above.
 
 ## Size audit and next build
 

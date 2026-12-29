@@ -28,7 +28,7 @@ func build() -> void:
 		w.lamp_light(R+x-34.0,-1500,300,.9,Color(1,.62,.32),false)
 	var s := w.prop("lamppost",R+LAMP,-1464,1.15,-4)
 	e = w.emis("lamppost",s,1.7,.2)
-	lt = w.lamp_light(R+LAMP-16.0,-1464-400,980,0.0,Color(1,.72,.42))
+	lt = w.lamp_light(R+LAMP-16.0,-1464-400,980,0.0,Color(1,.72,.42),true,true)
 	w.inter("towerlamp",Vector2(R+LAMP,-1460),70,"Look",func(): await Pz.note(w,"flame1" if G.flag("tower_lamp") else "flame2"),func(): return not G.flag("tower_lamp"))
 	streaks = Streaks.new()
 	streaks.f = self

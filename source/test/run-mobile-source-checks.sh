@@ -13,7 +13,7 @@ config/name="MSLL Source Unit Tests"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 GODOT
-for script in TransitionBudget MobileTransitionCard UpdateCheck SettingsStore PuzzleRules LanternFxBudget TestLanternFxBudget TestTransitionBudget TestUpdateCheck TestSettingsStore TestPuzzleRules; do
+for script in TransitionBudget MobileTransitionCard UpdateCheck SettingsStore PuzzleRules LanternFxBudget CameraPresentationBudget TestCameraPresentationBudget TestLanternFxBudget TestTransitionBudget TestUpdateCheck TestSettingsStore TestPuzzleRules; do
     cp "$repo/project/scripts/$script.gd" "$tmp/pure/scripts/"
 done
 # Optional verified public metadata fixture, never required to hit the live network in unit tests.
@@ -39,6 +39,7 @@ run_test "$tmp/pure" '^SETTINGS_STORE_TEST checks=[1-9][0-9]* failures=0$' setti
 run_test "$tmp/pure" '^TRANSITION_BUDGET_TEST checks=[1-9][0-9]* failures=0$' streaming --script res://scripts/TestTransitionBudget.gd
 run_test "$tmp/pure" '^PUZZLE_RULES_CHECKS=[1-9][0-9]* FAILURES=0$' rules --script res://scripts/TestPuzzleRules.gd
 run_test "$tmp/pure" '^LANTERN_FX_CHECKS=[1-9][0-9]* FAILURES=0$' lantern --script res://scripts/TestLanternFxBudget.gd
+run_test "$tmp/pure" '^CAMERA_PRESENTATION_CHECKS=[1-9][0-9]* FAILURES=0$' presentation --script res://scripts/TestCameraPresentationBudget.gd
 # These scenes exercise actual game classes with no production art or exported APK.
 cp -a "$repo/project/project.godot" "$repo/project/Main.tscn" "$repo/project/look.tscn" "$repo/project"/icon*.png "$repo/project/scripts" "$repo/project/shaders" "$repo/project/data" "$tmp/game/"
 cp "$repo/source/test/ControlSafety.tscn" "$tmp/game/ControlSafety.tscn"

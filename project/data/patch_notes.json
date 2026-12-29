@@ -1,7 +1,7 @@
 {
   "version": "UNRELEASED",
   "changes": [
-    "Candidate only: Bound Android transition streaming and room construction; reduce frame-time sampling overhead.",
+    "Candidate only: Bound Android streaming, room construction and current-camera decorative lights; reduce frame-time sampling overhead.",
     "Candidate only: Improve touch ownership, buffered jumps, flare input throttling and safe stair landings.",
     "Candidate only: Simplify the bell response, improve shadow puzzle visibility and directional hints.",
     "Candidate only: Replace precise mobile boss timing with directional swipes and shorten the ending.",

@@ -192,7 +192,7 @@ func errands() -> void:
 	var s = w.prop("pr_sheet",bx,w.gy(bx)+6,1.0,-3,false,0.0,1.1,true)
 	s.material.set_shader_parameter("cel",1.0)
 	w.lk["sheet"] = s
-	var l = w.lamp_light(bx-120,w.gy(bx)-34,240,0.0,Color(1,.62,.30))
+	var l = w.lamp_light(bx-120,w.gy(bx)-34,240,0.0,Color(1,.62,.30),true,true)
 	w.lk["shl"] = l
 	w.inter("blast",Vector2(bx,w.gy(bx)),110,"Kneel",func(): await last_lamp(),func(): return gone() and not G.flag("b_note"))
 	for i in w.inters:

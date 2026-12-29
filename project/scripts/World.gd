@@ -160,7 +160,7 @@ func emis(n: String, base: Sprite2D, power := 1.0, flick := 0.15) -> Sprite2D:
 	e.light_mask = 0
 	base.add_child(e)
 	return e
-func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28), orb := true) -> PointLight2D:
+func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28), orb := true, essential := false) -> PointLight2D:
 	## orb: the visible flame. Leave it out when the light comes from a window, or it reads as a ball hanging in the air
 	var l := FX.light(col, en, r)
 	l.position = Vector2(x,y)
@@ -172,6 +172,7 @@ func lamp_light(x: float, y: float, r: float, en: float, col := Color(1,.58,.28)
 	l.set_meta("g", g)
 	l.set_meta("e", en)
 	l.set_meta("r", r)
+	l.set_meta("presentation_essential",essential)
 	amb_l.append(l)
 	if orb or col.r > col.b*1.3:   # cold light that comes from nowhere has no lamp, so it has no glow in the air either
 		halo(l,r*(.95 if orb else .80),en*(.27 if orb else .20),col,6 if orb else 4)
@@ -1320,8 +1321,8 @@ var shr := {}
 func build_chapel() -> void:
 	gprop("chapel",8290,-12,.94,-15,false,0.0,1.4)
 	emis("chapel",get_child(-1),.62,.06)
-	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0),false)
-	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0),false)
+	lamp_light(8290,-680,700,.6,Color(.55,.72,1.0),false,true)
+	lamp_light(8290,-150,360,.7,Color(.55,.72,1.0),false,true)
 	Land.graves(self)
 	gprop("statue",8010,-8,.95,-8)
 	gprop("statue",8560,-8,.9,-8,true)
@@ -1509,7 +1510,7 @@ func build_crypt() -> void:
 	lk["cgate2b"] = wall(24060,-1400,30,36)
 	prop("altar",24290,2,.86,-6)
 	emis("altar",get_child(-1),1.0)
-	lamp_light(24290,-200,420,.9,Color(1,.62,.32),false)
+	lamp_light(24290,-200,420,.9,Color(1,.62,.32),false,true)
 	inter("brooch", Vector2(24290,0), 120, "Take", func(): await brooch(), func(): return G.flag("beam") and not G.has("brooch"))
 	inter("lift", Vector2(24470,0), 110, "Go down", func(): await go_cistern(), func(): return G.has("brooch"))
 	crypt.build()
@@ -2041,7 +2042,7 @@ func shrine(id: String, x: float) -> void:
 	var y := gy(x)
 	var s := prop("shrine",x,y+14,.92,-1,false,0.0,1.55)
 	emis("shrine",s,1.2,.25)
-	var l := lamp_light(x,y-175,430,1.05)
+	var l := lamp_light(x,y-175,430,1.05,Color(1,.58,.28),true,true)
 	var e := FX.parts("ember")
 	e.position = Vector2(x,y-178)
 	e.z_index = 6
@@ -2051,7 +2052,7 @@ func shrine(id: String, x: float) -> void:
 func lamp(id: String, x: float, y: float) -> void:
 	var s := prop("lamppost",x,y,1.0,-5)
 	var e := emis("lamppost",s,1.2,.2)
-	var l := lamp_light(x-14,y-347,560,0.0)
+	var l := lamp_light(x-14,y-347,560,0.0,Color(1,.58,.28),true,true)
 	lamps[id] = {"p":Vector2(x,y-300),"e":e,"l":l}
 	var on: bool = id in G.d.lamps
 	e.visible = on
@@ -2162,7 +2163,7 @@ func doorsteps() -> void:
 	## a warm patch of light on every doorstep: what opens can be seen from across the street
 	for i in inters:
 		if i.l in ["Enter","Leave","Go in","Balcony","Go down"] and not i.id.begins_with("dn"):
-			lamp_light(i.p.x,i.p.y-120,300,.62,Color(1,.70,.40),false)
+			lamp_light(i.p.x,i.p.y-120,300,.62,Color(1,.70,.40),false,true)
 func safe_ground() -> void:
 	## nothing walks, waits or wakes within 420 steps of a shrine
 	for e in enemies:
@@ -2482,20 +2483,7 @@ func _process(dt: float) -> void:
 	update_trigs()
 	stillness(dt)
 	RenderingServer.global_shader_parameter_set("lan", Vector3(pl.act.lan.global_position.x, pl.act.lan.global_position.y+30, 1.0 if pl.act.lantern_on else 0.0))
-	# only as many lamps as the picture level allows, the nearest first
-	var near_l: Array = []
-	for i in amb_l.size():
-		var l = amb_l[i]
-		var c := absf(l.position.x-cam_pos.x) < lamp_r and absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0
-		l.visible = c
-		if absf(l.position.x-cam_pos.x) < 2200.0 and l.energy > 0:
-			near_l.append(absf(l.position.x-cam_pos.x)+1.0)
-		if c and l.energy > 0:
-			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
-			l.offset = Vector2(sin(FX.t*7+i)*3, cos(FX.t*9+i)*3)
-			l.get_meta("g").scale = l.get_meta("g").scale.lerp(Vector2.ONE*l.texture_scale*256.0*.15/128.0*fl, .5)
-	near_l.sort()
-	lamp_r = near_l[int(Q.v("lights"))-1] if near_l.size() > int(Q.v("lights")) else 1e9
+	ambient_presentation()
 	gobo_v = lerpf(gobo_v,gobo_t,1.0-exp(-dt*1.5))
 	RenderingServer.global_shader_parameter_set("gobo",gobo_v)
 	for a in watchers:
@@ -2528,6 +2516,43 @@ func _process(dt: float) -> void:
 		veil.rotation += dt*.1
 	if crate and not plate_on:
 		crypt.weigh()
+func ambient_presentation() -> void:
+	# The mobile renderer budgets *the current view*, not the previous frame's
+	# horizontal threshold. It leaves world simulation and light energy alone.
+	var mobile := OS.has_feature("mobile")
+	var selected := {}
+	if mobile:
+		var candidates: Array = []
+		var half_view := view/maxf(.1,cam.zoom.x)*.5
+		var center := cam.position
+		for i in amb_l.size():
+			var light = amb_l[i]
+			if not is_instance_valid(light) or light.energy <= 0.0:
+				continue
+			var position_: Vector2 = light.global_position
+			var radius := float(light.get_meta("r",330.0))
+			# Build sortable records only for lights that can touch this frame.
+			if CameraPresentationBudget.intersects(center,half_view,position_,Vector2.ONE*radius):
+				candidates.append({"id":i,"position":position_,"radius":radius,"energy":light.energy,"essential":light.get_meta("presentation_essential",false)})
+		selected = CameraPresentationBudget.select_lights(candidates,center,half_view,int(Q.v("lights")))
+	var near_l: Array = []
+	for i in amb_l.size():
+		var l = amb_l[i]
+		if not is_instance_valid(l):
+			continue
+		var c := selected.has(i) if mobile else (absf(l.position.x-cam_pos.x) < lamp_r and absf(l.position.x-cam_pos.x) < view.x/cam_z*.5+float(l.get_meta("r",330.0))+80.0 and absf(l.position.y-cam_pos.y) < view.y/cam_z*.5+float(l.get_meta("r",330.0))+80.0)
+		l.visible = c
+		if not mobile and absf(l.position.x-cam_pos.x) < 2200.0 and l.energy > 0:
+			near_l.append(absf(l.position.x-cam_pos.x)+1.0)
+		if c and l.energy > 0:
+			var fl := 1.0+.07*sin(FX.t*9.0+i*3.0)+.05*sin(FX.t*21.0+i)
+			l.offset = Vector2(sin(FX.t*7+i)*3,cos(FX.t*9+i)*3)
+			var glow_node = l.get_meta("g",null)
+			if is_instance_valid(glow_node):
+				glow_node.scale = glow_node.scale.lerp(Vector2.ONE*l.texture_scale*256.0*.15/128.0*fl,.5)
+	if not mobile:
+		near_l.sort()
+		lamp_r = near_l[int(Q.v("lights"))-1] if near_l.size() > int(Q.v("lights")) else 1e9
 func update_view(_dt: float) -> void:
 	var sh := Vector2.ZERO
 	var rot := 0.0
@@ -2585,13 +2610,18 @@ func update_view(_dt: float) -> void:
 		for g in fgs:
 			var sx: float = g.x+g.L.position.x
 			var cx: float = sx+g.w*(1.0-2.0*g.o)*(1.0 if g.s.scale.x > 0 else -1.0)
+			var was_visible: bool = g.s.visible
+			var show_ := CameraPresentationBudget.foreground_visible(c.x,view.x/maxf(.1,cam.zoom.x)*.5,cx,g.w) if OS.has_feature("mobile") else absf(sx-c.x) < 2400.0
+			if OS.has_feature("mobile") and not show_:
+				g.s.visible = false
+				continue
 			var d := absf(cx-ps.x)
 			var tg := 1.0
 			if g.solid and d < g.w+150.0:
 				tg = lerpf(.10,.94,clampf((d-g.w*.8)/190.0,0,1)) if absf(g.s.position.y+g.L.position.y-ps.y) < 520 or g.w > 200 else 1.0
-			g.a = lerpf(g.a,tg,1.0-exp(-_dt*6.0)) if _dt > 0 else tg
+			g.a = lerpf(g.a,tg,1.0-exp(-_dt*6.0)) if _dt > 0 and (was_visible or not OS.has_feature("mobile")) else tg
 			g.s.modulate.a = g.a
-			g.s.visible = absf(sx-c.x) < 2400
+			g.s.visible = show_
 func moon_screen() -> Vector2:
 	return (moon_s.position-cam.position)*cam_z/view+Vector2(.5,.5) if moon_s and moon_size > 5 else Vector2(.5,-.4)
 func to_uv(p: Vector2) -> Vector2:
