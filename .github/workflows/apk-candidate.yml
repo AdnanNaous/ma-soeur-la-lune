@@ -2,7 +2,7 @@ name: Android secure release candidate
 # Only an explicit candidate marker triggers this build. A draft never changes Latest.
 on:
   push:
-    branches: [kiriko/mobile-polish-20261229]
+    branches: [kiriko/mobile-polish-20261229, kiriko/unified-4.2-review-20261229]
     paths: [MOBILE-RELEASE-CANDIDATE]
 permissions:
   contents: write

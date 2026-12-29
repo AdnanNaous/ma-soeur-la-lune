@@ -1,0 +1,14 @@
+# Unified 4.2 source review — not a release
+
+Review branch combines exact Android `ca954a1` (child of `dd9de48`), Windows gated resource-update review `79f739e`, and native title navigation `892231e`. Both merge parents are retained. All production assets are unchanged; platform staging happens only in separate disposable runner checkouts. Android import limits and compact texture proofs must never modify the Windows source or be reused as desktop `.godot` cache. Windows enables original S3TC/BPTC assets and disables ETC2/ASTC only in its runner; Android stages mobile ETC2/ASTC only in its runner. Separate imports are necessary because these are different platform representations, not duplicate development work.
+
+## Explicit candidate routing
+
+- Android secure candidate: a deliberate change to `MOBILE-RELEASE-CANDIDATE` on the unified review branch. Version 4.2.0 and versionCode 136 remain unchanged in the review. Candidate keeps strict real-scene/texture verification, private signer migration verification, and only an owner draft when actual signed APK is **less than 1,000,000,000 bytes**. Do not promote automatically.
+- Windows offline preview: create/change `WINDOWS-REVIEWED-CANDIDATE` with exactly `4.2.0` on the unified review branch; the workflow validates marker against bundled patch notes. Preview packages are network-disabled, no stable publication.
+- To run both against the **same exact Git commit**, change both markers in a single deliberately triggered commit after review, with no other source changes. To run sequentially, only change the corresponding marker and verify both `project`/`source` trees are identical. Neither marker is changed by this review. Old active refs/workflows are untouched.
+- The Windows stable protected workflow and resource patch workflow remain manual with exact approved SHA checks. Never modify `BUILD` or run the legacy APK publication workflow from the review ref. They are not review triggers.
+
+## Shared behavior and gates
+
+`Main.gd` title launch policy now cleanly selects Android polling and installed notes on supported real releases, Windows installed notes only, and no network/auto-modal in automated tests or previews. `Menu.gd` retains the Android delta UI and Windows offline notes, with Windows returning before Android-specific actions. `LetterPz.gd` retains the authored localized parchment and reachable fitted geometry. No Android install-package permission or Android delta custom feature is enabled. Windows resource updates remain disabled in the launcher build; two real signed versions and independent end-to-end validation are prerequisites to enabling them. Source tests do not substitute for actual Android device install/save migration, real GPU performance, Windows native full-art regression, signed packaging or publication evidence.

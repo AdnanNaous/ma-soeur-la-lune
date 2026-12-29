@@ -75,12 +75,28 @@ func run() -> void:
 	await until(func(): return G.main != null)
 	m = G.main
 	print("DESK exported: ",not OS.has_feature("editor"),"  desktop: ",Desk.pc,"  mode: ",Desk.mode)
-	if "--desk-test=visit" in OS.get_cmdline_user_args():
+	if "--desk-test=title" in OS.get_cmdline_user_args():
+		await title_navigation(true)
+	elif "--desk-test=letter" in OS.get_cmdline_user_args():
+		await until(func(): return is_instance_valid(m.tscreen),20000)
+		await w(200)
+		m.hud.shown = false
+		if is_instance_valid(m.tscreen):
+			m.tscreen.queue_free()
+		await w(2)
+		await letter_mouse()
+		Desk.release_on_focus_loss()
+		await w(10)
+		await letter_stick()
+	elif "--desk-test=visit" in OS.get_cmdline_user_args():
 		await until(func(): return m.playing,20000)
 		await visit()
 	else:
 		await title()
 		await hands()
+		Desk.release_on_focus_loss()
+		await clear()
+		await until(func(): return not m.busy and not m.loader.live and not m.cine.on and not m.qte_ui.live and m.world.pl.ctl,600)
 		await gates()
 		await gamepad()
 		await sentences()
@@ -88,12 +104,48 @@ func run() -> void:
 	print("DESK DONE  %d ok, %d failed" % [good,bad])
 	get_tree().quit(1 if bad > 0 else 0)
 # ------------------------------------------------------------------ from the title to the first room, with the keyboard only
-func title() -> void:
+func title_navigation(extended: bool) -> void:
 	await until(func(): return m.tscreen != null and is_instance_valid(m.tscreen),20000)
 	say("starts with keys, not with fingers",Desk.mode == "key" and not Input.emulate_touch_from_mouse)
 	await w(200)
+	if extended:
+		say("title fixture is root New Game, not patch note modal",not is_instance_valid(m.tscreen.sub) and not is_instance_valid(m.tscreen.ask) and m.tscreen.b[0].text == "New Game")
 	await tap(KEY_DOWN)
-	say("the title answers to the arrow keys",await seek("Settings",KEY_DOWN),lit())
+	# Exactly one real arrow event, not a permissive multi-key search.
+	say("the title answers to the arrow keys",lit() == "Settings",lit())
+	if not extended:
+		return
+	await tap(KEY_UP)
+	say("up returns to initial New Game",lit() == "New Game",lit())
+	axis(JOY_AXIS_LEFT_Y,1.0)
+	await w(3)
+	axis(JOY_AXIS_LEFT_Y,0.0)
+	await w(3)
+	say("one gamepad down reaches Settings",Desk.mode == "pad" and lit() == "Settings",lit())
+	await tap(KEY_UP)
+	say("keyboard can return from pad to New Game",Desk.mode == "key" and lit() == "New Game",lit())
+	# Exercise the same modal normal Windows launches when notes are unseen.
+	# The test explicitly opens it after the root-title probe so both routes
+	# have independent, meaningful assertions and disposable user data.
+	say("bundled patch notes are initially unseen",m.updates.has_unseen_notes(str(G.cfg.updates_seen)))
+	m.tscreen.page("updates")
+	await w(80)
+	Desk.scan()
+	var notes: Menu = Desk.menu_open()
+	say("unseen patch note modal is reachable",is_instance_valid(notes) and notes.part == "updates")
+	if not is_instance_valid(notes):
+		return
+	say("notes modal Close reachable by keyboard",await seek("×",KEY_UP,14),lit())
+	await tap(KEY_DOWN)
+	say("modal arrow stays within settings",lit() == "Picture" and Desk.menu_open() == notes,lit())
+	await tap(KEY_ESCAPE)
+	await w(90)
+	var saved_notes = SettingsStore.read(G.CFG)
+	say("closing patch notes acknowledges them once",not is_instance_valid(notes) and not m.updates.has_unseen_notes(str(G.cfg.updates_seen)) and saved_notes is Dictionary and saved_notes.get("updates_seen","") == m.updates.installed)
+	await tap(KEY_DOWN)
+	say("one arrow after note close returns to Settings",lit() == "Settings",lit())
+func title() -> void:
+	await title_navigation(false)
 	await tap(KEY_ENTER)
 	await w(60)
 	Desk.scan()
@@ -203,6 +255,14 @@ func hands() -> void:
 	key(KEY_LEFT,false)
 	await w(20)
 	say("no key, no step",absf(P.velocity.x) < 20)
+	key(KEY_D,true)
+	key(KEY_SPACE,true)
+	await w(2)
+	Desk.release_on_focus_loss()
+	say("focus loss releases movement and jump",Desk.down.is_empty() and Desk.held.is_empty() and not Input.is_action_pressed("right") and not Input.is_action_pressed("jump"))
+	key(KEY_D,false)
+	key(KEY_SPACE,false)
+	await w(80)
 	key(KEY_SPACE,true)
 	await w(6)
 	say("Space jumps",P.velocity.y < -100,int(P.velocity.y))
@@ -322,12 +382,24 @@ func gates() -> void:
 	say("arrows and E choose an answer",got[0] == 1,got[0])
 	await w(30)
 	# the menu, and back
+	Desk.release_on_focus_loss()
+	await clear()
+	var ready := await until(func(): return not m.busy and not m.loader.live and not m.cine.on and not m.qte_ui.live and m.world.pl.ctl,600)
+	say("menu fixture is a controllable world",ready)
+	if not ready:
+		print("MENU STATE busy=",m.busy," loader=",m.loader.live," cine=",m.cine.on," ctl=",m.world.pl.ctl," qte=",m.qte_ui.live," world=",m.world.zone," pos=",m.world.pl.position)
+		get_tree().quit(1)
+		return
 	await tap(KEY_ESCAPE)
 	await w(50)
 	say("Escape opens the menu",m.menu != null and is_instance_valid(m.menu) and get_tree().paused)
 	await tap(KEY_ESCAPE)
 	await w(60)
 	say("and closes it",(m.menu == null or not is_instance_valid(m.menu)) and not get_tree().paused)
+	Desk.release_on_focus_loss()
+	await letter_mouse()
+	await remaining_gates()
+func letter_mouse() -> void:
 	# her letter, put together with the mouse
 	m.busy = true
 	var over := [false]
@@ -374,7 +446,13 @@ func gates() -> void:
 		mouse(at,false)
 		await w(6)
 		say("the letter, with the mouse",L.fin)
-	await until(func(): return over[0],900)
+	var closed := await until(func(): return over[0],900)
+	say("letter closes after lamp reveal",closed)
+	if not closed:
+		get_tree().quit(1)
+		return
+func remaining_gates() -> void:
+	var over := [false]
 	# the moon lock
 	var res := [null]
 	(func(): res[0] = await m.moonlock()).call()
@@ -485,6 +563,8 @@ func gamepad() -> void:
 	pad(JOY_BUTTON_B,false)
 	await w(60)
 	say("B goes back",m.menu == null or not is_instance_valid(m.menu))
+	await letter_stick()
+func letter_stick() -> void:
 	# a puzzle without a mouse: the light is moved with the stick
 	m.busy = true
 	(func(): await m.letter()).call()
@@ -493,6 +573,7 @@ func gamepad() -> void:
 	for c in m.ui.get_children():
 		if c is LetterPz:
 			L = c
+	say("letter cut rows fit the sheet",L.cut[0] == 0.0 and L.cut[-1] == L.H and L.cut[0] < L.cut[1] and L.cut[1] < L.cut[2] and L.cut[2] < L.cut[3] and L.cut[3] < L.cut[4])
 	var n0: int = L.P.filter(func(z): return z.ok).size()
 	var p: Dictionary = L.P.filter(func(z): return not z.ok and not z.no)[-1]
 	for n in 4:        # a press without a movement turns the scrap round
@@ -510,7 +591,8 @@ func gamepad() -> void:
 		await w(4)
 	say("a piece of the letter, with the stick",L.P.filter(func(z): return z.ok).size() == n0+1)
 	L.finish()
-	await until(func(): return not is_instance_valid(L),900)
+	var lr: WeakRef = weakref(L)
+	await until(func(): return lr.get_ref() == null,900)
 	m.busy = false
 	key(KEY_D,true)
 	await w(3)
@@ -545,8 +627,10 @@ func sentences() -> void:
 		say("sentences for keys","press E" in Desk.words("tap the eye"))
 		return
 	var q := RegEx.create_from_string("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"")
+	# SwipePrompt is a mobile-only visual helper; desktop QTE/Strophe
+	# select their own key/gamepad prompts, not these touch labels.
 	for f in seen:
-		if not f.ends_with(".gd") or f.begins_with("Test") or f.ends_with("Shots.gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd"]:
+		if not f.ends_with(".gd") or f.begins_with("Test") or f.ends_with("Shots.gd") or f in ["Desk.gd","DeskTest.gd","Pilot.gd","Shots.gd","Wrong.gd","Play.gd","Probe.gd","UiShots.gd","Menu.gd","QTE.gd","Story.gd","SwipePrompt.gd"]:
 			continue
 		for x in q.search_all(FileAccess.get_file_as_string("res://scripts/"+f)):
 			if " " in x.get_string(1):

@@ -43,7 +43,7 @@ func _ready() -> void:
 		L = [["_x","×" if part == "updates" else "Back"]]
 		for q in PARTS:
 			L.append(["p:"+q[0],q[1]])
-		if OS.has_feature("android"):
+		if OS.has_feature("android") or OS.has_feature("windows"):
 			L.append(["p:updates","Updates"])
 	for q in L:
 		var b := Word.new(q[1],62 if not title else 54)
@@ -353,7 +353,7 @@ func settings() -> void:
 		"help":
 			help(y)
 		"updates":
-			if OS.has_feature("android"):
+			if OS.has_feature("android") or OS.has_feature("windows"):
 				update_page(y)
 		"about":
 			var y0 := y
@@ -428,6 +428,10 @@ func update_page(y: float) -> void:
 			put(UI.para(line,UI.fn,z,Color(.86,.91,1.0)),Vector2(0,y),Vector2(w,h))
 			y += h+5.0
 		y += 24.0
+	# Windows builds use the verified external launcher, not the APK
+	# browser/installer. The installed notes above remain available offline.
+	if OS.has_feature("windows"):
+		return
 	y = head("Game updates",y)
 	var initial_summary := update.delta_summary() if not update.delta_summary().is_empty() else localized_update_summary(update)
 	var row := Row.new("Published version",initial_summary,42)

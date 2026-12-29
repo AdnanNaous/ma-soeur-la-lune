@@ -54,16 +54,17 @@ func _ready() -> void:
 	var l := UI.para(TXT,UI.fi,38,Color(.13,.07,.09))
 	var localized := I18n.tr_text(TXT)
 	reveal_font = UI.display_font(UI.fi,localized)
-	if I18n.contains_arabic(localized):
-		# Preserve authored explicit line breaks; the torn strips depend on these rows.
-		# Fit on the same 620x780 paper with the true font instead of reflowing Arabic.
-		for text_line in localized.split("\n"):
-			while reveal_size > 20 and reveal_font.get_string_size(text_line,0,-1,reveal_size,0,TextServer.DIRECTION_RTL).x > 528.0:
-				reveal_size -= 1
-		while reveal_size > 20 and (reveal_font.get_height(reveal_size)+4.0)*localized.split("\n").size() > 690.0:
+	# Keep authored rows on the paper in both languages. Some English
+	# fonts have taller actual metrics than their nominal pixel size;
+	# otherwise the last cut can run beyond the sheet and be unclickable.
+	var direction := TextServer.DIRECTION_RTL if I18n.contains_arabic(localized) else TextServer.DIRECTION_LTR
+	for text_line in localized.split("\n"):
+		while reveal_size > 20 and reveal_font.get_string_size(text_line,0,-1,reveal_size,0,direction).x > 528.0:
 			reveal_size -= 1
-		l.add_theme_font_size_override("font_size",reveal_size)
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	while reveal_size > 20 and (reveal_font.get_height(reveal_size)+4.0)*localized.split("\n").size() > 690.0:
+		reveal_size -= 1
+	l.add_theme_font_size_override("font_size",reveal_size)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.remove_theme_color_override("font_shadow_color")
 	l.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
 	l.position = Vector2(48,54)

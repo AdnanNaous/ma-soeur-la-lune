@@ -71,8 +71,9 @@ func _ready() -> void:
 	l.add_child(light)
 	if pc and not lock:
 		if first:
-			# a computer starts with everything it has, sixty pictures a second
-			G.cfg.quality = top_quality()
+			# Suggest a conservative preset, not Extreme, on a new desktop.
+			G.cfg.quality = Q.guess()
+			G.cfg.fps = DesktopQuality.fps_for(G.cfg.quality)
 			if G.cfg.has("hz"):
 				G.cfg.hz = false
 		full_on = G.cfg.full and not OS.has_feature("editor")
@@ -390,13 +391,62 @@ func pick(c: Control, sound := true) -> void:
 	cur = c
 	at = c.get_global_rect().get_center()
 	ptr = at
+func scroll_focus(d: String) -> bool:
+	# Scrollable settings hide offscreen rows from the ordinary geometric
+	# scan. For vertical navigation within one page, reach the next authored
+	# row before picking it, so keyboard and gamepad can access every option.
+	if not pc or d not in ["up","down"] or not is_instance_valid(cur):
+		return false
+	var parent := cur.get_parent()
+	var page := parent.get_parent() as Menu.Page if parent else null
+	if not is_instance_valid(page) or parent != page.inner or page.most <= 0.0:
+		return false
+	var rows: Array[Control] = []
+	for child in parent.get_children():
+		if child is Control and not child.is_queued_for_deletion() and (child.has_signal("tapped") or child.has_signal("moved")):
+			rows.append(child)
+	var at_row := rows.find(cur)
+	var next := at_row+(-1 if d == "up" else 1)
+	if at_row < 0 or next < 0 or next >= rows.size():
+		return false
+	page.v = 0.0
+	page.reach(rows[next])
+	page._process(0.0)
+	if not rows[next].visible:
+		return false
+	pick(rows[next])
+	return true
+func title_step(d: String) -> bool:
+	# Root-title choices follow authored order, even when Windows adds an
+	# Updates button and the menu wraps onto two rows. Do not route modal
+	# pages (including the real unseen-patch-note page) through this path.
+	if not pc or mode == "touch" or not DIR.has(d) or not is_instance_valid(G.main):
+		return false
+	var title = G.main.tscreen
+	if not is_instance_valid(title) or title.gone or title.reading or is_instance_valid(title.sub) or is_instance_valid(title.ask):
+		return false
+	var choices: Array[Control] = []
+	for word in title.b:
+		if is_instance_valid(word) and word in T:
+			choices.append(word)
+	if choices.is_empty():
+		return false
+	var current := choices.find(cur)
+	if current < 0:
+		current = choices.find(get_viewport().gui_get_focus_owner())
+	pick(choices[TitleLaunchPolicy.next_index(choices.size(),current,d)])
+	return true
 func move(d: String) -> void:
 	virt = true
 	scan()
+	if title_step(d):
+		return
 	if T.is_empty():
 		return
 	if cur == null:
 		pick(T[0])
+		return
+	if scroll_focus(d):
 		return
 	if cur.has_signal("moved") and d in ["left","right"]:
 		cur.set("v",clampf(cur.get("v")+(cur.get("hi")-cur.get("lo"))*.05*DIR[d].x,cur.get("lo"),cur.get("hi")))
@@ -555,14 +605,26 @@ func cursor(c: String) -> void:
 	var w := Input.MOUSE_MODE_VISIBLE if see else (Input.MOUSE_MODE_CONFINED_HIDDEN if full_on and get_window().has_focus() else Input.MOUSE_MODE_HIDDEN)
 	if Input.mouse_mode != w:
 		Input.mouse_mode = w
+func release_on_focus_loss() -> void:
+	# A release can arrive while another application has focus. Reset
+	# only the game's existing action states; no OS input injection.
+	down.clear()
+	for a in held.keys():
+		let(a)
+	for a in KEYS:
+		if InputMap.has_action(a):
+			Input.action_release(a)
+	fed = {"left":0.0,"right":0.0}
+	stick = Vector2.ZERO
+	stick2 = Vector2.ZERO
+	trig.clear()
+	last_x = 0
+	rep = 0.0
 func _notification(w: int) -> void:
 	if not pc or lock:
 		return
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		down.clear()
-		for a in held.keys():
-			let(a)
-		stick = Vector2.ZERO
+		release_on_focus_loss()
 		if G.main and G.main.get("world") and ctx() == "play":
 			G.main.open_menu()       # nobody dies while they answer the door
 	elif w == NOTIFICATION_WM_CLOSE_REQUEST:

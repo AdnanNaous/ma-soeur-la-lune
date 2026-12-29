@@ -320,12 +320,14 @@ func show_title() -> void:
 	tscreen = TitleUI.new()
 	tscreen.m = self
 	ui.add_child(tscreen)
-	# One small, non-blocking request on the actual Android title; never from headless regression tests.
-	if OS.has_feature("android") and not OS.has_feature("mobile_preview") and not testing() and not G.bot:
+	# A real launch can acknowledge unseen notes exactly once. Desk tests
+	# exercise the intended title independently of the notes modal.
+	var launch := TitleLaunchPolicy.actions(OS.has_feature("android"),OS.has_feature("windows"),OS.has_feature("mobile_preview"),OS.has_feature("windows_preview"),OS.get_cmdline_user_args(),G.bot,updates.has_unseen_notes(str(G.cfg.updates_seen)))
+	if launch.poll:
 		title_update_poll = true
 		updates.auto_check.call_deferred(bool(G.cfg.updates_auto))
-		if updates.has_unseen_notes(str(G.cfg.updates_seen)):
-			tscreen.page.call_deferred("updates")
+	if launch.notes:
+		tscreen.page.call_deferred("updates")
 func start(cont: bool) -> void:
 	# Do not carry optional network transfers into gameplay.
 	if is_instance_valid(hd_backgrounds) and is_instance_valid(hd_backgrounds.download):
@@ -1146,10 +1148,7 @@ func _notification(w: int) -> void:
 	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and not testing():
 		background(true)
 func testing() -> bool:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--bot") or a.begins_with("--pilot") or a.begins_with("--wrong") or a.begins_with("--play") or a.begins_with("--at") or a.begins_with("--probe"):
-			return true
-	return false
+	return TitleLaunchPolicy.testing(OS.get_cmdline_user_args())
 ## somebody took the phone away, or looks at another window: everything stops where it is, nothing is drawn, nothing sounds,
 ## and what she has done is kept. When they come back the game stands in the menu, and no time has passed
 var away := false
@@ -1230,7 +1229,7 @@ class TitleUI extends Control:
 		L.append(["Settings",func(): page("set"),""])
 		L.append(["How to play",func(): page("help"),""])
 		L.append(["Credits",func(): page("about"),""])
-		if OS.has_feature("android"):
+		if OS.has_feature("android") or OS.has_feature("windows"):
 			L.append(["Updates",func(): page("updates"),""])
 		if Desk.pc and not Desk.lock:
 			L.append(["Quit",func(): m.get_tree().quit(),""])
@@ -1282,7 +1281,11 @@ class TitleUI extends Control:
 		sub.tab = "set"
 		sub.part = "pic" if k == "set" else k
 		add_child(sub)
-		sub.closed.connect(func(): if UI.keys: b[0].grab_focus())
+		sub.closed.connect(func():
+			if UI.keys and not b.is_empty() and is_instance_valid(b[0]):
+				b[0].grab_focus()
+				if Desk.pc and not Desk.lock and Desk.mode != "touch":
+					Desk.pick(b[0],false))
 	func back() -> void:
 		## the back gesture on the title
 		if reading:
