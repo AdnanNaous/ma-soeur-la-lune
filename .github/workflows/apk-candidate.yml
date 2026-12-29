@@ -144,15 +144,19 @@ jobs:
             echo "under_gb=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Retain evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Android-candidate-evidence
           retention-days: 14
+          if-no-files-found: warn
           path: |
             ${{ runner.temp }}/candidate-size.json
             ${{ runner.temp }}/webp-cache-proof.json
             ${{ runner.temp }}/second-stage-actual.log
             ${{ runner.temp }}/second-stage-import.log
+            ${{ runner.temp }}/second-stage-baseline/areas.log
+            ${{ runner.temp }}/second-stage-compact/areas.log
             ${{ runner.temp }}/second-stage-scene-comparison/
             ${{ runner.temp }}/signed-evidence
             ${{ runner.temp }}/atlas-render.log
