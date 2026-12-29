@@ -16,7 +16,11 @@ chunks=(
 for i in "${!chunks[@]}"; do
   dir="$out/chunk-$i"
   mkdir -p "$dir"
-  # Keep the game's default Ultra quality (quality 4); only lower window resolution for this coarse CI screenshot gate.
+  # Pin Ultra only for this disposable visual fixture. Desktop autodetection may select Potato on Mesa.
+  data_dir="$dir/godot/app_userdata/Ma Sœur, la Lune"
+  mkdir -p "$data_dir"
+  test ! -e "$data_dir/settings.json"
+  printf '%s\n' '{"cv":3,"quality":4,"fps":60,"auto":false,"cool":false,"language":"en"}' > "$data_dir/settings.json"
   # Streaming/room readiness is still checked in Shots.gd after arriving and after the real draw.
   status=0
   XDG_DATA_HOME="$dir" LIBGL_ALWAYS_SOFTWARE=1 timeout --kill-after=15 420 xvfb-run -a "$GODOT" --path project --rendering-method gl_compatibility --audio-driver Dummy --windowed --resolution 640x360 --fixed-fps 60 -- --compact-atlas-preview-test --second-stage-scene-proof --bot --frames=8 --at="${chunks[$i]}" >"$dir/areas.log" 2>&1 || status=$?
