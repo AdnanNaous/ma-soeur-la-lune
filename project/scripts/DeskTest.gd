@@ -75,7 +75,9 @@ func run() -> void:
 	await until(func(): return G.main != null)
 	m = G.main
 	print("DESK exported: ",not OS.has_feature("editor"),"  desktop: ",Desk.pc,"  mode: ",Desk.mode)
-	if "--desk-test=letter" in OS.get_cmdline_user_args():
+	if "--desk-test=title" in OS.get_cmdline_user_args():
+		await title_navigation(true)
+	elif "--desk-test=letter" in OS.get_cmdline_user_args():
 		await until(func(): return is_instance_valid(m.tscreen),20000)
 		await w(200)
 		m.hud.shown = false
@@ -102,12 +104,48 @@ func run() -> void:
 	print("DESK DONE  %d ok, %d failed" % [good,bad])
 	get_tree().quit(1 if bad > 0 else 0)
 # ------------------------------------------------------------------ from the title to the first room, with the keyboard only
-func title() -> void:
+func title_navigation(extended: bool) -> void:
 	await until(func(): return m.tscreen != null and is_instance_valid(m.tscreen),20000)
 	say("starts with keys, not with fingers",Desk.mode == "key" and not Input.emulate_touch_from_mouse)
 	await w(200)
+	if extended:
+		say("title fixture is root New Game, not patch note modal",not is_instance_valid(m.tscreen.sub) and not is_instance_valid(m.tscreen.ask) and m.tscreen.b[0].text == "New Game")
 	await tap(KEY_DOWN)
-	say("the title answers to the arrow keys",await seek("Settings",KEY_DOWN),lit())
+	# Exactly one real arrow event, not a permissive multi-key search.
+	say("the title answers to the arrow keys",lit() == "Settings",lit())
+	if not extended:
+		return
+	await tap(KEY_UP)
+	say("up returns to initial New Game",lit() == "New Game",lit())
+	axis(JOY_AXIS_LEFT_Y,1.0)
+	await w(3)
+	axis(JOY_AXIS_LEFT_Y,0.0)
+	await w(3)
+	say("one gamepad down reaches Settings",Desk.mode == "pad" and lit() == "Settings",lit())
+	await tap(KEY_UP)
+	say("keyboard can return from pad to New Game",Desk.mode == "key" and lit() == "New Game",lit())
+	# Exercise the same modal normal Windows launches when notes are unseen.
+	# The test explicitly opens it after the root-title probe so both routes
+	# have independent, meaningful assertions and disposable user data.
+	say("bundled patch notes are initially unseen",m.updates.has_unseen_notes(str(G.cfg.updates_seen)))
+	m.tscreen.page("updates")
+	await w(80)
+	Desk.scan()
+	var notes: Menu = Desk.menu_open()
+	say("unseen patch note modal is reachable",is_instance_valid(notes) and notes.part == "updates")
+	if not is_instance_valid(notes):
+		return
+	say("notes modal Close reachable by keyboard",await seek("×",KEY_UP,14),lit())
+	await tap(KEY_DOWN)
+	say("modal arrow stays within settings",lit() == "Picture" and Desk.menu_open() == notes,lit())
+	await tap(KEY_ESCAPE)
+	await w(90)
+	var saved_notes = SettingsStore.read(G.CFG)
+	say("closing patch notes acknowledges them once",not is_instance_valid(notes) and not m.updates.has_unseen_notes(str(G.cfg.updates_seen)) and saved_notes is Dictionary and saved_notes.get("updates_seen","") == m.updates.installed)
+	await tap(KEY_DOWN)
+	say("one arrow after note close returns to Settings",lit() == "Settings",lit())
+func title() -> void:
+	await title_navigation(false)
 	await tap(KEY_ENTER)
 	await w(60)
 	Desk.scan()

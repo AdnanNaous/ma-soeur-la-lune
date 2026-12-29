@@ -416,9 +416,31 @@ func scroll_focus(d: String) -> bool:
 		return false
 	pick(rows[next])
 	return true
+func title_step(d: String) -> bool:
+	# Root-title choices follow authored order, even when Windows adds an
+	# Updates button and the menu wraps onto two rows. Do not route modal
+	# pages (including the real unseen-patch-note page) through this path.
+	if not pc or mode == "touch" or not DIR.has(d) or not is_instance_valid(G.main):
+		return false
+	var title = G.main.tscreen
+	if not is_instance_valid(title) or title.gone or title.reading or is_instance_valid(title.sub) or is_instance_valid(title.ask):
+		return false
+	var choices: Array[Control] = []
+	for word in title.b:
+		if is_instance_valid(word) and word in T:
+			choices.append(word)
+	if choices.is_empty():
+		return false
+	var current := choices.find(cur)
+	if current < 0:
+		current = choices.find(get_viewport().gui_get_focus_owner())
+	pick(choices[TitleLaunchPolicy.next_index(choices.size(),current,d)])
+	return true
 func move(d: String) -> void:
 	virt = true
 	scan()
+	if title_step(d):
+		return
 	if T.is_empty():
 		return
 	if cur == null:

@@ -88,6 +88,18 @@ jobs:
           New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
           & $env:GODOT_EXE --headless --path project res://scripts/TestLegacyWindowsSave.tscn -- --control-safety *> "$env:RUNNER_TEMP/legacy-save.log"
           if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/legacy-save.log" -Pattern "LEGACY_SAVE_CHECKS=\d+ FAILURES=0") -or (Select-String -Path "$env:RUNNER_TEMP/legacy-save.log" -Pattern "SCRIPT ERROR|Parse Error")) { throw "Legacy save migration failed" }
+      - name: Independent deterministic title policy and actual Desk routing
+        run: |
+          & $env:GODOT_EXE --headless --path project --script res://scripts/TestTitleLaunchPolicy.gd *> "$env:RUNNER_TEMP/title-policy.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/title-policy.log" -Pattern "TITLE_POLICY_CHECKS=50 FAILURES=0") -or (Select-String -Path "$env:RUNNER_TEMP/title-policy.log" -Pattern "SCRIPT ERROR|Parse Error")) { throw "Title launch policy failed" }
+          python -B source/test/test_title_navigation.py --godot "$env:GODOT_EXE" *> "$env:RUNNER_TEMP/title-routing.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/title-routing.log" -Pattern "TITLE_DESK_ROUTING_CHECKS=20 FAILURES=0") -or (Select-String -Path "$env:RUNNER_TEMP/title-routing.log" -Pattern "SCRIPT ERROR|Parse Error")) { throw "Title actual Desk routing failed" }
+      - name: Native root-title and patch-note modal keyboard regression
+        run: |
+          $env:APPDATA="$env:RUNNER_TEMP/title-fixture"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          & $env:GODOT_EXE --headless --fixed-fps 60 --path project -- --desk-test=title *> "$env:RUNNER_TEMP/title-interaction.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/title-interaction.log" -Pattern "DESK DONE\s+12 ok, 0 failed") -or (Select-String -Path "$env:RUNNER_TEMP/title-interaction.log" -Pattern "DESK FAIL|SCRIPT ERROR|Parse Error|ERROR: Lambda")) { Get-Content "$env:RUNNER_TEMP/title-interaction.log" -Tail 100; throw "Native title interaction failed" }
       - name: Independent real mouse and gamepad letter regression
         run: |
           $env:APPDATA="$env:RUNNER_TEMP/letter-fixture"
@@ -156,6 +168,9 @@ jobs:
             ${{ runner.temp }}/import.log
             ${{ runner.temp }}/desk.log
             ${{ runner.temp }}/letter.log
+            ${{ runner.temp }}/title-policy.log
+            ${{ runner.temp }}/title-routing.log
+            ${{ runner.temp }}/title-interaction.log
             ${{ runner.temp }}/legacy-save.log
             ${{ runner.temp }}/launcher-verify.log
             ${{ runner.temp }}/export.log
