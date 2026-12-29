@@ -56,6 +56,7 @@ run_test "$tmp/game" '^COMBAT_READABILITY_CHECKS=[1-9][0-9]* FAILURES=0$' combat
 python3 -B "$repo/source/test/test_release_identity.py"
 python3 -B "$repo/source/test/test_neutral_dressing.py"
 python3 -B "$repo/source/test/test_apk_size_report.py"
+python3 -B "$repo/source/test/test_check_compact_imports.py"
 python3 -B "$repo/source/test/test_audit_texture_atlases.py"
 python3 -B "$repo/source/test/test_stage_mobile_imports.py"
 echo "MOBILE SOURCE SUITE PASSED"

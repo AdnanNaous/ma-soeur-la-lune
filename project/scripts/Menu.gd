@@ -423,7 +423,7 @@ func update_page(y: float) -> void:
 		y = head(I18n.fmt("What's new · %s",update.version_label()),y)
 		for note in update.notes:
 			var z := UI.read(39,2.6)
-			var line := "• "+note
+			var line := "• "+I18n.tr_text(note)
 			var h := LocalizedDraw.block_size(UI.fn,line,0,w,z).y+16.0
 			put(UI.para(line,UI.fn,z,Color(.86,.91,1.0)),Vector2(0,y),Vector2(w,h))
 			y += h+5.0
