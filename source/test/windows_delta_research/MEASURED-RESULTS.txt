@@ -1,0 +1,26 @@
+Measurement of authentic legacy 4.1.0 archive and exact candidate 4.2.0 cross-export (not a release).
+Legacy ZIP bytes 1011903931; SHA-256 303db39d3cce2c281698fdc4e229d82507d17a55c88a0ca54a7c8292096c1ce3.
+
+old MaSoeurLaLune.exe 11 c22ea9354bb54b7c7f07fc3f3b7248dd81132d6410615b476ddb10b51fdbd966
+old MaSoeurLaLune.pck 182 488514e457dd9dce0effe3e42f7862d3c29aa34df26edb5c81439b2de82c3455
+new MaSoeurLaLune.exe 11 429a37cfd3d7c4534a1a5892ded294487949301be910b1d0c9eee64bbe9ded4a 104640512 92692159 11948353 92692159
+new MaSoeurLaLune.pck 182 6d185a483173f4b4b020ccbb848aea7676c41121d319e9b9d98fb4e4121190b8 1971803984 133859066 1837944918 133859066
+new MaSoeurLaLune.console.exe 1 91ceea22f36e315eb89e542cb011f3d304d917ab272ef7bdeacc6423609e9951 172032 0 172032 0
+TOTAL 2076616528 226551225 1850065303 0.10909632180294387 assets 194
+EXACT_STREAM_RECONSTRUCTION MaSoeurLaLune.exe 429a37cfd3d7c4534a1a5892ded294487949301be910b1d0c9eee64bbe9ded4a reused_forward 92692159
+EXACT_STREAM_RECONSTRUCTION MaSoeurLaLune.pck 6d185a483173f4b4b020ccbb848aea7676c41121d319e9b9d98fb4e4121190b8 reused_forward 133859066
+EXACT_STREAM_RECONSTRUCTION MaSoeurLaLune.console.exe 91ceea22f36e315eb89e542cb011f3d304d917ab272ef7bdeacc6423609e9951 reused_forward 0
+
+Deflate checkpoint index 466 uncompressed bytes 1971523104 CRC verified
+verified random-copy operations 1 reused bytes 651323
+verified random-copy operations 201 reused bytes 24056352
+verified random-copy operations 401 reused bytes 160780941
+verified random-copy operations 601 reused bytes 463148324
+verified random-copy operations 801 reused bytes 720393419
+verified random-copy operations 1001 reused bytes 871691509
+EXACT_RANDOM_PCK_RECONSTRUCTION 6d185a483173f4b4b020ccbb848aea7676c41121d319e9b9d98fb4e4121190b8 REUSE 871693487 MISSING 1100110497 ASSETS 132 SIGNED_MANIFEST_BYTES 168673 OPS 2063 MAX_RSS_KIB 94756
+
+PCK compressed literal (1100110497, 518100884, 132)
+EXE compressed literal (11948353, 4798974, 2) console (172032, 146480, 1) total compressed+manifest 523215011 assets 135
+SYNTHETIC_SHIFT_ONE_SCRIPT base_sha 6d185a483173f4b4b020ccbb848aea7676c41121d319e9b9d98fb4e4121190b8 target_sha 4e155c25768dd114e606e2179b9ad4e844183849f7c0b21b1d08efe751d23139 target_bytes 1971804000 literal_raw 176647 compressed_literals 83096 fixed8MiB_reuse 176160768 fixed8MiB_missing 1795643232 copy_ops 2 literal_ops 3
+
