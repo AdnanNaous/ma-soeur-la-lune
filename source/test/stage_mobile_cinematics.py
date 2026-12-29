@@ -10,6 +10,7 @@ import json
 import math
 import pathlib
 import re
+import shutil
 import statistics
 import subprocess
 import tempfile
@@ -27,7 +28,7 @@ def run(args):
     return subprocess.run(args,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True,timeout=300)
 
 def probe(path):
-    data=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]).stdout)
+    data=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-show_data_hash','sha256','-of','json',str(path)]).stdout)
     video=[s for s in data['streams'] if s['codec_type']=='video']
     if len(video)!=1 or video[0]['codec_name']!='theora':
         raise ValueError('expected exactly one Theora video')
@@ -45,7 +46,7 @@ def probe(path):
     if not timeline or any(t[0] is None for t in timeline):
         raise ValueError('missing decoded frame timestamps')
     audio=[s for s in data['streams'] if s['codec_type']=='audio']
-    keys=('codec_name','sample_rate','channels','channel_layout','time_base','start_time','duration')
+    keys=('codec_name','sample_rate','channels','channel_layout','time_base','start_time','duration','extradata_hash')
     af=[{k:s.get(k) for k in keys} for s in audio]
     packets=[]
     if af:
@@ -133,14 +134,26 @@ def stage(clip_dir,proof):
     if set(p.name for p in clip_dir.glob('*.ogv'))!=set(CLIPS):
         raise ValueError('unexpected clip manifest; review additions/deletions')
     rows=[]
+    tools={}
+    for tool in ('ffmpeg','ffprobe'):
+        path=shutil.which(tool)
+        if path:
+            try: tools[tool]={'path':path,'version':run([path,'-version']).stdout.splitlines()[0]}
+            except (OSError,subprocess.SubprocessError,IndexError): pass
+    tool_ready=len(tools)==2
     with tempfile.TemporaryDirectory(prefix='.mobile-clip-',dir=clip_dir) as d:
         temp=pathlib.Path(d)
         for name in CLIPS:
             path=clip_dir/name
-            row=stage_clip(path,path,temp)
+            if tool_ready:
+                row=stage_clip(path,path,temp)
+            else:
+                size=path.stat().st_size
+                row={'clip':name,'before_bytes':size,'after_bytes':size,'sha256':digest(path),
+                    'video':None,'frames':None,'audio_streams':None,'attempts':[{'status':'tool_unavailable'}],'changed':False}
             rows.append(row)
             print(json.dumps(row,sort_keys=True),flush=True)
-    info={'format':1,'minimum_mean_ssim':MIN_MEAN,'minimum_frame_ssim':MIN_FRAME,
+    info={'format':1,'tools':tools,'minimum_mean_ssim':MIN_MEAN,'minimum_frame_ssim':MIN_FRAME,
         'minimum_mean_luma_ssim':MIN_LUMA_MEAN,'minimum_frame_luma_ssim':MIN_LUMA_FRAME,
         'before_bytes':sum(r['before_bytes'] for r in rows),'after_bytes':sum(r['after_bytes'] for r in rows),'files':rows}
     info['saved_bytes']=info['before_bytes']-info['after_bytes']
