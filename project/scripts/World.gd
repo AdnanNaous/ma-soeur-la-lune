@@ -1819,7 +1819,13 @@ func writing(x: float, y: float, txt: String, sz := 44, rot := 0.0) -> void:
 	var l := Label.new()
 	UI.set_label_text(l,txt,G.main.f_it)
 	l.add_theme_font_size_override("font_size", sz)
-	l.add_theme_color_override("font_color", Color(.42,.012,.014))
+	# Muted rose/silver remains part of the environment, with a dark edge
+	# surviving variable scene lighting; no location or clue changes.
+	l.add_theme_color_override("font_color",Color(.84,.62,.59))
+	l.add_theme_color_override("font_outline_color",Color(.035,.020,.030,.93))
+	l.add_theme_constant_override("outline_size",4)
+	l.add_theme_color_override("font_shadow_color",Color(.018,.012,.022,.8))
+	l.add_theme_constant_override("shadow_offset_y",2)
 	l.position = Vector2(x,y)
 	l.rotation = rot
 	l.z_index = -4

@@ -19,3 +19,17 @@ static func block(ci: CanvasItem, f: Font, p: Vector2, text: String, align: int,
 	var font := I18n.font_for(f,t)
 	var a := HORIZONTAL_ALIGNMENT_RIGHT if I18n.contains_arabic(t) and align == HORIZONTAL_ALIGNMENT_LEFT else align
 	ci.draw_multiline_string(font,p,t,a,width,z,max_lines,c,0,I18n.shaping_direction(t))
+
+## Fit only translated Arabic runs; keep English authored typography intact.
+static func fit_size(f: Font, text: String, z: int, width: float, minimum := 22) -> int:
+	if not I18n.contains_arabic(I18n.tr_text(text)):
+		return z
+	while z > minimum and measure(f,text,HORIZONTAL_ALIGNMENT_LEFT,-1,z).x > maxf(1.0,width):
+		z -= 1
+	return z
+
+## Assign a glyph run to its own lane; never mirror input controls or IDs.
+static func lane_x(text: String, width: float, glyph_width: float, centered := false, inset := 0.0) -> float:
+	if centered:
+		return (width-glyph_width)*.5
+	return maxf(0.0,width-glyph_width-inset) if I18n.contains_arabic(I18n.tr_text(text)) else inset

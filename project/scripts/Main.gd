@@ -1387,7 +1387,11 @@ class TitleUI extends Control:
 		logo.position = Vector2(sf.x+34*k,sf.y+8*k)+tl*Vector2(-9,-6)
 		logo.out_ = gone
 		var au := smoothstep(1.6,2.6,t)
-		UI.spaced(self,"NINE NIGHTS" if not G.cfg.ended else "They are both home now",Vector2(sf.x+86*k,sf.y+528*k),int(27*k),Color(.74,.82,.98,.85*a*au*(1.0-ov)),lerpf(22.0,9.0,au)*k if not G.cfg.ended else 2.0,true)
+		var subtitle := "NINE NIGHTS" if not G.cfg.ended else "They are both home now"
+		var rtl := I18n.contains_arabic(I18n.tr_text(subtitle))
+		var x := logo.position.x+logo.size.x*.5 if rtl else sf.x+86*k
+		var z := LocalizedDraw.fit_size(UI.fn,subtitle,maxi(int(35*k),UI.read(36,2.5)),logo.size.x-32.0) if rtl else int(27*k)
+		UI.spaced(self,subtitle,Vector2(x,sf.y+528*k),z,Color(.82,.88,1.0,.95*a*au*(1.0-ov)) if rtl else Color(.74,.82,.98,.85*a*au*(1.0-ov)),lerpf(22.0,9.0,au)*k if not G.cfg.ended else 2.0,not rtl)
 		if "--poster" in OS.get_cmdline_user_args():
 			return
 		# the ground under the words is a little darker than the rest of the night

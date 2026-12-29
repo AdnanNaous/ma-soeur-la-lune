@@ -20,7 +20,7 @@ var peek := 0.0                 # the menu steps aside so that a setting can be 
 var keepc: Control              # the one control that stays while it does
 var ask: Ask
 signal closed
-const PARTS := [["pic","Picture"],["sound","Sound"],["touch","Buttons"],["text","Letters"],["help","How to play"],["about","Credits"]]
+const PARTS := [["pic","Picture"],["sound","Sound"],["touch","Buttons"],["text","Language"],["help","How to play"],["about","Credits"]]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -40,7 +40,7 @@ func _ready() -> void:
 		tab = "set"
 	var L: Array = [["_x","Continue"],["goal","Goals"],["bag","Bag"],["quest","Journal"],["set","Settings"],["_t","Leave"]]
 	if title:
-		L = [["_x","×" if part == "updates" else "Back"]]
+		L = [["_x","Back"]]
 		for q in PARTS:
 			L.append(["p:"+q[0],q[1]])
 		if OS.has_feature("android") or OS.has_feature("windows"):
@@ -140,7 +140,10 @@ func put(c: Control, p: Vector2, s := Vector2.ZERO, par: Control = null) -> Cont
 	return c
 func head(t: String, y: float) -> float:
 	## a quiet heading. Returns where the next thing may begin
-	put(UI.label(t,UI.fi,UI.read(42,2.8),Color(.58,.67,.87)),Vector2(0,y))
+	var rtl := I18n.contains_arabic(I18n.tr_text(t))
+	var z := LocalizedDraw.fit_size(UI.fi,t,UI.read(42,2.8),body.size.x)
+	var l := UI.label(t,UI.fi,z,Color(.58,.67,.87),HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT)
+	put(l,Vector2(0,y),Vector2(body.size.x,0) if rtl else Vector2.ZERO)
 	return y+UI.read(42,2.8)*1.5
 # ------------------------------------------------------------------ goals
 func goals() -> void:
@@ -791,12 +794,9 @@ class Word extends UI.Btn:
 		h = lerpf(h,1.0 if down else 0.0,1.0-exp(-rd*(24.0 if down else 5.0)))
 		fo = lerpf(fo,1.0 if focused() else 0.0,1.0-exp(-rd*12.0))
 		m = lerpf(m,1.0 if on else 0.0,1.0-exp(-rd*8.0))
-		var zz := sz if raw else UI.z(sz)
+		var zz := LocalizedDraw.fit_size(f,text,sz if raw else UI.z(sz),size.x-50.0)
 		var w := LocalizedDraw.measure(f,text,0,-1,zz).x
-		while I18n.is_arabic() and w > size.x-40 and zz > 22:
-			zz -= 1
-			w = LocalizedDraw.measure(f,text,0,-1,zz).x
-		var x := (size.x-w)*.5 if al == 1 else 26.0*m
+		var x := LocalizedDraw.lane_x(text,size.x,w,al == 1,26.0*m+ (12.0 if I18n.contains_arabic(I18n.tr_text(text)) else 0.0))
 		aura_n.hold(Rect2(x-8.0,size.y*.5-zz*.42,w+16.0,zz*.84))
 		aura_n.material.set_shader_parameter("night",maxf(pool,.55*maxf(m,h)))
 		aura_n.k = maxf(pool,maxf(maxf(m*.9,h),fo))
@@ -806,19 +806,19 @@ class Word extends UI.Btn:
 			aura_n.k = maxf(aura_n.k,1.0-aura_n.u/1.3)
 		queue_redraw()
 	func _draw() -> void:
-		var zz := sz if raw else UI.z(sz)
+		var zz := LocalizedDraw.fit_size(f,text,sz if raw else UI.z(sz),size.x-50.0)
 		var w := LocalizedDraw.measure(f,text,0,-1,zz).x
-		while I18n.is_arabic() and w > size.x-40 and zz > 22:
-			zz -= 1
-			w = LocalizedDraw.measure(f,text,0,-1,zz).x
-		var x := (size.x-w)*.5 if al == 1 else 26.0*m
+		var x := LocalizedDraw.lane_x(text,size.x,w,al == 1,26.0*m+ (12.0 if I18n.contains_arabic(I18n.tr_text(text)) else 0.0))
 		var y := size.y*.5+zz*.30-(zz*.18 if sub != "" else 0.0)
 		var g := maxf(maxf(m*.7,h),fo)
 		if g > .01:
 			UI.ray(self,Vector2(x-14,y+zz*.36),Vector2(x+w+14,y+zz*.36),4.0,Color(.86,.92,1.0,.75*g))
 		LocalizedDraw.line(self,f,Vector2(x,y),text,0,-1,zz,base.lerp(Color(1,1,1,1),clampf(m+h+fo,0,1)))
 		if sub != "":
-			LocalizedDraw.line(self,UI.fn,Vector2(x+2.0,y+zz*.62),sub,0,-1,int(zz*.46),Color(.62,.69,.85,.85))
+			var zs := LocalizedDraw.fit_size(UI.fn,sub,int(zz*.46),size.x-50.0,16)
+			var sw := LocalizedDraw.measure(UI.fn,sub,0,-1,zs).x
+			var sx := LocalizedDraw.lane_x(sub,size.x,sw,al == 1,26.0*m+12.0) if I18n.contains_arabic(I18n.tr_text(sub)) else x+2.0
+			LocalizedDraw.line(self,UI.fn,Vector2(sx,y+zz*.62),sub,0,-1,zs,Color(.67,.73,.89,.92))
 class RowL extends Control:
 	var text := ""
 	var sub := ""
@@ -830,11 +830,12 @@ class RowL extends Control:
 		Menu.row(self,text,sub,size.x)
 static func row(c: Control, text: String, sub: String, w: float, g := 0.0) -> void:
 	## the name of a setting and a plain sentence, one under the other, always in the middle of the row
-	var z := UI.read(48,3.1)
+	var z := LocalizedDraw.fit_size(UI.fi,text,UI.read(48,3.1),w)
 	var zs := UI.read(37,2.5)
 	var hs := LocalizedDraw.block_size(UI.fn,sub,0,w,zs).y if sub != "" else 0.0
 	var y := (c.size.y-(z*1.02+hs))*.5
-	LocalizedDraw.line(c,UI.fi,Vector2(0,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
+	var x := LocalizedDraw.lane_x(text,w,LocalizedDraw.measure(UI.fi,text,0,-1,z).x)
+	LocalizedDraw.line(c,UI.fi,Vector2(x,y+z*.84),text,0,-1,z,Color(.92,.94,1.0).lerp(Color(1,1,1),g))
 	if sub != "":
 		LocalizedDraw.block(c,UI.fn,Vector2(0,y+z*1.02+zs*.95),sub,0,w,zs,-1,Color(.64,.70,.85))
 class Row extends UI.Btn:

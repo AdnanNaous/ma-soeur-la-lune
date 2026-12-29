@@ -640,10 +640,11 @@ func goal_halo() -> void:
 		var o: Vector2 = m.world.to_uv(item.p-Vector2(0,60))*size
 		if not GoalGuide.on_screen(o,bounds):
 			continue
-		var radius := 24.0+3.0*sin(FX.t*2.1)
-		draw_arc(o,radius,0,TAU,32,Color(.02,.025,.03,.75*a),5.0,true)
-		draw_arc(o,radius,0,TAU,32,Color(.98,.82,.46,.86*a),2.5,true)
-		draw_circle(o,3.5,Color(1.0,.90,.66,.94*a))
+		var points := GoalGuide.marker_points(o,FX.t)
+		UI.dot(self,o-Vector2(0,8),48.0,Color(.64,.76,.94,.20*a))
+		draw_polyline(points,Color(.018,.024,.043,.95*a),5.5,true)
+		draw_polyline(points,Color(.79,.86,.98,.94*a),2.5,true)
+		draw_line(o+Vector2(0,7),o+Vector2(0,12),Color(.79,.86,.98,.90*a),2.0,true)
 		break
 func stick() -> void:
 	var g: float = G.cfg.scale

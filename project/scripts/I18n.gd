@@ -93,3 +93,18 @@ static func paragraph(value: String, font: Font, size_: int, width: float, align
 	block.line_spacing = spacing
 	block.add_string(value,font_for(font,value),size_,"ar" if contains_arabic(value) else "en")
 	return block
+
+## Presentation only: keep the final two Arabic words together. Replacing one
+## ordinary space with NBSP preserves every character position and typing cue.
+static func dialogue_display(value: String) -> String:
+	if not contains_arabic(value):
+		return value
+	var i := value.rfind(" ")
+	if i <= 0 or i == value.length()-1 or value[i-1] == " ":
+		return value
+	var previous := value.rfind(" ",i-1)
+	var tail := value.substr(previous+1)
+	# Avoid joining an unusually long final phrase, or crossing an authored line.
+	if tail.length() > 26 or tail.contains("\n"):
+		return value
+	return value.substr(0,i)+"\u00a0"+value.substr(i+1)

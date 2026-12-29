@@ -38,3 +38,10 @@ static func target(goal: String, zone: String) -> String:
 	return ""
 static func on_screen(point: Vector2, bounds: Rect2) -> bool:
 	return point.is_finite() and bounds.has_point(point)
+
+## A small empty silver lozenge, with a restrained breathing motion.
+## Its pointer is centered on the existing goal position; no world effect.
+static func marker_points(o: Vector2, phase: float) -> PackedVector2Array:
+	var r := 12.0+1.5*sin(phase*2.1)
+	var c := o-Vector2(0,8.0)
+	return PackedVector2Array([c+Vector2(0,-r),c+Vector2(r*.72,0),c+Vector2(0,r),c+Vector2(-r*.72,0),c+Vector2(0,-r)])

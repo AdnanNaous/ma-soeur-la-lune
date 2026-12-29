@@ -58,7 +58,34 @@ func _ready() -> void:
 		check(I18n.contains_arabic(shown),"translated long UI row")
 		var block := I18n.paragraph(shown,f,37,320,HORIZONTAL_ALIGNMENT_RIGHT,4)
 		check(block.get_line_count()>0 and block.get_size().x<=320.5,"wrapped UI row fits")
+	# Verify actual menu labels and the authored column width at large settings.
+	check(Menu.PARTS[3]==["text","Language"],"Language label retains text action ID")
+	check(I18n.tr_text("Back")=="رجوع","Back label has Arabic equivalent")
+	for lexical in ["Back","Language","Picture","Sound","Buttons","How to play","Credits","Updates"]:
+		for width in [310.0,350.0,400.0]:
+			var z := LocalizedDraw.fit_size(f,lexical,72,width-50)
+			var glyph := LocalizedDraw.measure(f,lexical,0,-1,z).x
+			var x := LocalizedDraw.lane_x(lexical,width,glyph,false,38.0)
+			check(x>=0.0 and x+glyph<=width-37.0,"Arabic navigation stays in its lane")
+			check(absf(x+glyph-(width-38.0))<.1,"Arabic navigation aligns to its local right edge")
+	for src in ["Stop there. My lamp is out. I cannot see who you are.","So. Now you know where you are."]:
+		var value := I18n.tr_text(src)
+		var display := I18n.dialogue_display(value)
+		check(I18n.contains_arabic(value),"Arabic dialogue sample")
+		check(display.length()==value.length(),"Arabic typing character positions unchanged")
+		check(display.replace("\u00a0"," ")==value,"Arabic dialogue semantics unchanged")
+		check(display.get_slice_count("\u00a0")==2,"Arabic final two words joined")
+		for width in [390.0,540.0,720.0,960.0]:
+			var block := I18n.paragraph(display,f,52,width,HORIZONTAL_ALIGNMENT_RIGHT,4)
+			check(block.get_line_count()>0 and block.get_size().x<=width+.5,"Arabic dialogue fits lane")
+			var last := block.get_line_range(block.get_line_count()-1)
+			check(display.substr(last.x,last.y-last.x).contains("\u00a0"),"No orphan final Arabic word")
+	var title := I18n.tr_text("NINE NIGHTS")
+	var title_w := LocalizedDraw.measure(f,title,0,-1,42).x
+	check(absf(LocalizedDraw.lane_x(title,980.0,title_w,true)+title_w*.5-490.0)<.1,"Arabic title centered in logo lane")
 	I18n.set_language("en")
+	check(LocalizedDraw.lane_x("Language",400.0,150.0,false,26.0)==26.0,"English lane unchanged")
+	check(I18n.dialogue_display("The last word.")=="The last word.","English dialogue unchanged")
 	check(I18n.tr_text(LetterPz.TXT)==LetterPz.TXT,"English original unchanged")
 	print("STORY_ARABIC_GODOT_CHECKS=",checks," FAILURES=",fails)
 	get_tree().quit(1 if fails else 0)
