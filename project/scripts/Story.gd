@@ -283,7 +283,7 @@ static func get_(id: String) -> Array:
 		"weeper":
 			return [["?","Do not look away."],["?","Everybody looks away."]]
 		"brooch":
-			return [["s","A silver moth on the altar cloth. It opens its wings against your hand."],["m","I felt that. I have not felt anything for days.","sad"],["m","Mother had one like this.","fear"]]
+			return [["s","A silver moth on the stone table. It opens its wings against your hand."],["m","I felt that. I have not felt anything for days.","sad"],["m","Mother had one like this.","fear"]]
 		"wood_in":
 			return [["m","The wood. I climbed for so long. Did I climb at all?","fear"],["m","The chapel is on the other side. Then the lake.",""]]
 		"veil":
@@ -295,9 +295,9 @@ static func get_(id: String) -> Array:
 		"cliff":
 			return [["m","The lake is up there. I can hear the ice. I would have to weigh nothing at all.",""]]
 		"bells":
-			return [["m","Our song. Every bell knew it.","sad"],["m","Who taught them?","fear"],["s","In the chapel, the light goes out. The altar is free."]]
+			return [["m","Our song. Every bell knew it.","sad"],["m","Who taught them?","fear"],["s","In the chapel, the light goes out. The stone table is clear."]]
 		"feather":
-			return [["s","A silver feather on the altar. The candles have not burned down in nine nights."]]
+			return [["s","A silver feather on the stone table. The candles have not burned down in nine nights."]]
 		"chase":
 			return [["k","THE DROWNED DO NOT GO BACK TO THE SHORE."]]
 		"boss":
@@ -305,7 +305,7 @@ static func get_(id: String) -> Array:
 		"boss_after":
 			return [["k","GO, THEN. LOOK DOWN."],["k","SHE COMES EVERY NIGHT. SHE BRINGS YOU A LIGHT."],{"do":func(): G.shard("shore")}]
 		"cross":
-			return [["s","A stone angel in the ice. It hides its face. Somebody has wound a red scarf round its neck."],["m","That is my scarf.","fear"],["s","MARGAUX AUBERT.  1877 – 1893."]]
+			return [["s","A moon-marked stone in the ice. Somebody has wound a red scarf around it."],["m","That is my scarf.","fear"],["s","MARGAUX AUBERT.  1877 – 1893."]]
 		"spirit_in":
 			return [["m","The candles went out.","fear"],["s","There is no wall. There is no chapel. Somewhere below you, there may be a floor."],["m","Élodie hated the dark. I always said there was nothing in it.","sad"],["?","There is."]]
 		"sp_door":

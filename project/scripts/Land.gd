@@ -264,7 +264,7 @@ static func graves(w: World) -> void:
 	## the churchyard: nobody dug these in a line. Some stand by the road, most of them further back, and the ground has moved under all of them
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
-	var K := ["grave_a","grave_c","grave_a","grave_b","grave_c"]
+	var K := ["grave_a","rocks_a","grave_a","rubble","rocks_b"]
 	var last := -1
 	for row in [[-18,.58,150.0],[-17,.66,170.0],[-15,.76,200.0],[-9,.90,250.0]]:
 		var x: float = 6730.0+r.randf()*90.0
@@ -277,16 +277,16 @@ static func graves(w: World) -> void:
 				var s := w.gprop(K[n],x,r.randf_range(-12,6)+(10.0 if row[0] != -9 else -4.0),float(row[1])*r.randf_range(.84,1.10),row[0],r.randf() < .5)
 				s.rotation = r.randfn(0,.045)
 			x += float(row[2])*r.randf_range(.45,1.75)
-	w.gprop("grave_d",7330,w.seat("grave_d",1.12),1.12,-16)          # stone angels keep the graves
-	w.gprop("grave_d",6862,w.seat("grave_d",.92),.92,-9)
-	w.gprop("grave_d",7545,w.seat("grave_d",1.0),1.0,-9,true)
+	w.gprop("pillar",7330,w.seat("pillar",.74),.74,-16)          # weathered stone memorial marker
+	w.gprop("pillar",6862,w.seat("pillar",.61),.61,-9)
+	w.gprop("pillar",7545,w.seat("pillar",.67),.67,-9,true)
 	for q in [[6905,4,61],[7590,6,62],[8050,5,63]]:
 		wax(w,q[0],q[1],q[2],.40)
 static func chapel(w: World) -> void:
 	yard(w,"g_wild",6780,8740,1.05)
 	beams(w,[[6760,420,1250,.40,.66,-13],[7180,210,1150,.42,.50,6],[7420,480,1300,.39,.70,-14],[7760,200,1150,.41,.44,6],[8060,360,1250,.40,.56,-13]])
 	# a wall goes round the dead, as far as it still stands
-	for q in [["wall_low",6880,.86,-18,false],["wall_low",7440,.90,-18,true],["wall_low",7930,.88,-18,false],["tomb",7075,.98,-16,false],["tomb",7800,.86,-17,true],["fence_iron",6700,.98,-12,false],["fence_iron",7215,.92,-12,true],["fir_c",7330,.92,-18,false],["fir_b",7980,.86,-18,true],["fir_a",8640,1.0,-17,false]]:
+	for q in [["wall_low",6880,.86,-18,false],["wall_low",7440,.90,-18,true],["wall_low",7930,.88,-18,false],["rocks_b",7075,.65,-16,false],["rocks_a",7800,.70,-17,true],["fence_iron",6700,.98,-12,false],["fence_iron",7215,.92,-12,true],["fir_c",7330,.92,-18,false],["fir_b",7980,.86,-18,true],["fir_a",8640,1.0,-17,false]]:
 		w.gprop(q[0],q[1],-8,q[2],q[3],q[4],.009 if q[0].begins_with("fir") else 0.0)
 	strew(w,6720,8660,31,170)
 	footing(w,8290,620,8)

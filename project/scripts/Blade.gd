@@ -112,6 +112,11 @@ class Spark extends Node2D:
 		var u := t/.30
 		var a := pow(1.0-u,1.6)
 		UI.dot(self,Vector2.ZERO,(60.0+110.0*u)*k,Color(c.r,c.g,c.b,.60*a))
+		if OS.has_feature("mobile"):
+			# A pulse of lantern light, not a drawn sword slash. The same hit still lands.
+			for i in 4:
+				needle(PI*.25+i*PI*.5,0.0,(36.0+28.0*u)*k,(2.0*(1.0-u)+.6)*k,Color(c.r,c.g,c.b,.65*a))
+			return
 		# the cut itself crosses the whole body
 		var L := (150.0+190.0*(1.0-pow(1.0-u,3.0)))*k
 		var h := (9.0*(1.0-u)+.6)*k
@@ -183,11 +188,12 @@ class Bits extends Node2D:
 				else:
 					q.v = Vector2.ZERO
 					q.n = 99
-		if t > 5.5:
+		if t > LanternFxBudget.bits_life(OS.has_feature("mobile")):
 			queue_free()
 		queue_redraw()
 	func _draw() -> void:
-		var al := 1.0-smoothstep(4.2,5.5,t)
+		var life := LanternFxBudget.bits_life(OS.has_feature("mobile"))
+		var al := 1.0-smoothstep(life-1.3,life,t)
 		var c0: Color = {"bone":Color(.70,.70,.76),"stone":Color(.20,.23,.33),"cloth":Color(.055,.06,.085),"feather":Color(.05,.05,.07)}.get(kind,Color(.6,.6,.7))
 		for q in L:
 			draw_set_transform(q.p,q.a,Vector2.ONE)
@@ -223,7 +229,7 @@ class Swing extends Node2D:
 			Snd.play("page_%d" % (randi()%3),-4,randf_range(.85,1.15))
 			if id in ["heavy","plunge","execute"]:
 				Snd.play("book_slam",-3,randf_range(.9,1.05))
-		material = sm
+		material = FX.add_mat() if OS.has_feature("mobile") else sm
 		light_mask = 0
 		z_index = 7
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -265,7 +271,7 @@ class Swing extends Node2D:
 			if bk:
 				bk.modulate.a = 1.0-gone
 				bk.scale *= 1.0-dt*3.0
-		while tr.size() > (60 if id != "plunge" else 26):
+		while tr.size() > LanternFxBudget.trail_samples(OS.has_feature("mobile"),id == "plunge"):
 			tr.pop_front()
 		sm.set_shader_parameter("age",clampf(gone,0,1))
 		queue_redraw()
@@ -275,6 +281,17 @@ class Swing extends Node2D:
 	func _draw() -> void:
 		var n := tr.size()
 		if n < 4:
+			return
+		if OS.has_feature("mobile"):
+			# Five fading pools of light follow the actual moving lantern.
+			# Keep the tip glow and animation, avoid the full triangle-array slash.
+			var dots := LanternFxBudget.trail_dots(true)
+			var c: Color = m.c
+			for i in dots:
+				var k := float(i)/float(dots-1)
+				var p: Vector2 = tr[int(roundf(k*(n-1)))]
+				var a := k*(1.0-clampf(gone,0.0,1.0))
+				UI.dot(self,p,lerpf(12.0,30.0,k)*(1.0+.1*float(m.wt)),Color(c.r,c.g,c.b,.30*a))
 			return
 		var hub := Vector2(16*f,-90)
 		var wd: float = W.get(id,.45)

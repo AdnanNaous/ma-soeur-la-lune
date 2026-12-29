@@ -511,7 +511,7 @@ func help(y: float) -> void:
 		L.append(["flare","Moon Flare","Burns the dead, lights cold lamps, opens sleeping flowers."])
 	if title or G.has("brooch"):
 		L.append(["dash","Moth Step","A quick step through danger."])
-	L.append(["lantern","Shrines","Kneel to heal and save. Each one teaches you something the first time."])
+	L.append(["lantern","Rest points","Rest to heal and save. Each lantern gives you something the first time."])
 	L.append(["hand","The slow moment","When the world goes grey: tap the light, hold it, or swipe the way it points."])
 	var w := body.size.x
 	var two := w > 1000.0

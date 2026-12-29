@@ -91,7 +91,7 @@ func build() -> void:
 		if q[0].begins_with("house"):
 			var e = w.emis(q[0],h,.62,.35)
 			e.modulate = Color(.62,.80,1.0)
-	for q in [["lamppost",35860,30,.16],["lamppost",37260,40,-.22],["well",36800,34,.10],["cart",35470,20,-.12],["fence",36360,20,.05],["grave_b",37640,26,.14],["barrels",36250,20,.06],["rubble",36950,14,0.0],["rubble",37820,14,0.0]]:
+	for q in [["lamppost",35860,30,.16],["lamppost",37260,40,-.22],["well",36800,34,.10],["cart",35470,20,-.12],["fence",36360,20,.05],["rubble",37640,26,.14],["barrels",36250,20,.06],["rubble",36950,14,0.0],["rubble",37820,14,0.0]]:
 		var p = w.prop(q[0],q[1],q[2],.92,-7,int(q[1])%20==0,0.0,1.1,true)
 		p.rotation = q[3]
 		if q[0] == "lamppost":

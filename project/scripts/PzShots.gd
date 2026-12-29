@@ -137,8 +137,9 @@ func do_bells(N: int) -> void:
 	W.duet.sing = 0
 	await w(N*3)
 	await snap("bells_0")
-	W.duet.ph = 2
+	W.duet.ph = 1
 	W.duet.sing = -1
+	W.duet.called = 1
 	W.duet.br = 1.0
 	at(7650,W.bells[3].y-4)
 	await w(N*2)

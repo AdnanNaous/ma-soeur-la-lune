@@ -200,6 +200,10 @@ func press(k: String, on: bool) -> void:
 			m.world.use_near()
 			return
 	if on:
+		# A short touch can begin and end between two physics ticks. Preserve the
+		# jump request itself independently of the held action (for jump height).
+		if k == "jump" and is_instance_valid(m.world) and is_instance_valid(m.world.pl):
+			m.world.pl.request_jump()
 		Input.action_press(q.act)
 		FX.buzz(8,.22)
 	else:
@@ -207,6 +211,16 @@ func press(k: String, on: bool) -> void:
 var rest_id := -1
 var rest_so := Vector2.ZERO
 var rest_sp := Vector2.ZERO
+func buttons_held() -> bool:
+	for k in B:
+		if B[k].id >= 0:
+			return true
+	return false
+func release_button_finger(index: int) -> void:
+	for k in B:
+		if B[k].id == index:
+			B[k].id = -1
+			press(k,false)
 func release_all() -> void:
 	for k in B:
 		if B[k].id >= 0:
@@ -219,6 +233,7 @@ func release_all() -> void:
 		rest_sp = sp
 	stick_id = -1
 	sv = Vector2.ZERO
+	sdir = 0
 	dn_ = false
 	up_ = false
 	for x in ["left","right","down","up"]:
@@ -251,7 +266,14 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag and e.index == rest_id:
 		rest_sp = e.position
 	if e is InputEventScreenTouch:
-		if e.pressed:
+		if e.pressed and not e.canceled:
+			# Android may reuse a touch index without a matching release.
+			# Retire its old owner before assigning the index to a new button.
+			release_button_finger(e.index)
+			wipers.erase(e.index)
+			if stick_id == e.index:
+				stick_id = -1
+				sv = Vector2.ZERO
 			if m.qte_ui and m.qte_ui.live:
 				m.qte_ui.touch(e.position,true,e.index)
 				return
@@ -292,10 +314,7 @@ func _input(e: InputEvent) -> void:
 				sv = Vector2.ZERO
 				if FX.t-stick_t < .22 and e.position.distance_to(so) < 26.0 and active():
 					m.world.touch_world(e.position/size)
-			for k in B:
-				if B[k].id == e.index:
-					B[k].id = -1
-					press(k,false)
+			release_button_finger(e.index)
 	elif e is InputEventScreenDrag:
 		if m.qte_ui and m.qte_ui.live:
 			m.qte_ui.drag(e.position,e.relative,e.index)
@@ -336,6 +355,12 @@ func _process(dt: float) -> void:
 			if m.skip_btn:
 				m.skip_btn.position = Vector2(size.x-sf.z-20.0-m.skip_btn.size.x,sf.y+8)
 	a = move_toward(a,1.0 if active() else 0.0,rdt*4.5)
+	# Clear *any* synthetic controls when play is suspended, not merely
+	# the walking thumb or jump finger. Clearing before processing the stick
+	# prevents an old held direction from being re-injected during a scene.
+	var controls_live: bool = active() and is_instance_valid(m.world) and is_instance_valid(m.world.pl) and m.world.pl.ctl
+	if not controls_live and (stick_id >= 0 or buttons_held()):
+		release_all()
 	var want_dn: bool = stick_id >= 0 and sv.y > .68 and sv.y > absf(sv.x)*1.15
 	if want_dn:
 		Input.action_press("down",clampf(sv.y,.7,1.0))
@@ -364,8 +389,6 @@ func _process(dt: float) -> void:
 		sp = rest_sp
 		sv = ((sp-so)/(92.0*G.cfg.scale)).limit_length(1.0)
 		stick_t = -9.0
-	if not active() and (stick_id >= 0 or B.jump.id >= 0):
-		release_all()
 	stick_a = lerpf(stick_a,1.0 if stick_id >= 0 else 0.0,1.0-exp(-rdt*10))
 	hp_flash = maxf(0,hp_flash-rdt*1.6)
 	hp_show = lerpf(hp_show,G.d.hp,1.0-exp(-rdt*8))

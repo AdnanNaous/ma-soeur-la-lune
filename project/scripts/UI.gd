@@ -22,7 +22,7 @@ static func sense(e: InputEvent) -> void:
 const CONF := {"fps":60,"bright":1.0,"sharp":1.0,"text_scale":1.0,"ui_scale":1.0,"btn":{},"btn_a":1.0,"tap_ms":0,"reach":0.0,"lefty":false}
 static func conf() -> void:
 	## G reads only the keys it knows, so the ones of the interface are fetched here
-	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG)) if FileAccess.file_exists(G.CFG) else null
+	var c = SettingsStore.read(G.CFG)
 	for k in CONF:
 		var v = c[k] if c is Dictionary and c.has(k) else G.cfg.get(k,CONF[k])
 		var num: bool = typeof(CONF[k]) in [TYPE_FLOAT,TYPE_INT] and typeof(v) in [TYPE_FLOAT,TYPE_INT]

@@ -65,6 +65,7 @@ var open_ := {}                      # Pics on their way: waiting, being read, o
 var trouble := {}                    # name -> what went wrong last, and how it ended
 var broke := {}                      # tests: name -> how many readings go wrong (-1 every one)
 const TRIES := 3                     # readings of one size before a smaller one is tried
+const MAX_LATE_SAMPLES := 2048       # bounded diagnostic history, not game state
 const REST := [120,480,1500]         # msec between them
 var gone := 0
 static var samplers := {}            # shader -> names of its pictures
@@ -194,7 +195,11 @@ func put(q: Pic, im: Image, cut: int) -> void:
 	q.fails = 0
 	q.used = Time.get_ticks_msec()
 	if q.late > 0:
-		late_ms.append(q.used-q.late)
+		if late_ms.size() < MAX_LATE_SAMPLES:
+			late_ms.append(q.used-q.late)
+		else:
+			late_ms[late_cursor] = q.used-q.late
+			late_cursor = (late_cursor+1)%MAX_LATE_SAMPLES
 		q.late = 0
 	peak = maxi(peak,have)
 	reads += 1
@@ -558,6 +563,7 @@ func arrived(z: String) -> void:
 var hits := 0                        # pictures that were there when they were needed
 var misses := 0                      # and those that were not
 var late_ms: Array = []              # how much too late those were
+var late_cursor := 0
 ## the other side of a door she is walking up to
 func soon(x: float) -> void:
 	for q in around(x,NEAR):
@@ -675,6 +681,11 @@ func work(q: Pic, cut: int) -> void:
 	mx.unlock()
 var disk := 60.0                     # megabytes a second that come out of the storage, measured
 func _process(dt: float) -> void:
+	# Observe current pressure before selecting the upload/worker budget (including the very first frame).
+	meter -= dt
+	if meter <= 0.0:
+		meter = 3.0
+		weigh()
 	var room := room_mb()
 	var i := 0
 	while room > 0.0:
@@ -758,10 +769,6 @@ func _process(dt: float) -> void:
 	if not wide and line.is_empty() and flying == 0:
 		sing()
 	tick -= dt
-	meter -= dt
-	if meter < 0:
-		meter = 3.0
-		weigh()
 	if tick < 0:
 		tick = .5
 		look()

@@ -25,7 +25,8 @@ jobs:
         run: |
           B=$(tr -d '[:space:]' < BUILD 2>/dev/null || true)
           if [ -z "$B" ]; then echo "::error::BUILD is missing or empty. Put a version such as 1.1.0 in it."; exit 1; fi
-          echo "VER=$B" >> "$GITHUB_ENV"
+          CODE=$((100 + GITHUB_RUN_NUMBER))
+          { echo "VER=$B"; echo "ANDROID_BUILD_CODE=$CODE"; } >> "$GITHUB_ENV"
           sed -i "s#^version/name=.*#version/name=\"$B\"#; s#^version/code=.*#version/code=$((100 + GITHUB_RUN_NUMBER))#" project/export_presets.cfg
           sed -i "s#^config/version=.*#config/version=\"$B\"#" project/project.godot      # what the game says about itself (Gauge.gd)
       - name: Verify release notes and unused version
@@ -37,6 +38,13 @@ jobs:
             echo "::error::Version $VER already has a release. Do not overwrite or promote an unverified package; use a new BUILD."
             exit 1
           fi
+      - name: Check trusted upgrade identity before heavy export
+        env:
+          PREVIOUS_CERT: "${{ vars.ANDROID_RELEASE_CERT_SHA256 }}"
+          PREVIOUS_CODE: "${{ vars.ANDROID_RELEASE_BASE_VERSION_CODE }}"
+        run: |
+          python3 -B source/test/test_release_identity.py
+          python3 -B source/test/check_release_identity.py --expected-cert "$PREVIOUS_CERT" --previous-code "$PREVIOUS_CODE" --build-code "$ANDROID_BUILD_CODE" --version "$VER"
       - name: Imported textures cache
         if: env.DONE != '1'
         uses: actions/cache@v4
@@ -55,6 +63,9 @@ jobs:
           sed -i "s#^custom_template/release=.*#custom_template/release=\"$RUNNER_TEMP/template.apk\"#" project/export_presets.cfg
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
+      - name: Mobile source regression suite
+        run: |
+          GODOT="$RUNNER_TEMP/godot" timeout 240 bash source/test/run-mobile-source-checks.sh
       - name: Signing key
         if: env.DONE != '1'
         env: {KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}", KP: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", KA: "${{ secrets.ANDROID_KEY_ALIAS }}"}
@@ -86,14 +97,26 @@ jobs:
           if grep -q "TOUCH FAIL" $RUNNER_TEMP/t.log || [ $(grep -c "TOUCH OK" $RUNNER_TEMP/t.log) -lt 16 ]; then echo "::error::a control does not answer to touch"; exit 1; fi
       - name: Export and verify
         if: env.DONE != '1'
+        env:
+          PREVIOUS_CERT: "${{ vars.ANDROID_RELEASE_CERT_SHA256 }}"
+          PREVIOUS_CODE: "${{ vars.ANDROID_RELEASE_BASE_VERSION_CODE }}"
         run: |
           mkdir -p out; $RUNNER_TEMP/godot --headless --path project --export-release Android $GITHUB_WORKSPACE/out/MaSoeurLaLune.apk 2>&1 | tee $RUNNER_TEMP/e.log | tail -20
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
           test -s out/MaSoeurLaLune.apk || { echo "::error::no APK was written"; exit 1; }
-          S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk
+          S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk | tee "$RUNNER_TEMP/cert.txt"; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk
           $S/aapt dump badging out/MaSoeurLaLune.apk > $RUNNER_TEMP/b.txt; grep -E "sdkVersion|native-code|^package" $RUNNER_TEMP/b.txt; grep -q "sdkVersion:'30'" $RUNNER_TEMP/b.txt; ls -la out
+          python3 -B source/test/check_release_identity.py --expected-cert "$PREVIOUS_CERT" --previous-code "$PREVIOUS_CODE" --build-code "$ANDROID_BUILD_CODE" --version "$VER" --cert-output "$RUNNER_TEMP/cert.txt" --badging-output "$RUNNER_TEMP/b.txt"
           python3 source/test/check_launcher_icons.py --project project --apk out/MaSoeurLaLune.apk
           N=$(stat -c %s out/MaSoeurLaLune.apk); if [ "$N" -ge 2147483648 ]; then echo "::error::APK exceeds GitHub release asset limit"; exit 1; fi
+          python3 -B source/test/test_apk_size_report.py
+          python3 -B source/test/apk_size_report.py out/MaSoeurLaLune.apk --output "$RUNNER_TEMP/apk-size-report.json"
+      - name: Retain lightweight APK size evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-size-report
+          path: ${{ runner.temp }}/apk-size-report.json
+          retention-days: 14
       - name: Release
         if: env.DONE != '1'
         env: {GH_TOKEN: "${{ github.token }}"}

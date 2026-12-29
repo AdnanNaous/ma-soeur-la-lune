@@ -805,6 +805,8 @@ func give_arms() -> void:
 	if not st.live:
 		return
 	for n in st.N:
+		if st.swipe_mode and st.pending_swipe() != n:
+			continue
 		if n.q >= 0 or n.has("arm") or beat.pos < float(n.t)-beat.spb*2.1:
 			continue
 		var c := [0,2] if n.s < 0 else ([1,3] if n.s > 0 else [0,1,2,3])

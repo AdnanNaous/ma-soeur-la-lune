@@ -964,7 +964,7 @@ func winch() -> void:
 	G.save()
 var help := Pz.Help.new([func(): br = 1.0,
 	func(): G.main.hud.say("Do not look at them. Look at the wall.",Vector2(K0+5300.0,-560),4.8),
-	func(): G.set_flag("kst_told"); Pz.want("Make their shadows hold hands: turn them to each other, then move the lamp.")],[30.0,55.0,90.0])
+	func(): G.set_flag("kst_told"); Pz.want("Make their shadows hold hands: turn them to each other, then move the lamp.")],[6.0,13.0,24.0])
 var br := 0.0
 var near_ := 9.0
 func turns() -> Array:
@@ -987,7 +987,7 @@ func grow_(i: int) -> float:
 func gap() -> float:
 	## metres between the two hands on the wall. 9 when they are not reaching for each other
 	var T := turns()
-	if not int(T[0]) in [7,0,1] or not int(T[1]) in [3,4,5]:
+	if not PuzzleRules.shadow_turns_match(T):
 		return 9.0
 	var l: float = (cart.position.x-K0)/100.0
 	return (l+(palm(1).x-l)*grow_(1))-(l+(palm(0).x-l)*grow_(0))
@@ -1043,7 +1043,7 @@ func _process(dt: float) -> void:
 		tb.visible = here
 	# the second eye only opens where something really stands between her and the lens: four pillars and five heaps in the whole building
 	var cl := false
-	if here:
+	if here and not PuzzleRules.shadow_view_needed(w.pl.position.x-K0,G.flag("kshadow") and not G.main.busy):
 		var reach: float = w.view.x/w.cam.zoom.x/200.0+1.6
 		for x in near_x:
 			if absf(x-w.cam.position.x/100.0) < reach:
@@ -1075,6 +1075,8 @@ func _process(dt: float) -> void:
 				candles[i][2].visible = Q.keep(i,"k3l")
 	# the lamp on the rail throws the shadows of the riddle. Everywhere else it need not burn
 	var by := absf(w.cam.position.x-cart.position.x) < 2100.0
+	# Puzzle silhouettes remain enabled even at the lowest general shadow setting.
+	cartl.shadow_enabled = by
 	cartl.visible = by
 	var at := maxi(int(Q.v("k3sh")),1024 if by else 0)
 	if at != at_:
@@ -1114,7 +1116,13 @@ func _process(dt: float) -> void:
 	seal.visible = not G.flag("kshadow")
 	if not G.flag("kshadow"):
 		var gp := absf(gap())
-		help.run(dt,G.flag("kgate") and w.pl.position.x > K0+4650.0 and w.pl.position.x < K0+5700.0)
+		var close := G.flag("kgate") and PuzzleRules.shadow_view_needed(w.pl.position.x-K0,false)
+		help.run(dt,close)
+		# Textual directional feedback means missing GPU shadows cannot soft-lock the puzzle.
+		if close and (ql <= 2 or G.flag("kst_told")):
+			Pz.want(PuzzleRules.shadow_hint(T,cart.position.x,best(),aligned()))
+		elif Pz.goal.begins_with("Shadows:"):
+			Pz.want("")
 		cartl.light_energy = lerpf(cartl.light_energy,3.0+2.2*clampf(1.0-gp,0.0,1.0)+br*(.8+.8*sin(t*3.2)),1.0-exp(-dt*5.0))
 		if gp < 1.2 and gp < near_-.18:
 			# every hand's width closer sounds

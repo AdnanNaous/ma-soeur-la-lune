@@ -1,8 +1,13 @@
 {
   "version": "UNRELEASED",
   "changes": [
-    "Candidate only: Reduce rendering pressure during Android region transitions.",
-    "Candidate only: Check for official Android releases without interrupting gameplay.",
-    "Candidate only: See the installed version's change summary after restarting."
+    "Candidate only: Bound Android transition streaming and room construction; reduce frame-time sampling overhead.",
+    "Candidate only: Improve touch ownership, buffered jumps, flare input throttling and safe stair landings.",
+    "Candidate only: Simplify the bell response, improve shadow puzzle visibility and directional hints.",
+    "Candidate only: Replace precise mobile boss timing with directional swipes and shorten the ending.",
+    "Candidate only: Read the letter before the mobile credits, with optional scroll and skip.",
+    "Candidate only: Replace named religious/casket props; use lighter lantern trails and disappearing shades.",
+    "Candidate only: Protect settings with recoverable writes and show installed-version change summaries.",
+    "Candidate only: Verify release identity and complete uploads, and measure actual Android package size."
   ]
 }

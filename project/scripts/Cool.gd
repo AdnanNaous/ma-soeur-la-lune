@@ -11,6 +11,7 @@ const LOOK := 4.0                    # seconds of play in one look
 var m: Node
 var rung := 0
 var F := PackedFloat32Array()        # ms of every frame since the last look
+var sampled_ms := 0.0               # running total, not a scan of the window on every frame
 var last := 0
 var skip := 60                       # frames that do not count: something has just been put up
 var slow := 0                        # looks in a row that were too slow
@@ -51,17 +52,29 @@ func level() -> int:
 # ------------------------------------------------------------------ looking
 func counts() -> bool:
 	return m.playing and not m.paused and not m.busy and not m.away and not m.arriving and not m.loader.live and m.world != null and m.world.visible and Engine.time_scale > .9
+func record_frame(ms: float) -> void:
+	F.append(ms)
+	sampled_ms += ms
+func reset_samples() -> void:
+	F.clear()
+	sampled_ms = 0.0
+func interrupt_samples() -> void:
+	# Pauses, transitions and loading delimit observations; never blend two scenes into one measurement.
+	skip = 60
+	reset_samples()
+	if trial_t > 0.0:
+		trial_t = 5.0  # resume a full uninterrupted high-refresh trial
 func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now-last)/1000.0
 	last = now
 	if not counts():
-		skip = 60
+		interrupt_samples()
 		return
 	if skip > 0:
 		skip -= 1
 		return
-	F.append(ms)
+	record_frame(ms)
 	heat_t -= ms/1000.0
 	if heat_t <= 0.0:
 		heat_t = 12.0          # Android does not like to be asked more often
@@ -71,12 +84,8 @@ func _process(_dt: float) -> void:
 		if trial_t <= 0.0:
 			judge()
 		return
-	var sum := 0.0
-	if F.size() >= 20:
-		for x in F:
-			sum += x
-	if sum >= LOOK*1000.0:
-		look(sum/1000.0)
+	if F.size() >= 20 and sampled_ms >= LOOK*1000.0:
+		look(sampled_ms/1000.0)
 static func share(L: PackedFloat32Array, p: float) -> float:
 	var S := L.duplicate()
 	S.sort()
@@ -92,7 +101,7 @@ func look(sec: float) -> void:
 	for x in F:
 		n += 1 if x > b*1.5 else 0
 	late = float(n)/F.size()
-	F.clear()
+	reset_samples()
 	decide(sec)
 func decide(sec: float) -> void:
 	var b := beat()
@@ -185,7 +194,7 @@ func fresh_start() -> void:
 	steady = 0.0
 	var cancel_trial := trial_t > 0.0
 	trial_t = 0.0
-	F.clear()
+	reset_samples()
 	trial_done = false
 	due = false
 	m.cool_k = 1.0
@@ -201,7 +210,7 @@ func trial() -> void:
 		return
 	trial_done = true
 	trial_t = 5.0
-	F.clear()
+	reset_samples()
 	skip = 20
 	Q.screen(120)
 	m.pace()
@@ -217,7 +226,7 @@ func judge() -> void:
 	late = float(n)/maxf(1.0,F.size())
 	var samples := F.size()
 	var hz := screen()
-	F.clear()
+	reset_samples()
 	G.cfg.can120 = 1 if trial_passed(med,late,samples,hz,OS.has_feature("mobile")) else 0
 	print("COOL a hundred and twenty: middle %.1f ms, 95 of 100 under %.1f, late %.0f%%, display %.1f Hz, %d frames -> %s" % [med,p95,late*100.0,hz,samples,"offered" if G.cfg.can120 == 1 else "not offered"])
 	G.save_cfg()

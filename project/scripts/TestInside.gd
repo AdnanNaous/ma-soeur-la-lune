@@ -69,6 +69,11 @@ func stairs() -> void:
 		await t.secs(1.2)
 		var ps: Vector2 = t.p().position
 		t.ok(z+" jumping on the stairs",t.p().is_on_floor() and ps.y > -480.0 and ps.y < 14.0,ps)
+		# Exercise the bounded recovery's real collider checks on both floors.
+		for up in [true,false]:
+			t.ok(z+" valid recovery landing "+str(up),t.w().stairs_landing(q[1],q[2],up))
+			await t.secs(.3)
+			t.ok(z+" recovery settles "+str(up),feet(z) == "" and t.w().stairs_arrived(q[1],q[2],up),t.p().position)
 func floors() -> void:
 	## everywhere upstairs: hold the stick down and fall through; nobody gets stuck under the boards
 	await evening({"flags":["letter_done","hide_on","hide_done","read_stone_1","read_stone_4","read_stone_6","inn_up"]})

@@ -59,8 +59,8 @@ func _ready() -> void:
 			want = a.trim_prefix("--desk").trim_prefix("=")
 			want = "pad" if want == "pad" else "key"
 	lock = want == "" and OS.has_feature("editor") and not args.is_empty()
-	first = not FileAccess.file_exists(G.CFG)
-	var c = JSON.parse_string(FileAccess.get_file_as_string(G.CFG)) if not first else {}
+	var c = SettingsStore.read(G.CFG)
+	first = c == null
 	G.cfg["full"] = bool(c.get("full",true)) if c is Dictionary else true
 	G.cfg["wjump"] = bool(c.get("wjump",false)) if c is Dictionary else false
 	bind()

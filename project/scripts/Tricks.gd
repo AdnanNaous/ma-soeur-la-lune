@@ -265,23 +265,30 @@ func t_boat() -> void:
 		await f(40)
 	say("water gate",p.position.x < 37440 or G.flag("cist_gate"),"x %d" % p.position.x)
 func t_bells() -> void:
-	## ring everything as fast as possible, in every order: the veil must stay
+	## A forgiving answer is intentional: wrong notes alone must never open the veil,
+	## progress stays, and no additional enemy is spawned as punishment.
 	await at(6900,w.gy(6900)-4,["wood_in","cist_out","siege_clearing","met_corbeau"],["brooch"])
 	G.d.flags.erase("bells")
-	w.duet.ph = 0
-	w.duet.called = 0
-	var n := 0
-	for a in 5:
-		for b in 5:
-			for c in 5:
-				w.ring(a)
-				w.ring(b)
-				w.ring(c)
-				n += 3
-				await f(2)
-	say("ring all bells",not G.flag("bells"),"%d strokes, half %d" % [n,w.duet.ph])
-	var al := w.alive_near(p.position.x,1500.0)
-	say("ring all bells: how many come",al < 5,"%d around her" % al)
+	w.duet.ph = 1
+	w.duet.called = 1
+	w.duet.sing = -1
+	w.duet.i = 0
+	w.duet.t = 999.0
+	var answer: Array = w.duet.half()
+	var wrong := (int(answer[0])+1)%5
+	var before := w.alive_near(p.position.x,1500.0)
+	for n in 12:
+		await w.ring(wrong)
+		await f(2)
+	say("wrong bells alone",not G.flag("bells") and w.duet.i == 0,"12 wrong strokes")
+	await w.ring(int(answer[0]))
+	var wrong_next := (int(answer[1])+1)%5
+	await w.ring(wrong_next)
+	say("wrong bell preserves progress",w.duet.i == 1,"one correct response retained")
+	say("no penalty spawns",w.alive_near(p.position.x,1500.0) <= before,"existing listeners may react but no punishment wave")
+	for index in range(1,answer.size()):
+		await w.ring(int(answer[index]))
+	say("single answer opens veil",G.flag("bells"),"three correct notes")
 func t_race() -> void:
 	## dash and jump over all the boards before anything can fall
 	await at(Race.X0+700,-4,["millopen"])

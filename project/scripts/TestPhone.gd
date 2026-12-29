@@ -90,17 +90,52 @@ func fingers() -> void:
 	t.lost(2)
 	await t.secs(.3)
 	t.ok("lost thumb: she stops",absf(t.p().velocity.x) < 20.0,int(t.p().velocity.x))
+	# A strike, flare or dash alone must release immediately on a scene lock.
+	for k in ["strike","flare","dash"]:
+		t.finger(6,H.B[k].p,true)
+		await t.frames(2)
+		t.w().lock()
+		await t.frames(2)
+		t.ok(k+" alone released by scene",H.B[k].id < 0 and not Input.is_action_pressed(k))
+		t.w().lock(false)
+		t.finger(6,Vector2.ZERO,false)
+		await t.secs(.5)
 	# the same finger comes down twice, its going up was never told
 	t.finger(1,H.B.jump.p,true)
 	await t.frames(3)
 	t.finger(1,H.B.strike.p,true)
 	await t.frames(3)
+	t.ok("recycled touch immediately releases old jump",H.B.jump.id < 0 and not Input.is_action_pressed("jump"))
 	t.finger(1,H.B.strike.p,false)
 	await t.secs(.5)
 	s = t.stuck()
 	t.ok("a finger that never went up",s == "" and H.B.jump.id < 0,s)
 	t.release()
 	await t.calm(10.0)
+	# Twelve short taps, including taps that begin and end within a single
+	# physics tick; each grounded jump must still leave the floor.
+	t.put(700.0)
+	await t.secs(.6)
+	for n in 12:
+		t.ok("jump begins grounded %d" % n, P.is_on_floor())
+		t.finger(9,H.B.jump.p,true)
+		t.finger(9,H.B.jump.p,false)
+		t.ok("jump accepted %d" % n,await t.until(func(): return P.velocity.y < -100.0,.3))
+		t.ok("jump lands %d" % n,await t.until(func(): return P.is_on_floor(),2.0))
+	G.set_flag("flare")
+	P.light = 1.0
+	await t.secs(.5)
+	P.light = 1.0
+	var before := P.light
+	P.flare()
+	var spent := P.light
+	for n in 50:
+		P.flare()
+	t.ok("rapid flare spends once",spent < before and is_equal_approx(P.light,spent),P.light)
+	await t.secs(.6)
+	var after := P.light
+	P.flare()
+	t.ok("flare is available again after cooldown",P.light < after,P.light)
 	s = await t.sound_()
 	t.ok("fingers: she plays on",s == "",s+t.seen())
 func calls() -> void:

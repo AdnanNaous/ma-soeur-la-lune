@@ -23,6 +23,11 @@ var held := -1.0        # how long the finger has rested on the light
 var bar := 0.0          # letterbox and drained colour, 0..1
 var face := 0.0         # her sister's face in the dark for a moment
 var tail := 0.0         # the slow second after a good blow
+var swipe_mode := false
+var swipe_finger: Variant = null
+var swipe_used := false
+const SWIPE_CODES := {"left":"<","right":">","up":"^","down":"v"}
+const SWIPE_NAMES := {"<":"left",">":"right","^":"up","v":"down"}
 const HOLD := .55
 var st: Strophe         # the long form: a whole phrase in time with the music
 func _ready() -> void:
@@ -34,7 +39,16 @@ func _ready() -> void:
 	st.over.connect(func(ok): sung(ok))
 	resized.connect(refit)
 var was_size := Vector2.ZERO
+func reset_swipe() -> void:
+	if swipe_mode:
+		swipe_finger = null
+		swipe_used = false
+		acc = Vector2.ZERO
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		reset_swipe()
 func refit() -> void:
+	reset_swipe()
 	## the glass was folded while the light burned: it stays in reach
 	if was_size.x > 8.0 and size.x > 8.0:
 		o = (o/was_size*size).clamp(Vector2(190,230),(size-Vector2(190,230)).max(Vector2(191,231)))
@@ -58,6 +72,8 @@ func start(c: int, l: String, w: float, p: Vector2, pt := "") -> void:
 	win = w*1.5
 	base = p
 	pat = pt
+	swipe_mode = OS.has_feature("mobile")
+	reset_swipe()
 	live = true
 	tail = 0.0
 	Engine.time_scale = .14
@@ -79,7 +95,10 @@ func next() -> void:
 	var c := Vector2(s.x*(.72 if i%2 == 0 else .30),s.y*.52)+Vector2(randf_range(-50,50),randf_range(-90,90))
 	o = c.clamp(Vector2(190,230),s-Vector2(190,230))
 	kind = "tap"
-	if pat in ["down","up","left","right"]:
+	if swipe_mode:
+		kind = "swipe"
+		dir = SWIPE_NAMES[PuzzleRules.swipe_direction(i,str(SWIPE_CODES.get(pat,"")))]
+	elif pat in ["down","up","left","right"]:
 		kind = "swipe"
 		dir = pat
 	elif pat == "hold":
@@ -113,6 +132,7 @@ func finish(ok: bool) -> void:
 		st.stop(ok)
 		return
 	live = false
+	reset_swipe()
 	Snd.duck = 0.0
 	Snd.hush(0.0)
 	if ok:
@@ -131,6 +151,14 @@ func touch(p: Vector2, down: bool, id := 0) -> void:
 	if st.live:
 		st.touch(p,down,id)
 		return
+	if swipe_mode:
+		if down and swipe_finger == null:
+			swipe_finger = id
+			swipe_used = false
+			acc = Vector2.ZERO
+		elif not down and swipe_finger == id:
+			reset_swipe()
+		return
 	if down:
 		acc = Vector2.ZERO
 		if p.distance_to(o) < r*2.1:
@@ -146,14 +174,31 @@ func drag(p: Vector2, rel: Vector2, id := 0) -> void:
 		return
 	if not live or kind != "swipe":
 		return
+	if swipe_mode:
+		if swipe_finger != id or swipe_used:
+			return
+		acc += rel
+		if PuzzleRules.swipe_matches(str(SWIPE_CODES[dir]),acc):
+			swipe_used = true
+			hit()
+		elif acc.length() >= 95.0:
+			swipe_used = true
+		return
 	acc += rel
 	var d: Vector2 = {"down":Vector2(0,1),"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0)}[dir]
 	if acc.dot(d) > 80 and absf(acc.dot(d.orthogonal())) < 150:
 		hit()
 func _unhandled_input(e: InputEvent) -> void:
+	if live and not st.live and swipe_mode:
+		if e.is_action_pressed(dir) and not e.is_echo():
+			hit()
+		return
 	if live and not st.live and (e.is_action_pressed("jump") or e.is_action_pressed("use") or e.is_action_pressed("flare") or e.is_action_pressed("strike")):
 		hit()
 func _process(dt: float) -> void:
+	if swipe_mode and G.main != null and G.main.away:
+		reset_swipe()
+		return
 	var rd := dt/maxf(.05,Engine.time_scale)
 	good = maxf(0,good-rd*1.8)
 	fail = maxf(0,fail-rd*1.6)
@@ -174,7 +219,7 @@ func _process(dt: float) -> void:
 		if G.bot and t > .12:
 			hit()
 			return
-		if t > win and not (held >= 0 and t < win+HOLD):
+		if not swipe_mode and t > win and not (held >= 0 and t < win+HOLD):
 			finish(false)
 	G.main.pm.set_shader_parameter("drain",bar)
 	visible = bar > .004 or live or good > 0 or fail > 0 or st.visible
@@ -203,7 +248,7 @@ func _draw() -> void:
 		UI.dot(self,s*.5,s.x*.9,Color(.35,.01,.01,fail*.45),s.y*.95)
 	if not live or st.live:
 		return
-	var u := clampf(1.0-t/win,0,1)
+	var u := 1.0 if swipe_mode else clampf(1.0-t/win,0,1)
 	var on := smoothstep(0,1,pop)
 	var fl := 1.0+.06*sin(t*13.0)*(1.0-u)
 	# the light it stands in shrinks and warms as the moment runs out
@@ -239,6 +284,6 @@ func _draw() -> void:
 			UI.dot(self,q,20,Color(.70,.80,1.0,.85*bar if k < i else .22*bar))
 			if k < i:
 				UI.dot(self,q,8,Color(1,1,1,bar))
-	var sw: String = Desk.qte_word(kind,dir)
+	var sw: String = "Swipe "+dir.capitalize() if swipe_mode else Desk.qte_word(kind,dir)
 	UI.dot(self,o+Vector2(0,r*1.42),130,Color(.004,.006,.016,.7*on),50)
 	UI.txtc(self,UI.fi,o+Vector2(0,r*1.42+14),sw,46,Color(.95,.96,1.0,on),0)

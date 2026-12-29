@@ -301,8 +301,14 @@ func go(main) -> void:
 		await walk(6790,30)
 		await use("shrine_chapel")
 		await snap("chapel")
-		for i in [3,4,2,0,1,2]:
-			await bell(i)
+		# The first half is sung by the game; wait for the reply window.
+		await walk(7000,40)
+		for wait_frame in 600:
+			if w.duet.called > 0 and w.duet.sing < 0:
+				break
+			await fr()
+		for i in World.MEL.slice(3,6):
+			await bell(int(i))
 		await free_()
 		await snap("bells")
 		if not G.flag("bells"):

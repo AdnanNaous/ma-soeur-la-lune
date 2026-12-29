@@ -974,7 +974,7 @@ func build_back() -> void:
 	fogq(L,-5600,6400,215,360,.80,Color(.065,.086,.124),Color(.105,.135,.205),1.5)
 	# plane .80: the yards just behind the houses
 	L = layer(.80,-40,.72)
-	for q in [["fence",-260,.9],["lamppost",130,.86],["cart",330,.9],["grave_a",470,.9],["fence",620,1.0],["tree_c",1395,.86],["barrels",1470,.95],["fence",1560,1.0],["lamppost",2080,.88],["well",2150,.8],["tree_a",2380,.80],["fence",2440,1.0],["grave_b",3010,.9],["tree_e",3080,.86],["fence",3170,1.0]]:
+	for q in [["fence",-260,.9],["lamppost",130,.86],["cart",330,.9],["grave_a",470,.9],["fence",620,1.0],["tree_c",1395,.86],["barrels",1470,.95],["fence",1560,1.0],["lamppost",2080,.88],["well",2150,.8],["tree_a",2380,.80],["fence",2440,1.0],["rocks_a",3010,.55],["tree_e",3080,.86],["fence",3170,1.0]]:
 		var s := bgs(L,q[0],q[1]*.80,gy(q[1])*.72+34,q[2],{"fog":.24,"fog_low":.30,"bright":.40,"fog_col":Color(.055,.073,.106),"rim":.8,"sway":.008 if q[0].begins_with("tree") else 0.0},int(q[1])%3==0)
 		if q[0] == "lamppost":
 			emis("lamppost",s,.6,.2)
@@ -1059,7 +1059,7 @@ func build_village() -> void:
 	gprop("barrels",1420,-6,1.0,-6)
 	gprop("crate",1330,-4,.7,-6)
 	gprop("shrub",330,4,.7,-7,false,.012)
-	gprop("grave_b",600,-8,.7,-9)
+	gprop("rocks_a",600,-8,.44,-9)
 	gprop("cart",2060,-6,.9,-9,true)
 	gprop("stairs_stone",3075,2,.95,-1)
 	gprop("rubble",3210,0,.9,-5)
@@ -1192,28 +1192,57 @@ func steps(foot: float, top: float) -> void:
 func stair_doors(foot: float, top: float) -> void:
 	inter("up%d" % int(foot),Vector2((foot*2.0+top)/3.0,0),absf(foot-top)*.42,"Go up",func(): await take_stairs(foot,top,true),func(): return pl.position.y > -60)
 	inter("dn%d" % int(foot),Vector2(top,-470),96,"Go down",func(): await take_stairs(foot,top,false),func(): return pl.position.y < -400)
+func stairs_arrived(foot: float, top: float, up: bool) -> bool:
+	var d := signf(top-foot)
+	return pl.is_on_floor() and ((absf(pl.position.y+470.0) < 14.0 and (pl.position.x-top)*d >= 30.0) if up else (absf(pl.position.y) < 14.0 and (pl.position.x-foot)*d <= -20.0))
+func stairs_landing(foot: float, top: float, up: bool) -> bool:
+	# Only the two authored house/inn flights have these walkable endpoints.
+	# The fallback is accepted only if the player's own collider fits AND
+	# finds a floor just below it. Never place the body inside an obstacle.
+	var d := signf(top-foot)
+	var dest := Vector2(top+d*64.0,-474.0) if up else Vector2(foot-d*64.0,-4.0)
+	var xf := pl.global_transform
+	xf.origin += dest-pl.position
+	var col := KinematicCollision2D.new()
+	if pl.test_move(xf,Vector2.ZERO,null,pl.safe_margin,true):
+		return false
+	if not pl.test_move(xf,Vector2.DOWN*12.0,col,pl.safe_margin,true) or col.get_normal().y > -.75:
+		return false
+	pl.place(dest)
+	pl.face = d if up else -d
+	return true
 func take_stairs(foot: float, top: float, up: bool) -> void:
-	## she walks to the first step and takes the whole flight, up or down
+	## she walks the same flight as before, but a blocked body cannot spend
+	## nine seconds marching in place and give the player the wrong floor.
+	if G.main.busy or not pl.ctl or pl.st != "move" or pl.root > 0:
+		return
 	lock()
+	pl.clear_motion_requests()
 	var d := signf(top-foot)
 	var t := 0.0
 	if up:
-		while absf(pl.position.x-(foot-d*26.0)) > 14.0 and t < 4.0:
+		while absf(pl.position.x-(foot-d*26.0)) > 14.0 and t < 4.0 and G.main.busy and pl.st == "move":
 			pl.auto_x = signf(foot-d*26.0-pl.position.x)*.55
 			await get_tree().physics_frame
 			t += get_physics_process_delta_time()
-		t = 0.0
-		while (pl.position.y > -462.0 or (pl.position.x-top)*d < 30.0) and t < 9.0:
-			pl.auto_x = d*.75
-			await get_tree().physics_frame
-			t += get_physics_process_delta_time()
-	else:
-		while (pl.position.y < -10.0 or (pl.position.x-foot)*d > -20.0) and t < 9.0:
-			pl.auto_x = -d*.75
-			await get_tree().physics_frame
-			t += get_physics_process_delta_time()
+	t = 0.0
+	var stuck := 0.0
+	var last := pl.position
+	while not stairs_arrived(foot,top,up) and t < 9.0 and stuck < .9 and G.main.busy and pl.st == "move":
+		pl.auto_x = d*.75 if up else -d*.75
+		await get_tree().physics_frame
+		var dt := get_physics_process_delta_time()
+		t += dt
+		stuck = stuck+dt if pl.position.distance_to(last) < 1.0 else 0.0
+		last = pl.position
 	pl.auto_x = 0.0
-	lock(false)
+	if G.main.busy and pl.st == "move" and not stairs_arrived(foot,top,up):
+		if not stairs_landing(foot,top,up):
+			G.main.hud.hint("The stairs are blocked. Try again from the landing.","")
+	# A dying player must stay locked. If the stair motion was interrupted
+	# by a transient animation, return control rather than locking forever.
+	if G.main.busy and pl.st != "dead" and G.main.world == self:
+		lock(false)
 func build_houses() -> void:
 	# ---------------- Maison Aubert. What there is to see is a model (Set3); here is what can be touched, and the light that falls on people
 	var U := -470.0
@@ -1345,7 +1374,7 @@ func build_chapel() -> void:
 	gprop("altar",8290,2,.86,-5)
 	emis("altar",get_child(-1),1.0)
 	lamp_light(8290,gy(8290)-200,340,.8)
-	inter("altar", Vector2(8290,gy(8290)), 130, "Kneel", func(): await feather(), func(): return G.flag("bells") and not G.has("feather"))
+	inter("altar", Vector2(8290,gy(8290)), 130, "Take", func(): await feather(), func(): return G.flag("bells") and not G.has("feather"))
 	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await Pz.note(self,"veil"), func(): return not G.flag("bells"))
 	inter("name", Vector2(8010,gy(8010)), 80, "Read", func(): await read_note("statue"))
 	inter("cliff", Vector2(8620,-60), 80, "Look", func(): await read_note("cliff"), func(): return not G.has("feather"))
@@ -1525,8 +1554,20 @@ func build_lake() -> void:
 	for x in [9400,10600,11700,12900,14000,15100]:
 		shaft(self,x,-1650,640,1500,.24,.55,-9)
 	wall(16200,-1600,0)
-	prop("cross",15560,-492,1.0,-5)
-	lk["cross"] = get_child(-1)
+	# The ending still reveals Margaux's scarf and name, but uses an in-world
+	# moon memorial rather than a religious statue. No collision or trigger changes.
+	var memorial := prop("stone_1",15560,-492,1.25,-5)
+	lk["cross"] = memorial
+	var scarf := Polygon2D.new()
+	scarf.polygon = PackedVector2Array([Vector2(-126,-420),Vector2(110,-399),Vector2(112,-369),Vector2(-121,-388)])
+	scarf.color = Color(.49,.055,.083)
+	scarf.z_index = 1
+	memorial.add_child(scarf)
+	var tail := Polygon2D.new()
+	tail.polygon = PackedVector2Array([Vector2(76,-400),Vector2(110,-392),Vector2(123,-208),Vector2(76,-233)])
+	tail.color = Color(.38,.042,.067)
+	tail.z_index = 1
+	memorial.add_child(tail)
 	keeper = Keeper.new()
 	keeper.w = self
 	keeper.position = Vector2(9700,-480)
@@ -1658,6 +1699,7 @@ func root(L: Node2D, f: float, n: String, x: float, y: float, sc: float, u: Dict
 # ------------------------------------------------------------------ blood and scares
 var decals: Array = []
 func gore(p: Vector2, dir: float, n := 18) -> void:
+	n = LanternFxBudget.blood_particles(OS.has_feature("mobile"),n)
 	var q := FX.parts("blood",n)
 	q.position = p
 	q.z_index = 21
@@ -1672,6 +1714,8 @@ func gore(p: Vector2, dir: float, n := 18) -> void:
 func blood_drop(p: Vector2) -> void:
 	blood(Vector2(p.x,gy(p.x)),1)
 func blood(p: Vector2, n := 6) -> void:
+	var mobile := OS.has_feature("mobile")
+	n = LanternFxBudget.splats(mobile,n)
 	for i in n:
 		var s := Sprite2D.new()
 		s.texture = FX.tex("splat%d" % (randi()%4))
@@ -1683,7 +1727,14 @@ func blood(p: Vector2, n := 6) -> void:
 		s.modulate = Color(1,1,1,randf_range(.7,1))
 		add_child(s)
 		decals.append(s)
-	while decals.size() > 90:
+		if mobile:
+			var fade := s.create_tween()
+			fade.tween_interval(1.2)
+			fade.tween_property(s,"modulate:a",0.0,.8)
+			fade.tween_callback(func():
+				decals.erase(s)
+				s.queue_free())
+	while decals.size() > (24 if mobile else 90):
 		var d = decals.pop_front()
 		if is_instance_valid(d):
 			d.queue_free()
@@ -1789,7 +1840,7 @@ func build_physics() -> void:
 		s.arm = q[0] in [1035,1772,2738]
 		s.z_index = -3
 		add_child(s)
-	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["grave_b",3110,.0],["crate",2860,.44],["crate",4620,.42]]:
+	for q in [["crate",470,.46],["barrels",1290,.0],["crate",1405,.52],["crate",1440,.40],["crate",2210,.48],["rocks_a",3110,.0],["crate",2860,.44],["crate",4620,.42]]:
 		if q[2] > 0:
 			var b := Loose.new()
 			b.w = self
@@ -1996,7 +2047,7 @@ func shrine(id: String, x: float) -> void:
 	e.z_index = 6
 	add_child(e)
 	shr[id] = x
-	inter("shrine_"+id, Vector2(x,y), 105, "Kneel", func(): await kneel(id), func(): return fight == null)
+	inter("shrine_"+id, Vector2(x,y), 105, "Rest", func(): await kneel(id), func(): return fight == null)
 func lamp(id: String, x: float, y: float) -> void:
 	var s := prop("lamppost",x,y,1.0,-5)
 	var e := emis("lamppost",s,1.2,.2)

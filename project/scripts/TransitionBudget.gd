@@ -31,3 +31,10 @@ static func can_queue(mobile: bool, inflight: int, pending: int, next_file_bytes
 
 static func light_loader(mobile: bool, quality: int, free_ratio: float, squeeze: float) -> bool:
 	return mobile and (quality <= 2 or pressured(free_ratio, squeeze))
+
+static func room_build_usec(mobile: bool, wide: bool) -> int:
+	# Yield after this much main-thread construction time. Not a guaranteed frame cap:
+	# an individual operation (mesh creation, upload) can still exceed the budget.
+	if not wide:
+		return 4000
+	return 10000 if mobile else 24000

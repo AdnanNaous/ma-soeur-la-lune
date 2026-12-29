@@ -44,7 +44,8 @@ func share(z: String) -> float:
 ## between two pieces of work: gives the frame back when it has used its few milliseconds
 func breath(z: String) -> void:
 	R[z].n += 1
-	if Time.get_ticks_usec()-mark > (4000 if not Stream.I or not Stream.I.wide else 24000):
+	var budget := TransitionBudget.room_build_usec(OS.has_feature("mobile"),Stream.I != null and Stream.I.wide)
+	if Time.get_ticks_usec()-mark > budget:
 		if not is_instance_valid(w) or not w.is_inside_tree():
 			return
 		await w.get_tree().process_frame

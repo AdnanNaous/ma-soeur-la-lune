@@ -31,10 +31,23 @@ var acc := {}                # finger -> way it has gone
 var teach := false           # the first light of all waits for her
 var fin := {}                # the last blow
 var done_ := false
+## Phones present one directional command at a time; desktop keeps the authored rhythm.
+var swipe_mode := false
+var swipe_finger: Variant = null
+var swipe_used := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	resized.connect(reset_swipe)
+func reset_swipe() -> void:
+	if swipe_mode:
+		acc.clear()
+		swipe_finger = null
+		swipe_used = false
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		reset_swipe()
 static func read(s: String, mirror := false) -> Array:
 	var o: Array = []
 	for q in s.split(" ",false):
@@ -62,6 +75,9 @@ func start(wd: World, b: Beat, notes: Array, t0: float, o := {}) -> void:
 	need = o.get("need",.55)
 	ts = o.get("ts",.15)
 	teach = o.get("teach",false)
+	swipe_mode = bool(o.get("swipe_mode",OS.has_feature("mobile")))
+	swipe_finger = null
+	swipe_used = false
 	far = clampf(b.spb*2.0,1.05,1.7)
 	fin = {}
 	F.clear()
@@ -75,15 +91,34 @@ func start(wd: World, b: Beat, notes: Array, t0: float, o := {}) -> void:
 	for i in N.size():
 		var n: Dictionary = N[i]
 		n["t"] = t0+float(n.b)*b.spb
+		if swipe_mode:
+			n.k = "swipe"
+			n.d = PuzzleRules.swipe_direction(i,str(n.d))
+			n.l = 0.0
 		n["i"] = i
 		n["y"] = [.50,.66,.42][int(last[n.s])%3]+(-.06 if n.s == 0 else 0.0)
 		n["x"] = .5+.29*n.s+[0.0,.035,-.03][int(last[n.s])%3]*n.s
 		last[n.s] += 1
-	if teach and not N.is_empty():
+	if teach and not swipe_mode and not N.is_empty():
 		N[0]["wait"] = true
 	live = true
 	visible = true
 	FX.stop_t = 0.0
+func pending_swipe() -> Dictionary:
+	for n in all_():
+		if n.q < 0:
+			return n
+	return {}
+func swipe_ready(n: Dictionary) -> bool:
+	return not n.is_empty() and beat != null and beat.now() >= float(n.t)-.10
+func accept_swipe(n: Dictionary) -> void:
+	if not live or not swipe_ready(n):
+		return
+	settle(n,3)
+	# Each note is its own gesture: nothing depends on a precise music beat.
+	var following := pending_swipe()
+	if not following.is_empty():
+		following.t = beat.now()+.22
 func place(n: Dictionary) -> Vector2:
 	if n.has("at"):
 		return (w.to_uv(n.at)*size).clamp(Vector2(size.x*.24,size.y*.26),Vector2(size.x*.76,size.y*.70))
@@ -100,6 +135,11 @@ func open(at: Vector2, kind: String, d := "") -> void:
 	## he has lost the song: one light in his chest, and this one waits a little
 	fin = {"b":0.0,"s":0,"k":kind,"d":d,"l":1.0,"q":-1,"held":-1.0,"on":false,"i":N.size(),"at":at,"x":.5,"y":.5,"fin":true}
 	fin["t"] = beat.next(beat.spb*1.8,1.0)
+	if swipe_mode:
+		fin.k = "swipe"
+		fin.d = PuzzleRules.swipe_direction(N.size(),d)
+		fin.l = 0.0
+		fin.t = beat.now()+.4
 func reach(n: Dictionary, p: Vector2) -> bool:
 	var u := p.x/maxf(1.0,size.x)
 	if n.has("fin"):
@@ -132,6 +172,17 @@ func judge(n: Dictionary, e: float) -> int:
 	return maxi(1,Beat.quality(e,ease))
 func touch(p: Vector2, down: bool, id := 0) -> void:
 	if not live:
+		return
+	if swipe_mode:
+		if down:
+			if swipe_finger == null and swipe_ready(pending_swipe()):
+				swipe_finger = id
+				swipe_used = false
+				acc[id] = Vector2.ZERO
+		elif swipe_finger == id:
+			acc.erase(id)
+			swipe_finger = null
+			swipe_used = false
 		return
 	if down:
 		acc[id] = Vector2.ZERO
@@ -173,6 +224,22 @@ func let_go(n: Dictionary) -> void:
 func drag(p: Vector2, rel: Vector2, id := 0) -> void:
 	if not live:
 		return
+	if swipe_mode:
+		if swipe_finger != id or swipe_used:
+			return
+		var current := pending_swipe()
+		if not swipe_ready(current):
+			return
+		var movement := (acc.get(id,Vector2.ZERO) as Vector2)+rel
+		acc[id] = movement
+		# One full gesture from a held finger. A wrong direction asks for a new swipe.
+		if PuzzleRules.swipe_matches(str(current.d),movement):
+			swipe_used = true
+			accept_swipe(current)
+		elif movement.length() >= 95.0:
+			swipe_used = true
+			G_.append([p,0.0])
+		return
 	acc[id] = (acc.get(id,Vector2.ZERO) as Vector2)+rel
 	var n := pick(p-rel,["swipe"])
 	if n.is_empty():
@@ -187,6 +254,11 @@ func drag(p: Vector2, rel: Vector2, id := 0) -> void:
 			settle(n,q)
 func key(on: bool, dir := "") -> void:
 	## a keyboard or a pad has no place, only a moment
+	if swipe_mode:
+		var current := pending_swipe()
+		if on and swipe_ready(current) and dir == current.d:
+			accept_swipe(current)
+		return
 	if on:
 		var n := pick(size*.5,["tap","hold"] if dir == "" else ["tap","hold","swipe"],true)
 		if not n.is_empty() and (n.k != "swipe" or n.d == dir or n.d == "^"):
@@ -196,6 +268,11 @@ func key(on: bool, dir := "") -> void:
 		hold_id.erase(-9)
 func poke(q := 0) -> void:
 	## for the test players: one touch in the right place, whenever they like
+	if swipe_mode:
+		var current := pending_swipe()
+		if swipe_ready(current):
+			accept_swipe(current)
+		return
 	var n := {}
 	for z in all_():
 		if z.q < 0 and not z.on and beat.pos-float(z.t) > -.42:
@@ -244,8 +321,13 @@ func stop(ok: bool) -> void:
 		return
 	live = false
 	hold_id.clear()
+	acc.clear()
+	swipe_finger = null
 	over.emit(ok)
 func _process(dt: float) -> void:
+	if swipe_mode and G.main != null and G.main.away:
+		reset_swipe()
+		return
 	var rd := dt/maxf(.001,Engine.time_scale)
 	a = move_toward(a,1.0 if live else 0.0,rd*(3.0 if live else 2.2))
 	for i in range(F.size()-1,-1,-1):
@@ -269,31 +351,37 @@ func _process(dt: float) -> void:
 		stop(false)
 		return
 	var open_n := 0
-	for n in all_():
-		if n.q >= 0:
-			continue
-		open_n += 1
-		var e: float = beat.now()-float(n.t)
-		if n.on:
-			if e >= float(n.l)*beat.spb-.03:
-				settle(n,int(n.q0))
-			continue
-		if G.bot and e > -.01:
-			poke(3)
-			continue
-		if n.has("wait"):
-			# the very first light: it stays on the beat until she has understood
-			if e > 0.0:
-				shift(beat.spb*BARW)
-			continue
-		if n.has("fin"):
-			if e > beat.spb*3.0:
-				n.q = 0
-				stop(false)
-				return
-			continue
-		if e > Beat.WEAK*ease:
-			settle(n,2 if rd > .20 else 0)      # a stutter of the phone is not her mistake
+	if swipe_mode:
+		var current := pending_swipe()
+		open_n = 0 if current.is_empty() else 1
+		if G.bot and swipe_ready(current):
+			accept_swipe(current)
+	else:
+		for n in all_():
+			if n.q >= 0:
+				continue
+			open_n += 1
+			var e: float = beat.now()-float(n.t)
+			if n.on:
+				if e >= float(n.l)*beat.spb-.03:
+					settle(n,int(n.q0))
+				continue
+			if G.bot and e > -.01:
+				poke(3)
+				continue
+			if n.has("wait"):
+				# the very first light: it stays on the beat until she has understood
+				if e > 0.0:
+					shift(beat.spb*BARW)
+				continue
+			if n.has("fin"):
+				if e > beat.spb*3.0:
+					n.q = 0
+					stop(false)
+					return
+				continue
+			if e > Beat.WEAK*ease:
+				settle(n,2 if rd > .20 else 0)      # a stutter of the phone is not her mistake
 	if fin.is_empty() and open_n == 0 and not done_:
 		done_ = true
 		if ratio() < need:
@@ -343,6 +431,14 @@ func _draw() -> void:
 			UI.dot(self,o,(150.0+420.0*u)*k,Color(LOST.r,LOST.g,LOST.b,.62*v*v))
 			UI.dot(self,o,(120.0+200.0*u)*k,Color(.004,.003,.006,.75*v))
 	if not live or beat == null:
+		return
+	if swipe_mode:
+		var current := pending_swipe()
+		if swipe_ready(current):
+			var o := place(current)
+			UI.dot(self,o,160.0*k,Color(.005,.008,.016,.78*a))
+			UI.icon(self,ICO[str(current.d)],o,95.0*k,Color(.94,.97,1.0,a))
+			UI.txtc(self,UI.fi,o+Vector2(0,95.0*k),"Swipe "+str(ICO[str(current.d)]).capitalize(),maxi(22,roundi(42.0*k)),Color(.93,.96,1.0,a),0)
 		return
 	var L := all_()
 	for i in range(L.size()-1,-1,-1):

@@ -33,7 +33,7 @@ static func now() -> String:
 			return "Light the big lamp at the end of the roof." if not G.flag("tower_lamp") and w and w.inters.any(func(i): return i.id == "towerlamp") else "Go right, along the roof."
 		return "Light all four candles at the same time." if not G.flag("candles") else "Go right, and climb the tower."
 	if G.has("feather") and not G.flag("spirit_in"):
-		return "Kneel at the altar in the chapel."
+		return "Collect the silver feather from the stone table in the chapel."
 	if q >= 13:
 		return "Walk right, over the ice, to her light."
 	if q == 12:
@@ -57,7 +57,7 @@ static func now() -> String:
 			return "Go right. Speak to the woman by the tent." if not G.flag("met_corbeau") and p.x < 6640.0 else "Go right, to the chapel."
 		"chapel":
 			if G.flag("bells"):
-				return "Kneel at the altar in the chapel."
+				return "Collect the silver feather from the stone table in the chapel."
 			if G.has("salt"):
 				var n := 0
 				for i in 3:
@@ -119,7 +119,7 @@ static func crypt(p: Vector2) -> String:
 		return "Open the gate. The stone in the floor wants weight."
 	if not G.flag("beam"):
 		return "Go right. Follow the crying." if p.x < 22300.0 else "Follow the light. The mirrors can turn."
-	return "Take the silver moth from the altar." if not G.has("brooch") else "Go down, behind the altar."
+	return "Take the silver moth from the stone table." if not G.has("brooch") else "Go down, behind the stone table."
 static func cistern(w: World, p: Vector2) -> String:
 	if w and w.cist and w.cist.rising:
 		return "Climb, faster than the water."

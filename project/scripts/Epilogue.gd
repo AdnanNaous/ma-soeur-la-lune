@@ -12,6 +12,8 @@ var fast := false
 var pics: Pics
 var shade: ColorRect
 var roll_h := 0.0
+var quick := OS.has_feature("mobile")
+var skip_roll := false
 var part := 0
 const BACK := ["s_fall","s_bed","s_quarrel","s_ice","s_grave","s_two","s_rise"]
 func _ready() -> void:
@@ -36,21 +38,40 @@ func tick(s: float) -> void:
 	while e < s:
 		await get_tree().process_frame
 		e += get_process_delta_time()*(1.0 if ph != "roll" or not fast else 5.0)
-# ------------------------------------------------------------------ 1. the credits, one hundred seconds
+# ------------------------------------------------------------------ 1. Credits (optional fast exit on mobile)
+static func credit_duration(short: bool) -> float:
+	return 40.0 if short else 100.0
+static func page_scroll(value: float, viewport_h: float, paper_h: float) -> float:
+	return clampf(value,minf(40.0,viewport_h-paper_h-30.0),40.0)
+static func automatic_letter_close(manual_read: bool, bot: bool, preview: bool, elapsed: float, total_time: float) -> bool:
+	return (not manual_read or bot) and not preview and elapsed > total_time + 4.0
 func hgt(k: String) -> float:
 	return {"t":150.0,"h":58.0,"i":78.0,"n":66.0,"":70.0}.get(k,66.0)
 func credits() -> void:
+	shade.color.a = .66
 	ph = "roll"
 	t = 0
 	y = 0
 	roll_h = 0
 	for q in ROLL:
 		roll_h += hgt(q[0])
-	speed = (roll_h+size.y*1.05)/100.0
+	speed = (roll_h+size.y*1.05)/credit_duration(quick)
+	var next: UI.Btn
+	skip_roll = false
+	if quick:
+		next = UI.Btn.new("Skip credits","",34)
+		next.f = UI.fi
+		add_child(next)
+		next.tapped.connect(func(): skip_roll = true)
+		next.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		next.offset_left = -320
+		next.offset_top = 28
+		next.offset_right = -28
+		next.offset_bottom = 116
 	Snd.music("outro",1.0)
 	pics.open(BACK[0],{"dur":16.0,"z0":1.04,"z1":1.12,"fade":2.5})
 	var n := 0
-	while y < roll_h+size.y*1.02:
+	while y < roll_h+size.y*1.02 and not skip_roll:
 		await get_tree().process_frame
 		if G.bot or "--pilot" in OS.get_cmdline_user_args():
 			y += 9000.0*get_process_delta_time()
@@ -58,7 +79,9 @@ func credits() -> void:
 		if k > n and k < BACK.size():
 			n = k
 			pics.open(BACK[k],{"dur":16.0,"z0":1.04,"z1":1.12,"fade":3.0,"p0":Vector2(-24 if k%2 else 24,0),"p1":Vector2(24 if k%2 else -24,0)})
-	await tick(1.6)
+	if is_instance_valid(next):
+		next.queue_free()
+	await tick(.1 if quick else 1.6)
 # ------------------------------------------------------------------ 2. an old television is switched off
 func crt() -> void:
 	var c := ColorRect.new()
@@ -80,7 +103,7 @@ func crt() -> void:
 	queue_redraw()
 	await tick(.1)
 	c.queue_free()
-	await tick(2.6)
+	await tick(.35 if quick else 2.6)
 # ------------------------------------------------------------------ 3. two minutes with her last page
 var sheet: Sheet
 func letter(from_menu := false) -> void:
@@ -104,12 +127,12 @@ func last() -> void:
 	p.show()
 	await tick(3.0)
 	Snd.play("ice_crack",-8,.6)
-	await tick(10.0)
+	await tick(2.0 if quick else 10.0)
 	Snd.play("hum",-6)
 	await tick(3.0)
 	var tw := create_tween()
-	tw.tween_property(self,"modulate:a",0.0,.05 if G.bot else 3.0)
-	await tick(3.4)
+	tw.tween_property(self,"modulate:a",0.0,.05 if G.bot else (1.0 if quick else 3.0))
+	await tick(1.4 if quick else 3.4)
 func _process(d: float) -> void:
 	t += d
 	if ph == "roll":
@@ -130,7 +153,7 @@ func _draw() -> void:
 				o += h
 		"last":
 			var s := "Good night, Margaux.  Good night, Élodie."
-			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.90),s,48,Color(.93,.95,1.0,smoothstep(5.0,8.0,t)),12)
+			UI.txtc(self,UI.fi,Vector2(size.x/2,size.y*.90),s,48,Color(.93,.95,1.0,smoothstep(2.0 if quick else 5.0,4.0 if quick else 8.0,t)),12)
 class Sheet extends Control:
 	signal done
 	var menu := false
@@ -146,6 +169,9 @@ class Sheet extends Control:
 	var end_y := 0.0
 	var pg := 2700.0      # the paper is as long as what is written on it
 	var bk: UI.Btn
+	var manual := OS.has_feature("mobile")
+	var scroll_y := 40.0
+	var touch_id := -1
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -176,13 +202,24 @@ class Sheet extends Control:
 		end_y = yy
 		pg = maxf(2700.0,end_y+90.0)
 		for q in L:
-			q[5] = 3.0+q[5]/float(words)*(total-16.0)
-		bk = UI.Btn.new("Close" if menu else "Skip","",34)
+			q[5] = 0.0 if manual else 3.0+q[5]/float(words)*(total-16.0)
+		bk = UI.Btn.new("Close" if menu else ("Continue" if manual else "Skip"),"",34)
 		bk.f = UI.fi
-		bk.modulate.a = 0.0
+		bk.modulate.a = .85 if manual else 0.0
 		bk.tapped.connect(func(): closing = true)
 		add_child(bk)
 	func _gui_input(e: InputEvent) -> void:
+		if manual:
+			if e is InputEventScreenTouch:
+				if e.pressed and touch_id == -1:
+					touch_id = e.index
+				elif not e.pressed and e.index == touch_id:
+					touch_id = -1
+			elif e is InputEventScreenDrag and e.index == touch_id:
+				var k := minf(size.x*.86,1240.0)/1400.0
+				scroll_y = Epilogue.page_scroll(scroll_y+e.relative.y,size.y,pg*k)
+				accept_event()
+			return
 		if e is InputEventMouseButton:
 			dn = e.pressed
 		elif e is InputEventMouseMotion and dn:
@@ -194,8 +231,8 @@ class Sheet extends Control:
 		drag = lerpf(drag,0.0,1.0-exp(-d*(.25 if dn else .7)))
 		bk.size = Vector2(190,74)
 		bk.position = Vector2(size.x-230,24)
-		bk.modulate.a = .8*smoothstep(1.0 if menu else 14.0,3.0 if menu else 18.0,t)
-		if t > total+4.0 and not menu:
+		bk.modulate.a = .85 if manual else .8*smoothstep(1.0 if menu else 14.0,3.0 if menu else 18.0,t)
+		if Epilogue.automatic_letter_close(manual,G.bot or "--pilot" in OS.get_cmdline_user_args(),menu,t,total):
 			closing = true
 		if closing and a <= 0.0:
 			set_process(false)
@@ -212,7 +249,7 @@ class Sheet extends Control:
 			if t > q[5]:
 				cy = lerpf(cy,q[2],1.0) if t > q[5]+3.0 else lerpf(cy,q[2],smoothstep(0,3.0,t-q[5]))
 		off = lerpf(off,clampf(size.y*.56-cy*k,size.y-h-30.0,40.0),.03)
-		var o := Vector2((size.x-w)*.5,clampf(off+drag,size.y-h-30.0,60.0))
+		var o := Vector2((size.x-w)*.5,Epilogue.page_scroll(scroll_y,size.y,h) if manual else clampf(off+drag,size.y-h-30.0,60.0))
 		var fl := .86+.07*sin(FX.t*8.3)+.05*sin(FX.t*19.0+1.0)
 		draw_set_transform(o+Vector2(w*.5,0),sin(FX.t*.3)*.004,Vector2(k,k))
 		draw_texture_rect(tx,Rect2(-700,0,1400,pg),false,Color(.92*fl,.86*fl,.80*fl))

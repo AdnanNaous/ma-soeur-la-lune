@@ -888,24 +888,33 @@ func die() -> void:
 	smoke.emitting = false
 	eye.modulate.a = 0
 	Snd.at("shade_die",position,2)
-	FX.burst("shard",w.fxroot,position+Vector2(0,-140),20,18)
-	w.gore(position+Vector2(0,-90),0,34)
-	w.blood(position,14)
+	var mobile := OS.has_feature("mobile")
+	if LanternFxBudget.split_death(mobile):
+		FX.burst("shard",w.fxroot,position+Vector2(0,-140),20,18)
+		w.gore(position+Vector2(0,-90),0,34)
+		w.blood(position,14)
 	FX.shake(.3)
-	# the body keeps the blow that ended it; what it wore falls where it falls
-	var dv := clampf(v,-700,700)
-	if absf(dv) < 160:
-		dv = signf(position.x-w.pl.position.x+.01)*220.0
-	var p0 := position
-	var u0 := up
 	var top := position+Vector2(0,(-150 if kind != "crawler" else -40)-up)
-	Blade.bits(w,top,signf(dv),7,"bone",1.6)
-	Blade.bits(w,position+Vector2(0,-90-up),signf(dv),5,"cloth",1.2)
-	var ang: float = {"two":-.62,"launch":-1.15,"heavy":1.05,"execute":.95,"three":.35,"thrust":.04,"plunge":1.45,"air":.8}.get(w.pl.mv,.5)*signf(dv)
-	w.fxroot.add_child(Blade.Halves.make(w,act,top+Vector2(0,34.0 if kind != "crawler" else 6.0),ang,signf(dv),hy))
-	act.spr.visible = false
+	if LanternFxBudget.split_death(mobile):
+		# Original desktop cut-apart presentation.
+		var dv := clampf(v,-700,700)
+		if absf(dv) < 160:
+			dv = signf(position.x-w.pl.position.x+.01)*220.0
+		Blade.bits(w,top,signf(dv),7,"bone",1.6)
+		Blade.bits(w,position+Vector2(0,-90-up),signf(dv),5,"cloth",1.2)
+		var ang: float = {"two":-.62,"launch":-1.15,"heavy":1.05,"execute":.95,"three":.35,"thrust":.04,"plunge":1.45,"air":.8}.get(w.pl.mv,.5)*signf(dv)
+		w.fxroot.add_child(Blade.Halves.make(w,act,top+Vector2(0,34.0 if kind != "crawler" else 6.0),ang,signf(dv),hy))
+		act.spr.visible = false
+		FX.burst("ember",w.fxroot,top,21,16)
+	else:
+		# The shade dissolves in lantern light, leaving no severed body objects.
+		# If a shrine resets this actor during the tween, don't dissolve the revived actor.
+		var fade := create_tween()
+		fade.tween_method(func(value: float):
+			if not alive and st == "dead":
+				act.mat.set_shader_parameter("dissolve",value),0.0,1.0,.6)
+		FX.burst("wisp",w.fxroot,top,21,8)
 	act.aura.visible = false
-	FX.burst("ember",w.fxroot,top,21,16)
 	w.pl.light = minf(1.0,w.pl.light+.34)
 	if G.d.hp < G.max_hp() and randf() < (.5 if G.d.hp <= 2 else .24):
 		var em = Hunt.Ember.new()
@@ -913,6 +922,8 @@ func die() -> void:
 		em.position = position+Vector2(0,-90)
 		w.fxroot.add_child(em)
 	await get_tree().create_timer(1.1).timeout
+	if alive or st != "dead":
+		return
 	visible = false
 	if kind == "weeper" and not undying:
 		gone = true

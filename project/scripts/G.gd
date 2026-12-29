@@ -67,17 +67,13 @@ func _ready() -> void:
 		if a.begins_with("--bot"):
 			bot = true
 func load_cfg() -> void:
-	if not FileAccess.file_exists(CFG):
+	var c = SettingsStore.read(CFG)
+	if c == null:
 		cfg.quality = Q.guess()
 		cfg.auto = OS.has_feature("mobile")
 		cfg.cool = cfg.auto
-		cfg.fps = 30 if cfg.quality == 0 else 60      # thirty that are steady, on a phone that would stumble at sixty
+		cfg.fps = 30 if cfg.quality == 0 else 60
 		return
-	var js := JSON.new()
-	if js.parse(FileAccess.get_file_as_string(CFG)) != OK or not js.data is Dictionary:
-		cfg.quality = Q.guess()
-		return
-	var c: Dictionary = js.data
 	for k in c:
 		if cfg.has(k) and (num(cfg[k]) and num(c[k]) or cfg[k] is bool and c[k] is bool):   # a setting that makes no sense stays as it was
 			cfg[k] = c[k]
@@ -194,9 +190,9 @@ func wipe_save() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 func save_cfg() -> void:
-	var f := FileAccess.open(CFG, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(cfg))
+	var err := SettingsStore.write(CFG,cfg)
+	if err != OK:
+		print("REPAIR settings could not be stored: ",err)
 
 func flag(k: String) -> bool:
 	return d.flags.get(k, false)

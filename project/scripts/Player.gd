@@ -9,6 +9,7 @@ const G_DN := 3000.0
 const JUMP := -1050.0
 const DJUMP := -900.0
 const MAXF := 1300.0
+const FLARE_COOLDOWN := .42
 var w: World
 var act: Actor
 var ctl := true            # player control enabled
@@ -26,6 +27,7 @@ var inp := 0.0
 var auto_x := 0.0
 var inv := 0.0
 var light := 1.0
+var flare_cd := 0.0
 var saved_once := false
 var was_floor := true
 var fall_v := 0.0
@@ -109,6 +111,15 @@ func late() -> void:
 		Snd.at("step_%s_%d" % [surf,randi()%4],b,-11.0,.84)
 func jheld() -> bool:
 	return ctl and Input.is_action_pressed("jump")
+func request_jump() -> void:
+	if ctl and st not in ["dead","hold"]:
+		buf = .15
+func clear_motion_requests() -> void:
+	buf = 0.0
+	coyote = 0.0
+	dash_buf = 0.0
+	att_buf = 0.0
+	drop_t = 0.0
 func set_state(s: String) -> void:
 	st = s
 	stt = 0.0
@@ -122,6 +133,7 @@ func phys(dt: float) -> void:
 	stt += dt
 	inv = maxf(0, inv-dt)
 	dash_cd = maxf(0, dash_cd-dt)
+	flare_cd = maxf(0.0, flare_cd-dt/maxf(.05,Engine.time_scale))
 	buf = maxf(0, buf-dt)
 	dash_buf = maxf(0, dash_buf-dt)
 	coyote = maxf(0, coyote-dt)
@@ -137,7 +149,7 @@ func phys(dt: float) -> void:
 		if absf(inp) < 0.18:
 			inp = 0.0
 		if Input.is_action_just_pressed("jump"):
-			buf = 0.15
+			request_jump()
 		if Input.is_action_just_pressed("dash"):
 			dash_buf = 0.14
 		if Input.is_action_just_pressed("flare") and st == "move":
@@ -550,8 +562,18 @@ func climb(_dt: float) -> void:
 		position = climb_to
 		set_state("move")
 		jump(JUMP)
+func claim_flare(free: bool) -> bool:
+	if free:
+		return true
+	if not G.flag("flare") or flare_cd > 0.0 or not ctl or st != "move":
+		return false
+	# A match, an empty lamp and an accepted cast all share this gate.
+	# Rate-limit costly light, particle, sound and hitstop work before
+	# allocating effects or consuming oil. Authored free calls are exempt.
+	flare_cd = FLARE_COOLDOWN
+	return true
 func flare(free := false) -> void:
-	if not G.flag("flare") and not free:
+	if not claim_flare(free):
 		return
 	var cost := .24 if G.skill("l2") else .34
 	if light < cost and not free and int(G.d.get("matches",0)) > 0:   # one of Bastien's matches
@@ -680,15 +702,18 @@ func fall_out() -> void:
 func place(p: Vector2) -> void:
 	position = p
 	velocity = Vector2.ZERO
+	clear_motion_requests()
+	was_floor = false
+	fall_v = 0.0
 	pp = p
 	pc = p
 	reset_physics_interpolation()
 	act.prev_pos = p
 	if act.cape:
 		act.cape.reset()
-		set_state("move")
-		safe = p
-		w.snap_cam()
+	set_state("move")
+	safe = p
+	w.snap_cam()
 func anims(dt: float) -> void:
 	if st != "move":
 		return

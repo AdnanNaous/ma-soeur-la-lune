@@ -779,9 +779,16 @@ func true_end() -> void:
 	G.wipe_save()
 	var e := Epilogue.new()
 	cl(70).add_child(e)
-	await e.credits()
-	await e.crt()
-	await e.letter()
+	if OS.has_feature("mobile"):
+		# The boss is the climax. Let a phone player read the important page
+		# immediately instead of waiting through the credits first.
+		await e.letter()
+		await e.credits()
+		await e.crt()
+	else:
+		await e.credits()
+		await e.crt()
+		await e.letter()
 	await e.last()
 	print("THE END")
 	if OS.has_feature("editor"):
