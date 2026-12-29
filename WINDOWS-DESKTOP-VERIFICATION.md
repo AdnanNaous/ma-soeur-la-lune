@@ -130,3 +130,10 @@ uncompressed payload (9.69%) by fixed 8 MiB chunks; 1,875,289,936 B missing.
 This is diagnostic, not an installable legacy signed update. Legacy users
 need the initial full signed portable package; do not market small patches
 until a separately verified resource-level reconstruction enhancement passes.
+
+
+The corrected source also cross-exported successfully after the 65/65 pass:
+Windows EXE 104,640,512 B, console EXE 172,032 B, PCK 1,971,804,704 B.
+Against the same genuine legacy archive, measured 201,326,592 reused B of
+2,076,617,248 total; 1,875,290,656 B missing (9.6949% reuse).
+This remains a diagnostic, not a public package or a signed legacy patch.

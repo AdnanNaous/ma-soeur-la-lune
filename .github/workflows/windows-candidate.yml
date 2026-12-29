@@ -68,12 +68,24 @@ jobs:
           # payloads must never change for the PC edition.
           $art=git diff --name-only -- project/tex project/audio | Where-Object { $_ -match '\.(png|ogg|wav|mp3|webp|glb|gltf)$' }
           if ($art) { throw "Original asset changed in PC staging: $art" }
+      - name: Legacy v3 save migration (disposable AppData)
+        run: |
+          $env:APPDATA="$env:RUNNER_TEMP/legacy-save-fixture"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          & $env:GODOT_EXE --headless --path project res://scripts/TestLegacyWindowsSave.tscn -- --control-safety *> "$env:RUNNER_TEMP/legacy-save.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/legacy-save.log" -Pattern "LEGACY_SAVE_CHECKS=10 FAILURES=0") -or (Select-String -Path "$env:RUNNER_TEMP/legacy-save.log" -Pattern "SCRIPT ERROR|Parse Error")) { throw "Legacy save migration failed" }
+      - name: Independent real mouse and gamepad letter regression
+        run: |
+          $env:APPDATA="$env:RUNNER_TEMP/letter-fixture"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          & $env:GODOT_EXE --headless --fixed-fps 60 --path project -- --desk-test=letter *> "$env:RUNNER_TEMP/letter.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$env:RUNNER_TEMP/letter.log" -Pattern "DESK DONE\s+6 ok, 0 failed") -or (Select-String -Path "$env:RUNNER_TEMP/letter.log" -Pattern "DESK FAIL|SCRIPT ERROR|Parse Error|ERROR: Lambda")) { Get-Content "$env:RUNNER_TEMP/letter.log" -Tail 100; throw "Independent letter interaction failed" }
       - name: Keyboard, mouse, gamepad, puzzles and source world regression
         run: |
           $env:APPDATA="$env:RUNNER_TEMP/desk-test-appdata"
           New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
           & $env:GODOT_EXE --headless --fixed-fps 60 --path project -- --desk-test *> "$env:RUNNER_TEMP/desk.log"
-          if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/desk.log" -Pattern "DESK FAIL|SCRIPT ERROR|Parse Error|missing art") -or !(Select-String -Path "$env:RUNNER_TEMP/desk.log" -Pattern "DESK DONE\s+\d+ ok, 0 failed")) {
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/desk.log" -Pattern "DESK FAIL|SCRIPT ERROR|Parse Error|missing art|ERROR: Lambda") -or !(Select-String -Path "$env:RUNNER_TEMP/desk.log" -Pattern "DESK DONE\s+65 ok, 0 failed")) {
             Get-Content "$env:RUNNER_TEMP/desk.log" -Tail 100
             throw "Desktop interaction gate failed"
           }
@@ -122,6 +134,8 @@ jobs:
             ${{ runner.temp }}/quality.log
             ${{ runner.temp }}/import.log
             ${{ runner.temp }}/desk.log
+            ${{ runner.temp }}/letter.log
+            ${{ runner.temp }}/legacy-save.log
             ${{ runner.temp }}/export.log
             ${{ runner.temp }}/exported.log
             ${{ runner.temp }}/exported.err
