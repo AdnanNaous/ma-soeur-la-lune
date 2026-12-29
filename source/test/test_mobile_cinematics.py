@@ -31,6 +31,20 @@ class Guard(unittest.TestCase):
             self.assertFalse(row['changed'])
             self.assertEqual(p.read_bytes(),b'original'*100)
             self.assertEqual(len(row['attempts']),2)
+    def test_missing_tool_retains_every_original(self):
+        with tempfile.TemporaryDirectory() as d:
+            d=pathlib.Path(d)
+            payload=b'OggS test source'
+            for name in c.CLIPS: (d/name).write_bytes(payload)
+            with mock.patch.object(c.shutil,'which',return_value=None):
+                proof=c.stage(d,d/'proof.json')
+            self.assertEqual(proof['saved_bytes'],0)
+            self.assertEqual(len(proof['files']),len(c.CLIPS))
+            self.assertEqual(proof['tools'],{})
+            for row in proof['files']:
+                self.assertFalse(row['changed'])
+                self.assertEqual(row['attempts'],[{'status':'tool_unavailable'}])
+                self.assertEqual((d/row['clip']).read_bytes(),payload)
     def test_apk_exact_payload_and_proof(self):
         with tempfile.TemporaryDirectory() as d:
             d=pathlib.Path(d)
