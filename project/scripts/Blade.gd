@@ -219,7 +219,9 @@ class Swing extends Node2D:
 	var bk: Sprite2D
 	func _ready() -> void:
 		var tome: bool = m.has("book")
-		sm = FX.mat("slash",{"col":m.c,"seed":randf()*9.0,"heat":0.0 if tome else (1.0 if id in ["heavy","execute","three"] else .35),"core":Color(.90,.95,1.0) if m.c == COLD or tome else Color(1,.97,.91)})
+		var slash_seed := randf()*9.0 # keep the existing random sequence on both platforms
+		if not OS.has_feature("mobile"):
+			sm = FX.mat("slash",{"col":m.c,"seed":slash_seed,"heat":0.0 if tome else (1.0 if id in ["heavy","execute","three"] else .35),"core":Color(.90,.95,1.0) if m.c == COLD or tome else Color(1,.97,.91)})
 		if tome:
 			bk = Sprite2D.new()
 			bk.texture = pl.w.ctex("pr_book_shut" if id in ["heavy","plunge","three","execute"] else "pr_book_open")
@@ -273,7 +275,8 @@ class Swing extends Node2D:
 				bk.scale *= 1.0-dt*3.0
 		while tr.size() > LanternFxBudget.trail_samples(OS.has_feature("mobile"),id == "plunge"):
 			tr.pop_front()
-		sm.set_shader_parameter("age",clampf(gone,0,1))
+		if sm != null:
+			sm.set_shader_parameter("age",clampf(gone,0,1))
 		queue_redraw()
 		gl.queue_redraw()
 		if gone >= 1.0:
@@ -283,15 +286,12 @@ class Swing extends Node2D:
 		if n < 4:
 			return
 		if OS.has_feature("mobile"):
-			# Five fading pools of light follow the actual moving lantern.
-			# Keep the tip glow and animation, avoid the full triangle-array slash.
-			var dots := LanternFxBudget.trail_dots(true)
-			var c: Color = m.c
-			for i in dots:
-				var k := float(i)/float(dots-1)
-				var p: Vector2 = tr[int(roundf(k*(n-1)))]
-				var a := k*(1.0-clampf(gone,0.0,1.0))
-				UI.dot(self,p,lerpf(12.0,30.0,k)*(1.0+.1*float(m.wt)),Color(c.r,c.g,c.b,.30*a))
+			# Connected lantern light, not a sword crescent. Two bounded draw calls
+			# replace the five dim disconnected pools; the tip still uses its glow.
+			var style := LanternFxBudget.trail_style(tr,m.c,gone,float(m.wt))
+			if style.points.size() >= 2:
+				draw_polyline_colors(style.points,style.glow,style.outer_width,true)
+				draw_polyline_colors(style.points,style.core,style.inner_width,true)
 			return
 		var hub := Vector2(16*f,-90)
 		var wd: float = W.get(id,.45)

@@ -794,7 +794,13 @@ func _process(dt: float) -> void:
 		var mb: float = z[1].get_data_size()/1048576.0 if z[1] != null else 0.0
 		if mb > room_mb() and room < room_mb():      # a large one goes alone
 			break
-		if q.heavy and mb > room_mb() and not calm() and Time.get_ticks_msec()-q.asked < 6000:
+		var cap := room_mb()
+		var age_ms := Time.get_ticks_msec()-q.asked
+		var resident_upgrade: bool = z[1] != null and q.cut >= 0 and int(z[2]) < q.cut
+		var defer_upload := q.heavy and mb > cap and not calm() and age_ms < 6000
+		if not defer_upload and OS.has_feature("mobile") and resident_upgrade:
+			defer_upload = TransitionBudget.defer_resident_upgrade(true,wide,true,mb,cap,calm(),age_ms)
+		if defer_upload:
 			i += 1                                    # its small copy is here; the frame for the large one can wait until she stands still
 			continue
 		mx.lock()

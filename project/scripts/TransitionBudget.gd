@@ -38,3 +38,15 @@ static func room_build_usec(mobile: bool, wide: bool) -> int:
 	if not wide:
 		return 4000
 	return 10000 if mobile else 24000
+
+## Reduce only physical world render pixels on mobile Medium. Logical viewport,
+## texture quality, lights, water, object visibility, and desktop are unchanged.
+static func medium_world_scale(mobile: bool, quality: int, logical_height: float, original_scale: float) -> float:
+	if mobile and quality == 2 and logical_height > 0.0:
+		return minf(original_scale,720.0/logical_height)
+	return original_scale
+
+## Do not upload an oversized detail upgrade while the player is moving.
+## Initial art, downgrades and the loading curtain must proceed; no starvation.
+static func defer_resident_upgrade(mobile: bool, wide: bool, resident_upgrade: bool, size_mb: float, cap_mb: float, calm: bool, age_ms: int) -> bool:
+	return mobile and not wide and resident_upgrade and size_mb > cap_mb and not calm and age_ms < 6000
