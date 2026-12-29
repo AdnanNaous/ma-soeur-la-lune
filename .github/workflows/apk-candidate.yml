@@ -90,6 +90,14 @@ jobs:
           if ! command -v ffmpeg || ! command -v ffprobe; then echo "::warning::Cinematic codec unavailable; retain original clips"; fi
           python3 -B source/test/test_mobile_cinematics.py
           python3 -B source/test/stage_mobile_cinematics.py --clip-dir project/clip --proof "$RUNNER_TEMP/mobile-cinematic-proof.json" --android-staging
+          # Exercise Godot's actual native Theora decoder to each authored endpoint.
+          mkdir "$RUNNER_TEMP/mobile-cinematic-fixture"
+          printf 'config_version=5\n[application]\nconfig/name="Mobile cinematic decode proof"\n' > "$RUNNER_TEMP/mobile-cinematic-fixture/project.godot"
+          cp -al project/clip "$RUNNER_TEMP/mobile-cinematic-fixture/clip"
+          cp source/test/mobile_cinematic_decoder.gd "$RUNNER_TEMP/mobile-cinematic-fixture/decoder.gd"
+          timeout 360 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path "$RUNNER_TEMP/mobile-cinematic-fixture" --script decoder.gd -- --manifest="$RUNNER_TEMP/mobile-cinematic-proof.json" > "$RUNNER_TEMP/mobile-cinematic-decoder.log" 2>&1
+          grep -q 'MOBILE_CINEMATIC_DECODER_CHECKS=11 FAILURES=0' "$RUNNER_TEMP/mobile-cinematic-decoder.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|CINEMATIC_DECODE_FAIL' "$RUNNER_TEMP/mobile-cinematic-decoder.log"; then exit 1; fi
       - name: Import Android-only preview
         run: |
           # Ensure the preview does not build the desktop texture representation.
@@ -161,6 +169,7 @@ jobs:
             ${{ runner.temp }}/candidate-size.json
             ${{ runner.temp }}/webp-cache-proof.json
             ${{ runner.temp }}/mobile-cinematic-proof.json
+            ${{ runner.temp }}/mobile-cinematic-decoder.log
             ${{ runner.temp }}/second-stage-actual.log
             ${{ runner.temp }}/second-stage-import.log
             ${{ runner.temp }}/second-stage-baseline/areas.log
