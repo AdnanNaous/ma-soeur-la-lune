@@ -1,0 +1,8 @@
+{
+  "version": "UNRELEASED",
+  "changes": [
+    "Candidate only: Reduce rendering pressure during Android region transitions.",
+    "Candidate only: Check for official Android releases without interrupting gameplay.",
+    "Candidate only: See the installed version's change summary after restarting."
+  ]
+}

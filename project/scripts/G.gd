@@ -9,7 +9,7 @@ const CFG := "user://settings.json"
 var d := {}
 var lent := false            # the night on the table is a borrowed one (Gauge.walk): the disk is neither read nor written
 ## quality: 0 Battery .. 5 Extreme (Q.gd). auto: the game may still lower it by itself, until the player chooses. fps: 30, 60 or 120
-var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "cool":false, "can120":0, "tap_ms":0, "measure":false}
+var cfg := {"music":0.85, "sfx":0.9, "quality":4, "fps":60, "auto":false, "wiped":false,"ended":false,"cv":3, "haptics":true, "shake":true, "tilt":true, "text":1, "scale":1.0, "tips":true, "crt":true, "blur":true, "cool":false, "can120":0, "tap_ms":0, "measure":false,"updates_auto":true,"updates_seen":""}
 var main: Node = null
 var bot := false
 
@@ -81,6 +81,8 @@ func load_cfg() -> void:
 	for k in c:
 		if cfg.has(k) and (num(cfg[k]) and num(c[k]) or cfg[k] is bool and c[k] is bool):   # a setting that makes no sense stays as it was
 			cfg[k] = c[k]
+	if c.get("updates_seen") is String and not UpdateCheck.version_parts(c.updates_seen).is_empty():
+		cfg.updates_seen = c.updates_seen
 	Q.migrate(c,cfg)
 	cfg.quality = clampi(int(cfg.quality),0,5)
 	cfg.fps = int(cfg.fps) if int(cfg.fps) in Q.FPS else 60

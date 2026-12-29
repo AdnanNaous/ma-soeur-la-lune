@@ -1,5 +1,5 @@
 name: Build Ma Soeur la Lune APK
-# runs when BUILD changes. First job: checks the game, exports the APK and publishes it as a pre-release.
+# Runs when BUILD changes. Validate, sign, upload and verify the APK before making it public.
 # Second job: exports the same project for Windows and adds the zip to the same release. It starts after the APK is out, so nothing that goes wrong there can hold the APK back
 on:
   push:
@@ -28,21 +28,15 @@ jobs:
           echo "VER=$B" >> "$GITHUB_ENV"
           sed -i "s#^version/name=.*#version/name=\"$B\"#; s#^version/code=.*#version/code=$((100 + GITHUB_RUN_NUMBER))#" project/export_presets.cfg
           sed -i "s#^config/version=.*#config/version=\"$B\"#" project/project.godot      # what the game says about itself (Gauge.gd)
-      - name: Already built?
-        # the same files were built on a working branch: main only has to promote that release
+      - name: Verify release notes and unused version
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
+          python3 source/test/check_patch_notes.py
           T=ma-soeur-la-lune-$VER
-          [ "$GITHUB_REF_NAME" = main ] && gh release view "$T" > /dev/null 2>&1 || exit 0
-          # everything that goes into the game or its packing. Drawing tools, tests and notes may differ
-          C=$(gh api "repos/$GITHUB_REPOSITORY/git/trees/$T" -q '.tree[]|select(.path=="project").sha')
-          if [ -z "$C" ] || [ "$C" != "$(git rev-parse HEAD:project)" ]; then echo "::error::release $T was built from other files (project). Raise the number in BUILD."; exit 1; fi
-          for f in source/ci_template.py source/ci-test.keystore source/pc_readme.txt RELEASE.md; do
-            C=$(gh api "repos/$GITHUB_REPOSITORY/contents/$f?ref=$T" -q .sha)
-            if [ -z "$C" ] || [ "$C" != "$(git rev-parse "HEAD:$f")" ]; then echo "::error::release $T was built with another $f. Raise the number in BUILD."; exit 1; fi
-          done
-          gh release edit "$T" --prerelease=false --latest
-          echo "DONE=1" >> "$GITHUB_ENV"
+          if gh release view "$T" >/dev/null 2>&1; then
+            echo "::error::Version $VER already has a release. Do not overwrite or promote an unverified package; use a new BUILD."
+            exit 1
+          fi
       - name: Imported textures cache
         if: env.DONE != '1'
         uses: actions/cache@v4
@@ -65,8 +59,11 @@ jobs:
         if: env.DONE != '1'
         env: {KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}", KP: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", KA: "${{ secrets.ANDROID_KEY_ALIAS }}"}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/k.ks; P="$KP"; A="$KA"
-          else echo "::warning::No release key in the repository secrets, so this APK is signed with the test key. It cannot update an APK signed with the release key: uninstall that one first."; cp source/ci-test.keystore $RUNNER_TEMP/k.ks; P=android; A=androiddebugkey; fi
+          if [ -z "$KS" ] || [ -z "$KP" ] || [ -z "$KA" ]; then
+            echo "::error::The original Android release signing key, password and alias are required. Never publish an incompatible test-signed updater."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/k.ks"; P="$KP"; A="$KA"
           { echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.ks"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$A"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$P"; } >> $GITHUB_ENV
       - name: Verify launcher icon sources
         if: env.DONE != '1'
@@ -103,32 +100,32 @@ jobs:
         run: |
           T=ma-soeur-la-lune-$VER
           if gh release view "$T" > /dev/null 2>&1; then echo "::error::release $T already exists. Raise the number in BUILD."; exit 1; fi
-          # main becomes the download on the front page; any other branch is a test build
-          if [ "$GITHUB_REF_NAME" = main ]; then K=--latest; else K=--prerelease; fi
-          # the upload is large and sometimes hangs: give it a limit and try again
-          gh release create "$T" --target "$GITHUB_SHA" $K --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
+          # Keep the previous stable download available throughout the new upload.
+          gh release create "$T" --target "$GITHUB_SHA" --draft --title "Ma Soeur, la Lune ($VER)" --notes-file RELEASE.md
           for i in 1 2 3 4; do timeout 600 gh release upload "$T" out/MaSoeurLaLune.apk --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
-      - name: Newest download
-        if: env.DONE != '1'
-        # one address that never changes: every build, pre-release or not, replaces the file behind it
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          D=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/newest
-          N="The newest build of the game, replaced by every update. This is version $VER.
-
-          Phone (Android): $D/MaSoeurLaLune.apk
-
-          PC (Windows): Coming soon."
-          N=$(printf '%s' "$N" | sed 's/^ *//')
-          if gh release view newest > /dev/null 2>&1; then gh release edit newest --title "Newest build ($VER)" --notes "$N"
-          else gh release create newest --target "$GITHUB_SHA" --prerelease --title "Newest build ($VER)" --notes "$N"; fi
-          # the new file goes up under another name first and takes the old one's place in a second, so the address always works
-          cp out/MaSoeurLaLune.apk out/next.apk
-          for i in 1 2 3 4; do timeout 600 gh release upload newest out/next.apk --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
-          A=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/newest" -q '.assets[]|[.name,.id]|@tsv')
-          OLD=$(printf '%s\n' "$A" | awk '$1=="MaSoeurLaLune.apk"{print $2}'); NEW=$(printf '%s\n' "$A" | awk '$1=="next.apk"{print $2}')
-          [ -z "$OLD" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$NEW" -f name=MaSoeurLaLune.apk -q .browser_download_url
+          N=$(stat -c %s out/MaSoeurLaLune.apk)
+          DIGEST="sha256:$(sha256sum out/MaSoeurLaLune.apk | cut -d ' ' -f 1)"
+          # Verify the actual uploaded asset, not just the local package or release tag.
+          RID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$T\") | .id")
+          [[ "$RID" =~ ^[0-9]+$ ]] || { echo "::error::Expected one draft release ID"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RID" > "$RUNNER_TEMP/release.json"
+          python3 - "$RUNNER_TEMP/release.json" "$N" "$DIGEST" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              release = json.load(f)
+          assets = [a for a in release.get("assets", []) if a.get("name") == "MaSoeurLaLune.apk"]
+          assert release.get("draft") is True and len(assets) == 1, "Expected one draft APK"
+          asset = assets[0]
+          assert asset.get("state") == "uploaded" and asset.get("size") == int(sys.argv[2]), "Incomplete upload"
+          assert asset.get("digest") == sys.argv[3], "APK digest mismatch"
+          PY
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            gh release edit "$T" --draft=false --prerelease=false --latest
+          else
+            gh release edit "$T" --draft=false --prerelease --latest=false
+          fi
+          # The canonical Android address is /releases/latest/download/MaSoeurLaLune.apk.
+          # Do not mutate the old rolling "newest" alias with experimental builds.
   windows:
     # The owner has deferred Windows; enable explicitly once PC validation resumes.
     if: ${{ vars.PUBLISH_WINDOWS == 'true' }}
@@ -206,6 +203,7 @@ jobs:
         if: env.DONE != '1'
         run: for i in 1 2 3 4; do timeout 600 gh release upload "$T" out/MaSoeurLaLune-Windows.zip --clobber && break; [ $i = 4 ] && exit 1; sleep 10; done
       - name: Newest download
+        if: github.ref_name == 'main'
         # the same quick exchange as for the APK. On main it also runs when the zip was built before, and then only looks
         env: {F: MaSoeurLaLune-Windows.zip}
         run: |

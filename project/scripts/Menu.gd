@@ -43,6 +43,8 @@ func _ready() -> void:
 		L = [["_x","Back"]]
 		for q in PARTS:
 			L.append(["p:"+q[0],q[1]])
+		if OS.has_feature("android"):
+			L.append(["p:updates","Updates"])
 	for q in L:
 		var b := Word.new(q[1],62 if not title else 54)
 		add_child(b)
@@ -65,6 +67,8 @@ func go(k: String) -> void:
 	show_tab(k)
 func close() -> void:
 	if not closing:
+		if title and part == "updates" and G.main.updates.has_unseen_notes(str(G.cfg.updates_seen)):
+			G.cfg.updates_seen = G.main.updates.installed
 		closing = true
 		Snd.play("ui_back",-8)
 		G.save_cfg()
@@ -345,6 +349,9 @@ func settings() -> void:
 			s3.let.connect(func(): show_tab("set"))
 		"help":
 			help(y)
+		"updates":
+			if OS.has_feature("android"):
+				update_page(y)
 		"about":
 			var y0 := y
 			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
@@ -356,6 +363,43 @@ func settings() -> void:
 				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
 				y += UI.fb.get_multiline_string_size(t,0,w,z).y+22.0
 			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
+func update_page(y: float) -> void:
+	var update: UpdateCheck = G.main.updates
+	var w := body.size.x
+	# The exact installed version's notes work even if offline.
+	if not update.notes.is_empty():
+		y = head("What's new · "+update.version_label(),y)
+		for note in update.notes:
+			var z := UI.read(39,2.6)
+			var line := "• "+note
+			var h := UI.fn.get_multiline_string_size(line,0,w,z).y+16.0
+			put(UI.para(line,UI.fn,z,Color(.86,.91,1.0)),Vector2(0,y),Vector2(w,h))
+			y += h+5.0
+		y += 24.0
+	y = head("Game updates",y)
+	var row := Row.new("Published version",update.summary(),42)
+	row.right = "Download" if update.state == "available" else "Check"
+	put(row,Vector2(0,y),Vector2(w,maxf(150.0,Row.high(row,w))))
+	var refresh := func():
+		if is_instance_valid(row):
+			row.sub = update.summary()
+			row.right = "Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check")
+			row.queue_redraw()
+	update.changed.connect(refresh)
+	row.tree_exiting.connect(func():
+		if is_instance_valid(update) and update.changed.is_connected(refresh):
+			update.changed.disconnect(refresh),CONNECT_ONE_SHOT)
+	row.tapped.connect(func():
+		if update.state == "available":
+			confirm("Download the official Android update ("+update.size_text()+")? Android will ask before installation. Keep your existing app to preserve saves.","Download","Cancel",func():
+				if update.download() != OK:
+					update.state = "offline"
+					update.changed.emit())
+		elif update.state != "checking":
+			update.check())
+	y += row.size.y+12.0
+	y = toggle("Check automatically","Check the official release when you open the game. Playing does not need an internet connection.","updates_auto",y)
+	put(UI.para("Updates are installed by Android. Do not uninstall the existing game. You can keep playing offline.",UI.fn,UI.read(37,2.6),Color(.64,.70,.85)),Vector2(0,y+14),Vector2(w,116))
 func look(c: Control, s: float) -> void:
 	## step aside for a moment: the setting is judged on the game, not on a word
 	keepc = c

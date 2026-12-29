@@ -43,9 +43,12 @@ var lscreen: Loading
 var scarei: TextureRect
 var warm: Node
 var stream: Stream
+var updates: UpdateCheck
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
 func _ready() -> void:
 	G.main = self
+	updates = UpdateCheck.new()
+	add_child(updates)
 	stream = Stream.new()
 	add_child(stream)
 	cool = Cool.new()
@@ -300,6 +303,12 @@ func show_title() -> void:
 	tscreen = TitleUI.new()
 	tscreen.m = self
 	ui.add_child(tscreen)
+	# One small, non-blocking request on the actual Android title; never from headless regression tests.
+	if OS.has_feature("android") and not testing() and not G.bot:
+		if G.cfg.updates_auto and updates.state == "idle":
+			updates.check.call_deferred()
+		if updates.has_unseen_notes(str(G.cfg.updates_seen)):
+			tscreen.page.call_deferred("updates")
 func start(cont: bool) -> void:
 	if cont:
 		if not G.load_save():
@@ -1191,6 +1200,8 @@ class TitleUI extends Control:
 		L.append(["Settings",func(): page("set"),""])
 		L.append(["How to play",func(): page("help"),""])
 		L.append(["Credits",func(): page("about"),""])
+		if OS.has_feature("android"):
+			L.append(["Updates",func(): page("updates"),""])
 		if Desk.pc and not Desk.lock:
 			L.append(["Quit",func(): m.get_tree().quit(),""])
 		for q in L:
@@ -1202,6 +1213,12 @@ class TitleUI extends Control:
 			b.append(c)
 			var f: Callable = q[1]
 			c.tapped.connect(func(): if not gone and not reading: f.call())
+			if q[0] == "Updates":
+				c.text = "Update available" if m.updates.state == "available" else "Updates"
+				m.updates.changed.connect(func():
+					if is_instance_valid(c):
+						c.text = "Update available" if m.updates.state == "available" else "Updates"
+						lay())
 		b[0].base = Color(1,1,1,1)
 		resized.connect(lay)
 		lay()

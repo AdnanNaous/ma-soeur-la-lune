@@ -74,6 +74,7 @@ func _ready() -> void:
 		tgt = position.x
 	w.contact(self,96.0 if kind != "crawler" else 170.0)
 func reset() -> void:
+	clear_spawn_effects()
 	if temp:
 		alive = false
 		queue_free()
@@ -384,6 +385,17 @@ var fy := 0.0
 var ent := "light"           # how it arrives: down a pillar of light, up through the ground, or out of the fog
 var delay := 0.0
 var mk: Keeper.Mark = null
+func clear_spawn_effects() -> void:
+	if is_instance_valid(beam):
+		beam.go()
+	beam = null
+	if is_instance_valid(mk):
+		mk.queue_free()
+	mk = null
+
+func _exit_tree() -> void:
+	# Effects are siblings in the world, so the enemy's own deletion is not enough.
+	clear_spawn_effects()
 func enter(dt: float, dx: float) -> void:
 	## nothing pops into the world. The place where it will stand says so first
 	if fy == 0.0 and t < 0.0 and beam == null and mk == null and not visible:
@@ -870,6 +882,7 @@ func damage(d: int, from: Vector2) -> void:
 		t = 0
 		v = signf(position.x-from.x)*430
 func die() -> void:
+	clear_spawn_effects()
 	alive = false
 	st = "dead"
 	smoke.emitting = false
