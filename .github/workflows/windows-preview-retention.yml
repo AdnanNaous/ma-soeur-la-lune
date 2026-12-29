@@ -1,0 +1,128 @@
+name: Preserve exact Windows preview (private draft only)
+
+# Review branch only. Adding these files does NOT run this job.
+# A separately reviewed, marker-only commit must intentionally activate it.
+on:
+  push:
+    branches: [kiriko/windows-preview-retention-20261229]
+    paths: [WINDOWS-PREVIEW-RETENTION-APPROVED]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: preserve-msll-windows-preview-52554212166
+  cancel-in-progress: false
+
+jobs:
+  retain:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-preview-retention-20261229'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+      RUN_ID: "52554212166"
+      ART_ID: "18161111384"
+      SOURCE_SHA: e8375ae2e163439344719edf1360c6b1ed3d7089
+      SOURCE_BRANCH: kiriko/unified-4.2-review-20261229
+      OUTER_BYTES: "1044228737"
+      OUTER_SHA256: c792f08c579b507d2547c328fc9ffd1abb237099926559005dffbfc309dc3152
+      INNER_BYTES: "1044228557"
+      INNER_SHA256: 5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2
+      PACKAGE: MaSoeurLaLune-Windows-Preview.zip
+      TAG: ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only
+    steps:
+      - name: Check explicit marker and exact completed source run
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "AdnanNaous/ma-soeur-la-lune"
+          test "$GITHUB_REF" = "refs/heads/kiriko/windows-preview-retention-20261229"
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/windows-retention"
+          install -d -m 700 "$w"
+          gh api "$repo/commits/$GITHUB_SHA" > "$w/marker-commit.json"
+          jq -e '[.files[].filename] == ["WINDOWS-PREVIEW-RETENTION-APPROVED"]' "$w/marker-commit.json" >/dev/null
+          gh api "$repo/contents/WINDOWS-PREVIEW-RETENTION-APPROVED?ref=$GITHUB_SHA" --jq '.content' | base64 -d > "$w/approved-marker"
+          printf '%s\n' "RETAIN-ONLY-52554212166-18161111384" | cmp -s - "$w/approved-marker"
+          [ "$(df -PB1 "$w" | awk 'NR==2 {print $4}')" -gt 5368709120 ]
+          gh api "$repo/actions/runs/$RUN_ID" > "$w/original-run.json"
+          jq -e --arg sha "$SOURCE_SHA" --arg branch "$SOURCE_BRANCH" --arg id "$RUN_ID" '
+            .id == ($id|tonumber) and .status == "completed" and .conclusion == "success" and
+            .head_sha == $sha and .head_branch == $branch and .path == ".github/workflows/windows-candidate.yml"
+          ' "$w/original-run.json" >/dev/null
+          gh api "$repo/actions/artifacts/$ART_ID" > "$w/original-artifact.json"
+          jq -e --arg id "$ART_ID" --arg run "$RUN_ID" --arg sha "$SOURCE_SHA" --arg branch "$SOURCE_BRANCH" --arg n "$OUTER_BYTES" --arg hash "sha256:$OUTER_SHA256" '
+            .id == ($id|tonumber) and .name == "MaSoeurLaLune-Windows-Preview" and .expired == false and
+            .size_in_bytes == ($n|tonumber) and .digest == $hash and
+            .workflow_run.id == ($run|tonumber) and .workflow_run.repository_id == 1510780078 and
+            .workflow_run.head_sha == $sha and .workflow_run.head_branch == $branch
+          ' "$w/original-artifact.json" >/dev/null
+      - name: Download and validate the exact archived preview (no checkout or rebuild)
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/windows-retention"
+          gh api "$repo/contents/source/release/verify_retained_windows_preview.py?ref=$GITHUB_SHA" --jq '.content' | base64 -d > "$w/verify.py"
+          # Follow only HTTPS redirects. curl does not forward Authorization
+          # to a different host without --location-trusted (never used).
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --max-redirs 2 --max-time 600 --max-filesize "$OUTER_BYTES" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/$repo/actions/artifacts/$ART_ID/zip" -o "$w/outer.zip"
+          python3 -B "$w/verify.py" "$w/outer.zip" "$w"
+          test "$(stat -c %s "$w/$PACKAGE")" = "$INNER_BYTES"
+          echo "$INNER_SHA256  $w/$PACKAGE" | sha256sum -c -
+          rm -- "$w/outer.zip"
+      - name: Refuse version conflicts, create distinct nonpublic draft and verify exact upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/windows-retention"
+          # Never retry this mutation step after an uncertain result. Inspect
+          # the exact private draft instead. No release/tag overwrite or delete.
+          gh api --paginate "$repo/releases?per_page=100" | jq -s 'add // []' > "$w/releases.json"
+          jq -e --arg tag "$TAG" 'all(.[]; .tag_name != $tag)' "$w/releases.json" >/dev/null
+          code=$(curl --silent --show-error --proto '=https' --max-time 30 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -o "$w/tag-check.json" -w '%{http_code}' "https://api.github.com/$repo/git/ref/tags/$TAG")
+          test "$code" = 404
+          snap() {
+            gh api "$repo/releases/latest" | jq -Sc '{id,tag_name,target_commitish,draft,prerelease,published_at,assets:[.assets[]|{id,name,state,size,digest}]|sort_by(.id)}'
+          }
+          snap > "$w/latest-before.json"
+          jq -e '.tag_name == "ma-soeur-la-lune-4.1.2" and .draft == false' "$w/latest-before.json" >/dev/null
+          jq -n --arg tag "$TAG" --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" --arg id "$ART_ID" \
+            --arg hash "$INNER_SHA256" --arg n "$INNER_BYTES" \
+            '{tag_name:$tag,target_commitish:$sha,name:"RETENTION ONLY — Windows 4.2.0 preview (not stable or public)",draft:true,prerelease:true,make_latest:"false",generate_release_notes:false,body:("Private preservation of the exact offline-only CI-tested preview. Do NOT publish or change Latest. Not a stable installer, physical-device acceptance or production update service. Run "+$run+", artifact "+$id+", original source "+$sha+". Inner ZIP: "+$n+" bytes; SHA-256 "+$hash+".")}' > "$w/new-draft-input.json"
+          gh api --method POST "$repo/releases" --input "$w/new-draft-input.json" > "$w/new-draft.json"
+          jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" '
+            .draft == true and .prerelease == true and .published_at == null and
+            .tag_name == $tag and .target_commitish == $sha and (.assets|length)==0
+          ' "$w/new-draft.json" >/dev/null
+          rid=$(jq -er '.id | select(type=="number") | tostring' "$w/new-draft.json")
+          # The upload is by immutable numeric release id, never from a
+          # release tag lookup. No --clobber or overwrites. No logs attached.
+          curl --fail --silent --show-error --proto '=https' --max-time 900 \
+            -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+            -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+            --data-binary "@$w/$PACKAGE" \
+            "https://uploads.github.com/$repo/releases/$rid/assets?name=$PACKAGE" > "$w/upload-receipt.json"
+          gh api "$repo/releases/$rid" > "$w/final-draft.json"
+          jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" --arg name "$PACKAGE" --arg size "$INNER_BYTES" --arg digest "sha256:$INNER_SHA256" '
+            .draft == true and .prerelease == true and .published_at == null and
+            .tag_name == $tag and .target_commitish == $sha and (.assets|length)==1 and
+            .assets[0].name == $name and .assets[0].state == "uploaded" and
+            .assets[0].size == ($size|tonumber) and .assets[0].digest == $digest
+          ' "$w/final-draft.json" >/dev/null
+          snap > "$w/latest-after.json"
+          cmp -s "$w/latest-before.json" "$w/latest-after.json"
+          echo "Verified retained private draft ID $rid and exact original ZIP digest; Latest unchanged." >> "$GITHUB_STEP_SUMMARY"
+          echo "No publication or device-acceptance claim. Draft is restricted to repository users with write access." >> "$GITHUB_STEP_SUMMARY"
+
