@@ -8,7 +8,7 @@ mkdir -p "$tmp/project/scripts" "$tmp/xdg"
 export XDG_DATA_HOME="$tmp/xdg"
 python3 -B "$repo/source/test/test_apk_delta.py"
 python3 -B "$repo/source/test/test_apk_delta.py" --fixture "$tmp/project"
-cp "$repo/project/scripts/"{ApkDelta,TestApkDelta,UpdateCheck,TestApkDeltaMetadata,AndroidDeltaDownload,TestAndroidDeltaDownload}.gd "$tmp/project/scripts"
+cp "$repo/project/scripts/"{I18n,AndroidApkIdentity,TestAndroidApkIdentity,ApkDelta,TestApkDelta,UpdateCheck,TestApkDeltaMetadata,AndroidDeltaDownload,TestAndroidDeltaDownload}.gd "$tmp/project/scripts"
 cat > "$tmp/project/project.godot" <<'EOF'
 config_version=5
 [application]
@@ -18,8 +18,9 @@ renderer/rendering_method="gl_compatibility"
 EOF
 "$engine" --headless --path "$tmp/project" --editor --import --quit > "$tmp/import.log" 2>&1
 if grep -E 'SCRIPT ERROR|Parse Error|Compile Error|Failed to load script' "$tmp/import.log"; then exit 1; fi
-for test in TestApkDelta TestApkDeltaMetadata TestAndroidDeltaDownload; do
+for test in TestApkDelta TestApkDeltaMetadata TestAndroidDeltaDownload TestAndroidApkIdentity; do
   "$engine" --headless --path "$tmp/project" --script "res://scripts/$test.gd" 2>&1 | tee "$tmp/$test.log"
-  grep -E 'APK_DELTA(_METADATA|_BRIDGE)?_CHECKS=[0-9]+ FAILURES=0' "$tmp/$test.log"
+  grep -E 'APK_DELTA(_METADATA|_BRIDGE|_IDENTITY)?_CHECKS=[0-9]+ FAILURES=0' "$tmp/$test.log"
   if grep -E 'SCRIPT ERROR:|ERROR:' "$tmp/$test.log"; then exit 1; fi
 done
+

@@ -429,13 +429,22 @@ func update_page(y: float) -> void:
 			y += h+5.0
 		y += 24.0
 	y = head("Game updates",y)
-	var row := Row.new("Published version",localized_update_summary(update),42)
-	row.right = update.delta_action() if not update.delta_action().is_empty() else ("Download" if update.state == "available" else "Check")
-	put(row,Vector2(0,y),Vector2(w,maxf(150.0,Row.high(row,w))))
+	var initial_summary := update.delta_summary() if not update.delta_summary().is_empty() else localized_update_summary(update)
+	var row := Row.new("Published version",initial_summary,42)
+	row.right = I18n.tr_text(update.delta_action()) if not update.delta_action().is_empty() else ("Download" if update.state == "available" else "Check")
+	var row_height := maxf(150.0,Row.high(row,w))
+	# Reserve height for the longest localized delta status, keeping subsequent
+	# controls in place while streaming updates redraw the row.
+	if is_instance_valid(update.delta_manager):
+		for status_text in AndroidDeltaDownload.STATUS_TEXTS:
+			row.sub = I18n.tr_text(status_text)
+			row_height = maxf(row_height,Row.high(row,w))
+		row.sub = initial_summary
+	put(row,Vector2(0,y),Vector2(w,row_height))
 	var refresh := func():
 		if is_instance_valid(row):
 			row.sub = update.delta_summary() if not update.delta_summary().is_empty() else localized_update_summary(update)
-			row.right = update.delta_action() if not update.delta_action().is_empty() else ("Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check"))
+			row.right = I18n.tr_text(update.delta_action()) if not update.delta_action().is_empty() else ("Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check"))
 			row.queue_redraw()
 	update.changed.connect(refresh)
 	row.tree_exiting.connect(func():
@@ -463,7 +472,7 @@ func update_page(y: float) -> void:
 	# Feature-enabled Android builds always retain a separate full-download
 	# consent route, including after install permission denial or patch failure.
 	if is_instance_valid(update.delta_manager):
-		var full := Row.new("Full package","Optional fallback. Uses more data than a patch.",42)
+		var full := Row.new(I18n.tr_text("Full package"),I18n.tr_text("Optional fallback. Uses more data than a patch."),42)
 		full.right = "Download"
 		put(full,Vector2(0,y),Vector2(w,maxf(120.0,Row.high(full,w))))
 		full.tapped.connect(func():
@@ -1375,4 +1384,5 @@ class Ask extends Control:
 		var w := minf(size.x*.80,1300.0)
 		var h := LocalizedDraw.block_size(UI.fi,q,HORIZONTAL_ALIGNMENT_CENTER,w,z).y
 		LocalizedDraw.block(self,UI.fi,Vector2((size.x-w)*.5,size.y*.50-h+z*.6),q,HORIZONTAL_ALIGNMENT_CENTER,w,z,-1,Color(.96,.97,1.0))
+
 

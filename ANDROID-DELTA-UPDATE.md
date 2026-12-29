@@ -2,7 +2,7 @@
 
 ## Contract
 The existing browser update remains available and requires a separate user
-confirmation. A delta is offered only for the exact installed version and
+confirmation. A delta is offered only for the exact installed version and a uniquely named target Android versionCode;
 only when it is smaller than 80% of the full APK. The patch contains the
 previous and target APK lengths and SHA-256 hashes. The target SHA is pinned
 by the official release API independently of the patch; the patch SHA is
@@ -56,10 +56,10 @@ After the complete target is built, signed and independently verified:
 1. Fetch only the immediate prior official release APK via the pinned GitHub
    asset URL and verify its known release SHA-256; do not trust filename alone.
 2. Run `source/release/prepare_apk_delta.sh OLD.apk NEW.apk out` with
-   APKSIGNER, PREVIOUS_VERSION, PREVIOUS_APK_SHA256, TARGET_APK_SHA256.
+   AAPT, APKSIGNER, PREVIOUS_VERSION, PREVIOUS_APK_SHA256, TARGET_APK_SHA256.
    It validates both APK signatures, produces a delta only if useful,
    reconstructs and byte-compares the target, and checks its signature again.
-3. Attach `MaSoeurLaLune-from-X.Y.Z.msld` to the draft release together with
+3. Attach `MaSoeurLaLune-from-X.Y.Z-vcCODE.msld` to the draft release together with
    the signed full APK and optional metadata JSON; verify the server's uploaded
    asset digest, length, state and URL before publication, exactly as the
    existing full APK gate does. Do not publish an unverified patch or update
@@ -95,3 +95,44 @@ versionCode and SHA. Do not call it production-ready before those pass.
 - https://developer.android.com/reference/android/content/Intent
 - https://github.com/godotengine/godot/blob/4.6.3-stable/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotIO.java
 - https://github.com/godotengine/godot/blob/4.6.3-stable/platform/android/java/lib/src/main/res/xml/godot_provider_paths.xml
+
+
+## Package identity defense-in-depth
+
+The pinned active private-release signer certificate SHA-256 is
+`ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204`.
+The release wrapper derives the target versionCode from the immutable signed
+APK using aapt badging and includes it in the official delta artifact name.
+Android's PackageManager receives GET_SIGNING_CERTIFICATES (API28+) for both
+the installed app and the reconstructed APK archive. Require exact package,
+one active signer matching the public pin, exact target versionName/code
+and strictly newer versionCode. Never compare against signing history instead
+of current APK contents signers; the compromised old certificate must not
+qualify. No unverified path reaches OS.shell_open.
+
+Godot 4.6.3 JavaObject methods, parent-class method traversal, exception
+retrieval and Java byte[]/object-array conversions are confirmed from its
+official source. Public PackageInfo instance fields require Java public
+reflection (getClass/getField/Field.get), not guessed GDScript properties.
+Every missing, exception, null, wrong type or unsupported reflection method
+causes a safe denial. This adapter has pure metadata tests, not a physical
+Android JNI bridge execution. Archive parsing is synchronous on explicit
+install action (not ongoing gameplay); measure latency and memory on real
+older phones during feature acceptance. If reflection cannot reliably
+resolve on API29, use a reviewed native helper or keep the feature disabled,
+rather than falling back to an unverified APK handoff.
+
+A private bounded receipt records authenticated target code/version/hash/size.
+Incomplete patch and partial reconstruction files are discarded at startup;
+the retained verified APK is removed only when Android PackageManager
+reports the exact installed target version/code/new active certificate, or
+after explicit cancel or retry. If the same authenticated release is retried,
+the retained file is rehashed in a worker instead of redownloading.
+
+Official API references:
+- https://developer.android.com/reference/android/content/pm/PackageManager#getPackageArchiveInfo(java.lang.String,int)
+- https://developer.android.com/reference/android/content/pm/PackageInfo
+- https://developer.android.com/reference/android/content/pm/SigningInfo
+- https://docs.godotengine.org/en/4.6/classes/class_javaobject.html
+- https://docs.godotengine.org/en/4.6/classes/class_javaclasswrapper.html
+- https://github.com/godotengine/godot/blob/4.6.3-stable/platform/android/java_class_wrapper.cpp
