@@ -22,7 +22,7 @@ Free · Single-player · ~30 minutes · 18+ horror
 
 Explore a moonlit village, unravel its secrets and find your sister. Play with headphones for the full atmosphere.
 
-**Installation:** Download the APK and open it on Android. Back up your progress before uninstalling an older version.
+**Installation:** Download the APK and open it on Android. For an update, install over the existing app to preserve progress. If Android rejects the signing identity, stop rather than uninstalling.
 
 <details>
 <summary><strong>Controls &amp; installation help</strong></summary>
@@ -46,6 +46,8 @@ Find previous builds in [Releases](https://github.com/AdnanNaous/ma-soeur-la-lun
 
 <details>
 <summary><strong>Development &amp; project links</strong></summary>
+
+**Mobile polish source candidate (unreleased)** · [Progress and test evidence](https://github.com/AdnanNaous/ma-soeur-la-lune/blob/c91920858b1798e59200a2f526ab7f0f27088574/MOBILE-POLISH-2026-12-29.md) · [Release safety gate](https://github.com/AdnanNaous/ma-soeur-la-lune/blob/c91920858b1798e59200a2f526ab7f0f27088574/MOBILE-UPDATE-RELEASE-GATE.md). The download above remains the last published stable build.
 
 Godot 4.6 · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md) · [Open work](TODO.md) · [Google Play release](PLAY_RELEASE.md) · [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases)
 
