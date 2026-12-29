@@ -46,8 +46,8 @@ class WindowsUpdate(unittest.TestCase):
         self.save.write_text("progress remains")
     def tearDown(self):
         self.temp.cleanup()
-    def fetch(self,name,length):
-        self.calls.append((name,length))
+    def fetch(self,name,length,origin):
+        self.calls.append((name,length,origin))
         return (self.chunks/name).read_bytes()
     def update(self):
         return U.apply_update(self.install,self.raw,self.sig,self.pub,self.fetch)
@@ -55,6 +55,111 @@ class WindowsUpdate(unittest.TestCase):
         self.assertEqual(U.read_pointer(self.install)["active"],"1.0.0")
         self.assertTrue(self.old.is_dir())
         self.assertEqual(self.save.read_text(),"progress remains")
+    def test_cross_release_content_addressed_dedup(self):
+        old_manifest=U.authenticate_manifest((self.old_meta/U.MANIFEST_NAME).read_bytes(),(self.old_meta/U.SIGNATURE_NAME).read_bytes(),self.pub)
+        compact=self.root/"compact"
+        manifest=U.build_manifest(self.new,compact,"1.1.0",["Compact"],self.pem,[old_manifest])
+        bins=list(compact.glob("winchunk-*.bin"))
+        self.assertEqual(sum(f.stat().st_size for f in bins),len(b"new tail"))
+        self.assertEqual(len(bins),1)
+        pck=next(f for f in manifest["files"] if f["name"]=="MaSoeurLaLune.pck")
+        self.assertEqual(pck["chunks"][0]["source_version"],"1.0.0")
+        self.assertEqual(pck["chunks"][1]["source_version"],"1.1.0")
+        # Demonstrate the signed origin is honored even if the local
+        # old block is corrupt/missing (fresh download from old release).
+        (self.old/"MaSoeurLaLune.pck").write_bytes(b"changed")
+        raw=(compact/U.MANIFEST_NAME).read_bytes()
+        sig=(compact/U.SIGNATURE_NAME).read_bytes()
+        called=[]
+        def fetch(name,length,origin):
+            called.append(origin)
+            return ((self.old_meta if origin=="1.0.0" else compact)/name).read_bytes()
+        result=U.apply_update(self.install,raw,sig,self.pub,fetch)
+        self.assertIn("1.0.0",called)
+        self.assertIn("1.1.0",called)
+        self.assertTrue(U.verified_folder(self.install/"versions"/"1.1.0",manifest))
+    def test_future_chunk_origin_rejected(self):
+        bad=json.loads(self.raw)
+        bad["files"][0]["chunks"][0]["source_version"]="9.0.0"
+        raw=U.json_bytes(bad)
+        with self.assertRaises(U.UpdateError):
+            U.authenticate_manifest(raw,self.private.sign(raw),self.pub)
+    def test_plan_consent_progress_and_disk(self):
+        plan=U.plan_update(self.install,self.raw,self.sig,self.pub)
+        self.assertEqual(plan["missing_bytes"],len(b"new tail"))
+        self.assertGreater(plan["required_space"],plan["payload_bytes"])
+        self.assertTrue(L.needs_consent(plan,L.DEFAULT_SETTINGS))
+        settings=dict(L.DEFAULT_SETTINGS,automatic_downloads=True)
+        self.assertTrue(L.needs_consent(plan,settings))
+        self.assertFalse(L.needs_consent(plan,settings,True))
+        settings["allow_metered_or_unknown"]=True
+        self.assertFalse(L.needs_consent(plan,settings))
+        self.assertTrue(L.needs_consent(dict(plan,unique_payload_bytes=plan["missing_bytes"]),settings,True))
+        self.assertTrue(L.needs_consent(dict(plan,missing_bytes=L.LARGE_UPDATE),settings,True))
+        self.assertFalse(L.approve_download(dict(plan,free_space=0),settings,True))
+        progress=[]
+        result=U.apply_update(self.install,self.raw,self.sig,self.pub,self.fetch,approved_download_bytes=plan["missing_bytes"],local_index=plan["index"],progress=lambda done,total:progress.append((done,total)))
+        self.assertEqual(progress,[(len(b"new tail"),len(b"new tail"))])
+        self.assertEqual(result["downloaded"],plan["missing_bytes"])
+    def test_plan_local_corruption_budget_refuses_before_fetch(self):
+        plan=U.plan_update(self.install,self.raw,self.sig,self.pub)
+        (self.old/"MaSoeurLaLune.pck").write_bytes(b"corrupt")
+        with self.assertRaises(U.UpdateError):
+            U.apply_update(self.install,self.raw,self.sig,self.pub,self.fetch,approved_download_bytes=plan["missing_bytes"],local_index=plan["index"])
+        self.assertEqual(self.calls,[])
+        self.assert_old()
+    def test_persistent_retention_and_interruption(self):
+        self.update()
+        other=self.install/"versions"/"0.1.0"
+        other.mkdir()
+        (other/"unrelated.txt").write_text("keep")
+        legacy=self.install/"legacy"
+        legacy.mkdir()
+        (legacy/"old.exe").write_text("keep")
+        third=self.root/"third"
+        (self.new/"MaSoeurLaLune.pck").write_bytes(b"A"*U.CHUNK+b"third")
+        U.build_manifest(self.new,third,"1.2.0",["Third"],self.pem)
+        raw=(third/U.MANIFEST_NAME).read_bytes()
+        sig=(third/U.SIGNATURE_NAME).read_bytes()
+        def fail(*args): raise OSError("network interruption")
+        with self.assertRaises(OSError):
+            U.apply_update(self.install,raw,sig,self.pub,fail)
+        self.assertTrue(self.old.is_dir())
+        self.assertEqual(U.read_pointer(self.install),{"active":"1.1.0","previous":"1.0.0"})
+        result=U.apply_update(self.install,raw,sig,self.pub,lambda n,*args:(third/n).read_bytes())
+        self.assertEqual(result["removed"],["1.0.0"])
+        self.assertFalse(self.old.exists())
+        self.assertTrue((self.install/"versions"/"1.1.0").is_dir())
+        self.assertEqual((other/"unrelated.txt").read_text(),"keep")
+        self.assertEqual((legacy/"old.exe").read_text(),"keep")
+        self.assertEqual(self.save.read_text(),"progress remains")
+        U.rollback(self.install,self.pub)
+        self.assertEqual(U.read_pointer(self.install)["active"],"1.1.0")
+    def test_separate_chunk_namespace_and_canonical_path(self):
+        self.assertEqual(self.manifest["schema"],2)
+        self.assertEqual(self.manifest["chunk_namespace"],U.CHUNK_NAMESPACE)
+        name=U.chunk_name("f"*64)
+        self.assertEqual(L.chunk_asset_url("1.0.0",name),L.BASE+U.CHUNK_NAMESPACE+"1.0.0/"+name)
+        for origin,bad in [("../1.0.0",name),("1.0.0","../"+name),("1.0.0",name.replace("f","g",1)),("1.0.0","winchunk-"+"?"*64+".bin")]:
+            with self.assertRaises(U.UpdateError):
+                L.chunk_asset_url(origin,bad)
+        bad=json.loads(self.raw)
+        bad["chunk_namespace"]="ma-soeur-la-lune-"
+        raw=U.json_bytes(bad)
+        with self.assertRaises(U.UpdateError):
+            U.authenticate_manifest(raw,self.private.sign(raw),self.pub)
+    def test_publication_android_budget_and_conflict(self):
+        import publish_verified_windows as P
+        stable={"assets":[{"name":"app.apk"}]}
+        assets={"app.apk":{"name":"app.apk","size":1}}
+        P.android_metadata_gate(stable,assets,{P.ZIP_NAME:(None,1,"f"*64),U.MANIFEST_NAME:(None,1,"a"*64),U.SIGNATURE_NAME:(None,64,"b"*64)})
+        with self.assertRaises(U.UpdateError):
+            P.android_metadata_gate(stable,{"winchunk-"+("a"*64)+".bin":{}},{})
+        with self.assertRaises(U.UpdateError):
+            P.android_metadata_gate({"body":"x"*(250*1024)},assets,{})
+        with patch.object(P,"get_release",return_value={"tag_name":U.CHUNK_NAMESPACE+"1.0.0","prerelease":False,"draft":False}):
+            with self.assertRaises(U.UpdateError):
+                P.chunk_release_assets(U.CHUNK_NAMESPACE+"1.0.0")
     def test_only_changed_bytes_and_rollback(self):
         result=self.update()
         self.assertEqual(result["downloaded"],len(b"new tail"))
@@ -89,11 +194,11 @@ class WindowsUpdate(unittest.TestCase):
         self.assert_old()
     def test_wrong_chunk_keeps_old(self):
         with self.assertRaises(U.UpdateError):
-            U.apply_update(self.install,self.raw,self.sig,self.pub,lambda n,s:b"x"*s)
+            U.apply_update(self.install,self.raw,self.sig,self.pub,lambda n,s,v:b"x"*s)
         self.assert_old()
         self.assertFalse(any(x.name.startswith(".staging") for x in (self.install/"versions").iterdir()))
     def test_interrupted_fetch_keeps_old(self):
-        def fail(n,s):
+        def fail(n,s,v):
             raise OSError("network disconnected")
         with self.assertRaises(OSError):
             U.apply_update(self.install,self.raw,self.sig,self.pub,fail)
@@ -150,6 +255,39 @@ class WindowsUpdate(unittest.TestCase):
             self.assertFalse(any("manifests/" in n for n in names))
         with self.assertRaises(ValueError):
             package(self.new,launcher,self.root/"stable.zip","1.1.0",notes,False)
+    def test_android_only_latest_falls_back_to_windows_release(self):
+        tag=L.TAG_PREFIX+"1.1.0"
+        windows_assets=[]
+        for n,b in ((U.MANIFEST_NAME,self.raw),(U.SIGNATURE_NAME,self.sig)):
+            windows_assets.append({"name":n,"state":"uploaded","browser_download_url":L.BASE+tag+"/"+n,"size":len(b),"digest":"sha256:"+U.digest(b)})
+        android_only={"draft":False,"prerelease":False,"tag_name":L.TAG_PREFIX+"1.2.0","assets":[]}
+        windows={"draft":False,"prerelease":False,"tag_name":tag,"assets":windows_assets}
+        with patch.object(L,"bounded_get",side_effect=[json.dumps(android_only).encode(),json.dumps([android_only,windows]).encode()]) as fetch:
+            self.assertEqual(L.latest_windows_release("1.0.0")[0],"1.1.0")
+            self.assertEqual(fetch.call_count,2)
+    def test_signed_portable_preflight_and_traversal(self):
+        import struct,zipfile
+        from package_install import package
+        from publish_verified_windows import validate_zip
+        launcher=self.root/"launcher.exe"
+        pe=bytearray(1024)
+        pe[:2]=b"MZ"
+        struct.pack_into("<I",pe,60,64)
+        pe[64:68]=b"PE\0\0"
+        struct.pack_into("<H",pe,68,0x8664)
+        launcher.write_bytes(pe)
+        (self.new/"MaSoeurLaLune.exe").write_bytes(pe)
+        signed=self.root/"signed"
+        manifest=U.build_manifest(self.new,signed,"1.1.0",["Preview"],self.pem)
+        target=self.root/"signed.zip"
+        package(self.new,launcher,target,"1.1.0",{"version":"1.1.0","changes":["Preview"]},True,signed,self.pub)
+        raw=(signed/U.MANIFEST_NAME).read_bytes()
+        sig=(signed/U.SIGNATURE_NAME).read_bytes()
+        validate_zip(target,manifest,raw,sig)
+        with zipfile.ZipFile(target,"a") as pack:
+            pack.writestr("../escape.txt","do not extract")
+        with self.assertRaises(U.UpdateError):
+            validate_zip(target,manifest,raw,sig)
     def test_unapproved_cdn(self):
         self.assertTrue(L.cdn_allowed("https://release-assets.githubusercontent.com/github-production-release-asset/a?x=y"))
         for url in ["http://release-assets.githubusercontent.com/github-production-release-asset/a","https://release-assets.githubusercontent.com.evil.test/a","https://release-assets.githubusercontent.com@evil.test/a","https://release-assets.githubusercontent.com/github-production-release-asset/a#x","https://example.com/assets","https://release-assets.githubusercontent.com/github-production-release-asset/a\\evil"]:

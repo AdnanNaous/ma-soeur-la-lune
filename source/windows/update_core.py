@@ -27,6 +27,7 @@ REQUIRED = {"MaSoeurLaLune.exe", "MaSoeurLaLune.pck"}
 ANGLE_PAIR = {"libEGL.dll", "libGLESv2.dll"}
 VERSION_RE = re.compile(r"(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\Z")
 SHA_RE = re.compile(r"[0-9a-f]{64}\Z")
+CHUNK_NAMESPACE = "ma-soeur-la-lune-windows-chunks-"
 MANIFEST_NAME = "MaSoeurLaLune-Windows-update.json"
 SIGNATURE_NAME = "MaSoeurLaLune-Windows-update.sig"
 
@@ -65,9 +66,14 @@ def file_hash(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 def validate_manifest(payload: dict) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"schema", "version", "chunk_bytes", "files", "changes"}:
+    if not isinstance(payload,dict):
         raise UpdateError("Unexpected manifest fields")
-    if type(payload["schema"]) is not int or payload["schema"] != 1 or payload["chunk_bytes"] != CHUNK:
+    expected={"schema","version","chunk_bytes","files","changes"}
+    if payload.get("schema")==2:
+        expected.add("chunk_namespace")
+    if set(payload)!=expected or payload.get("schema")==2 and payload.get("chunk_namespace")!=CHUNK_NAMESPACE:
+        raise UpdateError("Unexpected manifest fields or chunk namespace")
+    if type(payload["schema"]) is not int or payload["schema"] not in (1,2) or payload["chunk_bytes"] != CHUNK:
         raise UpdateError("Unknown manifest schema")
     version(payload["version"])
     changes = payload["changes"]
@@ -92,8 +98,11 @@ def validate_manifest(payload: dict) -> dict:
             raise UpdateError("Invalid total/chunk count")
         remain = size
         for chunk in chunks:
-            if not isinstance(chunk, dict) or set(chunk) != {"sha256", "size"}:
+            keys = {"sha256","size","source_version"} if payload["schema"] == 2 else {"sha256","size"}
+            if not isinstance(chunk,dict) or set(chunk) != keys:
                 raise UpdateError("Invalid chunk entry")
+            if payload["schema"] == 2 and version(chunk["source_version"]) > version(payload["version"]):
+                raise UpdateError("Chunk source cannot point to a future release")
             if not isinstance(chunk["sha256"], str) or not SHA_RE.fullmatch(chunk["sha256"]) or type(chunk["size"]) is not int or chunk["size"] != min(remain, CHUNK):
                 raise UpdateError("Invalid chunk length/digest")
             remain -= chunk["size"]
@@ -134,11 +143,29 @@ def chunk_name(sha: str) -> str:
         raise UpdateError("Malformed chunk digest")
     return f"winchunk-{sha}.bin"
 
-def build_manifest(game_dir: pathlib.Path, out: pathlib.Path, release: str, changes: list[str], signing_key: bytes | None) -> dict:
+def chunk_origin(chunk: dict, manifest_version: str) -> str:
+    return chunk.get("source_version",manifest_version)
+
+def build_manifest(game_dir: pathlib.Path, out: pathlib.Path, release: str, changes: list[str], signing_key: bytes | None, previous: list[dict] | None = None) -> dict:
     version(release)
     require_plain(game_dir)
     out.mkdir(parents=True, exist_ok=False)
     files = []
+    origins={}
+    for prior in previous or []:
+        validate_manifest(prior)
+        if prior["schema"]!=2 or prior.get("chunk_namespace")!=CHUNK_NAMESPACE:
+            raise UpdateError("Prior chunks lack authenticated dedicated namespace")
+        if version(prior["version"]) >= version(release):
+            raise UpdateError("Prior published manifest must be older")
+        for f in prior["files"]:
+            for c in f["chunks"]:
+                # Prefer the oldest still-referenced source asset, only
+                # from an independently authenticated published manifest.
+                k=(c["sha256"],c["size"])
+                origin=chunk_origin(c,prior["version"])
+                if k not in origins or version(origin)<version(origins[k]):
+                    origins[k]=origin
     try:
         for name in sorted(NAMES):
             path = game_dir / name
@@ -157,15 +184,17 @@ def build_manifest(game_dir: pathlib.Path, out: pathlib.Path, release: str, chan
                         raise UpdateError("Build exceeds update limit")
                     h.update(data)
                     sha = digest(data)
-                    target = out / chunk_name(sha)
-                    if not target.exists():
-                        with target.open("xb") as part:
-                            part.write(data)
-                    chunks.append({"sha256": sha, "size": len(data)})
+                    origin = origins.get((sha,len(data)),release)
+                    if origin == release:
+                        target=out/chunk_name(sha)
+                        if not target.exists():
+                            with target.open("xb") as part:
+                                part.write(data)
+                    chunks.append({"sha256":sha,"size":len(data),"source_version":origin})
             files.append({"name": name, "size": n, "sha256": h.hexdigest(), "chunks": chunks})
-        if len({c["sha256"] for f in files for c in f["chunks"]}) > 980:
+        if len({c["sha256"] for f in files for c in f["chunks"] if c["source_version"]==release}) > 980:
             raise UpdateError("Too many chunk assets for GitHub release")
-        manifest = validate_manifest({"schema": 1, "version": release, "chunk_bytes": CHUNK, "files": files, "changes": changes})
+        manifest = validate_manifest({"schema": 2, "chunk_namespace":CHUNK_NAMESPACE, "version": release, "chunk_bytes": CHUNK, "files": files, "changes": changes})
         raw = json_bytes(manifest)
         if len(raw) > MAX_MANIFEST:
             raise UpdateError("Manifest exceeds limit")
@@ -274,8 +303,82 @@ def local_chunk_index(folder: pathlib.Path) -> dict:
                 result[digest(b)] = (path, offset, len(b))
     return result
 
+def plan_update(root: pathlib.Path, raw: bytes, sig: bytes, pinned_key: bytes) -> dict:
+    """Authenticate, index local blocks, and compute exact unique missing
+    download bytes before requesting any chunk. No write or install action."""
+    manifest=authenticate_manifest(raw,sig,pinned_key)
+    require_plain(root)
+    pointer=read_pointer(root)
+    old,new=pointer["active"],manifest["version"]
+    if version(new)<=version(old):
+        raise UpdateError("Refusing downgrade or same-version update")
+    versions=root/"versions"
+    require_plain(versions)
+    current=versions/old
+    require_plain(current)
+    final=versions/new
+    require_plain(final)
+    total=sum(f["size"] for f in manifest["files"])
+    if final.exists():
+        if not verified_folder(final,manifest):
+            raise UpdateError("Existing target version is not verified")
+        return {"missing_bytes":0,"payload_bytes":total,"unique_payload_bytes":0,"required_space":0,"free_space":shutil.disk_usage(versions).free,"index":{}}
+    index=local_chunk_index(current)
+    missing=0
+    seen=set()
+    for f in manifest["files"]:
+        for c in f["chunks"]:
+            sha,n=c["sha256"],c["size"]
+            key=(sha,n)
+            if key in seen:
+                continue
+            seen.add(key)
+            if sha not in index or index[sha][2]!=n:
+                missing+=n
+    space=shutil.disk_usage(versions).free
+    return {"missing_bytes":missing,"payload_bytes":total,"unique_payload_bytes":sum(n for _,n in seen),"required_space":total+CHUNK,"free_space":space,"index":index}
+
+def prune_verified_old_versions(root: pathlib.Path,pinned_key:bytes) -> list[str]:
+    """After successful activation, keep active + previous managed versions.
+    Never touch AppData, unrelated folders, unsigned legacy versions, folders
+    with unfamiliar files, or links/reparse points."""
+    pointer=read_pointer(root)
+    keep={pointer["active"],pointer["previous"]}
+    versions=root/"versions"
+    manifests=root/"manifests"
+    require_plain(versions)
+    require_plain(manifests)
+    removed=[]
+    for folder in versions.iterdir():
+        if not folder.is_dir() or not safe_entry(folder) or folder.name in keep or not VERSION_RE.fullmatch(folder.name):
+            continue
+        try:
+            signed=authenticated_installed_manifest(root,folder.name,pinned_key)
+            if not verified_folder(folder,signed):
+                continue
+            # No recursive tree deletion. Every exact file was authenticated
+            # and there are no unknown extra entries.
+            for f in signed["files"]:
+                path=folder/f["name"]
+                require_plain(path)
+                path.unlink()
+            folder.rmdir()
+            for suffix in (".json",".sig"):
+                meta=manifests/(folder.name+suffix)
+                require_plain(meta)
+                meta.unlink(missing_ok=True)
+            removed.append(folder.name)
+        except (OSError,UpdateError):
+            # Retention is never a reason to undo a verified successful
+            # switch. An incomplete or unfamiliar old folder stays unused.
+            continue
+    return removed
+
 def apply_update(root: pathlib.Path, raw: bytes, sig: bytes, pinned_key: bytes,
-                 fetch: Callable[[str, int], bytes]) -> dict:
+                 fetch: Callable[[str, int, str], bytes], *,
+                 approved_download_bytes: int | None = None,
+                 local_index: dict | None = None,
+                 progress: Callable[[int,int],None] | None = None) -> dict:
     """Verify signed manifest first, reuse local chunks, stage whole version,
     then atomically switch pointer. Call when launcher owns update lock.
     """
@@ -299,10 +402,10 @@ def apply_update(root: pathlib.Path, raw: bytes, sig: bytes, pinned_key: bytes,
             raise UpdateError("Existing target version is not verified")
         save_authenticated_metadata(root,new,raw,sig)
         atomic_pointer(root, {"active": new, "previous": old})
-        return {"version": new, "downloaded": 0, "reused": 0, "changes": manifest["changes"]}
+        return {"version": new, "downloaded": 0, "reused": 0, "changes": manifest["changes"], "removed": prune_verified_old_versions(root,pinned_key)}
     if shutil.disk_usage(versions).free < sum(f["size"] for f in manifest["files"]) + CHUNK:
         raise UpdateError("Not enough disk space to preserve rollback copy")
-    index = local_chunk_index(current)
+    index = local_chunk_index(current) if local_index is None else dict(local_index)
     stage = pathlib.Path(tempfile.mkdtemp(prefix=".staging-", dir=versions))
     downloaded = reused = 0
     try:
@@ -324,12 +427,21 @@ def apply_update(root: pathlib.Path, raw: bytes, sig: bytes, pinned_key: bytes,
                                 data = b
                                 reused += len(data)
                     if data is None:
-                        data = fetch(chunk_name(sha), length)
+                        if approved_download_bytes is not None and downloaded+length>approved_download_bytes:
+                            raise UpdateError("Actual missing bytes exceed approved download; retry with fresh estimate")
+                        data = fetch(chunk_name(sha), length, chunk_origin(chunk,new))
                         if not isinstance(data, bytes) or len(data) != length or digest(data) != sha:
                             raise UpdateError("Chunk length or SHA256 mismatch")
                         downloaded += len(data)
+                        if progress is not None:
+                            progress(downloaded,approved_download_bytes if approved_download_bytes is not None else downloaded)
                     h.update(data)
+                    offset=f.tell()
                     f.write(data)
+                    # Newly verified blocks may satisfy later duplicate
+                    # occurrences too, avoiding a second network fetch.
+                    f.flush()
+                    index[sha]=(target,offset,length)
                 f.flush()
                 os.fsync(f.fileno())
             if target.stat().st_size != item["size"] or h.hexdigest() != item["sha256"]:
@@ -342,7 +454,7 @@ def apply_update(root: pathlib.Path, raw: bytes, sig: bytes, pinned_key: bytes,
         stage.rename(final)
         save_authenticated_metadata(root,new,raw,sig)
         atomic_pointer(root, {"active": new, "previous": old})
-        return {"version": new, "downloaded": downloaded, "reused": reused, "changes": manifest["changes"]}
+        return {"version": new, "downloaded": downloaded, "reused": reused, "changes": manifest["changes"], "removed": prune_verified_old_versions(root,pinned_key)}
     finally:
         if stage.exists() and safe_entry(stage):
             shutil.rmtree(stage)

@@ -24,6 +24,7 @@ def main():
     p.add_argument("--public-output",type=pathlib.Path,required=True)
     p.add_argument("--version",required=True)
     p.add_argument("--notes",type=pathlib.Path,required=True)
+    p.add_argument("--prior-dir",type=pathlib.Path)
     a=p.parse_args()
     try:
         private=base64.b64decode(os.environ.pop("WINDOWS_UPDATE_SIGNING_KEY_PEM_B64",""),validate=True)
@@ -40,7 +41,15 @@ def main():
     notes=json.loads(a.notes.read_text(encoding="utf-8"))
     if notes.get("version")!=a.version:
         raise SystemExit("Patch note version mismatch")
-    manifest=build_manifest(a.game,a.out,a.version,notes["changes"],private)
+    previous=[]
+    if a.prior_dir:
+        old_manifest=a.prior_dir/MANIFEST_NAME
+        old_signature=a.prior_dir/SIGNATURE_NAME
+        if old_manifest.exists() or old_signature.exists():
+            if not old_manifest.is_file() or not old_signature.is_file() or old_manifest.stat().st_size>2*1024*1024 or old_signature.stat().st_size!=64:
+                raise SystemExit("Incomplete prior signed manifest")
+            previous.append(authenticate_manifest(old_manifest.read_bytes(),old_signature.read_bytes(),public))
+    manifest=build_manifest(a.game,a.out,a.version,notes["changes"],private,previous)
     verified=authenticate_manifest((a.out/MANIFEST_NAME).read_bytes(),(a.out/SIGNATURE_NAME).read_bytes(),public)
     if manifest!=verified:
         raise SystemExit("Signed candidate verification failed")
