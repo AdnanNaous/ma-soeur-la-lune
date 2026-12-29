@@ -115,9 +115,10 @@ def stage_clip(source,out,tmpdir):
                     if accepted(stats,before,candidate_size):
                         result['status']='accepted'
                         attempts.append(result)
+                        new_digest=digest(candidate)
                         candidate.replace(out)
                         return {'clip':source.name,'before_bytes':before,'after_bytes':candidate_size,
-                            'sha256':digest(out),'video':prior['video'],'audio_streams':len(prior['audio']),
+                            'sha256':new_digest,'video':prior['video'],'audio_streams':len(prior['audio']),
                             'frames':len(prior['timeline']),'attempts':attempts,'changed':True}
                     result['status']='quality_rejected'
         except (ValueError,KeyError,OSError,subprocess.SubprocessError,json.JSONDecodeError) as exc:
