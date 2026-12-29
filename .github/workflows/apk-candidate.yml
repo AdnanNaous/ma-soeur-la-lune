@@ -112,6 +112,21 @@ jobs:
         run: |
           python3 -B source/test/test_verify_webp_cache_apk.py
           "$RUNNER_TEMP/godot" --headless --path project --script "$GITHUB_WORKSPACE/source/test/preserve_webp_cache.gd" -- --manifest="$RUNNER_TEMP/webp-cache-proof.json"
+      - name: Stage and verify authored Android cinematics only
+        run: |
+          python3 -B source/test/test_mobile_cinematics.py
+          # Source clips are unchanged in Git and Windows. Only this disposable Android checkout is staged.
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            (sudo apt-get update -qq && sudo apt-get install -y ffmpeg) || echo "::warning::FFmpeg unavailable; retain original clip bytes"
+          fi
+          timeout 1200 python3 -B source/test/stage_mobile_cinematics.py --android-staging --clip-dir project/clip --proof "$RUNNER_TEMP/cinematic-proof.json"
+          mkdir -p "$RUNNER_TEMP/cinematic-decoder/clip"
+          cp source/test/cinematic-decoder/{project.godot,proof.gd} "$RUNNER_TEMP/cinematic-decoder/"
+          for clip in project/clip/*.ogv; do ln "$clip" "$RUNNER_TEMP/cinematic-decoder/clip/" || cp "$clip" "$RUNNER_TEMP/cinematic-decoder/clip/"; done
+          mkdir -p "$RUNNER_TEMP/cinematic-decoder/xdg-data" "$RUNNER_TEMP/cinematic-decoder/xdg-config"
+          XDG_DATA_HOME="$RUNNER_TEMP/cinematic-decoder/xdg-data" XDG_CONFIG_HOME="$RUNNER_TEMP/cinematic-decoder/xdg-config" timeout 420 "$RUNNER_TEMP/godot" --headless --audio-driver Dummy --fixed-fps 60 --path "$RUNNER_TEMP/cinematic-decoder" --script proof.gd -- --manifest="$RUNNER_TEMP/cinematic-proof.json" > "$RUNNER_TEMP/cinematic-decoder.log" 2>&1
+          grep -q 'MOBILE_CINEMATIC_DECODER_CHECKS=11 FAILURES=0' "$RUNNER_TEMP/cinematic-decoder.log"
+          if grep -E 'CINEMATIC_DECODE_FAIL|SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/cinematic-decoder.log"; then exit 1; fi
       - name: Exercise authored world and touch controls
         run: |
           timeout 420 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --compact-atlas-preview-test --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160,42700:-4,46600:-4,53200:-4,54950:-740,56300:-1466,61200:-4,70400:-4,78200:-4 > "$RUNNER_TEMP/areas.log" 2>&1
@@ -134,6 +149,7 @@ jobs:
         id: measure
         run: |
           python3 -B source/test/verify_webp_cache_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/webp-cache-proof.json"
+          python3 -B source/test/verify_mobile_cinematics_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/cinematic-proof.json"
           python3 -B source/test/apk_size_report.py out/MaSoeurLaLune.apk --output "$RUNNER_TEMP/candidate-size.json"
           N=$(stat -c %s out/MaSoeurLaLune.apk)
           echo "Actual full signed APK: $N bytes" >> "$GITHUB_STEP_SUMMARY"
@@ -153,6 +169,8 @@ jobs:
           path: |
             ${{ runner.temp }}/candidate-size.json
             ${{ runner.temp }}/webp-cache-proof.json
+            ${{ runner.temp }}/cinematic-proof.json
+            ${{ runner.temp }}/cinematic-decoder.log
             ${{ runner.temp }}/second-stage-actual.log
             ${{ runner.temp }}/second-stage-import.log
             ${{ runner.temp }}/second-stage-baseline/areas.log
