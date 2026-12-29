@@ -1,0 +1,138 @@
+# TEMPLATE ONLY: review and place in .github/workflows on the default branch
+# to permit manual dispatch. Do not add a push trigger and do not dispatch
+# without the exact full signed candidate, verified measured size and SHA.
+name: Android exact-artifact emulator gate
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_tag:
+        description: "Verified draft tag (ma-soeur-la-lune-X.Y.Z)"
+        required: true
+        type: string
+      candidate_sha256:
+        description: "Exact signed APK SHA256 from secure signing evidence"
+        required: true
+        type: string
+      candidate_cert_sha256:
+        description: "Independently pinned new private signer public certificate SHA256"
+        required: true
+        type: string
+      candidate_version:
+        description: "Exact candidate versionName"
+        required: true
+        type: string
+      candidate_code:
+        description: "Exact candidate versionCode"
+        required: true
+        type: string
+      candidate_run_id:
+        description: "Optional authorized prior Actions run containing Android-signed-candidate artifact"
+        required: false
+        type: string
+      api:
+        description: "API29 clean or API30 migration; run independently after ABI probe"
+        type: choice
+        options: ["29", "30"]
+        default: "30"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: android-exact-device-gate
+  cancel-in-progress: false
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      API: ${{ inputs.api }}
+      CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha256 }}
+      CANDIDATE_CERT: ${{ inputs.candidate_cert_sha256 }}
+      CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+      CANDIDATE_CODE: ${{ inputs.candidate_code }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test gate parser and require explicit pinned input
+        run: |
+          python3 -B source/test/test_android_artifact_gate.py
+          [[ "$CANDIDATE_VERSION" =~ ^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$ ]]
+          [[ "$CANDIDATE_TAG" == "ma-soeur-la-lune-$CANDIDATE_VERSION" ]]
+          [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{64}$ && "$CANDIDATE_CERT" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$CANDIDATE_CODE" =~ ^[0-9]+$ && "$CANDIDATE_CODE" -gt 135 ]]
+          test -z "$CANDIDATE_RUN" || [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+          df -h "$RUNNER_TEMP"
+      - name: Prepare official emulator and KVM (no game download)
+        run: |
+          test -e /dev/kvm || { echo "::error::UNSUPPORTED_TEST_ENVIRONMENT: KVM unavailable"; exit 1; }
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdkmanager 'platform-tools' 'emulator' 'build-tools;35.0.0' "system-images;android-$API;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          echo no | avdmanager create avd --force --name msll-gate --package "system-images;android-$API;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd msll-gate -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -wipe-data -gpu swiftshader_indirect -memory 4096 -partition-size 6144 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 180 adb -s emulator-5554 wait-for-device
+          for i in $(seq 1 90); do
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
+            sleep 3
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          adb -s emulator-5554 shell wm size 1280x720
+          adb -s emulator-5554 shell wm density 240
+          adb -s emulator-5554 shell input keyevent 82
+          python3 -B source/test/android_artifact_gate.py --api "$API" --probe-only
+      - name: Fetch exact pinned complete APK only after ABI probe
+        run: |
+          mkdir -p "$RUNNER_TEMP/new" "$RUNNER_TEMP/old"
+          if [ -n "$CANDIDATE_RUN" ]; then
+            gh run view "$CANDIDATE_RUN" --json conclusion --jq '.conclusion' | grep -qx success
+            gh run download "$CANDIDATE_RUN" --name Android-signed-candidate --dir "$RUNNER_TEMP/new"
+          else
+            # Draft visibility with a READ token depends on repo permissions;
+            # fail safely if unavailable. Do not increase token privileges or
+            # publish a draft just to make validation possible.
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/draft.json"
+            python3 - "$RUNNER_TEMP/draft.json" "$CANDIDATE_SHA" "$CANDIDATE_TAG" <<'PY'
+          import json,sys
+          rows=[x for page in json.load(open(sys.argv[1])) for x in page if x.get("tag_name")==sys.argv[3]]
+          assert len(rows)==1 and rows[0]["draft"] is True, "Draft not accessible with read token"
+          j=rows[0]
+          a=[x for x in j["assets"] if x.get("name")=="MaSoeurLaLune.apk" and x.get("state")=="uploaded"]
+          assert len(a)==1 and 0<a[0]["size"]<1000000000
+          assert a[0].get("digest")=="sha256:"+sys.argv[2], "Unexpected draft digest"
+          PY
+            gh release download "$CANDIDATE_TAG" --pattern MaSoeurLaLune.apk --dir "$RUNNER_TEMP/new"
+          fi
+          NEW="$RUNNER_TEMP/new/MaSoeurLaLune.apk"
+          test -s "$NEW"
+          test "$(stat -c %s "$NEW")" -lt 1000000000
+          echo "$CANDIDATE_SHA  $NEW" | sha256sum -c -
+          if [ "$API" = 30 ]; then
+            gh release download ma-soeur-la-lune-4.1.2 --pattern MaSoeurLaLune.apk --dir "$RUNNER_TEMP/old"
+            echo "80e9373610ac1731084be3d9117ff5dc2ade19f155886eafec64991330867e  $RUNNER_TEMP/old/MaSoeurLaLune.apk" | sha256sum -c -
+          fi
+      - name: Exact APK install/upgrade and save verification
+        run: |
+          SDK="$ANDROID_HOME/build-tools/35.0.0"
+          ARGS=()
+          if [ "$API" = 30 ]; then ARGS+=(--old "$RUNNER_TEMP/old/MaSoeurLaLune.apk"); fi
+          timeout 900 python3 -B source/test/android_artifact_gate.py --api "$API" \
+            --new "$RUNNER_TEMP/new/MaSoeurLaLune.apk" --new-sha "$CANDIDATE_SHA" \
+            --new-cert "$CANDIDATE_CERT" --new-version "$CANDIDATE_VERSION" \
+            --new-code "$CANDIDATE_CODE" --aapt "$SDK/aapt" --apksigner "$SDK/apksigner" \
+            --evidence "$RUNNER_TEMP/evidence" "${ARGS[@]}"
+      - name: Stop disposable emulator
+        if: always()
+        run: adb -s emulator-5554 emu kill || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-device-gate-${{ inputs.api }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/evidence
+            ${{ runner.temp }}/emulator.log
