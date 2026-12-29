@@ -1,0 +1,56 @@
+name: Publish verified Android Lite as official
+on:
+  push:
+    branches: [kiriko/lite-official-20261230]
+    paths: [ANDROID-LITE-OFFICIAL-APPROVED]
+permissions:
+  contents: write
+jobs:
+  official:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/lite-official-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify exact signed draft, publish metadata only, preserve Full and Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["ANDROID-LITE-OFFICIAL-APPROVED"]' >/dev/null
+          gh api "$repo/contents/ANDROID-LITE-OFFICIAL-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$RUNNER_TEMP/marker"
+          printf '%s\n' 'OFFICIAL-LITE-4.2.0-642779806-OWNER-APPROVED' | cmp -s - "$RUNNER_TEMP/marker"
+          gh api "$repo/releases/latest" > "$RUNNER_TEMP/stable-before.json"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-4.2.0" > "$RUNNER_TEMP/full-before.json"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only" > "$RUNNER_TEMP/windows-before.json"
+          jq -e '.draft==false and (.tag_name|contains("4.1.2")) and ([.assets[]|select(.name=="MaSoeurLaLune.apk" and .size==2021819656)]|length)==1' "$RUNNER_TEMP/stable-before.json" >/dev/null
+          jq -e '.draft==false and .prerelease==false and .target_commitish=="72df8c0e2c734854e07043e135fef82f16557a40" and (.assets|length)==1 and .assets[0].name=="MaSoeurLaLune.apk" and .assets[0].size==995137970 and .assets[0].digest=="sha256:dbc22c49f962bec1343f9437230873c5d89092dba127fde36650fe9f0b67afc3"' "$RUNNER_TEMP/full-before.json" >/dev/null
+          jq -e '.draft==false and .assets[0].size==1044228557 and .assets[0].digest=="sha256:5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2"' "$RUNNER_TEMP/windows-before.json" >/dev/null
+          gh api --paginate "$repo/releases?per_page=100" --slurp > "$RUNNER_TEMP/releases.json"
+          jq -e '[.[][]|select(.tag_name=="ma-soeur-la-lune-4.2.0-lite")]|length==1' "$RUNNER_TEMP/releases.json" >/dev/null
+          jq -e '.[][]|select(.tag_name=="ma-soeur-la-lune-4.2.0-lite")' "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/lite-before.json"
+          jq -e '.draft==true and .target_commitish=="ca409dc6cb572e3a5447743e3c4fee16fb6d5011" and (.assets|length)==1 and .assets[0].state=="uploaded" and .assets[0].name=="MaSoeurLaLune-Lite.apk" and .assets[0].size==642779806 and .assets[0].digest=="sha256:639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f"' "$RUNNER_TEMP/lite-before.json" >/dev/null
+          id=$(jq -er .id "$RUNNER_TEMP/lite-before.json")
+          body=$(cat <<'NOTES'
+          ## Android Lite edition — 4.2.0
+          Official complete game, **642.8 MB**, Android 10+ (minimum SDK 29). About 35.4% smaller than Full and 68.2% smaller than 4.1.2. Same story, maps, puzzles, audio and cinematic timeline, with reduced maximum texture detail only on selected character and decorative assets. Shadow/light puzzle, water, and other protected resources were kept intact. Both ARM architectures included.
+          
+          Automated verification passed: 27 actual rendered comparisons (22 Low and 5 high-detail targeted scenes), 117 texture files with 567 native mip checks, 854 critical asset paths, 333 protected GPU texture bytes unchanged, 166 WebP caches, 11 cinematics, world/touch, launcher resources, and Android API 29–36 signature checks. Physical-device installation, save migration, real-phone frame pacing and thermal acceptance have not been independently verified. Back up important saves; install over the existing app without uninstalling or clearing app data, and stop if Android rejects the package. Full remains available.
+          
+          [Build evidence](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52618674490).
+          NOTES
+          )
+          jq -n --arg body "$body" '{name:"Ma Sœur, la Lune 4.2.0 — Android Lite",body:$body,draft:false,prerelease:false,make_latest:"false"}' > "$RUNNER_TEMP/official.json"
+          gh api --method PATCH "$repo/releases/$id" --input "$RUNNER_TEMP/official.json" > "$RUNNER_TEMP/lite-after.json"
+          jq -e --slurpfile old "$RUNNER_TEMP/lite-before.json" '.draft==false and .prerelease==false and .id==$old[0].id and .tag_name==$old[0].tag_name and .target_commitish==$old[0].target_commitish and (.assets|length)==1 and .assets[0].id==$old[0].assets[0].id and .assets[0].size==$old[0].assets[0].size and .assets[0].digest==$old[0].assets[0].digest' "$RUNNER_TEMP/lite-after.json" >/dev/null
+          gh api "$repo/releases/latest" > "$RUNNER_TEMP/stable-after.json"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-4.2.0" > "$RUNNER_TEMP/full-after.json"
+          gh api "$repo/releases/tags/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only" > "$RUNNER_TEMP/windows-after.json"
+          for name in stable full windows; do
+            jq -S '{id,tag_name,prerelease,assets:[.assets[]|{id,name,size,digest}]}' "$RUNNER_TEMP/$name-before.json" > "$RUNNER_TEMP/$name-before"
+            jq -S '{id,tag_name,prerelease,assets:[.assets[]|{id,name,size,digest}]}' "$RUNNER_TEMP/$name-after.json" > "$RUNNER_TEMP/$name-after"
+            cmp -s "$RUNNER_TEMP/$name-before" "$RUNNER_TEMP/$name-after"
+          done
+          jq -r '[.html_url,.assets[0].browser_download_url,(.assets[0].size|tostring),.assets[0].digest]|@tsv' "$RUNNER_TEMP/lite-after.json"
+          echo "Official Lite verified; stable Latest, Full and Windows unchanged."
