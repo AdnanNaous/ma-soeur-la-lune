@@ -1,0 +1,93 @@
+name: Publish exact tested 4.2 previews
+# Isolated one-time release operation; no compilation, asset transfer or default branch changes.
+on:
+  push:
+    branches: [kiriko/publish-preview-20261229]
+    paths: [PUBLISH-4.2-PREVIEWS-APPROVED]
+permissions:
+  contents: write
+concurrency:
+  group: msll-exact-preview-publication-20261229
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/publish-preview-20261229'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify explicit owner-request marker, both draft assets and stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/exact-preview"
+          mkdir -p "$w"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename] == ["PUBLISH-4.2-PREVIEWS-APPROVED"]' >/dev/null
+          gh api "$repo/contents/PUBLISH-4.2-PREVIEWS-APPROVED?ref=$GITHUB_SHA" --jq '.content' | base64 -d > "$w/marker"
+          printf '%s\n' 'PUBLIC-PRERELEASE-ONLY-52585257066-52585973440' | cmp -s - "$w/marker"
+          gh api --paginate "$repo/releases?per_page=100" | jq -s 'add // []' > "$w/releases.json"
+          gh api "$repo/releases/latest" > "$w/latest-before.json"
+          jq -e '.draft==false and .prerelease==false and (.tag_name|contains("4.1.2")) and ([.assets[]|select(.name=="MaSoeurLaLune.apk" and .size==2021819656)]|length)==1' "$w/latest-before.json" >/dev/null
+          verify_draft() {
+            local os="$1" tag="$2" sha="$3" name="$4" size="$5" digest="$6"
+            jq -e --arg tag "$tag" '[.[]|select(.tag_name==$tag)]|select(length==1)|.[0]' "$w/releases.json" > "$w/$os.json"
+            jq -e --arg tag "$tag" --arg sha "$sha" --arg name "$name" --arg digest "sha256:$digest" --arg size "$size" '
+              .draft==true and .published_at==null and .tag_name==$tag and .target_commitish==$sha and
+              (.assets|length)==1 and .assets[0].name==$name and .assets[0].state=="uploaded" and
+              .assets[0].size==($size|tonumber) and .assets[0].digest==$digest
+            ' "$w/$os.json" >/dev/null
+            jq -er '.id|select(type=="number")' "$w/$os.json" > "$w/$os.id"
+          }
+          verify_draft android ma-soeur-la-lune-4.2.0 72df8c0e2c734854e07043e135fef82f16557a40 MaSoeurLaLune.apk 995137970 dbc22c49f962bec1343f9437230873c5d89092dba127fde36650fe9f0b67afc3
+          verify_draft windows ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only e8375ae2e163439344719edf1360c6b1ed3d7089 MaSoeurLaLune-Windows-Preview.zip 1044228557 5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2
+          echo "Both exact immutable assets and stable 4.1.2 verified; no mutation yet."
+      - name: Publish as optional public prereleases without changing Latest
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/exact-preview"
+          publish() {
+            local os="$1" title="$2" body="$3"
+            local id
+            id=$(cat "$w/$os.id")
+            [[ "$id" =~ ^[0-9]+$ ]]
+            jq -n --arg title "$title" --arg body "$body" '{name:$title,body:$body,draft:false,prerelease:true,make_latest:"false"}' > "$w/$os.patch.json"
+            gh api --method PATCH "$repo/releases/$id" --input "$w/$os.patch.json" > "$w/$os.published.json"
+            jq -e --slurpfile old "$w/$os.json" '
+              .draft==false and .prerelease==true and .published_at!=null and
+              .id==$old[0].id and .tag_name==$old[0].tag_name and
+              .target_commitish==$old[0].target_commitish and
+              (.assets|length)==1 and
+              .assets[0].id==$old[0].assets[0].id and .assets[0].name==$old[0].assets[0].name and
+              .assets[0].size==$old[0].assets[0].size and .assets[0].digest==$old[0].assets[0].digest
+            ' "$w/$os.published.json" >/dev/null
+            jq -r '[.html_url,.assets[0].browser_download_url,(.assets[0].size|tostring),.assets[0].digest]|@tsv' "$w/$os.published.json"
+          }
+          android_body=$(cat <<'NOTES'
+          ## Optional Android 4.2.0 preview
+          Full signed APK: 995.1 MB, about 51% smaller than 4.1.2. Android 10+ (minimum SDK 29); actual phone acceptance is still pending. Automated source, visual scene, cinematic, touch and signature checks passed.
+          
+          **Back up important saves before testing.** Install over the existing app (do not uninstall or clear its data). If Android reports an identity or installation error, stop. Real-device upgrade/save continuity, performance and thermal behavior have not yet been verified. This is an opt-in preview, not the stable release; 4.1.2 remains available.
+          
+          [Build and test evidence](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52585257066).
+          NOTES
+          )
+          windows_body=$(cat <<'NOTES'
+          ## Optional Windows 4.2.0 preview
+          Full offline installer preview ZIP: 1.044 GB. Native CI launch, keyboard/mouse/gamepad, save and language checks passed. Physical PC acceptance and legacy save migration remain unverified.
+          
+          Extract the ZIP, review its included instructions and back up important saves before testing. The preview is offline-only; production automatic/delta updates are not enabled. This is an opt-in preview, not a stable release.
+          
+          [Verified exact retained preview](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52585973440).
+          NOTES
+          )
+          publish android "Ma Sœur, la Lune 4.2.0 — Android Preview" "$android_body"
+          publish windows "Ma Sœur, la Lune 4.2.0 — Windows Preview" "$windows_body"
+          gh api "$repo/releases/latest" > "$w/latest-after.json"
+          jq -S '{id,tag_name,assets:[.assets[]|{id,name,size,digest}]}' "$w/latest-before.json" > "$w/before"
+          jq -S '{id,tag_name,assets:[.assets[]|{id,name,size,digest}]}' "$w/latest-after.json" > "$w/after"
+          cmp -s "$w/before" "$w/after"
+          echo "Both exact prereleases public; stable Latest unchanged. No rebuild."
