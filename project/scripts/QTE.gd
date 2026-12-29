@@ -250,6 +250,10 @@ func _draw() -> void:
 		return
 	var u := 1.0 if swipe_mode else clampf(1.0-t/win,0,1)
 	var on := smoothstep(0,1,pop)
+	if swipe_mode:
+		# A fixed, high-contrast instruction; swipe anywhere, no shrinking timer.
+		SwipePrompt.show(self,dir,i+1,n,on)
+		return
 	var fl := 1.0+.06*sin(t*13.0)*(1.0-u)
 	# the light it stands in shrinks and warms as the moment runs out
 	UI.dot(self,o,r*2.6,Color(.004,.006,.016,.72*on))

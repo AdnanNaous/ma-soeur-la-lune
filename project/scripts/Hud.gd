@@ -570,6 +570,7 @@ func _draw() -> void:
 	if a > .01:
 		vitals(L,T)
 		goal_line(L,T)
+		goal_halo()
 		stick()
 	signs()
 	var cl := clear()
@@ -625,6 +626,25 @@ func goal_line(L: float, T: float) -> void:
 	var qh := UI.fi.get_multiline_string_size(goal_s,0,w,z)
 	UI.dot(self,Vector2(L+qh.x*.42,y+qh.y*.55),qh.x*.86+150.0,Color(.005,.007,.017,.80*qa*UI.soft(goal_u*1.4)),qh.y*1.05+66.0)
 	UI.ink(self,UI.fi,goal_s,Vector2(L+16,y+z*.92),w,z,Color(.95,.96,1.0,qa),goal_u*44.0-6.0)
+func goal_halo() -> void:
+	if not OS.has_feature("mobile") or not G.cfg.tips or not active() or not m.world.visible or not m.world.pl.ctl or m.world.fight != null or clear() < .8 or Pz.goal != "":
+		return
+	var id := GoalGuide.target(goal_s,m.world.zone)
+	if id == "":
+		return
+	# Screen-space only, neither a light nor an extra world object.
+	var bounds := Rect2(Vector2(sf.x+50,sf.y+110),size-Vector2(sf.x+sf.z+100,sf.y+sf.w+210))
+	for item in m.world.inters:
+		if item.id != id or not item.cb.is_valid() or (item.c.is_valid() and not item.c.call()):
+			continue
+		var o: Vector2 = m.world.to_uv(item.p-Vector2(0,60))*size
+		if not GoalGuide.on_screen(o,bounds):
+			continue
+		var radius := 24.0+3.0*sin(FX.t*2.1)
+		draw_arc(o,radius,0,TAU,32,Color(.02,.025,.03,.75*a),5.0,true)
+		draw_arc(o,radius,0,TAU,32,Color(.98,.82,.46,.86*a),2.5,true)
+		draw_circle(o,3.5,Color(1.0,.90,.66,.94*a))
+		break
 func stick() -> void:
 	var g: float = G.cfg.scale
 	var va := float(G.cfg.get("btn_a",1.0))

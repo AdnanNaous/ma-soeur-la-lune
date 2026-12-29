@@ -59,6 +59,15 @@ signed package with a new BUILD version is ready.
   ARM64 ABI and pinned previous signing certificate; publish only after the
   exact asset is uploaded and its SHA-256/size match.
 
+- **Mobile guidance:** A small, optional screen-space gold halo identifies only
+  the active, visible, named interaction in the current location. It checks the
+  real interaction predicate, leaves hidden puzzles unmarked, hides in combat,
+  dialogue and timed actions, and consumes no world-light budget. Both mobile
+  timed-action interfaces now show a fixed, high-contrast arrow, explicit
+  SWIPE direction, swipe-anywhere instruction and progress instead of a
+  shrinking timing indicator. A wrong gesture can be retried; desktop rhythm
+  remains unchanged. Full-device UI readability still requires visual testing.
+
 ## Verified source regression evidence
 
 Godot 4.8 headless source-only suite, no complete game art download:
@@ -75,7 +84,8 @@ Godot 4.8 headless source-only suite, no complete game art download:
 | Frame sampling | 10 |
 | Mobile swipe states | 22 |
 | Ending boundaries | 11 |
-| **Total Godot assertions** | **350** |
+| Context-safe quest marker rules | 17 |
+| **Total Godot assertions** | **367** |
 
 Python tests cover release identity negatives, neutral decoration references,
 and APK size reporting. The tests are shipped as source, not included in

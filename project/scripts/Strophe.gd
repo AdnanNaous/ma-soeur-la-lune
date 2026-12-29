@@ -435,10 +435,7 @@ func _draw() -> void:
 	if swipe_mode:
 		var current := pending_swipe()
 		if swipe_ready(current):
-			var o := place(current)
-			UI.dot(self,o,160.0*k,Color(.005,.008,.016,.78*a))
-			UI.icon(self,ICO[str(current.d)],o,95.0*k,Color(.94,.97,1.0,a))
-			UI.txtc(self,UI.fi,o+Vector2(0,95.0*k),"Swipe "+str(ICO[str(current.d)]).capitalize(),maxi(22,roundi(42.0*k)),Color(.93,.96,1.0,a),0)
+			SwipePrompt.show(self,str(ICO[str(current.d)]),int(current.i)+1,all_().size(),a)
 		return
 	var L := all_()
 	for i in range(L.size()-1,-1,-1):

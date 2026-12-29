@@ -33,7 +33,7 @@ static func now() -> String:
 			return "Light the big lamp at the end of the roof." if not G.flag("tower_lamp") and w and w.inters.any(func(i): return i.id == "towerlamp") else "Go right, along the roof."
 		return "Light all four candles at the same time." if not G.flag("candles") else "Go right, and climb the tower."
 	if G.has("feather") and not G.flag("spirit_in"):
-		return "Collect the silver feather from the stone table in the chapel."
+		return "Follow the silver feather into the dark."
 	if q >= 13:
 		return "Walk right, over the ice, to her light."
 	if q == 12:
