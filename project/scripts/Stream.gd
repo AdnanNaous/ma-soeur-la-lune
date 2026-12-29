@@ -49,6 +49,8 @@ var done_: Array = []                # read, waiting for the graphics chip
 var mx := Mutex.new()
 var flying := 0
 var jobs := {}                       # Pic -> number of the task in the other thread
+var pending_reads := {}              # Pic -> conservative source payload of each in-flight read
+var pending_read_bytes := 0
 var need := {}                       # Pic -> true: what the place we are at needs
 var extra := {}                      # Pic -> msec: asked for by a door or a scene
 var kept := {}                       # Pic -> true: belongs to a room that stands (Set3); stays until let()
@@ -76,6 +78,8 @@ func _exit_tree() -> void:
 	for q in jobs:
 		WorkerThreadPool.wait_for_task_completion(jobs[q])
 	jobs.clear()
+	pending_reads.clear()
+	pending_read_bytes = 0
 	I = null
 # ------------------------------------------------------------------ one picture
 static func fresh(n: String) -> Image:
@@ -658,7 +662,7 @@ var spike_n := ""
 func room_ms() -> float:
 	return 14.0 if wide else 1000.0/float(G.main.cool.fps())*.12
 func room_mb() -> float:
-	return clampf(room_ms()/maxf(up_ms,.01),1.0,64.0 if wide else 24.0)
+	return clampf(room_ms()/maxf(up_ms,.01),1.0,TransitionBudget.upload_cap_mb(OS.has_feature("mobile"),wide,low,squeeze))
 func calm() -> bool:
 	## nobody would notice a longer frame now
 	var m = G.main
@@ -692,6 +696,8 @@ func _process(dt: float) -> void:
 		flying -= 1
 		WorkerThreadPool.wait_for_task_completion(jobs[q])
 		jobs.erase(q)
+		pending_read_bytes = maxi(0,pending_read_bytes-int(pending_reads.get(q,0)))
+		pending_reads.erase(q)
 		q.st = 0
 		var pr := q.pr
 		q.pr = 0.0
@@ -719,7 +725,8 @@ func _process(dt: float) -> void:
 		else:
 			ask(q,pr)
 	var now := Time.get_ticks_msec()
-	var most := 12 if wide else 2
+	var mobile := OS.has_feature("mobile")
+	var most := TransitionBudget.worker_limit(mobile,wide,low,squeeze)
 	if not line.is_empty() and flying < most:
 		line.sort_custom(func(a,b): return a.pr > b.pr)
 		var k := 0
@@ -739,8 +746,14 @@ func _process(dt: float) -> void:
 			if not wide and q.cut < 0 and (q.full >> (2*c))/1048576.0 > room_mb()*2.0 and q.mips > c+3:
 				q.heavy = true
 				c += 2
+			# Count whole source bytes even when reading only a smaller mip; never queue many large reads behind a curtain.
+			if not TransitionBudget.can_queue(mobile,flying,pending_read_bytes,q.full,low,squeeze):
+				line.insert(k,q)
+				break
 			q.st = 2
 			flying += 1
+			pending_reads[q] = q.full
+			pending_read_bytes += q.full
 			jobs[q] = WorkerThreadPool.add_task(work.bind(q,c),wide)
 	if not wide and line.is_empty() and flying == 0:
 		sing()

@@ -1,0 +1,13 @@
+# Android transition compatibility — candidate patch
+
+Reported symptom: a black screen on a Galaxy A55 during a world-region transition, after the game had already started. Root cause is unconfirmed; a device log and an exact transition repro are still necessary.
+
+The 4.1.2 Android APK uses Godot GL Compatibility. Source inspection identifies two transition-specific pressure risks: twelve concurrent texture reads and a 64 MiB per-frame upload cap behind loading curtains; and synchronous, full layered WebP loading art plus a separate viewport while the destination is loading. The changes conservatively cap mobile reads at 1–3 concurrent jobs and 16–32 MiB estimated in-flight source payload (one larger request can progress alone) and 8–16 MiB upload target. These are workload targets, not a hard total GPU/RAM ceiling; driver allocations and other resources must be measured. The desktop behavior and gameplay assets/quality presets are unchanged.
+
+A lightweight native, non-shader loading card (region name and real progress) replaces heavy animated loading scenery at Battery/Low/Medium or memory pressure; higher healthy tiers retain the painted scene. It also handles missing loading-scene metadata. Transition start/end locally logs region, adapter, quality, readiness, and queue/residency numbers; no network/telemetry or player identity. No guaranteed black-screen fix is claimed. If the entire GPU thread or process stalls, a UI cannot independently recover it.
+
+## Validation and release gate
+- 26 isolated actual Godot 4.8 headless checks of the production budget and loading-card state: **26 passed, 0 failed**.
+- The sparse source-only project processed editor registration without compile diagnostics. Its run lacks core artwork/data and is not a playable game or a complete integration test. The original game targets Godot 4.6; run all existing 4.6 native mobile and gameplay regression tests before packaging.
+- Reproduce on the affected A55 (record exact Android/One UI, game version, location/door, sound/control behavior), then compare the same transition on current 4.1.2 and the candidate: cold start, repeat door crossing, all six quality levels, 30/60 fps, pause/resume during load, and 30-minute sustained play. Include Exynos/Xclipse, Qualcomm/Adreno and Mali on real hardware; mark every untested model pending. Capture local logs, render/frame time, memory, and failure state. Do not clear saves or publish a new APK before full gameplay and device validation.
+- Temporary troubleshooting: if settings remain accessible, select Battery/Low, 30 fps, and turn off optional blur/CRT; retry from the existing saved checkpoint without uninstalling or clearing data.

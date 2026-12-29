@@ -50,6 +50,8 @@ var pic: TextureRect
 var pmat: ShaderMaterial
 var st: Scene
 var face: Face
+var light_card: MobileTransitionCard
+var light_mode := false
 var seen := {}
 var tip := ""
 var line := ""
@@ -72,11 +74,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	if J.is_empty() and FileAccess.file_exists("res://data/loadscenes.json"):
-		J = JSON.parse_string(FileAccess.get_file_as_string("res://data/loadscenes.json"))
+		var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/loadscenes.json"))
+		if data is Dictionary:
+			J = data
 func quick() -> bool:
 	return G.bot or DisplayServer.get_name() == "headless" and "--fast" in OS.get_cmdline_user_args()
 func open(pl: String, prog := Callable()) -> void:
-	if not J.has(pl):
+	if not LINE.has(pl):
 		pl = "village"
 	progress = prog
 	if live and not going:
@@ -106,7 +110,13 @@ func open(pl: String, prog := Callable()) -> void:
 	visible = true
 	modulate.a = 1.0
 	var under: bool = m != null and m.ink.visible   # the ink is already over everything: come up behind it and let it go
-	if under:
+	if under and light_mode:
+		# Present the native card before removing the shader curtain. Do not depend on another offscreen pass.
+		gather = 1.0
+		refresh_light_card()
+		await get_tree().process_frame
+		m.ink.visible = false
+	elif under:
 		gather = 1.0
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -161,8 +171,36 @@ func drop() -> void:
 		st = null
 	if vp:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if light_card:
+		light_card.hide()
+func refresh_light_card() -> void:
+	if light_card:
+		var title_ := str(NAME.get(place,""))
+		light_card.update_card(title_ if title_ != "" else "Ma Sœur, la Lune","Loading…",p,gather*(1.0-melt))
 func dress(pl: String) -> void:
 	place = pl
+	var stream_ref = m.get("stream") if m else null
+	var free_ratio := float(stream_ref.low) if stream_ref else 1.0
+	var squeeze := float(stream_ref.squeeze) if stream_ref else 1.0
+	light_mode = not J.has(pl) or TransitionBudget.light_loader(OS.has_feature("mobile"),Q.n(),free_ratio,squeeze)
+	if light_mode:
+		if st:
+			st.queue_free()
+			st = null
+		if vp:
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if pic:
+			pic.hide()
+		if face:
+			face.hide()
+		if not light_card:
+			light_card = MobileTransitionCard.new()
+			add_child(light_card)
+		light_card.show()
+		refresh_light_card()
+		return
+	if light_card:
+		light_card.hide()
 	if vp == null:
 		vp = SubViewport.new()
 		vp.disable_3d = true
@@ -182,6 +220,8 @@ func dress(pl: String) -> void:
 		face.l = self
 		add_child(face)
 		resized.connect(fit)
+	pic.show()
+	face.show()
 	if st:
 		st.queue_free()
 	st = Scene.new()
@@ -216,6 +256,9 @@ func _process(dt: float) -> void:
 	var pace := u+.075*sin(u*TAU)
 	var want := minf(real(),pace)
 	p = minf(1.0,maxf(p,move_toward(p,want,rd*(2.6 if want < 1.0 else 4.5))))
+	if light_mode:
+		refresh_light_card()
+		return
 	if t-face.born_l > 8.0 and real() < .85 and place != "death":   # a long way: the place says something else
 		li += 1
 		line = LINE[place][li%LINE[place].size()]

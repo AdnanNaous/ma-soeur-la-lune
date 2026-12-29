@@ -854,6 +854,9 @@ func arrive() -> void:
 		stream.wide = false
 		return
 	world.rooms.want(z)
+	# Local log only: correlate transition stalls with destination, adapter and pressure.
+	if OS.has_feature("mobile"):
+		print("TRANSITION begin ",z," gpu=",RenderingServer.get_video_adapter_name()," quality=",Q.n()," free=",stream.low," resident=",stream.have," pending=",stream.pending_read_bytes)
 	arriving = true
 	var t0 := Time.get_ticks_msec()
 	var shown := false
@@ -882,6 +885,8 @@ func arrive() -> void:
 		await get_tree().process_frame
 	stream.wide = false
 	waited = Time.get_ticks_msec()-t0
+	if OS.has_feature("mobile"):
+		print("TRANSITION end ",z," ms=",waited," ready=",stream.ready_now()," resident=",stream.have," pending=",stream.pending_read_bytes)
 	if shown:
 		await loader.close()
 	arriving = false
