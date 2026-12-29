@@ -18,6 +18,9 @@ def stage(project:pathlib.Path, version:str, preview=True):
     s=once(old,"config/version",f'"{version}"')
     s=once(s,"textures/vram_compression/import_s3tc_bptc","true")
     s=once(s,"textures/vram_compression/import_etc2_astc","false")
+    # Increase 3D texture filtering budget only in this disposable Windows export.
+    # Materials which opt into anisotropic filtering get 8x instead of 4x.
+    s=once(s,"textures/default_filters/anisotropic_filtering_level","3")
     if 'renderer/rendering_method="gl_compatibility"' not in s or 'gl_compatibility/fallback_to_angle=true' not in s:
         raise ValueError("Expected Compatibility and ANGLE fallback")
     preset=project/"export_presets.cfg"

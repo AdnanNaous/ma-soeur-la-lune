@@ -167,6 +167,8 @@ func resize() -> void:
 	var k: float = maxf(.4,win.y/lsize.y)
 	var s := minf(k*float(Q.v("over")),float(Q.v("lines"))/1080.0)*float(G.cfg.sharp)*cool_k
 	s = TransitionBudget.medium_world_scale(OS.has_feature("mobile"),Q.n(),lsize.y,s)
+	if OS.has_feature("windows") and not OS.has_feature("mobile"):
+		s = DesktopQuality.bound_world_scale(s,lsize)
 	vp.size_2d_override = Vector2i(lsize)
 	vp.size = Vector2i((lsize*s).max(Vector2(32,32)))
 	# the glow is worked out on small pictures of a fixed height, so it is equally wide at every level

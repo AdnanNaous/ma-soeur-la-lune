@@ -39,7 +39,8 @@ static func n() -> int:
 static func set_n() -> int:
 	return clampi(int(G.cfg.quality),0,5)
 static func v(k: String):
-	return T[k][n()]
+	var tier := n()
+	return DesktopQuality.render_value(k,tier,T[k][tier],OS.has_feature("windows") and not OS.has_feature("mobile"))
 ## a list thinned out evenly: is number i one of the share that stays?
 static func keep(i: int, k: String) -> bool:
 	var s := float(v(k))

@@ -40,3 +40,24 @@ static func tier(adapter: String, ram_gib: float) -> int:
 
 static func fps_for(initial_tier: int) -> int:
 	return 30 if initial_tier <= 1 else 60
+
+## Optional Windows-only quality ceiling. The existing detection still selects
+## High for RTX 3050 class laptops and never selects Extreme automatically.
+## The mobile tables, logic, shader quality defines and assets are unchanged.
+static func render_value(key: String, tier: int, fallback: Variant, windows: bool) -> Variant:
+	if not windows or tier < 3:
+		return fallback
+	var i := clampi(tier,3,5)-3
+	match key:
+		"lines": return [1440.0,2160.0,2880.0][i]
+		"glow_h": return [320.0,420.0,480.0][i]
+		"k3aa": return [1,2,3][i] # 2x / 4x / optional 8x MSAA in 3D rooms
+		_: return fallback
+
+## Cap optional supersampling on wide displays before allocating the world
+## viewport. A normal 4K 16:9 screen can use native 2160 or 2700 Extreme;
+## extreme ultrawide is bounded by width. No mobile call should use this.
+static func bound_world_scale(requested: float, logical: Vector2) -> float:
+	if not is_finite(requested) or requested <= 0.0 or logical.x <= 0.0 or logical.y <= 0.0:
+		return requested
+	return minf(requested,minf(7680.0/logical.x,4320.0/logical.y))

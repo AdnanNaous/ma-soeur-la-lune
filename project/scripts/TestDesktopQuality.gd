@@ -11,5 +11,24 @@ func _initialize() -> void:
 		check(pair[0]+" "+str(pair[1])+" GB",Quality.tier(pair[0],float(pair[1])) == pair[2])
 	for q in 6:
 		check("initial frame target "+str(q),Quality.fps_for(q) == (30 if q <= 1 else 60))
+	# Existing mobile/low quality values and all unrelated gameplay flags pass through unchanged.
+	for tier in 6:
+		for k in ["lines","glow_h","k3aa","rings","casts","rays","texd","texn","lights","mem","front","far","grass"]:
+			check("mobile "+k+" "+str(tier),Quality.render_value(k,tier,123,false)==123)
+			if tier < 3 or not k in ["lines","glow_h","k3aa"]:
+				check("unchanged desktop "+k+" "+str(tier),Quality.render_value(k,tier,123,true)==123)
+	for tier in range(3,6):
+		var i := tier-3
+		check("desktop lines "+str(tier),Quality.render_value("lines",tier,0.0,true)==[1440.0,2160.0,2880.0][i])
+		check("desktop bloom "+str(tier),Quality.render_value("glow_h",tier,0.0,true)==[320.0,420.0,480.0][i])
+		check("desktop MSAA "+str(tier),Quality.render_value("k3aa",tier,0,true)==[1,2,3][i])
+	check("ordinary 1080 preserves scale",Quality.bound_world_scale(1.0,Vector2(1920,1080))==1.0)
+	check("native 4k scale",Quality.bound_world_scale(2.0,Vector2(1920,1080))==2.0)
+	check("4k extreme supersample",Quality.bound_world_scale(2.5,Vector2(1920,1080))==2.5)
+	check("32:9 maximum width",is_equal_approx(Quality.bound_world_scale(2.6666667,Vector2(3840,1080)),2.0))
+	var vp := SubViewport.new()
+	vp.msaa_3d = Viewport.MSAA_8X
+	check("engine 8x MSAA setting",int(vp.msaa_3d)==3)
+	vp.free()
 	print("DESKTOP_QUALITY_CHECKS=",checks," FAILURES=",fails)
 	quit(1 if fails else 0)
