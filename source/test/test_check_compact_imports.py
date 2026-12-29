@@ -3,7 +3,8 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
-from check_compact_imports import check_header, verify, chain_bytes
+from check_compact_imports import check_header, verify, chain_bytes, verify_second_normals
+from test_audit_texture_atlases import png
 
 def header(logical, real, fmt, mode=0, mips=0):
     h=bytearray(52);h[:4]=b"GST2"
@@ -75,4 +76,19 @@ class CompactImportsTest(unittest.TestCase):
                     f.truncate(52+chain_bytes(real,mips,fmt))
             self.assertEqual(verify(p),2)
 
+    def test_second_normal_header_and_allowlist(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);(p/"data").mkdir();(p/"tex").mkdir();(p/".godot/imported").mkdir(parents=True)
+            source=p/"tex/wallcrypt_n.png";source.write_bytes(png(2457,1228))
+            source.with_suffix(".png.import").write_text('path.astc="res://.godot/imported/normal.ctex"\n')
+            manifest=p/"data/mobile_second_normals.json"
+            manifest.write_text(json.dumps({"tex/wallcrypt_n.png":1024}))
+            expected=(1024,1228*1024//2457);real=(1024,(expected[1]+3)//4*4)
+            dst=p/".godot/imported/normal.ctex"
+            with dst.open("wb") as f:
+                f.write(header(expected,real,35));f.truncate(52+chain_bytes(real,0,35))
+            self.assertEqual(verify_second_normals(p),1)
+            manifest.write_text(json.dumps({"tex/gate_n.png":1024}))
+            with self.assertRaisesRegex(ValueError,"Unexpected second-stage normal"):
+                verify_second_normals(p)
 if __name__=="__main__":unittest.main()
