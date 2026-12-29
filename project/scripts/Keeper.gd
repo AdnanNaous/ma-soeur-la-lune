@@ -716,7 +716,7 @@ func song() -> void:
 	var P: Array = Strophe.PAT["last" if last else "lake"][phase()]
 	var notes := Strophe.read(P[tries%P.size()],(tries/P.size())%2 == 1)
 	tries += 1
-	var t0 := beat.next(lead(),Beat.BAR)
+	var t0 := beat.pos+CombatReadability.phrase_lead(beat.spb) if OS.has_feature("mobile") else beat.next(lead(),Beat.BAR)
 	var first: bool = not last and not G.flag("sung")
 	st.hints = {"hold":not last and hp == 2}
 	G.main.qte_ui.sing(w,beat,notes,t0,{"ease":1.0+.45*mercy,"need":.55-edge-.10*mercy,"ts":.15,"teach":first})
@@ -739,7 +739,7 @@ func song() -> void:
 	come()
 	# he does not stay in one place while he sings
 	var bars := int(ceil((float(notes[notes.size()-1].b)+.5)/Beat.BAR))
-	if phase() > 0 or last:
+	if not st.swipe_mode and (phase() > 0 or last):
 		for i in range(1,bars):
 			await beat.until(t0+(i*Beat.BAR-.55)*beat.spb)
 			if ok_[1] or mode != "song":

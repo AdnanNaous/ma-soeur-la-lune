@@ -44,6 +44,8 @@ var hit := false
 var hang := false
 var vy := 0.0
 var gone := false
+var life_epoch := 0
+var mob_spacing_clock := 0.0
 var stare := 0.0
 var fly := Vector2.ZERO
 func _ready() -> void:
@@ -74,7 +76,11 @@ func _ready() -> void:
 		tgt = position.x
 	w.contact(self,96.0 if kind != "crawler" else 170.0)
 func reset() -> void:
-	clear_spawn_effects()
+	life_epoch += 1
+	clear_spawn_effects(OS.has_feature("mobile"))
+	if OS.has_feature("mobile") and is_instance_valid(wound):
+		wound.queue_free()
+		wound = null
 	if temp:
 		alive = false
 		queue_free()
@@ -185,6 +191,34 @@ func _physics_process(dt: float) -> void:
 				listener(dt,dx,ad,dy)
 		_:
 			hunter(dt,dx,ad,dy,rng)
+	if OS.has_feature("mobile"):
+		mobile_spacing(dt)
+func mobile_spacing(dt: float) -> void:
+	# Local, capped adjustment, only in normal ground locomotion. Never change floor,
+	# interrupt an airborne attack, move a petrified weeper, or move outside its leash.
+	if kind == "weeper" or not CombatReadability.separable(st,hang,up,lie):
+		return
+	mob_spacing_clock += dt
+	if mob_spacing_clock < .075:
+		return
+	var step := minf(mob_spacing_clock,.10)
+	mob_spacing_clock = 0.0
+	var push := 0.0
+	for e in w.enemies:
+		if not is_instance_valid(e) or e == self or not e.alive or not e.visible:
+			continue
+		if not CombatReadability.separable(e.st,e.hang,e.up,e.lie) or absf(e.position.y-position.y) > 42.0:
+			continue
+		var min_gap := 114.0 if kind == "crawler" or e.kind == "crawler" else 84.0
+		push += CombatReadability.spacing_impulse(position.x-e.position.x,min_gap,get_instance_id(),e.get_instance_id())
+	if absf(push) < .01:
+		return
+	var q := clampf(position.x+clampf(push,-1.0,1.0)*100.0*step,minf(x0-140.0,position.x),maxf(x1+140.0,position.x))
+	if bound != Vector2.ZERO:
+		q = clampf(q,bound.x,bound.y)
+	var y := w.gy(q,hy)
+	if absf(y-position.y) <= 32.0:
+		position = Vector2(q,y)
 func hunter(dt: float, dx: float, ad: float, dy: float, rng: float) -> void:
 	var cr := kind == "crawler"
 	match st:
@@ -385,9 +419,12 @@ var fy := 0.0
 var ent := "light"           # how it arrives: down a pillar of light, up through the ground, or out of the fog
 var delay := 0.0
 var mk: Keeper.Mark = null
-func clear_spawn_effects() -> void:
+func clear_spawn_effects(immediate := false) -> void:
 	if is_instance_valid(beam):
-		beam.go()
+		if immediate:
+			beam.queue_free()
+		else:
+			beam.go()
 	beam = null
 	if is_instance_valid(mk):
 		mk.queue_free()
@@ -618,10 +655,11 @@ func riposte() -> void:
 	act.play("attack",0,false,8)
 	w.zoom_t = 1.5
 	w.focus = (position+w.pl.position)*.5+Vector2(0,-120)
+	var rip_epoch := life_epoch
 	var ok: bool = await G.main.qte(1,"Give it back",.95,position+Vector2(0,-110),"right" if dir > 0 else "left")
 	w.focus = null
 	w.zoom_t = 1.12
-	if not is_instance_valid(self) or not alive:
+	if not is_instance_valid(self) or not alive or life_epoch != rip_epoch:
 		return
 	if ok:
 		w.pl.swing_now("riposte")
@@ -650,8 +688,9 @@ func execute() -> void:
 	act.play("idle",0,false)
 	w.zoom_t = 1.62
 	w.focus = (position+w.pl.position)*.5+Vector2(0,-120)
+	var exec_epoch := life_epoch
 	var ok: bool = await G.main.qte(3,"Let it go",1.0,position+Vector2(0,-110),"any")
-	if not is_instance_valid(self) or not alive:
+	if not is_instance_valid(self) or not alive or life_epoch != exec_epoch:
 		w.focus = null
 		w.zoom_t = 1.12
 		return
@@ -660,6 +699,10 @@ func execute() -> void:
 		Snd.play("execute",2)
 		act.flash(Color(1,1,1),.6)
 		await get_tree().create_timer(.05 if G.bot else .56,true,false,true).timeout
+		if not is_instance_valid(self) or not alive or life_epoch != exec_epoch:
+			w.focus = null
+			w.zoom_t = 1.12
+			return
 		w.pl.swing_now("execute")
 		Blade.impact(w,position+Vector2(0,-110),Blade.MAT[kind],4.5,dir,"heavy")
 		G.main.flash(.7,.42)
@@ -793,7 +836,7 @@ func grab() -> void:
 	G.main.lens.smear(true)
 	FX.fear = 1.0
 	var ok: bool = await G.main.qte(n, "TEAR FREE", 1.05, w.pl.position+Vector2(0,-110))
-	if not is_instance_valid(self):
+	if not is_instance_valid(self) or not alive or st != "grab":
 		return
 	if ok:
 		st = "stun"
@@ -801,8 +844,9 @@ func grab() -> void:
 		v = -face*620
 		w.pl.inv = 1.0
 		w.pl.velocity = Vector2(face*-60,-200)
-		w.gore(position+Vector2(face*20,-120),face*-1,20)
-		damage(1,w.pl.position)
+		if not OS.has_feature("mobile"):
+			w.gore(position+Vector2(face*20,-120),face*-1,20)
+		damage(CombatReadability.escape_damage(OS.has_feature("mobile"),undying,hp),w.pl.position)
 	else:
 		w.pl.inv = 0
 		w.pl.hurt(position, 2)
@@ -882,7 +926,14 @@ func damage(d: int, from: Vector2) -> void:
 		t = 0
 		v = signf(position.x-from.x)*430
 func die() -> void:
-	clear_spawn_effects()
+	if not alive:
+		return
+	life_epoch += 1
+	var dead_epoch := life_epoch
+	clear_spawn_effects(OS.has_feature("mobile"))
+	if OS.has_feature("mobile") and is_instance_valid(wound):
+		wound.queue_free()
+		wound = null
 	alive = false
 	st = "dead"
 	smoke.emitting = false
@@ -911,7 +962,7 @@ func die() -> void:
 		# If a shrine resets this actor during the tween, don't dissolve the revived actor.
 		var fade := create_tween()
 		fade.tween_method(func(value: float):
-			if not alive and st == "dead":
+			if life_epoch == dead_epoch and not alive and st == "dead":
 				act.mat.set_shader_parameter("dissolve",value),0.0,1.0,.6)
 		FX.burst("wisp",w.fxroot,top,21,8)
 	act.aura.visible = false
@@ -921,8 +972,8 @@ func die() -> void:
 		em.w = w
 		em.position = position+Vector2(0,-90)
 		w.fxroot.add_child(em)
-	await get_tree().create_timer(1.1).timeout
-	if alive or st != "dead":
+	await get_tree().create_timer(.65 if mobile else 1.1).timeout
+	if life_epoch != dead_epoch or alive or st != "dead":
 		return
 	visible = false
 	if kind == "weeper" and not undying:
@@ -930,7 +981,7 @@ func die() -> void:
 	if undying:
 		# whoever cries that long does not stop because of a lantern
 		await get_tree().create_timer(5.0).timeout
-		if is_inside_tree() and st == "dead" and w.pl.st != "dead":
+		if is_inside_tree() and life_epoch == dead_epoch and st == "dead" and w.pl.st != "dead":
 			reset()
 			Snd.at("sob",position,0,.9)
 		return

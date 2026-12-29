@@ -9,6 +9,9 @@ const ASSET := "MaSoeurLaLune.apk"
 const MAX_RESPONSE := 262144
 var installed := ""
 var state := "idle"
+const AUTO_INTERVAL_MS := 600000
+const RETRY_INTERVAL_MS := 120000
+var last_check_ms := -1
 var available := {}
 var request: HTTPRequest
 var notes: Array[String] = []
@@ -96,9 +99,25 @@ static func inspect_release(payload: Variant, local_version: String) -> Dictiona
 	found["state"] = "available"
 	return found
 
+static func auto_due(now_ms: int, last_ms: int, current_state: String, eligible: bool) -> bool:
+	if not eligible or current_state == "checking": return false
+	if last_ms < 0: return true
+	var interval := RETRY_INTERVAL_MS if current_state == "offline" else AUTO_INTERVAL_MS
+	return now_ms >= last_ms and now_ms-last_ms >= interval
+
+func auto_check(eligible: bool) -> void:
+	if auto_due(Time.get_ticks_msec(),last_check_ms,state,eligible):
+		check()
+
 func check() -> void:
+	if OS.has_feature("mobile_preview"):
+		state = "preview"
+		available.clear()
+		changed.emit()
+		return
 	if state == "checking" or not is_instance_valid(request): return
 	state = "checking"
+	last_check_ms = Time.get_ticks_msec()
 	available.clear()
 	changed.emit()
 	var err := request.request(API,PackedStringArray(["Accept: application/vnd.github+json","User-Agent: MaSoeurLaLune-UpdateCheck"]),HTTPClient.METHOD_GET)
@@ -122,10 +141,12 @@ func version_label() -> String:
 	return "v"+installed if not version_parts(installed).is_empty() else "Unknown version"
 
 func size_text() -> String:
-	return "%.2f GB" % (float(available.get("bytes",0))/1000000000.0)
+	var bytes := float(available.get("bytes",0))
+	return "%.2f GB" % (bytes/1000000000.0) if bytes >= 1000000000.0 else "%.0f MB" % (bytes/1000000.0)
 
 func summary() -> String:
 	match state:
+		"preview": return "Test build · Public updates are disabled."
 		"checking": return version_label()+" · Checking…"
 		"current": return version_label()+" · You're up to date."
 		"available": return version_label()+" · v"+str(available.version)+" is available ("+size_text()+")."
@@ -134,6 +155,7 @@ func summary() -> String:
 		_: return version_label()+" · Check for a published update."
 
 func download() -> Error:
+	if OS.has_feature("mobile_preview"): return ERR_UNAVAILABLE
 	if state != "available" or available.is_empty(): return ERR_UNAVAILABLE
 	var version := str(available.get("version",""))
 	if compare_versions(version,installed) != 1: return ERR_INVALID_DATA

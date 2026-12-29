@@ -44,6 +44,60 @@ func box(w: World, center: Vector2, size_: Vector2) -> StaticBody2D:
 	b.add_child(c)
 	w.add_child(b)
 	return b
+func cliff_ground(w: World, points: Array) -> void:
+	# Match the authored World.ground() collider construction without
+	# importing textures. Both road surfaces and the cliff wall coexist.
+	var pts := w.smooth(points)
+	w.grounds.append({"pts":pts,"x0":pts[0].x,"x1":pts[-1].x,"kind":"forest"})
+	var b := StaticBody2D.new()
+	b.collision_layer = 1
+	b.collision_mask = 0
+	for i in pts.size()-1:
+		var c := CollisionPolygon2D.new()
+		c.polygon = PackedVector2Array([pts[i],pts[i+1],pts[i+1]+Vector2(0,1500),pts[i]+Vector2(0,1500)])
+		b.add_child(c)
+	w.add_child(b)
+func cliff_fixture() -> void:
+	var w := World.new()
+	add_child(w)
+	w.set_process(false)
+	cliff_ground(w,[Vector2(8180,-30),Vector2(8450,-62),Vector2(8700,-60)])
+	cliff_ground(w,[Vector2(8690,-560),Vector2(8980,-552),Vector2(9200,-590)])
+	w.wall(8750,-520,60,110)
+	var p := ProbePlayer.new()
+	p.position = Vector2(8620,w.gy(8620)-4)
+	p.w = w
+	w.pl = p
+	w.add_child(p)
+	for i in 5:
+		await get_tree().physics_frame
+	G.d.items.erase("feather")
+	G.set_flag("castle_done",false)
+	expect("cannot skip bell and feather progression",not w.can_climb_lake_cliff(true))
+	G.d.items.append("feather")
+	expect("cannot skip return from Red House",not w.can_climb_lake_cliff(true))
+	G.set_flag("castle_done",true)
+	expect("authored mobile cliff prompt unlocked",w.can_climb_lake_cliff(true))
+	expect("desktop cliff prompt unchanged",not w.can_climb_lake_cliff(false))
+	var dest := w.lake_cliff_landing()
+	expect("upper landing past wall and before shrine",dest.x > 8826 and dest.x < 8990 and dest.y < -540)
+	expect("upper road capsule clearance",w.landing_clear(dest))
+	var obstacle := box(w,dest+Vector2(0,-70),Vector2(66,120))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	expect("blocked cliff landing refused",not w.landing_clear(dest))
+	obstacle.queue_free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	p.place(dest)
+	for i in 15:
+		await get_tree().physics_frame
+	expect("capsule rests on lake road",p.is_on_floor() and p.position.y < -540 and p.position.distance_to(dest) < 12)
+	expect("no cliff prompt once on lake road",not w.can_climb_lake_cliff(true))
+	G.d.items.erase("feather")
+	G.set_flag("castle_done",false)
+	w.queue_free()
+	await get_tree().physics_frame
 func _ready() -> void:
 	Desk.set_process(false)
 	Desk.set_process_input(false)
@@ -120,5 +174,14 @@ func run() -> void:
 		obstacle.queue_free()
 		w.queue_free()
 		await get_tree().physics_frame
+	await cliff_fixture()
+	var x := Flame.R+Flame.LAMP
+	for dx in [-100.0,0.0,8.0,9.0,100.0,209.0,210.0,211.0,350.0]:
+		var inside: bool = dx > 8.0 and dx < 210.0
+		expect("marked lamp side %s" % dx,Flame.lamp_side(x+dx) == inside and Flame.lamp_shelter(Vector2(x+dx,-1460),true) == inside)
+		expect("desktop shelter not added %s" % dx,not Flame.lamp_shelter(Vector2(x+dx,-1460),false))
+	expect("no shelter above or below roof",not Flame.lamp_shelter(Vector2(x+100,-1700),true) and not Flame.lamp_shelter(Vector2(x+100,-1200),true))
+	expect("cliff hint resolves on chapel side",GoalGuide.target("Go right. Tap Climb at the rock face.","chapel") == "cliff_climb")
+	expect("cliff hint resolves on lake side",GoalGuide.target("Go right. Tap Climb at the rock face.","lake") == "cliff_climb")
 	print("CONTROL END: ",good," passed; ",fails," failed")
 	get_tree().quit(1 if fails else 0)

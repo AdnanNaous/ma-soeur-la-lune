@@ -44,6 +44,7 @@ var scarei: TextureRect
 var warm: Node
 var stream: Stream
 var updates: UpdateCheck
+var title_update_poll := false
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
 func _ready() -> void:
 	G.main = self
@@ -304,9 +305,9 @@ func show_title() -> void:
 	tscreen.m = self
 	ui.add_child(tscreen)
 	# One small, non-blocking request on the actual Android title; never from headless regression tests.
-	if OS.has_feature("android") and not testing() and not G.bot:
-		if G.cfg.updates_auto and updates.state == "idle":
-			updates.check.call_deferred()
+	if OS.has_feature("android") and not OS.has_feature("mobile_preview") and not testing() and not G.bot:
+		title_update_poll = true
+		updates.auto_check.call_deferred(bool(G.cfg.updates_auto))
 		if updates.has_unseen_notes(str(G.cfg.updates_seen)):
 			tscreen.page.call_deferred("updates")
 func start(cont: bool) -> void:
@@ -996,6 +997,8 @@ func _process(dt: float) -> void:
 				come_back()
 		passes()
 		return
+	if title_update_poll and not playing and not busy and is_instance_valid(tscreen) and tscreen.visible:
+		updates.auto_check(bool(G.cfg.updates_auto))
 	var rd := dt/maxf(.05,Engine.time_scale)
 	var g := Input.get_accelerometer() if G.cfg.tilt and OS.has_feature("mobile") else Vector3.ZERO
 	tilt = tilt.lerp(Vector2(clampf(g.x/6.0,-1,1),clampf((g.y+5.0)/7.0,-1,1)) if g != Vector3.ZERO else Vector2(sin(FX.t*.23),cos(FX.t*.31))*.25,1.0-exp(-rd*3.0))

@@ -196,6 +196,22 @@ func layer(f: float, z: int, fy := -1.0) -> Node2D:
 	add_child(n)
 	layers.append({"n":n,"f":f,"fy":(f if fy < 0 else fy),"z":lay_z})
 	return n
+static var mobile_bg_sizes: Dictionary = {}
+static var mobile_bg_read := false
+static func background_scale(name_: String, actual: Vector2) -> Vector2:
+	# The preview's approved import limits reduce Godot's logical dimensions.
+	# Restore the authored parallax geometry; never alter a character atlas.
+	if not mobile_bg_read:
+		mobile_bg_read = true
+		var file := "res://data/mobile_background_sizes.json"
+		if OS.has_feature("mobile") and FileAccess.file_exists(file):
+			var data = JSON.parse_string(FileAccess.get_file_as_string(file))
+			if data is Dictionary:
+				mobile_bg_sizes = data
+	var original = mobile_bg_sizes.get(name_)
+	if original is Array and original.size() == 2 and actual.x > 0 and actual.y > 0:
+		return Vector2(original[0],original[1])/actual
+	return Vector2.ONE
 func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, flip := false) -> Sprite2D:
 	var s := Sprite2D.new()
 	# out-of-focus things in front of the lens use a baked soft copy at a quarter the size
@@ -216,7 +232,7 @@ func bgs(L: Node2D, n: String, x: float, y: float, sc: float, u: Dictionary, fli
 		s.scale = Vector2.ONE*(100.0/m.ppm*sc)*kx
 	else:
 		s.offset = Vector2(0,-s.texture.get_height())
-		s.scale = Vector2.ONE*sc
+		s.scale = background_scale(n,s.texture.get_size())*sc if not soft else Vector2.ONE*sc
 	if flip:
 		s.scale.x *= -1
 	if u.get("rim",0.0) > 0.0:
@@ -1202,6 +1218,12 @@ func stairs_landing(foot: float, top: float, up: bool) -> bool:
 	# finds a floor just below it. Never place the body inside an obstacle.
 	var d := signf(top-foot)
 	var dest := Vector2(top+d*64.0,-474.0) if up else Vector2(foot-d*64.0,-4.0)
+	if not landing_clear(dest):
+		return false
+	pl.place(dest)
+	pl.face = d if up else -d
+	return true
+func landing_clear(dest: Vector2) -> bool:
 	var xf := pl.global_transform
 	xf.origin += dest-pl.position
 	var col := KinematicCollision2D.new()
@@ -1209,8 +1231,6 @@ func stairs_landing(foot: float, top: float, up: bool) -> bool:
 		return false
 	if not pl.test_move(xf,Vector2.DOWN*12.0,col,pl.safe_margin,true) or col.get_normal().y > -.75:
 		return false
-	pl.place(dest)
-	pl.face = d if up else -d
 	return true
 func take_stairs(foot: float, top: float, up: bool) -> void:
 	## she walks the same flight as before, but a blocked body cannot spend
@@ -1379,6 +1399,32 @@ func build_chapel() -> void:
 	inter("altar0", Vector2(8290,gy(8290)), 130, "Look", func(): await Pz.note(self,"veil"), func(): return not G.flag("bells"))
 	inter("name", Vector2(8010,gy(8010)), 80, "Read", func(): await read_note("statue"))
 	inter("cliff", Vector2(8620,-60), 80, "Look", func(): await read_note("cliff"), func(): return not G.has("feather"))
+	if OS.has_feature("mobile"):
+		# The five-hundred-unit cliff remains traversable by double jump, but
+		# touch players can also use the authored rock face after returning.
+		inter("cliff_climb",Vector2(8620,gy(8620)),118,"Climb",func(): await climb_lake_cliff(),func(): return can_climb_lake_cliff(true))
+func can_climb_lake_cliff(mobile: bool) -> bool:
+	return mobile and is_instance_valid(pl) and G.has("feather") and G.flag("castle_done") and fight == null and pl.ctl and pl.st == "move" and pl.position.x >= 8502.0 and pl.position.x <= 8700.0 and absf(pl.position.y-gy(pl.position.x,pl.position.y)) < 24.0 and pl.position.y > -180.0
+func lake_cliff_landing() -> Vector2:
+	# Above the wall at x8750 and before the lake shrine. The lower road
+	# overlaps the upper road horizontally, so select the upper elevation.
+	var x := 8870.0
+	return Vector2(x,gy(x,-560.0)-4.0)
+func climb_lake_cliff() -> void:
+	if not can_climb_lake_cliff(OS.has_feature("mobile")) or G.main.busy or not pl.is_on_floor():
+		return
+	var dest := lake_cliff_landing()
+	if not landing_clear(dest):
+		G.main.hud.hint("Hold jump, then jump again near the cliff.","jump")
+		return
+	lock()
+	pl.clear_motion_requests()
+	pl.act.play("climb",24,false)
+	await get_tree().create_timer(.2).timeout
+	await G.main.wipe(func(): pl.place(dest); pl.face = 1.0; look = 110.0; snap_cam())
+	if pl.st != "dead":
+		lock(false)
+		G.save()
 func build_wood() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
@@ -2306,7 +2352,7 @@ func set_zone(z: String, instant := false) -> void:
 	shk = 1.0 if q.moon_s >= 5 else .55
 	shdir = .55*signf(q.md.x+.001)
 	if not touring and not (keeper and is_instance_valid(keeper) and keeper.active):
-		Snd.music(q.mus)
+		Snd.region_music(q.mus)
 		Snd.ambience(q.am)
 	var tw := create_tween().set_parallel(true)
 	var a0: Color = get_meta("amb") if has_meta("amb") else q.amb

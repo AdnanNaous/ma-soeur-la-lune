@@ -2,7 +2,7 @@ class_name Q extends RefCounted
 ## The six picture levels. One table says what each level does; everything that costs the phone something asks here.
 ##   Q.v("rays")  the value for the level that is on now      Q.n()  the level itself, 0..5
 ## In a shader: `#if LQ >= 3` (0..5, see dress()), or the global uniform `lq` with the same number.
-const NAMES := ["Battery","Low","Medium","High","Ultra","Extreme"]
+const NAMES := ["Potato","Low","Medium","High","Ultra","Extreme"]
 const SAY := ["For old phones, and for long evenings","For small phones","For most phones","For strong phones","For the newest phones","Everything there is. Very strong phones and computers"]
 const FPS := [30,60,120]
 const T := {
@@ -12,6 +12,7 @@ const T := {
 	"lens":       [640.0,  820.0, 1080.0,9999.0,9999.0,9999.0],   # the lens (bend, bloom, grain, colour) is worked out on at most this many lines, then laid on the screen
 	"lights":     [5,      8,     12,    18,    32,    64],       # 2D lamps burning at the same time, the nearest first
 	"parts":      [.30,    .50,   .75,   1.0,   1.25,  1.6],      # leaves, snow, dust, sparks, blood
+	"title_fog":  [0,      1,     2,     3,     3,     3],       # only extra decorative title-film overlays
 	"fog":        [.34,    .50,   .75,   1.0,   1.0,   1.0],      # share of the fog sheets
 	"mist":       [.50,    .50,   1.0,   1.0,   1.0,   1.0],      # share of the ground mist
 	"shaft":      [.40,    .60,   1.0,   1.0,   1.0,   1.0],      # share of the light shafts
@@ -71,21 +72,27 @@ static func migrate(c: Dictionary, cfg: Dictionary) -> void:
 static func guess() -> int:
 	if not OS.has_feature("mobile"):
 		return 4
-	return rate(RenderingServer.get_video_adapter_name(),float(OS.get_memory_info().get("physical",0))/1073741824.0)
+	var suggested := rate(RenderingServer.get_video_adapter_name(),float(OS.get_memory_info().get("physical",0))/1073741824.0)
+	# The Android 10 path is deliberately conservative. User can raise quality.
+	return initial_tier(suggested,OS.get_version(),OS.has_feature("android"))
+static func initial_tier(suggested: int, version: String, android: bool) -> int:
+	var sdk := version.get_slice(".",0)
+	return 0 if android and sdk.is_valid_int() and int(sdk) <= 29 else suggested
 const ADRENO := [[830,4],[825,4],[820,3],[800,2],[740,4],[720,3],[710,2],[700,0],[650,3],[640,2],[630,2],[618,1],[610,0],[540,1],[0,0]]      # 750: Snapdragon 8 Gen 3, 830 and 840: 8 Elite
 const MALI := [[715,4],[710,3],[620,3],[610,2],[310,0],[77,3],[76,2],[71,1],[68,1],[57,1],[0,0]]
 static func rate(chip: String, ram := 0.0) -> int:
 	var g := chip.to_lower()
-	var r := RegEx.create_from_string("(\\d+)").search(g)
-	var num := int(r.get_string()) if r else 0
-	var l := 2                    # a chip nobody has heard of
-	var L: Array = ADRENO if "adreno" in g else (MALI if "mali-g" in g or "immortalis" in g else [])
+	# Match the GPU family before its model: vendor/driver version numbers are not GPU models.
+	var r := RegEx.create_from_string("(?:adreno|xclipse|immortalis[- ]?g|mali[- ]?g)\\D*(\\d+)").search(g)
+	var num := int(r.get_string(1)) if r else 0
+	var l := 1                    # undetected/unknown adapters start conservatively
+	var L: Array = ADRENO if "adreno" in g else (MALI if "mali-g" in g or "mali g" in g or "immortalis" in g else [])
 	for q in L:
 		if num >= q[0]:
 			l = q[1]
 			break
 	if "xclipse" in g:            # Samsung
-		l = 4 if num >= 940 else (3 if num >= 920 else 2)
+		l = 4 if num >= 940 else (3 if num >= 920 else 1) # Xclipse 530 (A55) starts Low
 	elif "powervr" in g:
 		l = 3 if "d-series" in g or "dxt" in g else 0
 	elif L.is_empty() and "mali" in g:
@@ -98,9 +105,13 @@ static func pace(want: int) -> void:
 	## the setting is a promise about the most, never the least. When the screen itself runs at that speed the screen sets the beat
 	var hz := DisplayServer.screen_get_refresh_rate()
 	Engine.max_fps = 0 if hz > 1.0 and absf(hz-want) < 3.0 else want
+static func surface_frame_rate_supported(version: String) -> bool:
+	## Godot reports Android SDK level (not marketing version), followed by build.
+	var sdk := version.get_slice(".",0)
+	return sdk.is_valid_int() and int(sdk) >= 30
 static func screen(want: int) -> void:
 	## ask the phone for a screen that is fast enough (Android 11 and later). Every step may be missing on some phone, and then nothing happens
-	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+	if not OS.has_feature("android") or not surface_frame_rate_supported(OS.get_version()) or not Engine.has_singleton("AndroidRuntime"):
 		return
 	var a = Engine.get_singleton("AndroidRuntime").getActivity()
 	if a == null:

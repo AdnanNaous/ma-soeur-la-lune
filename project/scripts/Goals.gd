@@ -9,6 +9,10 @@ static func now() -> String:
 	if w and w.pl and is_instance_valid(w.pl):
 		p = w.pl.position
 	var z := w.zone if w and w.zone != "" else at(p.x)
+	# The zone boundary is at x8640, before the cliff face. A player
+	# standing on the lower chapel road is not yet on the lake road.
+	if OS.has_feature("mobile") and z == "lake" and p.x < 8800.0 and p.y > -430.0:
+		z = "chapel"
 	if G.flag("last"):
 		return "Get past the Keeper. Élodie is above you."
 	if z == "attic" or (w == null and q <= 0 and not G.flag("attic") and G.d.shards.is_empty() and not G.flag("oil_ask")):
@@ -30,6 +34,8 @@ static func now() -> String:
 		if z == "roof":
 			if G.flag("see_light"):
 				return "Leave by the door at the end."
+			if OS.has_feature("mobile") and not G.flag("tower_lamp"):
+				return "Stand on the marked side of the lamp. Use Moon Flare." if p.x > Flame.R+Flame.LAMP-420.0 else "Go right. Recover light behind the stones."
 			return "Light the big lamp at the end of the roof." if not G.flag("tower_lamp") and w and w.inters.any(func(i): return i.id == "towerlamp") else "Go right, along the roof."
 		return "Light all four candles at the same time." if not G.flag("candles") else "Go right, and climb the tower."
 	if G.has("feather") and not G.flag("spirit_in"):
@@ -43,6 +49,8 @@ static func now() -> String:
 			return "Keep going right, over the ice."
 		if w and w.keeper and is_instance_valid(w.keeper) and w.keeper.mode == "chase":
 			return "Run."
+		if OS.has_feature("mobile") and G.flag("castle_done") and G.has("feather") and p.x >= 8180.0 and p.x <= 8800.0 and p.y > -430.0:
+			return "Go right. Tap Climb at the rock face."
 		if z == "lake":
 			return "Walk right, out on the ice, to her light."
 		return "Go right. Climb the cliff: jump, and jump again."

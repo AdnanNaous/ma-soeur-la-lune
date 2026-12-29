@@ -2,6 +2,8 @@ class_name GoalGuide extends RefCounted
 ## Only explicitly named current objectives get a halo. Never guess a hidden
 ## object, a puzzle answer or an inactive interaction; no world lights spawned.
 static func target(goal: String, zone: String) -> String:
+	if zone in ["chapel","lake"] and goal == "Go right. Tap Climb at the rock face.":
+		return "cliff_climb"
 	match zone:
 		"attic":
 			if goal == "Take the lantern from the desk.": return "attic_lan"

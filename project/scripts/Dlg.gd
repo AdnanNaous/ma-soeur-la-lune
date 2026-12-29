@@ -6,6 +6,7 @@ const WHO := {"m":"margaux","e":"elodie","v":"watchman","b":"bastien","c":"corbe
 const VOX := {"m":1.25,"e":1.5,"v":.7,"b":1.0,"c":.9}
 var box: ColorRect
 var tx: RichTextLabel
+var plain_line := ""
 var nm: Label
 var por: TextureRect
 var deco: Deco
@@ -97,7 +98,7 @@ func layout() -> void:
 	var tw_ := w-100.0-(ph*float(q[3]) if hasp else 0.0)   # a figure on the right holds its hands in front of it
 	var f: Font = tx.get_theme_font("normal_font")
 	var fs: int = tx.get_theme_font_size("normal_font_size")
-	var th := f.get_multiline_string_size(tx.text,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
+	var th := f.get_multiline_string_size(plain_line,HORIZONTAL_ALIGNMENT_LEFT,tw_-6,fs).y+tx.get_line_count()*4.0
 	bh = maxf(236.0,th+(68.0+UI.read(52,3.4) if nm.text != "" else 92.0))
 	var bp := Vector2((s.x-w)/2,s.y-bh-sf.w-12)
 	# the dusk itself runs from edge to edge and has no border
@@ -291,7 +292,17 @@ func say(s: String, t: String, e := "") -> void:
 		expr[s] = e
 	font_for(s)
 	nm.text = Story.N.get(s,"")
-	tx.text = Desk.words(t)
+	plain_line = Desk.words(t)
+	tx.clear()
+	var r := CombatReadability.highlight_range(plain_line) if OS.has_feature("mobile") and s in ["v","b","c"] else Vector2i(-1,0)
+	if r.x >= 0:
+		tx.add_text(plain_line.substr(0,r.x))
+		tx.push_color(Color(1.0,.84,.55))
+		tx.add_text(plain_line.substr(r.x,r.y))
+		tx.pop()
+		tx.add_text(plain_line.substr(r.x+r.y))
+	else:
+		tx.text = plain_line
 	tx.visible_characters = 0
 	typing = true
 	vt = 0
@@ -383,8 +394,8 @@ func _process(dt: float) -> void:
 			vt += rd*(52.0 if sp != "k" else 26.0)*(999.0 if G.bot else 1.0)
 		var n := int(vt)
 		if not G.bot:
-			for i in range(maxi(0,tx.visible_characters),mini(n,tx.text.length()-1)):
-				var pause: float = {".":.17,"!":.17,"?":.17,"…":.42,",":.07}.get(tx.text[i],0.0)
+			for i in range(maxi(0,tx.visible_characters),mini(n,plain_line.length()-1)):
+				var pause: float = {".":.17,"!":.17,"?":.17,"…":.42,",":.07}.get(plain_line[i],0.0)
 				if pause > 0.0:
 					br_ = pause
 					n = i+1
@@ -394,7 +405,7 @@ func _process(dt: float) -> void:
 			Snd.play("voice_%d" % (randi()%4),-10,VOX[sp],.1)
 			syl = 1.0
 		tx.visible_characters = n
-		if n >= tx.text.length():
+		if n >= plain_line.length():
 			typing = false
 			tx.visible_characters = -1
 	bars = move_toward(bars,1.0 if G.main and G.main.cine and G.main.cine.on else 0.0,rd*.9)

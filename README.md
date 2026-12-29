@@ -49,6 +49,8 @@ Find previous builds in [Releases](https://github.com/AdnanNaous/ma-soeur-la-lun
 
 **Mobile polish source candidate (unreleased)** · [Progress and test evidence](MOBILE-POLISH-2026-12-29.md) · [Release safety gate](MOBILE-UPDATE-RELEASE-GATE.md). The download above remains the last published stable build.
 
+[Mobile accessibility, compact-download and signing review](MOBILE-ACCESSIBILITY-AND-DOWNLOAD.md) · [Game Studio Dev Kit](GAME-STUDIO-INTEGRATION.md). The preview is separate from the installed game; its source is not yet a stable Android release.
+
 Godot 4.6 · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md) · [Open work](TODO.md) · [Google Play release](PLAY_RELEASE.md) · [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases)
 
 </details>

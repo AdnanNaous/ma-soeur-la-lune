@@ -1,0 +1,3 @@
+[submodule "game-studio-dev-kit"]
+	path = tools/game-studio-dev-kit
+	url = https://github.com/AdnanNaous/GAME-STUDIO-DEV-KIT.git

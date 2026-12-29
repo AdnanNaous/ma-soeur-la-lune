@@ -9,6 +9,10 @@ var heart: AudioStreamPlayer
 var cur := ""
 var cur_amb := ""
 var mi := 0
+var music_names := ["",""]
+var music_loops := [false,false]
+var regional_track := ""
+var region_rest := -1.0
 var ai := 0
 var danger_t := 0.0
 var duck := 0.0
@@ -85,6 +89,7 @@ func _ready() -> void:
 		p.bus = "Music"
 		add_child(p)
 		mus.append(p)
+		p.finished.connect(_music_finished.bind(i))
 		var a := AudioStreamPlayer.new()
 		a.bus = "Amb"
 		add_child(a)
@@ -179,21 +184,62 @@ func _fade(p: AudioStreamPlayer, db: float, t: float, stop := false) -> void:
 	w.tween_property(p, "volume_db", db, t).set_trans(Tween.TRANS_SINE)
 	if stop:
 		w.tween_callback(p.stop)
-func music(n: String, t := 2.2) -> void:
-	if n == cur:
-		return
-	cur = n
-	_fade(mus[mi], -60, t, true)
-	mi = 1-mi
-	if n == "":
-		return
-	var p := mus[mi]
+func _music_fade(p: AudioStreamPlayer, target: float, duration: float, stop := false) -> void:
 	if tw.has(p) and tw[p] and tw[p].is_valid():
 		tw[p].kill()
-	p.stream = st(n, n != "outro")
-	p.volume_db = -40
-	p.play()
-	_fade(p, 0, t)
+	var from := db_to_linear(p.volume_db) if p.playing else 0.0
+	var w := create_tween().set_ignore_time_scale(true)
+	tw[p] = w
+	w.tween_method(func(u: float): p.volume_db = MusicBlend.db(from,target,u),0.0,1.0,maxf(.01,duration))
+	if stop:
+		w.tween_callback(p.stop)
+func music(n: String, t := 2.2) -> void:
+	# Story, combat and Beat own immediate score changes and cancel ambience rests.
+	regional_track = ""
+	region_rest = -1.0
+	_set_music(n,t,n != "outro")
+func region_music(n: String, t := 3.2) -> void:
+	# The Keeper's songs and scripted silence never enter the ambience scheduler.
+	if not OS.has_feature("mobile") or not MusicBlend.rests(n):
+		music(n,t)
+		return
+	if regional_track == n:
+		return
+	regional_track = n
+	region_rest = -1.0
+	_set_music(n,t,false)
+func _set_music(n: String, t: float, looping: bool) -> void:
+	if n == "":
+		cur = n
+		for p in mus:
+			if p.playing: _music_fade(p,0,t,true)
+		return
+	if cur == n and mus[mi].playing and music_names[mi] == n and music_loops[mi] == looping:
+		return
+	var stream := st(n,looping)
+	if stream == null:
+		return
+	var active := [mus[0].playing,mus[1].playing]
+	var gains := [db_to_linear(mus[0].volume_db),db_to_linear(mus[1].volume_db)]
+	var slot := MusicBlend.slot(music_names,active,gains,n)
+	var p := mus[slot]
+	var reuse: bool = p.playing and music_names[slot] == n and music_loops[slot] == looping
+	for j in mus.size():
+		if j != slot and mus[j].playing: _music_fade(mus[j],0,t,true)
+	if not reuse:
+		if tw.has(p) and tw[p] and tw[p].is_valid(): tw[p].kill()
+		p.stop()
+		p.stream = stream
+		p.volume_db = -60.0
+		p.play()
+		music_names[slot] = n
+		music_loops[slot] = looping
+	mi = slot
+	cur = n
+	_music_fade(p,1.0,t)
+func _music_finished(index: int) -> void:
+	if index == mi and regional_track != "" and cur == regional_track and music_names[index] == regional_track:
+		region_rest = MusicBlend.REST
 func ambience(n: String, t := 2.5) -> void:
 	if n == "":
 		still(t)
@@ -258,6 +304,11 @@ var near := 0.0
 func threat(v: float) -> void:
 	danger_t = maxf(danger_t, v)
 func _process(dt: float) -> void:
+	if region_rest >= 0.0 and regional_track != "" and not (G.main and G.main.away):
+		region_rest -= dt/maxf(.05,Engine.time_scale)
+		if region_rest <= 0.0:
+			region_rest = -1.0
+			_set_music(regional_track,3.2,false)
 	for p in pool3:
 		if p.playing:
 			put(p)

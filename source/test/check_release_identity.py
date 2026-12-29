@@ -10,12 +10,17 @@ from pathlib import Path
 
 PACKAGE = "com.vc351.masoeurlalune"
 MAX_ANDROID_VERSION_CODE = 2_100_000_000
+# Official 4.1.2 was signed with a publicly exposed test key. Never trust it as
+# a release signing authority. A separately reviewed migration is required.
+COMPROMISED_CERTS = {"58802bb54b645ccada669ef966c14e669c0d5fc34b38b84e2bb1bc4471af1f81"}
 
 
 def normalized_cert(text: str) -> str:
     text = text.strip().replace(":", "").lower()
     if not re.fullmatch(r"[0-9a-f]{64}", text):
         raise ValueError("Set the verified previous APK's SHA-256 signing certificate fingerprint.")
+    if text in COMPROMISED_CERTS:
+        raise ValueError("Previous release used a public test signing key; secure signing migration is required.")
     return text
 
 

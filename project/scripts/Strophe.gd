@@ -118,7 +118,7 @@ func accept_swipe(n: Dictionary) -> void:
 	# Each note is its own gesture: nothing depends on a precise music beat.
 	var following := pending_swipe()
 	if not following.is_empty():
-		following.t = beat.now()+.22
+		following.t = beat.now()+CombatReadability.rhythm_delay(beat.spb)
 func place(n: Dictionary) -> Vector2:
 	if n.has("at"):
 		return (w.to_uv(n.at)*size).clamp(Vector2(size.x*.24,size.y*.26),Vector2(size.x*.76,size.y*.70))
@@ -435,7 +435,7 @@ func _draw() -> void:
 	if swipe_mode:
 		var current := pending_swipe()
 		if swipe_ready(current):
-			SwipePrompt.show(self,str(ICO[str(current.d)]),int(current.i)+1,all_().size(),a)
+			SwipePrompt.show(self,str(ICO[str(current.d)]),int(current.i)+1,N.size()+1,a,beat.pulse(),current.has("fin"))
 		return
 	var L := all_()
 	for i in range(L.size()-1,-1,-1):

@@ -6,6 +6,8 @@ const R := 55470.0
 const LEE := [430.0,1010.0,1450.0]      # the stone figures; the still air is on their left side
 const LAMP := 1660.0
 const HW := 150.0
+const SAFE_FROM := 8.0
+const SAFE_TO := 210.0
 var w: World
 var ph := 0                 # 0 still, 1 it draws breath, 2 it blows
 var t := 0.0
@@ -63,11 +65,16 @@ func lee(x: float) -> int:
 		if d > -HW and d < 46.0:
 			return i
 	return -1
+static func lamp_side(x: float) -> bool:
+	var side := x-(R+LAMP)
+	return side > SAFE_FROM and side < SAFE_TO
+static func lamp_shelter(p: Vector2, mobile: bool) -> bool:
+	# The marked strip and the logical shelter must agree exactly.
+	return mobile and absf(p.y+1460.0) < 170.0 and lamp_side(p.x)
 func flared(p: Vector2, r: float) -> void:
 	if w.zone != "roof" or G.flag("tower_lamp") or absf(R+LAMP-p.x) > r+60.0:
 		return
-	var side: float = w.pl.position.x-(R+LAMP)
-	if side > 8.0 and side < 210.0:
+	if lamp_side(w.pl.position.x) and (not OS.has_feature("mobile") or lamp_shelter(w.pl.position,true)):
 		lit()
 	else:
 		# it burns for a breath, and the wind takes it
@@ -95,6 +102,7 @@ func _process(dt: float) -> void:
 	var here: bool = w.zone == "roof" and not G.flag("tower_lamp")
 	streaks.v = lerpf(streaks.v,1.0 if here and ph == 2 else (.25 if here and ph == 1 else 0.0),1.0-exp(-dt*3.0))
 	if not here:
+		streaks.mobile_mark = false
 		if p.wind != 0.0 and w.zone != "roof":
 			p.wind = 0.0
 		return
@@ -108,8 +116,11 @@ func _process(dt: float) -> void:
 			Snd.at("flare_empty",Vector2(R+LAMP,-1700),-2,1.2)
 			show_()
 	var q := lee(p.position.x) if absf(p.position.y+1460.0) < 170.0 else -1
+	# On mobile, reaching the correct side should furnish enough light
+	# to finish the last step, rather than forcing a long backtrack.
+	var sheltered := lamp_shelter(p.position,OS.has_feature("mobile"))
 	# out in the open the next breath of wind comes sooner
-	t += dt*(1.7 if ph == 0 and q < 0 else 1.0)
+	t += dt*(1.7 if ph == 0 and q < 0 and not sheltered else 1.0)
 	match ph:
 		0:
 			if t > 2.1:
@@ -132,7 +143,7 @@ func _process(dt: float) -> void:
 			if t > 2.7:
 				ph = 0
 				t = 0
-	var open_ := q < 0
+	var open_ := q < 0 and not sheltered
 	p.wind = (-150.0 if p.is_on_floor() else -260.0) if ph == 2 and open_ else 0.0
 	if ph == 2 and not open_:
 		p.wind = 0.0
@@ -144,7 +155,8 @@ func _process(dt: float) -> void:
 			FX.burst("ember",w.fxroot,p.act.lan.global_position if p.act.lan else p.position+Vector2(0,-90),20,3)
 	else:
 		p.light = minf(1.0,p.light+dt*.55)
-		cand[q].scale = Vector2.ONE*(44.0/128.0)*(1.0+.3*sin(FX.t*13.0))
+		if q >= 0:
+			cand[q].scale = Vector2.ONE*(44.0/128.0)*(1.0+.3*sin(FX.t*13.0))
 	var dk: bool = p.light <= .015
 	if dk != dark_:
 		dark_ = dk
@@ -153,13 +165,15 @@ func _process(dt: float) -> void:
 	help.run(dt,p.position.x > R+LAMP-420.0)
 	if br > 0:
 		streaks.mark = br
+	streaks.mobile_mark = OS.has_feature("mobile") and absf(w.cam_pos.x-(R+LAMP)) < 1100.0
 class Streaks extends Node2D:
 	## the wind, drawn: long pale threads, and a cold breath of light on the right side of the lamp when she is stuck
 	var f: Flame
 	var v := 0.0
 	var mark := 0.0
+	var mobile_mark := false
 	func _process(_d: float) -> void:
-		visible = v > .01 or mark > 0
+		visible = v > .01 or mark > 0 or mobile_mark
 		if visible:
 			queue_redraw()
 	func _draw() -> void:
@@ -171,5 +185,16 @@ class Streaks extends Node2D:
 			var y := c.y-430.0+float((i*173)%780)+sin(x*.006+i)*24.0
 			var l := 160.0+float((i*61)%180)
 			draw_line(Vector2(x,y),Vector2(x+l,y-sin(x*.006+i)*8.0),Color(.75,.80,.95,.16*v),1.6,true)
-		if mark > 0 and not G.flag("tower_lamp"):
+		if mobile_mark and not G.flag("tower_lamp"):
+			# One unlit screen-space-sized world marker; no particles or light.
+			var a := Vector2(R+LAMP+SAFE_FROM+2.0,-1480.0)
+			var b := Vector2(R+LAMP+SAFE_TO-2.0,-1480.0)
+			var c0 := (a+b)*.5
+			var ink := Color(.98,.82,.46,.90)
+			draw_line(a,b,Color(.06,.045,.04,.95),8.0,true)
+			draw_line(a,b,ink,3.0,true)
+			draw_polyline(PackedVector2Array([a+Vector2(0,-12),a,a+Vector2(12,0)]),ink,3.0,true)
+			draw_polyline(PackedVector2Array([b+Vector2(0,-12),b,b-Vector2(12,0)]),ink,3.0,true)
+			draw_polyline(PackedVector2Array([c0+Vector2(-14,-32),c0+Vector2(0,-17),c0+Vector2(14,-32)]),ink,4.0,true)
+		elif mark > 0 and not G.flag("tower_lamp"):
 			UI.dot(self,Vector2(R+LAMP+95.0,-1466.0),130.0,Color(.55,.76,1.0,mark*(.30+.25*sin(FX.t*3.2))),44.0)

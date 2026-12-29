@@ -391,14 +391,14 @@ func update_page(y: float) -> void:
 			update.changed.disconnect(refresh),CONNECT_ONE_SHOT)
 	row.tapped.connect(func():
 		if update.state == "available":
-			confirm("Download the official Android update ("+update.size_text()+")? Android will ask before installation. Keep your existing app to preserve saves.","Download","Cancel",func():
+			confirm("Download the official Android update ("+update.size_text()+")? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.","Download","Cancel",func():
 				if update.download() != OK:
 					update.state = "offline"
 					update.changed.emit())
 		elif update.state != "checking":
 			update.check())
 	y += row.size.y+12.0
-	y = toggle("Check automatically","Check the official release when you open the game. Playing does not need an internet connection.","updates_auto",y)
+	y = toggle("Check automatically","Check at the title and periodically while you remain there. No APK is downloaded automatically; playing works offline.","updates_auto",y)
 	put(UI.para("Updates are installed by Android. Do not uninstall the existing game. You can keep playing offline.",UI.fn,UI.read(37,2.6),Color(.64,.70,.85)),Vector2(0,y+14),Vector2(w,116))
 func look(c: Control, s: float) -> void:
 	## step aside for a moment: the setting is judged on the game, not on a word

@@ -105,7 +105,7 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" $RUNNER_TEMP/e.log; then echo "::error::script errors on export"; exit 1; fi
           test -s out/MaSoeurLaLune.apk || { echo "::error::no APK was written"; exit 1; }
           S=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $S/apksigner verify --print-certs out/MaSoeurLaLune.apk | tee "$RUNNER_TEMP/cert.txt"; $S/zipalign -c -p 4 out/MaSoeurLaLune.apk
-          $S/aapt dump badging out/MaSoeurLaLune.apk > $RUNNER_TEMP/b.txt; grep -E "sdkVersion|native-code|^package" $RUNNER_TEMP/b.txt; grep -q "sdkVersion:'30'" $RUNNER_TEMP/b.txt; ls -la out
+          $S/aapt dump badging out/MaSoeurLaLune.apk > $RUNNER_TEMP/b.txt; grep -E "sdkVersion|native-code|^package" $RUNNER_TEMP/b.txt; grep -q "sdkVersion:'29'" $RUNNER_TEMP/b.txt; ls -la out
           python3 -B source/test/check_release_identity.py --expected-cert "$PREVIOUS_CERT" --previous-code "$PREVIOUS_CODE" --build-code "$ANDROID_BUILD_CODE" --version "$VER" --cert-output "$RUNNER_TEMP/cert.txt" --badging-output "$RUNNER_TEMP/b.txt"
           python3 source/test/check_launcher_icons.py --project project --apk out/MaSoeurLaLune.apk
           N=$(stat -c %s out/MaSoeurLaLune.apk); if [ "$N" -ge 2147483648 ]; then echo "::error::APK exceeds GitHub release asset limit"; exit 1; fi

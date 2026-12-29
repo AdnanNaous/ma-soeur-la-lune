@@ -68,12 +68,23 @@ func build_title() -> void:
 		G.main.pm.set_shader_parameter(k,LENS[k])
 	vid.play()
 	scr.texture = vid.get_video_texture()
+	quality()
 func push() -> void:
 	## the way into the game: the lens goes in, and the fog comes to meet it
 	push_t = 1.0
 func quality() -> void:
 	if not film:
 		super.quality()
+		return
+	# The video already contains light and fog; extra overlays on weak phones
+	# need not consume three full-screen shader passes every frame.
+	var overlays := int(Q.v("title_fog")) if OS.has_feature("mobile") else 3
+	for i in fog.size():
+		fog[i][0].visible = i < overlays
+	if bits:
+		for a in bits.get_children():
+			a.visible = not OS.has_feature("mobile") or Q.n() >= 2 or a.kind == "snow"
+			a.set_process(a.visible)
 func fit() -> void:
 	scr.size = view
 	fm.set_shader_parameter("asp",view.x/view.y)
@@ -105,6 +116,8 @@ func _process(dt: float) -> void:
 	fm.set_shader_parameter("tilt",tl)
 	var y := view.y
 	for q in fog:
+		if not q[0].visible:
+			continue
 		var h: float = y*q[2]*2.2*(1.0+.5*push_v)
 		q[0].size = Vector2(view.x*1.30,h)
 		q[0].position = Vector2(-view.x*.15+tl.x*22.0*q[3]+sin(t*.11*q[3])*view.x*.02,y*q[1]-h*.5+tl.y*7.0*q[3]-y*.10*push_v)

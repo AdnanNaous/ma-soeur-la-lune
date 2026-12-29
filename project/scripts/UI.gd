@@ -111,7 +111,7 @@ static func levels() -> Array:
 		for i in c.NAMES.size():
 			L.append([c.NAMES[i],SAYS[i] if i < SAYS.size() else str(c.get("SAY",[""])[i])])
 		return L
-	return [["Battery",SAYS[0]],["Low",SAYS[1]],["Medium",SAYS[2]],["High",SAYS[3]],["Ultra",SAYS[4]],["Extreme",SAYS[5]]]
+	return [["Potato",SAYS[0]],["Low",SAYS[1]],["Medium",SAYS[2]],["High",SAYS[3]],["Ultra",SAYS[4]],["Extreme",SAYS[5]]]
 const SAYS := ["For old phones and long evenings. The fog stays.","For small phones. Softer, with fewer leaves and lamps.","For most phones. The whole mood, a little lighter.","For strong phones. Sharp, with all the fog and light.","For the newest phones. Everything, in full size.","Everything there is. The phone will be warm."]
 static func advise() -> int:
 	## what this phone can hold for a whole evening

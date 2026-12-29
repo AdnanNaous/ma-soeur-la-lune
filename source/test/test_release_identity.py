@@ -1,11 +1,11 @@
 import unittest
-from check_release_identity import verify
+from check_release_identity import verify, COMPROMISED_CERTS, normalized_cert
 
 CERT = "ab" * 32
 SIG = f"Signer #1 certificate SHA-256 digest: {CERT}\n"
 BADGE = (
     "package: name='com.vc351.masoeurlalune' versionCode='203' versionName='4.1.3'\n"
-    "sdkVersion:'30'\n"
+    "sdkVersion:'29'\n"
     "native-code: 'arm64-v8a'\n"
 )
 
@@ -19,6 +19,13 @@ class ReleaseIdentityTest(unittest.TestCase):
 
     def test_colon_pin(self):
         self.assertEqual(self.call(pin=":".join(["AB"] * 32)), (CERT, 203))
+
+    def test_compromised_public_signer_is_rejected(self):
+        for cert in COMPROMISED_CERTS:
+            with self.assertRaisesRegex(ValueError, "secure signing migration"):
+                normalized_cert(cert)
+            with self.assertRaises(ValueError):
+                self.call(sig=SIG.replace(CERT, cert), pin=cert)
 
     def test_identity_failures(self):
         cases = [
