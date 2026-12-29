@@ -8,11 +8,11 @@ A free 2.5D horror adventure. Your sister is gone, and the moon has not moved fo
 
 [Watch the 10-second teaser with sound](https://cdn.jsdelivr.net/gh/AdnanNaous/ma-soeur-la-lune@f2e0491d15df6f72b466ba81ad4f27d0e7a3cab1/teaser/teaser.mp4)
 
-**Version 4.2.0 · Android Full · Windows Preview**
+**Version 4.2.0 · Android Full & Lite · Windows Preview**
 
 <a href="ANDROID-DOWNLOADS.md"><img src="shots/phone.png" width="400" alt="Choose your Android edition"></a>
 <br>
-[Choose Android edition](ANDROID-DOWNLOADS.md) · Full 995.1 MB · Lite in development
+[Choose Android edition](ANDROID-DOWNLOADS.md) · Full 995.1 MB · Lite 642.8 MB · Android 10+
 <br>
 <a href="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only/MaSoeurLaLune-Windows-Preview.zip"><img src="shots/pc.png" width="400" alt="Download Windows 4.2.0 preview ZIP"></a>
 <br>
@@ -20,7 +20,7 @@ A free 2.5D horror adventure. Your sister is gone, and the moon has not moved fo
 
 **[Stable Android 4.1.2 (2.02 GB)](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/latest)** · Android 11+
 
-<sub>Android Full is official; Windows remains a preview. Automated checks passed; real-device acceptance and save migration remain unverified.</sub>
+<sub>Android Full and Lite are official; Windows remains a preview. Automated checks passed; real-device acceptance and save migration remain unverified.</sub>
 
 Free · Single-player · ~30 minutes · 18+ horror
 
@@ -55,7 +55,7 @@ Find previous builds in [Releases](https://github.com/AdnanNaous/ma-soeur-la-lun
 <details>
 <summary><strong>Development &amp; project links</strong></summary>
 
-**4.2.0 Android Full and Windows Preview** · [Android build verification](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52585257066) · [Windows build verification](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52554212166) · [Exact preview publication](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52597717021). The mobile download is 50.8% smaller; 20 real-rendered scene comparisons, 11 cinematic checks and signer verification passed. Stable 4.1.2 remains available. Device acceptance, save migration and production delta updates are pending.
+**4.2.0 Android Full/Lite and Windows Preview** · [Full Android build verification](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52585257066) · [Lite Android build verification](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52618674490) · [Windows build verification](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52554212166) · [Exact preview publication](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52597717021). Full is 50.8% smaller than 4.1.2; Lite is 68.2% smaller. Full passed 20 real-rendered scene comparisons; Lite passed 27. Both passed 11 cinematic checks and signer verification. Stable 4.1.2 remains available. Device acceptance, save migration and production delta updates are pending.
 
 Godot 4.6 · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md) · [Open work](TODO.md) · [Google Play release](PLAY_RELEASE.md) · [Releases](https://github.com/AdnanNaous/ma-soeur-la-lune/releases)
 
