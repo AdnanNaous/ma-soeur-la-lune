@@ -84,6 +84,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hd"
           python3 -B source/test/build_hd_background_pack.py --tex-dir project/tex --out-dir "$RUNNER_TEMP/hd"
           GODOT="$RUNNER_TEMP/godot" timeout 120 bash source/test/run-hd-background-checks.sh "$RUNNER_TEMP/hd/ma-soeur-la-lune-hd-backgrounds-v1.zip"
+      - name: Stage quality-verified Android-only cutscenes
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+          python3 -B source/test/test_mobile_cinematics.py
+          python3 -B source/test/stage_mobile_cinematics.py --clip-dir project/clip --proof "$RUNNER_TEMP/mobile-cinematic-proof.json" --android-staging
       - name: Import Android-only preview
         run: |
           # Ensure the preview does not build the desktop texture representation.
@@ -134,6 +140,7 @@ jobs:
         id: measure
         run: |
           python3 -B source/test/verify_webp_cache_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/webp-cache-proof.json"
+          python3 -B source/test/verify_mobile_cinematics_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/mobile-cinematic-proof.json"
           python3 -B source/test/apk_size_report.py out/MaSoeurLaLune.apk --output "$RUNNER_TEMP/candidate-size.json"
           N=$(stat -c %s out/MaSoeurLaLune.apk)
           echo "Actual full signed APK: $N bytes" >> "$GITHUB_STEP_SUMMARY"
@@ -153,6 +160,7 @@ jobs:
           path: |
             ${{ runner.temp }}/candidate-size.json
             ${{ runner.temp }}/webp-cache-proof.json
+            ${{ runner.temp }}/mobile-cinematic-proof.json
             ${{ runner.temp }}/second-stage-actual.log
             ${{ runner.temp }}/second-stage-import.log
             ${{ runner.temp }}/second-stage-baseline/areas.log
