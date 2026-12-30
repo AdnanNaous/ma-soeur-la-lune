@@ -1,3 +1,4 @@
+# Retry only after exact source-runner invocation and grep validation.
 name: Android 4.2.3 integrated runtime evidence
 on:
   push:
