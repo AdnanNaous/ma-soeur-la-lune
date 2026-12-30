@@ -3,7 +3,7 @@ name: Android Full and Lite 4.2.2 incremental-update candidates
 on:
   push:
     branches: [kiriko/android-422-delta-system-20261230]
-    paths: [DELTA-SYSTEM-CANDIDATE]
+    paths: [DELTA-SYSTEM-CANDIDATE, DELTA-SYSTEM-BUILD-RETRY]
 permissions:
   contents: write
 concurrency:
