@@ -1,0 +1,104 @@
+name: Android 4.2.3 integrated runtime evidence
+on:
+  push:
+    branches: [kiriko/android-423-runtime-integrated-review-20261230]
+    paths: [.github/workflows/android-423-runtime-integrated-review.yml]
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    env:
+      V: 4.6.3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin engine and software renderer
+        run: |
+          set -euo pipefail
+          B=https://github.com/godotengine/godot/releases/download/$V-stable
+          curl -fsSL --retry 3 --max-time 300 -o "$RUNNER_TEMP/g.zip" "$B/Godot_v$V-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP/g"
+          mv "$RUNNER_TEMP/g/Godot_v$V-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          "$RUNNER_TEMP/godot" --version | tee "$RUNNER_TEMP/engine.log"
+          grep -Eq '^4\.6\.3\.stable' "$RUNNER_TEMP/engine.log"
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y xvfb libgl1-mesa-dri; fi
+          python3 -m pip install --quiet Pillow
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Existing mobile source regressions and frame pacing policy
+        run: |
+          set -euo pipefail
+          timeout 400 bash source/test/run-mobile-source-checks.sh 2>&1 | tee "$RUNNER_TEMP/source-checks.log"
+          grep -q 'MOBILE SOURCE SUITE PASSED' "$RUNNER_TEMP/source-checks.log"
+          grep -q 'FRAME_PACING_TEST checks=36 failures=0' "$RUNNER_TEMP/source-checks.log"
+      - name: Exact Arabic controls and catalogs with actual render
+        run: |
+          set -euo pipefail
+          {
+            python3 -B source/test/test_ar_ui_catalog.py .
+            python3 -B source/test/test_ar_story_catalog.py
+            timeout 240 bash source/test/run-i18n-checks.sh
+            timeout 240 bash source/test/run-story-arabic-checks.sh
+            timeout 240 bash source/test/run-apk-delta-checks.sh
+          } 2>&1 | tee "$RUNNER_TEMP/arabic-source.log"
+          timeout 600 bash source/test/run-arabic-visual-checks.sh "$RUNNER_TEMP/arabic-visual"
+      - name: Single exact Lite art import and native mip proof (no export)
+        run: |
+          set -euo pipefail
+          python3 -B source/test/stage_mobile_imports.py --project project --compact-npcs --compact-small-npcs
+          sed -i 's#^textures/vram_compression/import_s3tc_bptc=.*#textures/vram_compression/import_s3tc_bptc=false#' project/project.godot
+          timeout 3000 "$GODOT" --headless --path project --import > "$RUNNER_TEMP/import.log" 2>&1
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          python3 -B source/test/check_compact_imports.py --project project
+          python3 -B source/test/stage_lite_mip_tail.py --project project --proof "$RUNNER_TEMP/lite-tail-proof.json"
+          timeout 420 "$GODOT" --headless --path project --script "$GITHUB_WORKSPACE/source/test/lite-native-proof.gd" > "$RUNNER_TEMP/lite-native.log" 2>&1
+          grep -Eq 'LITE_NATIVE_ACTUAL_CUTS=[0-9]+ FAILURES=0 FILES=117' "$RUNNER_TEMP/lite-native.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Lite actual cache missing|Lite actual mip read invalid' "$RUNNER_TEMP/lite-native.log"; then exit 1; fi
+      - name: Actual 100-frame continuously rendered village traversal
+        run: |
+          GODOT="$GODOT" bash source/test/run-mobile-frame-pacing.sh "$RUNNER_TEMP/pacing"
+      - name: Actual strict five paired scene and protected cue comparisons
+        if: success() || failure()
+        run: |
+          test -s "$RUNNER_TEMP/lite-native.log"
+          grep -Eq 'LITE_NATIVE_ACTUAL_CUTS=[0-9]+ FAILURES=0 FILES=117' "$RUNNER_TEMP/lite-native.log"
+          GODOT="$GODOT" bash source/test/run-mobile-pacing-scenes.sh "$RUNNER_TEMP/scenes"
+      - name: Optional exact unused alternate dependency audit, retain on any failure
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          o="$RUNNER_TEMP/unused";mkdir -p "$o"
+          if ! test -s "$RUNNER_TEMP/lite-native.log" || ! grep -Eq 'LITE_NATIVE_ACTUAL_CUTS=[0-9]+ FAILURES=0 FILES=117' "$RUNNER_TEMP/lite-native.log"; then
+            echo 'RETAIN: exact Lite import not proved' > "$o/status.txt"; exit 0
+          fi
+          if timeout 300 python3 -B source/test/audit_lite_unused_1k.py audit --project project --output "$o/static.json" > "$o/static.log" 2>&1 && timeout 300 "$GODOT" --headless --path project --script "$GITHUB_WORKSPACE/source/test/lite-unused-1k-native.gd" -- --static="$o/static.json" --native="$o/native.json" > "$o/native.log" 2>&1 && grep -Eq 'LITE_UNUSED_NATIVE_CHECKS=25 DEPENDENCIES=[0-9]+ MODELS=7 FAILURES=0' "$o/native.log" && ! grep -E 'ERROR:|SCRIPT ERROR|Parse Error|native alternate|native model dependency|unresolved native' "$o/native.log"; then
+            echo 'NATIVE_CLOSURE_PROVED: 25 possible unused paths; no omission made in this job' > "$o/status.txt"
+          else
+            echo 'RETAIN: audit incomplete or dependency found; no files moved' > "$o/status.txt"
+          fi
+          cat "$o/status.txt"
+      - name: Retain actual evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-423-integrated-runtime-evidence
+          path: |
+            ${{ runner.temp }}/engine.log
+            ${{ runner.temp }}/source-checks.log
+            ${{ runner.temp }}/arabic-source.log
+            ${{ runner.temp }}/arabic-visual/
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/lite-tail-proof.json
+            ${{ runner.temp }}/lite-native.log
+            ${{ runner.temp }}/pacing/**/traversal.log
+            ${{ runner.temp }}/pacing/**/frame-pacing.json
+            ${{ runner.temp }}/pacing/**/evidence.json
+            ${{ runner.temp }}/pacing/comparison.json
+            ${{ runner.temp }}/scenes/**/areas.log
+            ${{ runner.temp }}/scenes/**/at_*.png
+            ${{ runner.temp }}/scenes/comparison.json
+            ${{ runner.temp }}/unused/
+          if-no-files-found: warn
+          retention-days: 14
