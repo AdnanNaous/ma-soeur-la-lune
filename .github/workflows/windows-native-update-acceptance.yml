@@ -1,0 +1,77 @@
+name: Windows native signed two-release acceptance (no publication)
+on:
+  push:
+    branches: [kiriko/windows-update-acceptance-20261230]
+    paths: [WINDOWS-NATIVE-UPDATE-ACCEPTANCE-APPROVED]
+permissions:
+  contents: read
+concurrency:
+  group: windows-native-420-421-acceptance
+  cancel-in-progress: false
+jobs:
+  native-acceptance:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-update-acceptance-20261230'
+    runs-on: windows-latest
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            source/windows
+            source/test
+            WINDOWS-NATIVE-UPDATE-ACCEPTANCE-APPROVED
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Explicit non-publication marker and source checks
+        run: |
+          $ErrorActionPreference="Stop"
+          if ((Get-Content WINDOWS-NATIVE-UPDATE-ACCEPTANCE-APPROVED -Raw).Trim() -cne "VERIFY-SIGNED-WINDOWS-420-421-NO-PUBLICATION") { throw "Wrong marker" }
+          $changed=gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename'
+          if ($LASTEXITCODE -ne 0 -or ($changed -join ',') -cne "WINDOWS-NATIVE-UPDATE-ACCEPTANCE-APPROVED") { throw "Marker commit must change only marker" }
+          python -m pip install --disable-pip-version-check cryptography==50.0.0 PyInstaller==6.16.0
+          if ($LASTEXITCODE -ne 0) { throw "Tool installation failed" }
+          foreach ($test in @("test_windows_update.py","test_windows_pck_delta.py","test_windows_resource_launcher.py")) {
+            python -B "source/test/$test" *> "$env:RUNNER_TEMP/$test.log"
+            if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP/$test.log" -Tail 60; throw "Updater test failed" }
+          }
+      - name: Recover exact signed offline source releases without export
+        run: |
+          $ErrorActionPreference="Stop"
+          $pins=@(
+              @{id=502837963; tag="ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only"; size=1044228557L; sha="5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2"; file="base.zip"},
+              @{id=503257117; tag="ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only"; size=1044223442L; sha="a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd"; file="target.zip"}
+          )
+          foreach ($pin in $pins) {
+            $r=gh api "repos/$env:GITHUB_REPOSITORY/releases/$($pin.id)" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $r.draft -ne $false -or $r.tag_name -cne $pin.tag) { throw "Expected exact public offline distribution" }
+            $asset=@($r.assets| Where-Object {$_.name -ceq "MaSoeurLaLune-Windows-Preview.zip"})
+            $url="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/$($pin.tag)/MaSoeurLaLune-Windows-Preview.zip"
+            if ($asset.Count -ne 1 -or $asset[0].size -ne $pin.size -or $asset[0].digest -cne ("sha256:"+$pin.sha) -or $asset[0].state -cne "uploaded" -or $asset[0].browser_download_url -cne $url) { throw "Offline package metadata mismatch" }
+            curl.exe -fLsS --proto "=https" --proto-redir "=https" --max-redirs 2 --max-time 900 --max-filesize "$($pin.size)" "$url" -o "$env:RUNNER_TEMP/$($pin.file)"
+            if ($LASTEXITCODE -ne 0) { throw "Offline source download failed" }
+          }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/publisher-public.pem",[Convert]::FromBase64String($env:WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64))
+          python -B source/windows/build_launcher.py --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --out "$env:RUNNER_TEMP/launcher" --enable-resource-delta
+          if ($LASTEXITCODE -ne 0) { throw "Launcher build failed" }
+      - name: Native actual game + signed update + rollback acceptance
+        run: |
+          $ErrorActionPreference="Stop"
+          python -B source/test/windows_native_two_release_acceptance.py --base "$env:RUNNER_TEMP/base.zip" --target "$env:RUNNER_TEMP/target.zip" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --setup "$env:RUNNER_TEMP/launcher/MaSoeurLaLuneLauncher.exe" --work "$env:RUNNER_TEMP/native-update" *> "$env:RUNNER_TEMP/native-update.log"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP/native-update.log" -Tail 80; throw "Native two-release acceptance failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-native-420-421-evidence
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/test_windows*.py.log
+            ${{ runner.temp }}/native-update.log
+            ${{ runner.temp }}/native-update/evidence/

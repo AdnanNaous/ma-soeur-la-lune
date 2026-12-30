@@ -32,6 +32,8 @@ class ResourceLauncher(unittest.TestCase):
     def tearDown(self):self.f.tearDown()
     def transport(self,url,max_size,*,asset=False,exact=None):
         self.calls.append(url)
+        if url==L.CHANNEL_INDEX_URL:
+            raise L.ReleaseNotFound("fixture index absent")
         if url==self.patch_api and url not in self.routes:
             raise L.ReleaseNotFound("fixture absent")
         self.assertTrue(L.approved_asset_url(url) if asset else url==L.API or url==L.LIST_API+"1" or L.approved_patch_api(url))

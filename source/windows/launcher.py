@@ -31,6 +31,9 @@ API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases/latest"
 TAG_API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases/tags/"
 LIST_API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases?per_page=5&page="
 MAX_RELEASE_PAGES = 6
+CHANNEL_INDEX_URL = "https://raw.githubusercontent.com/AdnanNaous/ma-soeur-la-lune/main/windows-releases.json"
+MAX_CHANNEL_INDEX = 4096
+MAX_STABLE_RELEASE_JSON = 65536
 BASE = "https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/"
 TAG_PREFIX = "ma-soeur-la-lune-"
 WINDOWS_TAG_PREFIX = "ma-soeur-la-lune-windows-"
@@ -55,7 +58,7 @@ def cdn_allowed(url: str) -> bool:
     return p.scheme == "https" and p.netloc == CDN and re.fullmatch(r"/github-production-release-asset/[0-9]+/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",p.path) is not None and not p.fragment
 
 class ReleaseNotFound(UpdateError):
-    """Only an exact canonical patch-tag API HTTP 404 indicates absence."""
+    """Exact canonical release or index HTTP 404 indicates absence."""
 
 def patch_release_api(base_version:str,target_version:str) -> str:
     return TAG_API+D.release_tag(base_version,target_version)
@@ -119,10 +122,43 @@ def approved_patch_api(url:str) -> bool:
     except (UpdateError,TypeError,ValueError):
         return False
 
+def approved_stable_tag_api(url:str) -> bool:
+    if not isinstance(url,str) or not url.startswith(TAG_API+WINDOWS_TAG_PREFIX):
+        return False
+    tag=url[len(TAG_API):]
+    release=stable_tag_version(tag)
+    return release is not None and tag==windows_stable_tag(release)
+
+def channel_index(raw:bytes)->dict:
+    if not 0<len(raw)<=MAX_CHANNEL_INDEX:
+        raise UpdateError("Invalid Windows channel index length")
+    def unique(pairs):
+        out={}
+        for k,v in pairs:
+            if k in out:
+                raise UpdateError("Duplicate Windows channel index key")
+            out[k]=v
+        return out
+    try:
+        p=json.loads(raw,object_pairs_hook=unique)
+    except (ValueError,UnicodeError) as err:
+        raise UpdateError("Invalid Windows channel index JSON") from err
+    fields={"schema","version","tag","manifest_sha256","signature_sha256","manifest_bytes","signature_bytes"}
+    if not isinstance(p,dict) or set(p)!=fields or type(p["schema"]) is not int or p["schema"]!=1:
+        raise UpdateError("Invalid Windows channel index schema")
+    if not isinstance(p["version"],str) or p["tag"]!=windows_stable_tag(p["version"]):
+        raise UpdateError("Invalid Windows channel index tag")
+    if type(p["manifest_bytes"]) is not int or not 0<p["manifest_bytes"]<=MAX_MANIFEST or type(p["signature_bytes"]) is not int or p["signature_bytes"]!=64:
+        raise UpdateError("Invalid Windows channel index metadata lengths")
+    for name in ("manifest_sha256","signature_sha256"):
+        if not isinstance(p[name],str) or re.fullmatch(r"[0-9a-f]{64}",p[name]) is None:
+            raise UpdateError("Invalid Windows channel index digest")
+    return p
+
 def bounded_get(url: str, max_size: int, *, asset: bool = False, exact: int | None = None) -> bytes:
     # Caller creates initial GitHub URL from validated version and filename;
     # this function also rejects any unapproved initial origin/path.
-    if url != API and not any(url == LIST_API+str(page) for page in range(1,MAX_RELEASE_PAGES+1)) and not (asset and approved_asset_url(url)) and not (not asset and approved_patch_api(url)):
+    if url != API and not any(url == LIST_API+str(page) for page in range(1,MAX_RELEASE_PAGES+1)) and not (asset and approved_asset_url(url)) and not (not asset and (approved_patch_api(url) or approved_stable_tag_api(url) or url==CHANNEL_INDEX_URL)):
         raise UpdateError("Unapproved initial update URL")
     if type(max_size) is not int or not 0<max_size<=max(CHUNK,MAX_RELEASE_JSON) or exact is not None and (type(exact) is not int or not 0<exact<=max_size):
         raise UpdateError("Invalid download byte limit")
@@ -133,9 +169,9 @@ def bounded_get(url: str, max_size: int, *, asset: bool = False, exact: int | No
     try:
         response = open_one(url)
     except urllib.error.HTTPError as err:
-        if err.code==404 and not asset and approved_patch_api(url):
+        if err.code==404 and not asset and (approved_patch_api(url) or approved_stable_tag_api(url) or url==CHANNEL_INDEX_URL):
             err.close()
-            raise ReleaseNotFound("No dedicated compatible patch release") from None
+            raise ReleaseNotFound("Canonical release or index not found") from None
         locations = err.headers.get_all("Location") or []
         if not asset or err.code not in (301,302,303,307,308) or len(locations) != 1 or not cdn_allowed(locations[0]):
             err.close()
@@ -206,7 +242,7 @@ def pick_windows_release(best,found):
             return found
     return best
 
-def latest_windows_release(installed: str) -> tuple[str,dict] | None:
+def legacy_windows_release(installed: str) -> tuple[str,dict] | None:
     # Android Latest remains independent. Always inspect bounded stable history,
     # even when Latest is an old shared Windows release.
     best=stable_release(json.loads(bounded_get(API,MAX_RELEASE_JSON)),installed)
@@ -219,6 +255,29 @@ def latest_windows_release(installed: str) -> tuple[str,dict] | None:
         if len(values)<5:
             break
     return best
+
+def latest_windows_release(installed: str) -> tuple[str,dict] | None:
+    # Index is an efficient discovery hint, never a source of publisher trust.
+    # Missing/unreachable index preserves legacy history discovery. A malformed
+    # or disagreeing index is a server integrity error, not an alternate route.
+    try:
+        raw=bounded_get(CHANNEL_INDEX_URL,MAX_CHANNEL_INDEX)
+    except (ReleaseNotFound,urllib.error.URLError,TimeoutError,OSError):
+        return legacy_windows_release(installed)
+    p=channel_index(raw)
+    if version(p["version"])<=version(installed):
+        return None
+    payload=json.loads(bounded_get(TAG_API+p["tag"],MAX_STABLE_RELEASE_JSON))
+    if not isinstance(payload,dict) or payload.get("tag_name")!=p["tag"]:
+        raise UpdateError("Windows index disagrees with canonical release")
+    found=stable_release(payload,installed)
+    if found is None or found[0]!=p["version"]:
+        raise UpdateError("Indexed Windows release is not eligible")
+    for name,kind in ((MANIFEST_NAME,"manifest"),(SIGNATURE_NAME,"signature")):
+        if found[1][name][1:]!=(p[kind+"_bytes"],p[kind+"_sha256"]):
+            raise UpdateError("Windows index metadata disagrees with release")
+    # check_and_update still authenticates the downloaded signed manifest.
+    return found
 
 def load_launcher_settings(root:pathlib.Path) -> dict:
     path=root/"launcher-settings.json"

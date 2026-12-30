@@ -262,9 +262,9 @@ class WindowsUpdate(unittest.TestCase):
             windows_assets.append({"name":n,"state":"uploaded","browser_download_url":L.BASE+tag+"/"+n,"size":len(b),"digest":"sha256:"+U.digest(b)})
         android_only={"draft":False,"prerelease":False,"tag_name":L.TAG_PREFIX+"1.2.0","assets":[]}
         windows={"draft":False,"prerelease":False,"tag_name":tag,"assets":windows_assets}
-        with patch.object(L,"bounded_get",side_effect=[json.dumps(android_only).encode(),json.dumps([android_only,windows]).encode()]) as fetch:
+        with patch.object(L,"bounded_get",side_effect=[L.ReleaseNotFound("index absent"),json.dumps(android_only).encode(),json.dumps([android_only,windows]).encode()]) as fetch:
             self.assertEqual(L.latest_windows_release("1.0.0")[0],"1.1.0")
-            self.assertEqual(fetch.call_count,2)
+            self.assertEqual(fetch.call_count,3)
     def test_signed_portable_preflight_and_traversal(self):
         import struct,zipfile
         from package_install import package
@@ -315,12 +315,41 @@ class WindowsUpdate(unittest.TestCase):
         win=release(L.windows_stable_tag("1.2.0"))
         lite=release(L.TAG_PREFIX+"1.3.0-lite")
         preview=release(L.WINDOWS_TAG_PREFIX+"1.4.0-preview")
-        with patch.object(L,"bounded_get",side_effect=[json.dumps(latest).encode(),json.dumps([preview,lite,win,latest]).encode()]):
+        with patch.object(L,"bounded_get",side_effect=[L.ReleaseNotFound("index absent"),json.dumps(latest).encode(),json.dumps([preview,lite,win,latest]).encode()]):
             self.assertEqual(L.latest_windows_release("1.0.0")[0],"1.2.0")
         self.assertTrue(L.approved_asset_url(win["assets"][0]["browser_download_url"]))
         self.assertIsNone(L.stable_release(preview,"1.0.0"))
         self.assertIsNone(L.stable_release(lite,"1.0.0"))
         self.assertFalse(L.approved_asset_url(L.BASE+L.WINDOWS_TAG_PREFIX+"1.2.0-lite/"+U.MANIFEST_NAME))
+
+    def test_canonical_channel_index_is_small_and_bound_to_exact_stable_tag(self):
+        tag=L.windows_stable_tag("1.1.0")
+        idx={"schema":1,"version":"1.1.0","tag":tag,"manifest_sha256":U.digest(self.raw),
+             "signature_sha256":U.digest(self.sig),"manifest_bytes":len(self.raw),"signature_bytes":64}
+        raw=json.dumps(idx).encode()
+        release={"draft":False,"prerelease":False,"tag_name":tag,"assets":[
+            {"name":n,"state":"uploaded","browser_download_url":L.BASE+tag+"/"+n,
+             "size":len(b),"digest":"sha256:"+U.digest(b)}
+            for n,b in ((U.MANIFEST_NAME,self.raw),(U.SIGNATURE_NAME,self.sig))]}
+        with patch.object(L,"bounded_get",side_effect=[raw,json.dumps(release).encode()]) as fetch:
+            self.assertEqual(L.latest_windows_release("1.0.0")[0],"1.1.0")
+            self.assertEqual(fetch.call_args_list[0].args,(L.CHANNEL_INDEX_URL,L.MAX_CHANNEL_INDEX))
+            self.assertEqual(fetch.call_args_list[1].args,(L.TAG_API+tag,L.MAX_STABLE_RELEASE_JSON))
+        with patch.object(L,"bounded_get",return_value=raw) as fetch:
+            self.assertIsNone(L.latest_windows_release("1.1.0"))
+            self.assertEqual(fetch.call_count,1)
+        for change in ({"tag":tag+"/x"},{"schema":True},{"manifest_bytes":0},{"signature_bytes":63},
+                       {"manifest_sha256":"A"*64},{"tag":tag+"-preview"},{"extra":1}):
+            with patch.object(L,"bounded_get",return_value=json.dumps(dict(idx,**change)).encode()) as fetch:
+                with self.assertRaises(U.UpdateError):L.latest_windows_release("1.0.0")
+                self.assertEqual(fetch.call_count,1)
+        with self.assertRaises(U.UpdateError):L.channel_index(raw[:-1]+b', "schema":1}')
+        with self.assertRaises(U.UpdateError):L.channel_index(b"x"*4097)
+        with patch.object(L,"bounded_get",side_effect=[json.dumps(dict(idx,manifest_sha256="a"*64)).encode(),json.dumps(release).encode()]):
+            with self.assertRaises(U.UpdateError):L.latest_windows_release("1.0.0")
+        self.assertTrue(L.approved_stable_tag_api(L.TAG_API+tag))
+        for suffix in ("?x=y","/x","-lite","%2f","-preview"):
+            self.assertFalse(L.approved_stable_tag_api(L.TAG_API+tag+suffix))
 
     def test_same_numeric_tag_conflicting_metadata_denied(self):
         tag=L.TAG_PREFIX+"1.1.0"
