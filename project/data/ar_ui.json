@@ -806,5 +806,9 @@
   "Update v%s available for %s (%s). Open Updates now? Download starts only after confirmation.": "يتوفّر تحديث ⁦v%s⁩ للنسخة %s (%s). هل تريدين فتح صفحة التحديثات الآن؟ لن يبدأ التنزيل إلا بعد موافقتكِ.",
   "Update now": "التحديث الآن",
   "Later": "لاحقًا",
-  "Check at the title and periodically while you remain there. Never download automatically; play offline anytime.": "يتحقق من التحديثات عند شاشة البداية ودوريًا أثناء بقائك فيها. لا يبدأ أي تنزيل تلقائيًا، ويمكنك اللعب دون اتصال في أي وقت."
+  "Check at the title and periodically while you remain there. Never download automatically; play offline anytime.": "يتحقق من التحديثات عند شاشة البداية ودوريًا أثناء بقائك فيها. لا يبدأ أي تنزيل تلقائيًا، ويمكنك اللعب دون اتصال في أي وقت.",
+  "Arabic menus, dialogue, interaction prompts and the creator credit have been revised.": "تم تحسين القوائم العربية والحوار وإشارات التفاعل، وتصحيح اسم المطوّر.",
+  "Mobile texture uploads and ordinary memory cleanup are spread across frames when possible.": "يتم توزيع تحميل الخامات وتنظيف الذاكرة المعتاد على عدة إطارات متى أمكن ذلك.",
+  "The original post-processing, authored artwork, water and light-and-shadow puzzles are preserved.": "بقيت مؤثرات العرض الأصلية والرسومات والمياه وألغاز الضوء والظل كما هي.",
+  "Full and Lite keep edition-specific verified incremental updates when available.": "تظل التحديثات التراكمية الصغيرة والموثّقة متاحة لكل نسخة على حدة عند توفرها."
 }
