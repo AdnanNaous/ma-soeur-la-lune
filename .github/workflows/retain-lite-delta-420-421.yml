@@ -1,0 +1,62 @@
+name: Retain verified Lite incremental patch (no APK rebuild)
+on:
+  push:
+    branches: [kiriko/lite-patch-retain-20261230]
+    paths: [LITE-PATCH-RETAIN-APPROVED]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: msll-lite-420-421-patch-retain
+  cancel-in-progress: false
+jobs:
+  retain:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/lite-patch-retain-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Copy only the independently verified patch to the official Lite release
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/lite-patch"; mkdir -p "$w"
+          name='MaSoeurLaLune-Lite-4.2.0-to-4.2.1.msld'
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["LITE-PATCH-RETAIN-APPROVED"]' >/dev/null
+          gh api "$repo/contents/LITE-PATCH-RETAIN-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$w/marker"
+          printf '%s\n' 'RETAIN-ONLY-LITE-420-421-18220125273' | cmp -s - "$w/marker"
+          gh api "$repo/actions/runs/52699351452" | jq -e '.status=="completed" and .conclusion=="success" and .head_sha=="c2d5dea9bd519eaf02eaa23a2ea38bbb040f3f48"' >/dev/null
+          gh api "$repo/actions/artifacts/18220125273" | jq -e '.id==18220125273 and .expired==false and .name=="Android-Lite-exact-delta-proof" and .size_in_bytes==51425635 and .digest=="sha256:e7fa34d5ff2dd691c13fc3ee5186b940dd62c96f9e54d3b61c563effd4b9b1f7" and .workflow_run.id==52699351452' >/dev/null
+          curl -fLsS --proto '=https' --proto-redir '=https' --max-redirs 2 --max-time 120 --max-filesize 51425635 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/$repo/actions/artifacts/18220125273/zip" -o "$w/outer.zip"
+          echo 'e7fa34d5ff2dd691c13fc3ee5186b940dd62c96f9e54d3b61c563effd4b9b1f7  '"$w/outer.zip" | sha256sum -c -
+          python3 - "$w" "$name" <<'PY'
+          import hashlib,json,pathlib,sys,zipfile
+          w=pathlib.Path(sys.argv[1]); name=sys.argv[2]
+          with zipfile.ZipFile(w/'outer.zip') as z:
+              assert len([i for i in z.infolist() if i.filename==name])==1
+              i=z.getinfo(name); assert i.file_size==51423609
+              m=json.loads(z.read('measurement.json'))
+              assert m['patch_bytes']==51423609 and m['patch_sha256']=='32d1aa85d9ccbe13ee1be3489059c81ff052f1b136b9c0fa735a70cdaade6825'
+              assert m['base_sha256']=='639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f' and m['target_sha256']=='d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc'
+              assert 'Exact reconstructed APK matches official byte-for-byte' in z.read('proof.txt').decode()
+              h=hashlib.sha256()
+              with z.open(name) as src,(w/name).open('xb') as f:
+                  for b in iter(lambda:src.read(1024*1024),b''): h.update(b); f.write(b)
+              assert h.hexdigest()==m['patch_sha256']
+          PY
+          gh api "$repo/releases/503195900" > "$w/lite-before.json"
+          jq -e '.draft==false and .prerelease==false and .tag_name=="ma-soeur-la-lune-4.2.1-lite" and (.assets|length)==1 and .assets[0].name=="MaSoeurLaLune-Lite.apk" and .assets[0].size==642787998 and .assets[0].digest=="sha256:d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc"' "$w/lite-before.json" >/dev/null
+          gh api "$repo/releases/latest" | jq -Sc '{id,tag_name,assets:[.assets[]|{id,name,size,digest}]}' > "$w/latest-before"
+          jq -e '.id==503186306' "$w/latest-before" >/dev/null
+          curl -fsS --proto '=https' --max-time 180 -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' -H 'Accept: application/vnd.github+json' --data-binary "@$w/$name" "https://uploads.github.com/$repo/releases/503195900/assets?name=$name" > "$w/receipt"
+          gh api "$repo/releases/503195900" > "$w/lite-after.json"
+          jq -e --arg name "$name" --slurpfile old "$w/lite-before.json" '
+            .id==$old[0].id and .draft==false and .prerelease==false and (.assets|length)==2 and
+            ([.assets[]|select(.name=="MaSoeurLaLune-Lite.apk" and .id==$old[0].assets[0].id and .size==642787998 and .digest=="sha256:d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc")]|length)==1 and
+            ([.assets[]|select(.name==$name and .state=="uploaded" and .size==51423609 and .digest=="sha256:32d1aa85d9ccbe13ee1be3489059c81ff052f1b136b9c0fa735a70cdaade6825")]|length)==1
+          ' "$w/lite-after.json" >/dev/null
+          gh api "$repo/releases/latest" | jq -Sc '{id,tag_name,assets:[.assets[]|{id,name,size,digest}]}' > "$w/latest-after"
+          cmp -s "$w/latest-before" "$w/latest-after"
+          jq -r --arg name "$name" '.assets[]|select(.name==$name)|"LITE_PATCH_RETAINED \(.id) \(.browser_download_url) \(.size) \(.digest)"' "$w/lite-after.json"
