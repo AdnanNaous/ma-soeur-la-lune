@@ -55,7 +55,17 @@ jobs:
           cmdline=$(dirname "$sdk")
           export PATH="$cmdline:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           printf '%s\n' "$cmdline" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-          "$sdk" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
+          "$sdk" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "system-images;android-${{ matrix.api }};google_apis;x86_64"
+          # Prior actual CI logs: upgraded QEMU exited 127, missing libpulse.so.0.
+          # Keep the known preinstalled emulator; install only the concrete missing OS library if needed.
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          test -x "$qemu"
+          ldd "$qemu" > emulator-deps-before.log
+          if grep -Eq 'libpulse\.so\.0 => not found' emulator-deps-before.log; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldd "$qemu" | tee emulator-deps.log
           key="$RUNNER_TEMP/helper-ci-only.p12"
           pass="$(openssl rand -hex 20)"
           echo "::add-mask::$pass"
@@ -177,6 +187,8 @@ jobs:
             android-checks.log
             emulator-tail.log
             emulator-preflight.log
+            emulator-deps-before.log
+            emulator-deps.log
             emulator.log
           if-no-files-found: warn
           retention-days: 7
