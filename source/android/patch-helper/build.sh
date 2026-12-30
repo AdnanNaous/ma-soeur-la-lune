@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build one-time, exact-pinned 4.2.0 Lite -> 4.2.1 Lite patch helper.
+# Build one-time, exact-pinned 4.2.0 Lite -> 4.2.2 Lite patch helper.
 # Uses Android's SDK platform/tools only, with separate optional helper signing.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

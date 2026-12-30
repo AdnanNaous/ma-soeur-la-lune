@@ -11,7 +11,7 @@ final class PatchDownload {
                 (u.getPort()!=-1 && u.getPort()!=443) || u.getRef()!=null) return false;
         String h=u.getHost().toLowerCase(Locale.ROOT);
         if(initial) return "github.com".equals(h) && u.getQuery()==null &&
-                u.getPath().matches("/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4\\.2\\.1-lite/[A-Za-z0-9._-]+\\.msld");
+                u.getPath().matches("/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4\\.2\\.2-lite/[A-Za-z0-9._-]+\\.msld");
         return "github.com".equals(h) || "release-assets.githubusercontent.com".equals(h) ||
                 "objects.githubusercontent.com".equals(h) || "github-releases.githubusercontent.com".equals(h);
     }

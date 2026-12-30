@@ -10,8 +10,8 @@ import java.security.MessageDigest;
 final class Identity {
     static final String GAME="com.vc351.masoeurlalune";
     static final byte[] CERT=Delta.hex("ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204");
-    static final long BASE_CODE=136,TARGET_CODE=137;
-    static final String BASE_NAME="4.2.0",TARGET_NAME="4.2.1";
+    static final long BASE_CODE=136,TARGET_CODE=138;
+    static final String BASE_NAME="4.2.0",TARGET_NAME="4.2.2";
     static void validate(PackageInfo p, long code, String name) throws IOException {
         Delta.check(p!=null && GAME.equals(p.packageName) && p.getLongVersionCode()==code &&
                 name.equals(p.versionName) && p.signingInfo!=null && !p.signingInfo.hasMultipleSigners(),

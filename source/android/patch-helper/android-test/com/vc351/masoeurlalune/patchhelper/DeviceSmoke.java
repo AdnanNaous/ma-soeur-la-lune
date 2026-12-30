@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import java.io.File;
+import java.io.InputStream;
+import java.io.FileOutputStream;
 import java.net.URL;
 import java.nio.file.Files;
 
@@ -14,8 +16,8 @@ import java.nio.file.Files;
  */
 public final class DeviceSmoke extends Instrumentation {
     int checks=0;
-    boolean retain=false, success=false;
-    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);retain=arguments!=null && "true".equals(arguments.getString("retain"));start();}
+    boolean retain=false, success=false, privateFixture=false;
+    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);retain=arguments!=null && "true".equals(arguments.getString("retain"));privateFixture=arguments!=null && "true".equals(arguments.getString("private_fixture"));start();}
     void ok(boolean v,String why){if(!v)throw new AssertionError(why);checks++;}
     @Override public void onStart(){
         Context ctx=getTargetContext();
@@ -30,7 +32,19 @@ public final class DeviceSmoke extends Instrumentation {
                     ReleasePins.BASE_SHA,ReleasePins.TARGET_SHA,ReleasePins.PATCH_SHA);
             File source=Identity.installed(ctx.getPackageManager());checks++;
             Delta.assertHash(source,p.baseBytes,p.baseHash,Delta.NEVER,"Actual installed APK hash mismatch.");checks++;
-            PatchDownload.fetch(new URL(ReleasePins.PATCH_URL),patch,p,Delta.NEVER,Delta.QUIET);checks++;
+            if(privateFixture){
+                // Disposable CI only: runner has authenticated immutable draft asset.
+                // Shell input is deliberately fixed and the target app receives no token.
+                ParcelFileDescriptor fd=getUiAutomation().executeShellCommand("cat /data/local/tmp/moon-helper-private-fixture.msld");
+                Delta.check(fd!=null && patch.createNewFile(),"Private fixture stream unavailable.");
+                try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd);FileOutputStream out=new FileOutputStream(patch)){
+                    long got=0;byte[] bytes=new byte[Delta.CHUNK];
+                    for(int n;(n=in.read(bytes))!=-1;){got+=n;Delta.check(got<=p.patchBytes,"Private fixture overflow.");out.write(bytes,0,n);}
+                    Delta.check(got==p.patchBytes,"Private fixture truncated.");out.getFD().sync();
+                }
+                Delta.assertHash(patch,p.patchBytes,p.patchHash,Delta.NEVER,"Private fixture digest mismatch.");
+            }else PatchDownload.fetch(new URL(ReleasePins.PATCH_URL),patch,p,Delta.NEVER,Delta.QUIET);
+            checks++;
             Delta.apply(source,patch,apk,p,Delta.NEVER,Delta.QUIET);checks++;
             Identity.target(ctx.getPackageManager(),apk);checks++;
             Delta.assertHash(apk,p.targetBytes,p.targetHash,Delta.NEVER,"Actual target APK hash mismatch.");checks++;

@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
         TextView title=new TextView(this);title.setTextSize(25);title.setText("Moon Update Helper");
         box.addView(title);
         TextView info=new TextView(this);info.setTextSize(17);
-        info.setText("\nMa Sœur, la Lune • Lite\n4.2.0 → 4.2.1\n\nOne-time official patch: "+
+        info.setText("\nMa Sœur, la Lune • Lite\n4.2.0 → 4.2.2\n\nOne-time official patch: "+
             mb(PINS.patchBytes)+". No full game download.\n\nKeep the game installed. Android will ask you to allow installation and confirm the update. Your existing game and save data are not removed.\n");
         box.addView(info);
         status=new TextView(this);status.setTextSize(17);status.setText("Ready. No download has started.");box.addView(status);
@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
                 Identity.target(getPackageManager(),target());checkStopped();
                 verified=true;
                 Files.deleteIfExists(patch().toPath());
-                finishWork(true,"Verified 4.2.1 Lite is ready. Tap Install verified update. Android will ask you to confirm.");
+                finishWork(true,"Verified 4.2.2 Lite is ready. Tap Install verified update. Android will ask you to confirm.");
             }catch(Exception e){
                 String msg=e instanceof InterruptedIOException?"Cancelled. No game files modified.":e.getMessage();
                 try{

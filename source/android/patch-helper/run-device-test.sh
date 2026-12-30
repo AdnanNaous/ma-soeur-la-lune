@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Fresh disposable Android test emulator only. Never run on an owner's phone.
 # Requires exact old Lite installed, helper and test APKs signed by same
-# separate CI-only certificate, release patch publicly accessible.
+# separate CI-only certificate; either public pinned patch or exact private fixture.
 set -euo pipefail
+ADB_BINARY="$(command -v adb)"
+adb() { timeout 15s "$ADB_BINARY" "$@"; }
 game=com.vc351.masoeurlalune
 helper=com.vc351.masoeurlalune.patchhelper
 work="$(mktemp -d)"
@@ -11,7 +13,7 @@ test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 adb shell dumpsys package "$game" | tr -d '\r' > "$work/before"
 grep -q 'versionCode=136 ' "$work/before"
 grep -q 'versionName=4.2.0' "$work/before"
-adb shell am instrument -w -e retain true "$helper.test/$helper.DeviceSmoke" | tee "$work/instrument"
+timeout 600s "$ADB_BINARY" shell am instrument -w -e retain true -e private_fixture "${PRIVATE_FIXTURE:-false}" "$helper.test/$helper.DeviceSmoke" | tee "$work/instrument"
 grep -q 'MOON_HELPER_ANDROID_CHECKS=11 FAILURES=0' "$work/instrument"
 # Real UI path: use emulator-only appops to emulate granting Android's "Allow
 # from this source" permission, then still require the OS installation button.
@@ -47,11 +49,11 @@ if ! tap_when_visible "Update" "com.google.android.packageinstaller,com.android.
 fi
 for i in $(seq 1 120); do
   adb shell dumpsys package "$game" | tr -d '\r' > "$work/after"
-  if grep -q 'versionCode=137 ' "$work/after";then break;fi
+  if grep -q 'versionCode=138 ' "$work/after";then break;fi
   sleep 3
 done
-grep -q 'versionCode=137 ' "$work/after"
-grep -q 'versionName=4.2.1' "$work/after"
+grep -q 'versionCode=138 ' "$work/after"
+grep -q 'versionName=4.2.2' "$work/after"
 # Same userId and firstInstallTime establish update-in-place, not uninstall.
 for field in 'userId=' 'firstInstallTime='; do
   grep -m1 "$field" "$work/before" | sed 's/^ *//' > "$work/oldfield"
@@ -60,6 +62,6 @@ for field in 'userId=' 'firstInstallTime='; do
 done
 path="$(adb shell pm path "$game" | tr -d '\r' | sed -n 's/^package://p')"
 [[ "$path" != *$'\n'* && "$path" == /data/app/*/base.apk ]]
-hash="$(adb shell sha256sum "$path" | tr -d '\r' | cut -d' ' -f1)"
-test "$hash" = d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc
-echo "MOON_HELPER_ANDROID_INSTALL=PASS exact target code137 and SHA; same UID and initial install time."
+hash="$(timeout 120s "$ADB_BINARY" shell sha256sum "$path" | tr -d '\r' | cut -d' ' -f1)"
+test "$hash" = 3b89e5d77ea1dbb390996701b61e0f513d165db4a9fe02cf46f003a517fa3bbf
+echo "MOON_HELPER_ANDROID_INSTALL=PASS exact target code138 and SHA; same UID and initial install time."

@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-one-time-helper-421
+  group: android-one-time-helper-422
   cancel-in-progress: false
 jobs:
   candidate:
@@ -16,10 +16,11 @@ jobs:
       matrix:
         api: [29, 30]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       HELPER: source/android/patch-helper
       BUILD_TOOLS_VERSION: 36.0.0
+      ANDROID_SERIAL: emulator-5554
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,13 +34,14 @@ jobs:
       - name: Exact review marker
         run: |
           set -euo pipefail
-          test "$(cat ANDROID-PATCH-HELPER-CANDIDATE)" = 'LITE-420-421-HELPER-PRIVATE-TEST-ONLY'
+          test "$(cat ANDROID-PATCH-HELPER-CANDIDATE)" = 'LITE-420-422-HELPER-PRIVATE-TEST-ONLY'
           test "${{ github.repository }}" = AdnanNaous/ma-soeur-la-lune
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - name: Pure Java independent reconstruction and failure checks
+        shell: bash
         run: bash "$HELPER/run-jvm-tests.sh" | tee jvm-checks.log
       - name: Prepare official Android SDK, host KVM and separate test key
         shell: bash
@@ -72,45 +74,98 @@ jobs:
           bash "$HELPER/build.sh" out | tee helper-build.log
           bash "$HELPER/build-device-test.sh" out
           test "$(stat -c %s out/MoonPatchHelper.apk)" -lt 1048576
-      - name: Boot disposable emulator
+      - name: Boot disposable emulator (strict deadline, process health and actual logs)
+        timeout-minutes: 12
         shell: bash
         run: |
           set -euo pipefail
           image='system-images;android-${{ matrix.api }};google_apis;x86_64'
-          printf 'no\n' | avdmanager create avd --force -n MoonPatch -k "$image" -d pixel
-          emulator -avd MoonPatch -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -partition-size 4096 > emulator.log 2>&1 &
-          adb wait-for-device
-          for i in $(seq 1 180); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+          emulator="$ANDROID_HOME/emulator/emulator"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          avd="$(command -v avdmanager)"
+          timeout 25s "$emulator" -version | tee emulator-preflight.log
+          timeout 25s "$emulator" -accel-check | tee -a emulator-preflight.log
+          timeout 90s bash -c 'printf "no\n" | "$1" create avd --force -n MoonPatch422 -k "$2" -d pixel' bash "$avd" "$image" | tee -a emulator-preflight.log
+          timeout 20s "$emulator" -list-avds | tee -a emulator-preflight.log
+          timeout 25s "$adb" start-server | tee -a emulator-preflight.log
+          nohup "$emulator" -avd MoonPatch422 -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 -partition-size 4096 </dev/null > emulator.log 2>&1 &
+          pid=$!
+          echo "EMULATOR_PID=$pid" | tee -a emulator-preflight.log
+          on_exit() {
+            local rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "Native emulator boot failed with $rc; actual runner log follows."
+              tail -200 emulator.log || true
+              timeout 10s "$adb" devices -l || true
+              kill "$pid" 2>/dev/null || true
+            fi
+          }
+          trap on_exit EXIT
+          begin=$(date +%s); last=0
+          while true; do
+            kill -0 "$pid" 2>/dev/null || { echo 'Emulator process exited before boot completion.'; exit 1; }
+            now=$(date +%s)
+            if (( now-begin >= 480 )); then echo 'Emulator boot hard deadline reached.'; exit 1; fi
+            state=$(timeout 8s "$adb" get-state 2>/dev/null || true)
+            if [[ "$state" == device ]]; then
+              doneflag=$(timeout 8s "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+              if [[ "$doneflag" == 1 ]] && timeout 10s "$adb" shell pm path android >/dev/null 2>&1; then break; fi
+            fi
+            if ((now-last >= 30)); then echo "EMULATOR_BOOT_POLL elapsed=$((now-begin)) state=$state"; tail -10 emulator.log || true; last=$now; fi
             sleep 3
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = '${{ matrix.api }}'
-          adb shell input keyevent 82
-          adb install out/MoonPatchHelper.apk
-          adb install -t out/MoonPatchHelper-device-test.apk
+          test "$(timeout 10s "$adb" shell getprop ro.build.version.sdk | tr -d '\r')" = '${{ matrix.api }}'
+          timeout 15s "$adb" shell input keyevent 82
+          timeout 90s "$adb" install out/MoonPatchHelper.apk
+          timeout 90s "$adb" install -t out/MoonPatchHelper-device-test.apk
+          echo "EMULATOR_BOOT_PASS_API=${{ matrix.api }}"
+          trap - EXIT
       - name: Actual API29 cross-app APK read and reconstruction (small signed fixture)
         if: matrix.api == 29
-        run: bash "$HELPER/run-api29-fixture-test.sh" | tee android-checks.log
-      - name: Actual signed game APK 4.2.0 Lite, 51.4 MB patch, verification and native user-consented installer
+        shell: bash
+        timeout-minutes: 5
+        run: timeout 240s bash "$HELPER/run-api29-fixture-test.sh" | tee android-checks.log
+      - name: Actual signed old Lite, exact private 4.2.2 patch and native installer (no device credential)
         if: matrix.api == 30
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          # Google's API30 x86_64 translation supports the game's ARM ABI.
-          adb shell getprop ro.product.cpu.abilist
+          timeout 10s adb shell getprop ro.product.cpu.abilist
           old="$RUNNER_TEMP/old-lite.apk"
+          patch="$RUNNER_TEMP/private-lite422.msld"
+          repo="repos/$GITHUB_REPOSITORY"
+          asset="MaSoeurLaLune-Lite-from-4.2.0-vc138-base-639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f.msld"
+          # Authenticated metadata is confined to this trusted CI runner.
+          gh api "$repo/releases/503596905" > "$RUNNER_TEMP/lite422-meta.json"
+          jq -e --arg a "$asset" '
+            .id==503596905 and .tag_name=="ma-soeur-la-lune-4.2.2-lite" and
+            ([.assets[]|select(.name==$a and .state=="uploaded" and .size==51444920 and .digest=="sha256:03e8b9bed7a4b3534cda4d9929d134aaf6a3e0cc68b9c59676f3c512cc1dd3c2")]|length)==1 and
+            ([.assets[]|select(.name=="MaSoeurLaLune-Lite.apk" and .state=="uploaded" and .size==642792094 and .digest=="sha256:3b89e5d77ea1dbb390996701b61e0f513d165db4a9fe02cf46f003a517fa3bbf")]|length)==1
+          ' "$RUNNER_TEMP/lite422-meta.json" >/dev/null
+          aid=$(jq -er --arg a "$asset" '.assets[]|select(.name==$a)|.id' "$RUNNER_TEMP/lite422-meta.json")
+          [[ "$aid" =~ ^[0-9]+$ ]]
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 51444920 --max-time 180 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/$repo/releases/assets/$aid" -o "$patch"
+          test "$(stat -c %s "$patch")" -eq 51444920
+          echo "03e8b9bed7a4b3534cda4d9929d134aaf6a3e0cc68b9c59676f3c512cc1dd3c2  $patch" | sha256sum -c -
+          timeout 120s adb push "$patch" /data/local/tmp/moon-helper-private-fixture.msld
+          rm -- "$patch"
           curl --fail --location --proto '=https' --proto-redir '=https' --max-filesize 642779806 --max-time 600 \
             https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.0-lite/MaSoeurLaLune-Lite.apk -o "$old"
           test "$(stat -c %s "$old")" -eq 642779806
           echo "639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f  $old" | sha256sum -c -
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$old"
-          adb install "$old"
+          timeout 420s adb install "$old"
           rm -- "$old"
-          bash "$HELPER/run-device-test.sh" | tee android-checks.log
+          PRIVATE_FIXTURE=true bash "$HELPER/run-device-test.sh" | tee android-checks.log
+          timeout 10s adb shell rm /data/local/tmp/moon-helper-private-fixture.msld
       - name: Test logs
         if: always()
-        run: adb logcat -d -t 500 > emulator-tail.log || true
+        run: timeout 15s adb logcat -d -t 500 > emulator-tail.log || true
       - name: Retain test evidence only
         if: always()
         uses: actions/upload-artifact@v4
@@ -121,6 +176,8 @@ jobs:
             helper-build.log
             android-checks.log
             emulator-tail.log
+            emulator-preflight.log
+            emulator.log
           if-no-files-found: warn
           retention-days: 7
       - name: Retain exact helper candidate privately (do not publish)

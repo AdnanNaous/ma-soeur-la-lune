@@ -56,10 +56,10 @@ public final class DeltaTest {
         fail(b,p,out,good,()->{throw new InterruptedIOException("Cancelled");},"cancel before reconstruction");
         final int[] calls={0};
         fail(b,p,out,good,()->{if(++calls[0]>7)throw new InterruptedIOException("Cancelled");},"cancel during reconstruction");
-        ok(PatchDownload.validURL(new URL("https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1-lite/example.msld"),true),"fixed initial URL");
-        ok(!PatchDownload.validURL(new URL("http://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1-lite/example.msld"),true),"no HTTP");
-        ok(!PatchDownload.validURL(new URL("https://github.com.evil.test/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1-lite/example.msld"),true),"no fake host");
-        ok(!PatchDownload.validURL(new URL("https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1/example.msld"),true),"no full edition");
+        ok(PatchDownload.validURL(new URL("https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.2-lite/example.msld"),true),"fixed initial URL");
+        ok(!PatchDownload.validURL(new URL("http://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.2-lite/example.msld"),true),"no HTTP");
+        ok(!PatchDownload.validURL(new URL("https://github.com.evil.test/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.2-lite/example.msld"),true),"no fake host");
+        ok(!PatchDownload.validURL(new URL("https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.2/example.msld"),true),"no full edition");
         ok(!PatchDownload.validURL(new URL("https://release-assets.githubusercontent.com.evil.test/foo"),false),"no fake redirect host");
         ok(PatchDownload.validURL(new URL("https://release-assets.githubusercontent.com/foo?sig=123"),false),"official asset redirect");
         ok(!PatchDownload.validURL(new URL("https://github.com:444/foo"),false),"no nonstandard port");
