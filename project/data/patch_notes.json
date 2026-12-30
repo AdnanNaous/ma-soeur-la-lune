@@ -1,8 +1,9 @@
 {
-  "version": "4.2.2",
+  "version": "4.2.3",
   "changes": [
-    "Android checks updates for the installed Full or Lite edition.",
-    "Incremental updates verify the installed APK before download and reconstruct the exact signed package.",
-    "Checking for updates never starts a download; the complete matching APK is an optional fallback."
+    "Arabic menus, dialogue, interaction prompts and the creator credit have been revised.",
+    "Mobile texture uploads and ordinary memory cleanup are spread across frames when possible.",
+    "The original post-processing, authored artwork, water and light-and-shadow puzzles are preserved.",
+    "Full and Lite keep edition-specific verified incremental updates when available."
   ]
 }
