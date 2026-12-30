@@ -1,6 +1,6 @@
 # Android 4.2.3 final signed candidate evidence
 
-**Public stable 4.2.2 remains unchanged until review completes.** The signed production source is `de54753583683f000e9fbc91ad51872d777cdad5`; this document and the native test workflow are on a separate acceptance branch and are not the source/tag target.
+**Public Android stable 4.2.3 is now officially published; previous Android and Windows releases are preserved.** The signed production source is `de54753583683f000e9fbc91ad51872d777cdad5`; this document and the native test workflow are on a separate acceptance branch and are not the source/tag target.
 
 ## Exact signed candidates and same-edition updates
 
@@ -30,6 +30,18 @@ Run [52755978498](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52
 
 All referenced native/actual signed artifacts were fetched and their ZIP SHA-256 values independently verified. The API35 proof does not establish in-app save parsing, complete gameplay, actual old-phone operation or physical-device FPS; the prior render/source and mechanism checks remain separate evidence. Google’s [emulator release notes](https://developer.android.com/studio/releases/emulator) specifically advertise ARM translation for Android9 x86 and Android11+ system images, not the demonstrated Android10 x86 environment. Do not re-sign/repack an official APK, inject an unofficial native bridge, or blindly repeat a heavy architecture-incompatible fixture.
 
-## Promotion boundary
+## Official promotion complete
 
-No release promotion, canonical tag, public README/download change or Latest update until the separate review decision. If approved, publish verified Lite canonical tag first without Latest; then verified Full canonical tag with Latest. Update only main README.md and ANDROID-DOWNLOADS.md links/sizes and matching 4.2.2 patch description, retaining Windows 4.2.1 and all earlier tags. The app reads GitHub latest Full and matching Lite release metadata; no separate update manifest.
+Authorized ordered publication [run 52759041202](https://github.com/AdnanNaous/ma-soeur-la-lune/actions/runs/52759041202), exact promotion head `dc980975af5da7f6b84d1ae47235986da7ea8ba1`, completed SUCCESS. Lite ID503933389 published first at canonical tag `ma-soeur-la-lune-4.2.3-lite` without changing Latest; Full ID503924523 published second at canonical tag `ma-soeur-la-lune-4.2.3` and became stable Latest. Both tags resolve to exact signed source `de54753583683f000e9fbc91ad51872d777cdad5`. No rebuild or re-signing. Prior Full/Lite4.2.2 and Windows4.2.1 release metadata remained unchanged.
+
+All four public assets returned HTTP 200 via HEAD with exactly pinned Content-Length; public unauthenticated releases/latest and matching Lite tag independently returned draft=false, prerelease=false, exact asset SHA-256, sizes and direct canonical URLs. Promotion evidence artifact 18244621361, 1,718 bytes, SHA-256 `84a3ecac59966933b5601dc34040b2a8f22bd4b95af44f1ab578767282f51334`.
+
+- [Public Lite 619.7 MB APK](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.3-lite/MaSoeurLaLune-Lite.apk)
+- [Public Full 995.2 MB APK](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.3/MaSoeurLaLune.apk)
+- [One-screen edition chooser](https://github.com/AdnanNaous/ma-soeur-la-lune/blob/main/ANDROID-DOWNLOADS.md)
+- [Public Full stable release](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/tag/ma-soeur-la-lune-4.2.3)
+- [Public Lite stable release](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/tag/ma-soeur-la-lune-4.2.3-lite)
+
+Main README commit `13fbba014a3ca580a3dc414266d26f353d909133`; Android chooser commit `a28a0e54225f9a1ac6248460dbca73c777201fca`. Both read back with new direct links, 619.7/995.2 MB, matching approximately 51.2 MB 4.2.2 update through in-game Updates; Windows lines unchanged byte-for-byte. Preserve older releases, do not require full redownload from exact 4.2.2, no physical phone FPS or old ARM runtime claim. Actual Android 15 emulator installed exact signed updates/save files and launched both; Android10 exact ARM app remains untested due emulator ABI, while minSDK29, signing29 and separate updater fixture passed.
+
+Future update discovery uses GitHub stable Full Latest and exact corresponding Lite release. No separate update manifest is required. Do not alter canonical release assets: a later patch must bind new exact base and target SHA-256 and versionCode.
