@@ -1,0 +1,88 @@
+name: Verify Godot native Android incremental installation
+on:
+  push:
+    branches: [kiriko/android-422-delta-system-20261230]
+    paths: [DELTA-SYSTEM-CANDIDATE]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    env:
+      V: 4.6.3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            source/test/android-delta-native-fixture/
+            source/release/apk_delta.py
+            project/scripts/AndroidApkIdentity.gd
+            project/scripts/ApkDelta.gd
+            DELTA-SYSTEM-CANDIDATE
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate official SDK and prepare disposable emulator
+        run: |
+          set -euo pipefail
+          test "$(cat DELTA-SYSTEM-CANDIDATE)" = '4.2.2 138'
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print 2>/dev/null | sort -V | tail -1)
+          test -x "$sdk"
+          cmdline=$(dirname "$sdk")
+          export PATH="$cmdline:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          printf '%s\n' "$cmdline" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          "$sdk" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
+      - name: Fetch exact Godot 4.6.3 executable and debug Android template only
+        run: |
+          set -euo pipefail
+          B=https://github.com/godotengine/godot/releases/download/$V-stable
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/g.zip" "$B/Godot_v$V-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP/g"
+          mv "$RUNNER_TEMP/g/Godot_v$V-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/t.tpz" "$B/Godot_v$V-stable_export_templates.tpz"
+          d="$HOME/.local/share/godot/export_templates/$V.stable"; mkdir -p "$d"
+          unzip -qj "$RUNNER_TEMP/t.tpz" templates/android_debug.apk templates/version.txt -d "$d"
+          test -s "$d/android_debug.apk"; rm "$RUNNER_TEMP/g.zip" "$RUNNER_TEMP/t.tpz"
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Launch disposable emulator
+        run: |
+          set -euo pipefail
+          printf 'no\n' | avdmanager create avd --force -n DeltaFixture -k 'system-images;android-${{ matrix.api }};google_apis;x86_64' -d pixel
+          emulator -avd DeltaFixture -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -partition-size 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 180); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = '${{ matrix.api }}'
+          adb shell input keyevent 82
+      - name: Actual Godot Java reflection, base APK read, reconstruction, installer and preserved save
+        run: bash source/test/android-delta-native-fixture/run.sh | tee "$RUNNER_TEMP/native-result.log"
+      - name: Collect small logs regardless of outcome
+        if: always()
+        run: adb logcat -d -t 600 > "$RUNNER_TEMP/logcat-tail.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-Godot-native-delta-API${{ matrix.api }}-evidence
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/native-result.log
+            ${{ runner.temp }}/logcat-tail.log
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/native-proof/*.log
+            ${{ runner.temp }}/native-proof/delta-fixture-pins.json

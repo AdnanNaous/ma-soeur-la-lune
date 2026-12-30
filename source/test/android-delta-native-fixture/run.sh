@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# CI fixture only. No production secrets, no user device.
+set -euo pipefail
+: "${GODOT:?}" "${ANDROID_HOME:?}" "${RUNNER_TEMP:?}" "${JAVA_HOME:?}"
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+s="$ANDROID_HOME/build-tools/35.0.0"
+pkg=com.vc351.msll.updatefixture
+base="$RUNNER_TEMP/native-fixture"
+work="$RUNNER_TEMP/native-proof"
+mkdir -p "$base" "$work"
+cp source/test/android-delta-native-fixture/{project.godot,probe.tscn,probe.gd,export_presets.cfg} "$base/"
+cp project/scripts/{AndroidApkIdentity.gd,ApkDelta.gd} "$base/"
+key="$work/fixture.p12"; pass="fixture-key-only"
+keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -keypass "$pass" -alias fixture -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Disposable Android fixture"
+cert=$(keytool -exportcert -keystore "$key" -storepass "$pass" -alias fixture | sha256sum | cut -d' ' -f1)
+python3 - "$base/AndroidApkIdentity.gd" "$pkg" "$cert" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1]); x=p.read_text()
+assert 'com.vc351.masoeurlalune' in x and 'ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204' in x
+p.write_text(x.replace('com.vc351.masoeurlalune',sys.argv[2]).replace('ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204',sys.argv[3]))
+PY
+mkdir -p "$HOME/.config/godot"
+printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
+build() {
+    local ver="$1" code="$2" name="$3"
+    sed -i "s/^config\/version=.*/config\/version=\"$ver\"/" "$base/project.godot"
+    sed -i "s/^version\/name=.*/version\/name=\"$ver\"/;s/^version\/code=.*/version\/code=$code/" "$base/export_presets.cfg"
+    "$GODOT" --headless --path "$base" --editor --import --quit > "$work/import-$name.log" 2>&1
+    "$GODOT" --headless --path "$base" --export-debug Android "$work/$name-unsigned.apk" > "$work/export-$name.log" 2>&1
+    if grep -Ei 'Parse Error|SCRIPT ERROR|Failed to load script' "$work/import-$name.log" "$work/export-$name.log";then exit 1;fi
+    "$s/zipalign" -f -p 4 "$work/$name-unsigned.apk" "$work/$name-aligned.apk"
+    "$s/apksigner" sign --ks "$key" --ks-key-alias fixture --ks-pass pass:"$pass" --key-pass pass:"$pass" --out "$work/$name.apk" "$work/$name-aligned.apk"
+    "$s/apksigner" verify --print-certs "$work/$name.apk" | grep -q "$cert"
+    "$s/aapt" dump badging "$work/$name.apk" | grep -F "package: name='$pkg' versionCode='$code' versionName='$ver'"
+}
+build 4.2.2 138 base
+build 4.2.3 139 target
+python3 -B source/release/apk_delta.py build "$work/base.apk" "$work/target.apk" "$work/delta-fixture.msld" > "$work/delta-fixture-pins.json"
+cat "$work/delta-fixture-pins.json"
+adb install "$work/base.apk"
+adb logcat -c
+adb shell monkey -p "$pkg" 1
+wait_log() {
+    local pat="$1"
+    for i in $(seq 1 120); do
+        adb logcat -d > "$work/device.log"
+        if grep -q 'DELTA_NATIVE_FAIL' "$work/device.log"; then grep 'DELTA_NATIVE_FAIL' "$work/device.log"; exit 1; fi
+        if grep -q "$pat" "$work/device.log"; then return; fi
+        sleep 2
+    done
+    grep 'DELTA_NATIVE_' "$work/device.log" || true
+    echo "Missing native proof: $pat"; return 1
+}
+wait_log DELTA_NATIVE_BASE_READY
+user_path=$(grep 'DELTA_NATIVE_USER_PATH ' "$work/device.log" | tail -1 | sed 's/.*DELTA_NATIVE_USER_PATH //' | tr -d '\r')
+[[ "$user_path" == /data/user/0/$pkg/* || "$user_path" == /data/data/$pkg/* ]]
+adb shell am force-stop "$pkg"
+# The debug test package alone can access its own private fixture data.
+adb shell run-as "$pkg" mkdir -p "$user_path"
+for f in delta-fixture.msld delta-fixture-pins.json; do
+    adb exec-in run-as "$pkg" sh -c "cat > '$user_path/$f'" < "$work/$f"
+done
+adb shell cmd appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
+adb shell monkey -p "$pkg" 1
+wait_log DELTA_NATIVE_INSTALLER_OPENED
+grep 'DELTA_NATIVE_BASE_HASH_OK' "$work/device.log"
+grep 'DELTA_NATIVE_RECONSTRUCT_AND_CERT_OK' "$work/device.log"
+# Require positive OS installer consent on this disposable emulator, no blind input.
+for i in $(seq 1 40); do
+    adb shell uiautomator dump /data/local/tmp/delta-fixture.xml >/dev/null 2>&1 || true
+    adb pull /data/local/tmp/delta-fixture.xml "$work/ui.xml" >/dev/null 2>&1 || true
+    xy=$(python3 - "$work/ui.xml" <<'PY'
+import sys,re,xml.etree.ElementTree as E
+try:r=E.parse(sys.argv[1])
+except Exception:sys.exit()
+for n in r.iter("node"):
+    if n.get("package") not in ("com.google.android.packageinstaller","com.android.packageinstaller") or n.get("enabled")!="true" or n.get("text","").lower() not in ("update","install"):continue
+    m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
+    if m:
+        a,b,c,d=map(int,m.groups());print((a+c)//2,(b+d)//2);break
+PY
+)
+    if [[ -n "$xy" ]]; then adb shell input tap $xy; break; fi
+    sleep 2
+done
+for i in $(seq 1 90); do
+    adb shell dumpsys package "$pkg" > "$work/installed.log"
+    if grep -q 'versionCode=139 ' "$work/installed.log";then break;fi
+    sleep 2
+done
+grep 'versionCode=139 ' "$work/installed.log"
+adb shell am force-stop "$pkg"
+adb logcat -c
+adb shell monkey -p "$pkg" 1
+wait_log DELTA_NATIVE_INSTALLED_SAVE_OK
+echo "GODOT_NATIVE_DELTA_INSTALL_AND_SAVE=PASS API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"

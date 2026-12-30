@@ -1,0 +1,269 @@
+name: Android Full and Lite 4.2.2 incremental-update candidates
+# Only an explicit candidate marker triggers this build. A draft never changes Latest.
+on:
+  push:
+    branches: [kiriko/android-422-delta-system-20261230]
+    paths: [DELTA-SYSTEM-CANDIDATE]
+permissions:
+  contents: write
+concurrency:
+  group: msll-android-delta-system-4.2.2
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [full, lite]
+    env:
+      V: 4.6.3
+      EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Validate candidate version and source
+        env:
+          NEW_CERT: "${{ vars.ANDROID_RELEASE_CERT_SHA256 }}"
+          PREVIOUS_CODE: "${{ vars.ANDROID_RELEASE_BASE_VERSION_CODE }}"
+        run: |
+          read -r VER CODE < DELTA-SYSTEM-CANDIDATE
+          [[ "$VER" = 4.2.2 && "$CODE" = 138 && "$PREVIOUS_CODE" = 135 ]]
+          [[ "$NEW_CERT" =~ ^[a-fA-F0-9]{64}$ && "$NEW_CERT" != 58802bb54b645ccada669ef966c14e669c0d5fc34b38b84e2bb1bc4471af1f81 ]]
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "ANDROID_BUILD_CODE=$CODE" >> "$GITHUB_ENV"
+          printf '%s\n' "$VER" > BUILD
+          sed -i "s#^version/name=.*#version/name=\"$VER\"#; s#^version/code=.*#version/code=$CODE#" project/export_presets.cfg
+          sed -i "s#^config/version=.*#config/version=\"$VER\"#" project/project.godot
+          python3 -B source/test/check_patch_notes.py
+          python3 -B source/release/test_migrated_signing.py
+          python3 -B source/release/test_prepare_edition_delta.py
+          python3 -B source/test/test_ar_ui_catalog.py .
+          python3 -B source/test/test_ar_story_catalog.py
+          python3 -B source/test/test_audit_texture_atlases.py
+          python3 -B source/test/test_stage_mobile_imports.py
+          python3 -B source/test/test_android_artifact_gate.py
+          python3 -B source/test/audit_texture_atlases.py --project project --output "$RUNNER_TEMP/atlas-report.json"
+          python3 -B source/test/stage_mobile_imports.py --project project
+      - name: Godot and Android export template
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/$V-stable
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/g.zip" "$B/Godot_v$V-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP/g"
+          mv "$RUNNER_TEMP/g/Godot_v$V-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/t.tpz" "$B/Godot_v$V-stable_export_templates.tpz"
+          D="$HOME/.local/share/godot/export_templates/$V.stable"
+          mkdir -p "$D"
+          unzip -qj "$RUNNER_TEMP/t.tpz" templates/android_release.apk templates/version.txt -d "$D"
+          rm -f "$RUNNER_TEMP/g.zip" "$RUNNER_TEMP/t.tpz"
+          python3 source/ci_template.py 0x01010586 "$RUNNER_TEMP/template.apk"
+          sed -i "s#^custom_template/release=.*#custom_template/release=\"$RUNNER_TEMP/template.apk\"#" project/export_presets.cfg
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
+      - name: Render-validate compact atlas coordinates before import
+        run: |
+          if ! command -v xvfb-run >/dev/null; then (sudo apt-get update -qq && sudo apt-get install -y xvfb libgl1-mesa-dri) || true; fi
+          if command -v xvfb-run >/dev/null && LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a "$RUNNER_TEMP/godot" --path source/test/atlas-render --rendering-method gl_compatibility --audio-driver Dummy --script atlas_render.gd > "$RUNNER_TEMP/atlas-render.log" 2>&1 && grep -q "ATLAS_RENDER_CHECKS=4 FAILURES=0" "$RUNNER_TEMP/atlas-render.log" && grep -q "SET3_RENDER_CHECKS=4 FAILURES=0" "$RUNNER_TEMP/atlas-render.log"; then
+            python3 -B source/test/stage_mobile_imports.py --project project --compact-npcs
+            sed -i '0,/^custom_features=.*/s//custom_features="mobile_compact"/' project/export_presets.cfg
+            echo "Compact NPC staging enabled after framebuffer proof" >> "$GITHUB_STEP_SUMMARY"
+            if LIBGL_ALWAYS_SOFTWARE=1 timeout 360 xvfb-run -a "$RUNNER_TEMP/godot" --path source/test/atlas-render --rendering-method gl_compatibility --audio-driver Dummy --script second_stage_render.gd -- --asset-root="$GITHUB_WORKSPACE/project" > "$RUNNER_TEMP/second-stage-actual.log" 2>&1 && grep -Eq "SECOND_STAGE_ACTUAL_FRAMEBUFFER_CHECKS=[0-9]+ ACTOR_FRAMES=[0-9]+ NORMAL_MAPS=[0-9]+ FAILURES=0" "$RUNNER_TEMP/second-stage-actual.log"; then
+              touch "$RUNNER_TEMP/second-stage-eligible"
+            else
+              echo "::warning::Second-stage actual art proof failed; retain first-stage texture quality"
+            fi
+          else
+            echo "::warning::Compact atlas framebuffer proof unavailable or failed; NPC atlases remain original"
+            echo "NPC atlas baseline retained; see render log" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          test -e "$RUNNER_TEMP/atlas-render.log" || echo "xvfb-run unavailable" > "$RUNNER_TEMP/atlas-render.log"
+          # Exact source/base was already rendered and published as official Full 4.2.0.
+          test -f "$RUNNER_TEMP/second-stage-eligible"
+          python3 -B source/test/stage_mobile_imports.py --project project --compact-npcs --compact-small-npcs
+      - name: Source, language and optional-pack tests
+        run: |
+          GODOT="$RUNNER_TEMP/godot" timeout 240 bash source/test/run-mobile-source-checks.sh
+          GODOT="$RUNNER_TEMP/godot" timeout 240 bash source/test/run-apk-delta-checks.sh
+          GODOT="$RUNNER_TEMP/godot" timeout 240 bash source/test/run-i18n-checks.sh
+          GODOT="$RUNNER_TEMP/godot" timeout 240 bash source/test/run-story-arabic-checks.sh
+          mkdir -p "$RUNNER_TEMP/hd"
+          python3 -B source/test/build_hd_background_pack.py --tex-dir project/tex --out-dir "$RUNNER_TEMP/hd"
+          GODOT="$RUNNER_TEMP/godot" timeout 120 bash source/test/run-hd-background-checks.sh "$RUNNER_TEMP/hd/ma-soeur-la-lune-hd-backgrounds-v1.zip"
+      - name: Import Android-only preview
+        run: |
+          # Ensure the preview does not build the desktop texture representation.
+          sed -i 's#^textures/vram_compression/import_s3tc_bptc=.*#textures/vram_compression/import_s3tc_bptc=false#' project/project.godot
+          timeout 3000 "$RUNNER_TEMP/godot" --headless --path project --import > "$RUNNER_TEMP/import.log" 2>&1
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/import.log"; then exit 1; fi
+          python3 -B source/test/check_compact_imports.py --project project
+      - name: Render actual mobile lantern trail fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/trail-fixture"
+          printf '[application]\nconfig/name="Mobile Lantern Framebuffer Proof"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n' > "$RUNNER_TEMP/trail-fixture/project.godot"
+          cp project/scripts/LanternFxBudget.gd source/test/TestMobileTrailFramebuffer.gd "$RUNNER_TEMP/trail-fixture/"
+          timeout 180 "$RUNNER_TEMP/godot" --headless --path "$RUNNER_TEMP/trail-fixture" --editor --import --quit > "$RUNNER_TEMP/trail-import.log" 2>&1
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a "$RUNNER_TEMP/godot" --path "$RUNNER_TEMP/trail-fixture" --rendering-method gl_compatibility --audio-driver Dummy --script TestMobileTrailFramebuffer.gd > "$RUNNER_TEMP/mobile-trail.log" 2>&1
+          grep -Eq 'MOBILE_TRAIL_REAL_FRAMEBUFFER_PIXELS=[0-9]+ FAILURES=0' "$RUNNER_TEMP/mobile-trail.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$RUNNER_TEMP/mobile-trail.log" "$RUNNER_TEMP/trail-import.log";then exit 1;fi
+      - name: Verify actual Full baseline before any Lite changes
+        run: |
+          python3 -m pip install --quiet Pillow
+          GODOT="$RUNNER_TEMP/godot" bash source/test/run-lite-scenes.sh low "$RUNNER_TEMP/lite-before-low"
+          GODOT="$RUNNER_TEMP/godot" bash source/test/run-lite-scenes.sh high "$RUNNER_TEMP/lite-before-high"
+      - name: Stage exact retained mip tails only on Android Lite
+        if: matrix.edition == 'lite'
+        run: |
+          python3 -B source/test/stage_lite_mip_tail.py --project project --proof "$RUNNER_TEMP/lite-tail-proof.json"
+          sed -i '0,/^custom_features=.*/s//custom_features="mobile_compact,mobile_lite"/' project/export_presets.cfg
+          timeout 120 "$RUNNER_TEMP/godot" --headless --path project --script res://scripts/TestLiteTail.gd > "$RUNNER_TEMP/lite-math.log" 2>&1
+          grep -q 'LITE_RELATIVE_CUT_CHECKS=324 FAILURES=0' "$RUNNER_TEMP/lite-math.log"
+          timeout 420 "$RUNNER_TEMP/godot" --headless --path project --script "$GITHUB_WORKSPACE/source/test/lite-native-proof.gd" > "$RUNNER_TEMP/lite-native.log" 2>&1
+          grep -Eq 'LITE_NATIVE_ACTUAL_CUTS=[0-9]+ FAILURES=0 FILES=117' "$RUNNER_TEMP/lite-native.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Lite actual cache missing|Lite actual mip read invalid" "$RUNNER_TEMP/lite-native.log"; then exit 1; fi
+      - name: Verify real Lite scene parity at both quality levels
+        if: matrix.edition == 'lite'
+        run: |
+          GODOT="$RUNNER_TEMP/godot" bash source/test/run-lite-scenes.sh low "$RUNNER_TEMP/lite-after-low"
+          GODOT="$RUNNER_TEMP/godot" bash source/test/run-lite-scenes.sh high "$RUNNER_TEMP/lite-after-high"
+          python3 -B source/test/verify_lite_scenes.py low "$RUNNER_TEMP/lite-before-low" "$RUNNER_TEMP/lite-after-low" "$RUNNER_TEMP/lite-comparison/low"
+          python3 -B source/test/verify_lite_scenes.py high "$RUNNER_TEMP/lite-before-high" "$RUNNER_TEMP/lite-after-high" "$RUNNER_TEMP/lite-comparison/high"
+          echo "27 actual Full/Lite scene pairs passed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Real Medium opening-village frames and physical render cap
+        run: |
+          GODOT="$RUNNER_TEMP/godot" bash source/test/run-mobile-entry-scenes.sh "$RUNNER_TEMP/mobile-entry-scenes"
+      - name: Preserve exact authored WebP cache bytes after all imports
+        run: |
+          python3 -B source/test/test_verify_webp_cache_apk.py
+          "$RUNNER_TEMP/godot" --headless --path project --script "$GITHUB_WORKSPACE/source/test/preserve_webp_cache.gd" -- --manifest="$RUNNER_TEMP/webp-cache-proof.json"
+      - name: Stage and verify authored Android cinematics only
+        run: |
+          python3 -B source/test/test_mobile_cinematics.py
+          # Source clips are unchanged in Git and Windows. Only this disposable Android checkout is staged.
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            (sudo apt-get update -qq && sudo apt-get install -y ffmpeg) || echo "::warning::FFmpeg unavailable; retain original clip bytes"
+          fi
+          timeout 1200 python3 -B source/test/stage_mobile_cinematics.py --android-staging --clip-dir project/clip --proof "$RUNNER_TEMP/cinematic-proof.json"
+          mkdir -p "$RUNNER_TEMP/cinematic-decoder/clip"
+          cp source/test/cinematic-decoder/{project.godot,proof.gd} "$RUNNER_TEMP/cinematic-decoder/"
+          for clip in project/clip/*.ogv; do ln "$clip" "$RUNNER_TEMP/cinematic-decoder/clip/" || cp "$clip" "$RUNNER_TEMP/cinematic-decoder/clip/"; done
+          mkdir -p "$RUNNER_TEMP/cinematic-decoder/xdg-data" "$RUNNER_TEMP/cinematic-decoder/xdg-config"
+          XDG_DATA_HOME="$RUNNER_TEMP/cinematic-decoder/xdg-data" XDG_CONFIG_HOME="$RUNNER_TEMP/cinematic-decoder/xdg-config" timeout 420 "$RUNNER_TEMP/godot" --headless --audio-driver Dummy --fixed-fps 60 --path "$RUNNER_TEMP/cinematic-decoder" --script proof.gd -- --manifest="$RUNNER_TEMP/cinematic-proof.json" > "$RUNNER_TEMP/cinematic-decoder.log" 2>&1
+          grep -q 'MOBILE_CINEMATIC_DECODER_CHECKS=11 FAILURES=0' "$RUNNER_TEMP/cinematic-decoder.log"
+          if grep -E 'CINEMATIC_DECODE_FAIL|SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/cinematic-decoder.log"; then exit 1; fi
+      - name: Exercise authored world and touch controls
+        run: |
+          timeout 420 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --compact-atlas-preview-test --lite-tail-preview-test --bot --frames=90 --at=900,2300,4500,6300,7430,12000:-484,21000:-4,23300:-4,28040:-4,31300:-474,36200:-4,39120:-160,42700:-4,46600:-4,53200:-4,54950:-740,56300:-1466,61200:-4,70400:-4,78200:-4 > "$RUNNER_TEMP/areas.log" 2>&1
+          if grep -E "SCRIPT ERROR|Parse Error|missing art|Lite texture manifest mismatch|compact atlas coordinate recovery" "$RUNNER_TEMP/areas.log"; then exit 1; fi
+          timeout 240 "$RUNNER_TEMP/godot" --headless --fixed-fps 60 --path project -- --compact-atlas-preview-test --lite-tail-preview-test --bot --frames=4 --at=900 --do=touch > "$RUNNER_TEMP/touch.log" 2>&1
+          if grep -E "TOUCH FAIL|SCRIPT ERROR" "$RUNNER_TEMP/touch.log" || [ "$(grep -c "TOUCH OK" "$RUNNER_TEMP/touch.log")" -lt 16 ]; then exit 1; fi
+      - name: Pin verified Android signing tools and icon dependency
+        run: |
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
+          python3 -m pip install --quiet Pillow
+      - name: Enable delta feature and installer permission only for Android
+        run: |
+          python3 - "$EDITION" <<'PY'
+          import pathlib,sys,re
+          p=pathlib.Path("project/export_presets.cfg")
+          s=p.read_text()
+          before,sep,after=s.partition("[preset.1]")
+          assert sep and before.count('custom_features=')==1
+          m=re.search(r'^custom_features="([^"]*)"$',before,re.M); assert m
+          fs=m.group(1).split(",") if m.group(1) else []
+          assert "mobile_preview" not in fs and "android_delta_enabled" not in fs
+          assert ("mobile_lite" in fs)==(sys.argv[1]=="lite")
+          fs.append("android_delta_enabled")
+          before=before[:m.start()]+('custom_features="'+",".join(fs)+'"')+before[m.end():]
+          assert before.count("permissions/custom_permissions=PackedStringArray()")==1
+          before=before.replace("permissions/custom_permissions=PackedStringArray()",'permissions/custom_permissions=PackedStringArray("android.permission.REQUEST_INSTALL_PACKAGES")')
+          p.write_text(before+sep+after)
+          PY
+      - name: Build and verify secure signer migration
+        env:
+          KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}"
+          NEW_PASS: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+          NEW_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}"
+          EXPECTED_NEW_CERT: "${{ vars.ANDROID_RELEASE_CERT_SHA256 }}"
+          PREVIOUS_CODE: "${{ vars.ANDROID_RELEASE_BASE_VERSION_CODE }}"
+        run: bash source/release/build_candidate.sh
+      - name: Verify and measure complete signed APK
+        id: measure
+        run: |
+          python3 -B source/test/verify_webp_cache_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/webp-cache-proof.json"
+          python3 -B source/test/verify_mobile_cinematics_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/cinematic-proof.json"
+          if [ "$EDITION" = lite ]; then
+            python3 -B source/test/verify_lite_tail_apk.py out/MaSoeurLaLune.apk "$RUNNER_TEMP/lite-tail-proof.json" | tee "$RUNNER_TEMP/lite-signed-proof.log"
+          fi
+          python3 -B source/test/apk_size_report.py out/MaSoeurLaLune.apk --output "$RUNNER_TEMP/candidate-size.json"
+          N=$(stat -c %s out/MaSoeurLaLune.apk)
+          echo "Actual $EDITION signed APK: $N bytes" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EDITION" = lite ]; then test "$N" -le 665000000; else test "$N" -le 1010000000; fi
+          echo "lite_gate=true" >> "$GITHUB_OUTPUT"
+      - name: Verify APK installer permission and build direct edition-matched deltas
+        run: |
+          set -euo pipefail
+          s="$ANDROID_HOME/build-tools/35.0.0"
+          "$s/aapt" dump permissions out/MaSoeurLaLune.apk > "$RUNNER_TEMP/permissions.log"
+          grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/permissions.log"
+          grep -q 'android.permission.INTERNET' "$RUNNER_TEMP/permissions.log"
+          target=$(sha256sum out/MaSoeurLaLune.apk | cut -d' ' -f1)
+          w="$RUNNER_TEMP/delta-input"; mkdir -p "$w" out/edition-deltas
+          if [ "$EDITION" = lite ]; then
+            base_tag=ma-soeur-la-lune-4.2.1-lite; filename=MaSoeurLaLune-Lite.apk
+            base_bytes=642787998; base_sha=d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc
+          else
+            base_tag=ma-soeur-la-lune-4.2.1; filename=MaSoeurLaLune.apk
+            base_bytes=995146319; base_sha=fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53
+          fi
+          curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 --max-filesize "$base_bytes" "https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/$base_tag/$filename" -o "$w/base.apk"
+          test "$(stat -c %s "$w/base.apk")" = "$base_bytes"
+          echo "$base_sha  $w/base.apk" | sha256sum -c -
+          python3 -B source/release/prepare_edition_delta.py --edition "$EDITION" --base "$w/base.apk" --base-sha "$base_sha" --base-version 4.2.1 --target out/MaSoeurLaLune.apk --target-sha "$target" --target-version 4.2.2 --aapt "$s/aapt" --apksigner "$s/apksigner" --out out/edition-deltas | tee "$RUNNER_TEMP/delta-proof.json"
+          rm -- "$w/base.apk"
+          if [ "$EDITION" = lite ]; then
+            curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 --max-filesize 642779806 'https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.0-lite/MaSoeurLaLune-Lite.apk' -o "$w/base.apk"
+            test "$(stat -c %s "$w/base.apk")" = 642779806
+            echo "639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f  $w/base.apk" | sha256sum -c -
+            python3 -B source/release/prepare_edition_delta.py --edition lite --base "$w/base.apk" --base-sha 639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f --base-version 4.2.0 --target out/MaSoeurLaLune.apk --target-sha "$target" --target-version 4.2.2 --aapt "$s/aapt" --apksigner "$s/apksigner" --out out/edition-deltas | tee "$RUNNER_TEMP/delta-420-proof.json"
+            rm -- "$w/base.apk"
+          fi
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-delta-system-${{ matrix.edition }}-evidence
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/candidate-size.json
+            ${{ runner.temp }}/permissions.log
+            ${{ runner.temp }}/delta-proof.json
+            ${{ runner.temp }}/delta-420-proof.json
+            ${{ runner.temp }}/webp-cache-proof.json
+            ${{ runner.temp }}/cinematic-proof.json
+            ${{ runner.temp }}/cinematic-decoder.log
+            ${{ runner.temp }}/second-stage-actual.log
+            ${{ runner.temp }}/lite-tail-proof.json
+            ${{ runner.temp }}/lite-signed-proof.log
+            ${{ runner.temp }}/lite-math.log
+            ${{ runner.temp }}/lite-native.log
+            ${{ runner.temp }}/lite-before-low/areas.log
+            ${{ runner.temp }}/lite-before-high/areas.log
+            ${{ runner.temp }}/lite-after-low/areas.log
+            ${{ runner.temp }}/lite-after-high/areas.log
+            ${{ runner.temp }}/lite-comparison/
+            ${{ runner.temp }}/mobile-trail.log
+            ${{ runner.temp }}/mobile-entry-scenes/
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/signed-evidence
+            ${{ runner.temp }}/atlas-render.log
+            ${{ runner.temp }}/atlas-report.json
+      - name: Retain verified candidate as private draft until owner device verification
+        if: steps.measure.outputs.lite_gate == 'true'
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: bash source/release/upload_edition_delta_draft.sh
