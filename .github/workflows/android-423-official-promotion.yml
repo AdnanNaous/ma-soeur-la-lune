@@ -1,0 +1,37 @@
+name: Promote exact verified Android 4.2.3 official pair
+on:
+  push:
+    branches: [kiriko/android-423-official-promotion-20261230]
+    paths: [ANDROID-423-OFFICIAL-PROMOTION]
+permissions:
+  contents: write
+concurrency:
+  group: msll-android-423-official-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            source/release/promote_423_exact_pair.py
+            ANDROID-423-OFFICIAL-PROMOTION
+          sparse-checkout-cone-mode: false
+      - name: Exact authorized release pins and ordered publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat ANDROID-423-OFFICIAL-PROMOTION)" = "4.2.3 de54753583683f000e9fbc91ad51872d777cdad5 503933389 503924523"
+          python3 -B source/release/promote_423_exact_pair.py "$RUNNER_TEMP/promotion"
+      - name: Retain public release readback
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-423-official-promotion-evidence
+          path: ${{ runner.temp }}/promotion/
+          if-no-files-found: warn
+          retention-days: 14
