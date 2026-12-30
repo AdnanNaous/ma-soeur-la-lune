@@ -7,6 +7,122 @@ const LIMIT := 2147483647
 const CHUNK := 1048576
 const MAX_OPS := 200000
 const HEADER_SIZE := 92
+# Android's Godot filesystem bridge denies /data/app even for the app's own
+# readable installed APK. Use public Java NIO with positional bounded reads,
+# never a full duplicate APK, and accept only the current app's own code path.
+class JavaBaseReader extends RefCounted:
+	var wrapper: Variant
+	var raf: Variant
+	var channel: Variant
+	var buffer_class: Variant
+	var length := 0
+	var position := 0
+	var failed := false
+	func begin(path: String) -> bool:
+		if path.is_empty() or path != ApkDelta.installed_base_path(): return false
+		wrapper = Engine.get_singleton("JavaClassWrapper")
+		var klass = wrapper.wrap("java.io.RandomAccessFile")
+		if klass == null or wrapper.get_exception() != null: return false
+		raf = AndroidApkIdentity.invoke(wrapper,klass,"RandomAccessFile",[path,"r"])
+		if raf == null: return false
+		var size = AndroidApkIdentity.invoke(wrapper,raf,"length")
+		if not size is int or size <= 0 or size > ApkDelta.LIMIT:
+			close()
+			return false
+		length = size
+		channel = AndroidApkIdentity.invoke(wrapper,raf,"getChannel")
+		buffer_class = wrapper.wrap("java.nio.ByteBuffer")
+		if channel == null or buffer_class == null or wrapper.get_exception() != null:
+			close()
+			return false
+		return true
+	func get_length() -> int: return length
+	func get_position() -> int: return position
+	func seek(offset: int) -> void:
+		if offset < 0 or offset > length:
+			failed = true
+			return
+		position = offset
+	func get_buffer(count: int) -> PackedByteArray:
+		if failed or raf == null or count <= 0 or count > ApkDelta.CHUNK or count > length-position:
+			failed = true
+			return PackedByteArray()
+		var buffer = AndroidApkIdentity.invoke(wrapper,buffer_class,"allocate",[count])
+		if buffer == null:
+			failed = true
+			return PackedByteArray()
+		var got := 0
+		while got < count:
+			var part = AndroidApkIdentity.invoke(wrapper,channel,"read",[buffer,position+got])
+			if not part is int or part <= 0 or part > count-got:
+				failed = true
+				return PackedByteArray()
+			got += part
+		var bytes = AndroidApkIdentity.invoke(wrapper,buffer,"array")
+		if not bytes is PackedByteArray or bytes.size() != count:
+			failed = true
+			return PackedByteArray()
+		position += count
+		return bytes
+	func close() -> void:
+		if raf != null:
+			AndroidApkIdentity.invoke(wrapper,raf,"close")
+		raf = null
+		channel = null
+		buffer_class = null
+		wrapper = null
+
+static func installed_base_path() -> String:
+	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime") or not Engine.has_singleton("JavaClassWrapper"): return ""
+	var wrapper = Engine.get_singleton("JavaClassWrapper")
+	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+	var pkg := AndroidApkIdentity.java_text(wrapper,AndroidApkIdentity.invoke(wrapper,activity,"getPackageName"))
+	if pkg != AndroidApkIdentity.PACKAGE: return ""
+	var path := AndroidApkIdentity.java_text(wrapper,AndroidApkIdentity.invoke(wrapper,activity,"getPackageCodePath"))
+	return path if path.is_absolute_path() and path.ends_with("/base.apk") else ""
+
+static func open_base(path: String) -> Variant:
+	if OS.has_feature("android"):
+		if path.is_empty() or path != installed_base_path(): return null
+		var reader := JavaBaseReader.new()
+		return reader if reader.begin(path) else null
+	return FileAccess.open(path,FileAccess.READ)
+
+static func base_size(path: String) -> int:
+	var reader = open_base(path)
+	if reader == null: return -1
+	var length: int = reader.get_length()
+	reader.close()
+	return length if length > 0 and length <= LIMIT else -1
+
+static func hash_reader(reader: Variant) -> String:
+	if reader == null: return ""
+	var size: int = reader.get_length()
+	if size <= 0 or size > LIMIT: return ""
+	reader.seek(0)
+	if reader.get_position() != 0: return ""
+	var hash := HashingContext.new()
+	if hash.start(HashingContext.HASH_SHA256) != OK: return ""
+	var remaining := size
+	while remaining > 0:
+		var count := mini(remaining,CHUNK)
+		var bytes: PackedByteArray = reader.get_buffer(count)
+		if bytes.size() != count or hash.update(bytes) != OK: return ""
+		remaining -= count
+	if reader.get_position() != size: return ""
+	return hash.finish().hex_encode()
+
+static func hash_base(path: String) -> String:
+	var reader = open_base(path)
+	if reader == null: return ""
+	var digest := hash_reader(reader)
+	reader.close()
+	return digest
+
+static func close_inputs(base: Variant, delta: FileAccess) -> void:
+	if base != null: base.close()
+	if delta != null: delta.close()
+
 static func sha_valid(hex: String) -> bool:
 	return hex.length() == 64 and RegEx.create_from_string("^[0-9a-fA-F]{64}$").search(hex) != null
 static func error_msg(message: String) -> Dictionary:
@@ -18,32 +134,36 @@ static func reconstruct(base_path: String, patch_path: String, output_path: Stri
 	var partial := output_path+".partial"
 	if base_path == patch_path or output_path in [base_path,patch_path] or partial in [base_path,patch_path] or FileAccess.file_exists(output_path) or FileAccess.file_exists(partial):
 		return error_msg("output path already exists or overlaps input")
-	var base := FileAccess.open(base_path,FileAccess.READ)
+	var base = open_base(base_path)
 	var delta := FileAccess.open(patch_path,FileAccess.READ)
 	if base == null or delta == null:
+		close_inputs(base,delta)
 		return error_msg("installed APK or patch unreadable")
-	var bsize := base.get_length()
+	var bsize: int = base.get_length()
 	var dsize := delta.get_length()
 	if bsize <= 0 or bsize > LIMIT or dsize < HEADER_SIZE or dsize > LIMIT or FileAccess.get_sha256(patch_path).to_lower() != expected_patch.to_lower():
+		close_inputs(base,delta)
 		return error_msg("patch length or SHA mismatch")
 	var magic := delta.get_buffer(8)
 	if magic != PackedByteArray([77,83,76,76,68,49,0,0]):
+		close_inputs(base,delta)
 		return error_msg("unsupported delta format")
 	var old_bytes := delta.get_64()
 	var new_bytes := delta.get_64()
 	var old_sha := delta.get_buffer(32).hex_encode()
 	var new_sha := delta.get_buffer(32).hex_encode()
 	var count := delta.get_32()
-	if old_bytes != bsize or new_bytes != expected_bytes or old_sha != FileAccess.get_sha256(base_path).to_lower() or new_sha != expected_target.to_lower() or count <= 0 or count > MAX_OPS:
+	if old_bytes != bsize or new_bytes != expected_bytes or old_sha != hash_reader(base) or new_sha != expected_target.to_lower() or count <= 0 or count > MAX_OPS:
+		close_inputs(base,delta)
 		return error_msg("wrong installed APK or target")
 	var out := FileAccess.open(partial,FileAccess.WRITE)
 	if out == null:
+		close_inputs(base,delta)
 		return error_msg("not enough writable storage")
 	var result := patch_stream(base,delta,out,bsize,dsize,new_bytes,count)
 	out.flush()
 	out.close()
-	base.close()
-	delta.close()
+	close_inputs(base,delta)
 	if result.is_empty() and FileAccess.get_sha256(partial).to_lower() != new_sha:
 		result = "reconstructed SHA mismatch"
 	if result.is_empty():
@@ -53,7 +173,7 @@ static func reconstruct(base_path: String, patch_path: String, output_path: Stri
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(partial))
 		return error_msg(result)
 	return {"ok":true,"path":output_path,"bytes":new_bytes,"sha256":new_sha}
-static func patch_stream(base: FileAccess, delta: FileAccess, out: FileAccess, bsize: int, dsize: int, new_bytes: int, count: int) -> String:
+static func patch_stream(base: Variant, delta: FileAccess, out: FileAccess, bsize: int, dsize: int, new_bytes: int, count: int) -> String:
 	var written := 0
 	for i in count:
 		if delta.get_position() >= dsize:
@@ -61,7 +181,7 @@ static func patch_stream(base: FileAccess, delta: FileAccess, out: FileAccess, b
 		var op := delta.get_8()
 		var offset := 0
 		var n := 0
-		var source: FileAccess
+		var source: Variant
 		var source_size := 0
 		if op == 0:
 			if dsize-delta.get_position() < 16:
@@ -83,10 +203,11 @@ static func patch_stream(base: FileAccess, delta: FileAccess, out: FileAccess, b
 		if offset < 0 or n <= 0 or offset > source_size or n > source_size-offset or n > new_bytes-written:
 			return "operation range invalid"
 		source.seek(offset)
+		if source.get_position() != offset: return "seek failed"
 		var left := n
 		while left > 0:
 			var take := mini(left,CHUNK)
-			var b := source.get_buffer(take)
+			var b: PackedByteArray = source.get_buffer(take)
 			if b.size() != take:
 				return "read failed"
 			out.store_buffer(b)

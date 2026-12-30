@@ -38,13 +38,9 @@ static func required_space(delta_bytes: int, target_bytes: int) -> int:
 	# Reconstructed APK plus conservative installer staging copy and reserve.
 	return delta_bytes+2*target_bytes+RESERVE
 func base_path() -> String:
-	if not eligible() or not Engine.has_singleton("AndroidRuntime"): return ""
-	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
-	if activity == null or not activity.has_java_method("getPackageCodePath") or not activity.has_java_method("getPackageName"): return ""
-	if str(activity.getPackageName()) != PACKAGE: return ""
-	var path := str(activity.getPackageCodePath())
-	var f := FileAccess.open(path,FileAccess.READ)
-	return path if f != null and f.get_length()>0 and f.get_length()<=ApkDelta.LIMIT else ""
+	if not eligible(): return ""
+	var path := ApkDelta.installed_base_path()
+	return path if not path.is_empty() and ApkDelta.base_size(path)>0 else ""
 func cleanup(retain_verified := false) -> void:
 	for path in [PATCH,APK+".partial",RECEIPT+".tmp",APK,RECEIPT]:
 		if path in [APK,RECEIPT] and retain_verified: continue
@@ -100,7 +96,7 @@ static func source_identity_ok(info: Variant,old: String,target_code: int) -> bo
 	return info is Dictionary and AndroidApkIdentity.valid_code(info.get("code")) and AndroidApkIdentity.valid_code(target_code) and target_code > int(info.code) and info.get("package") == PACKAGE and info.get("version") == old and info.get("multiple") == false and info.get("signers") == [AndroidApkIdentity.ACTIVE_CERT]
 
 func verify_base(meta: Dictionary) -> void:
-	var actual := FileAccess.get_sha256(str(meta.base_path)).to_lower()
+	var actual := ApkDelta.hash_base(str(meta.base_path))
 	mx.lock()
 	worker_result = {"ok":not actual.is_empty() and actual == str(meta.base_digest)}
 	mx.unlock()

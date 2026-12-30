@@ -79,25 +79,23 @@ func _ready() -> void:
 	if not require(pins is Dictionary, "pins"): return
 	var wrapper = Engine.get_singleton("JavaClassWrapper")
 	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
-	var path = AndroidApkIdentity.invoke(wrapper,activity,"getPackageCodePath")
-	diag_value("base path raw",path)
-	var path_text := AndroidApkIdentity.java_text(wrapper,path)
-	print("DELTA_NATIVE_DIAG base path normalized=",path_text)
-	print("DELTA_NATIVE_DIAG Godot base exists=",FileAccess.file_exists(path_text))
-	var f := FileAccess.open(path_text,FileAccess.READ)
-	print("DELTA_NATIVE_DIAG Godot base open=",f != null," error=",FileAccess.get_open_error()," length=",f.get_length() if f != null else -1)
-	if f != null: f.close()
-	var godot_sha := FileAccess.get_sha256(path_text).to_lower()
-	print("DELTA_NATIVE_DIAG Godot base sha=",godot_sha," expected=",pins.base_sha256," target_bytes=",pins.target_bytes," base_bytes=",pins.base_bytes)
-	var java_file_class = wrapper.wrap("java.io.File")
-	var java_file = java_file_class.File(path_text)
-	diag_call(wrapper,java_file,"exists")
-	diag_call(wrapper,java_file,"canRead")
-	diag_call(wrapper,java_file,"length")
-	if not require(path is String and FileAccess.file_exists(path) and godot_sha == pins.base_sha256, "real installed APK readable and exact"): return
-	print("DELTA_NATIVE_BASE_HASH_OK")
-	var result := ApkDelta.reconstruct(path,PATCH,TARGET,pins.patch_sha256,pins.target_sha256,int(pins.target_bytes))
-	if not require(result.get("ok",false), "Godot reconstruct: "+str(result)): return
+	var path := ApkDelta.installed_base_path()
+	print("DELTA_NATIVE_DIAG installed self base path=",path," size=",ApkDelta.base_size(path))
+	if not require(not path.is_empty() and path == AndroidApkIdentity.invoke(wrapper,activity,"getPackageCodePath") and ApkDelta.base_size(path)==int(pins.base_bytes), "installed self APK path and size"): return
+	if not require(ApkDelta.open_base("user://delta-fixture-save.txt")==null, "reject arbitrary Android base path"): return
+	var worker_result: Array = []
+	var task := WorkerThreadPool.add_task(func():
+		var base_sha := ApkDelta.hash_base(path)
+		if base_sha != str(pins.base_sha256):
+			worker_result.append({"ok":false,"error":"base SHA mismatch","sha256":base_sha})
+			return
+		print("DELTA_NATIVE_BASE_HASH_OK")
+		worker_result.append(ApkDelta.reconstruct(path,PATCH,TARGET,str(pins.patch_sha256),str(pins.target_sha256),int(pins.target_bytes)))
+	,false,"native APK stream fixture")
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	if not require(worker_result.size()==1 and worker_result[0].get("ok",false), "Godot worker reconstruction: "+str(worker_result)): return
 	var archive := AndroidApkIdentity.verify_archive(TARGET,"4.2.3",139)
 	if not require(archive.get("ok",false), "Android archive reflection: "+str(archive)): return
 	print("DELTA_NATIVE_RECONSTRUCT_AND_CERT_OK")
