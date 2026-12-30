@@ -2,7 +2,7 @@ name: Verify Godot native Android incremental installation
 on:
   push:
     branches: [kiriko/android-native-boot-bounded-20261230]
-    paths: [.github/workflows/android-422-native-delta-test.yml, source/test/android-delta-native-fixture/project.godot, source/test/android-delta-native-fixture/run.sh, source/test/android-delta-native-fixture/probe.gd]
+    paths: [.github/workflows/android-422-native-delta-test.yml, source/test/android-delta-native-fixture/project.godot, source/test/android-delta-native-fixture/run.sh, source/test/android-delta-native-fixture/probe.gd, project/scripts/ApkDelta.gd]
 permissions:
   contents: read
 jobs:

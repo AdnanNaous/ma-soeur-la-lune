@@ -14,7 +14,8 @@ class JavaBaseReader extends RefCounted:
 	var wrapper: Variant
 	var raf: Variant
 	var channel: Variant
-	var buffer_class: Variant
+	var out: Variant
+	var dst: Variant
 	var length := 0
 	var position := 0
 	var failed := false
@@ -31,8 +32,19 @@ class JavaBaseReader extends RefCounted:
 			return false
 		length = size
 		channel = AndroidApkIdentity.invoke(wrapper,raf,"getChannel")
-		buffer_class = wrapper.wrap("java.nio.ByteBuffer")
-		if channel == null or buffer_class == null or wrapper.get_exception() != null:
+		var out_class = wrapper.wrap("java.io.ByteArrayOutputStream")
+		var channels = wrapper.wrap("java.nio.channels.Channels")
+		if channel == null or out_class == null or channels == null or wrapper.get_exception() != null:
+			close()
+			return false
+		# ByteBuffer.array() is exposed as JavaObject by Godot 4.6.3.
+		# ByteArrayOutputStream.toByteArray() is a typed byte[] on API29/35.
+		out = AndroidApkIdentity.invoke(wrapper,out_class,"ByteArrayOutputStream",[ApkDelta.CHUNK])
+		if out == null:
+			close()
+			return false
+		dst = AndroidApkIdentity.invoke(wrapper,channels,"newChannel",[out])
+		if dst == null:
 			close()
 			return false
 		return true
@@ -47,29 +59,39 @@ class JavaBaseReader extends RefCounted:
 		if failed or raf == null or count <= 0 or count > ApkDelta.CHUNK or count > length-position:
 			failed = true
 			return PackedByteArray()
-		var buffer = AndroidApkIdentity.invoke(wrapper,buffer_class,"allocate",[count])
-		if buffer == null:
+		AndroidApkIdentity.invoke(wrapper,out,"reset")
+		var empty_size = AndroidApkIdentity.invoke(wrapper,out,"size")
+		if not empty_size is int or empty_size != 0:
 			failed = true
 			return PackedByteArray()
 		var got := 0
 		while got < count:
-			var part = AndroidApkIdentity.invoke(wrapper,channel,"read",[buffer,position+got])
+			var part = AndroidApkIdentity.invoke(wrapper,channel,"transferTo",[position+got,count-got,dst])
 			if not part is int or part <= 0 or part > count-got:
 				failed = true
 				return PackedByteArray()
 			got += part
-		var bytes = AndroidApkIdentity.invoke(wrapper,buffer,"array")
+		var output_size = AndroidApkIdentity.invoke(wrapper,out,"size")
+		if not output_size is int or output_size != count:
+			failed = true
+			return PackedByteArray()
+		var bytes = AndroidApkIdentity.invoke(wrapper,out,"toByteArray")
 		if not bytes is PackedByteArray or bytes.size() != count:
 			failed = true
 			return PackedByteArray()
 		position += count
 		return bytes
 	func close() -> void:
+		if dst != null:
+			AndroidApkIdentity.invoke(wrapper,dst,"close")
+		if out != null:
+			AndroidApkIdentity.invoke(wrapper,out,"close")
 		if raf != null:
 			AndroidApkIdentity.invoke(wrapper,raf,"close")
 		raf = null
 		channel = null
-		buffer_class = null
+		out = null
+		dst = null
 		wrapper = null
 
 static func installed_base_path() -> String:
