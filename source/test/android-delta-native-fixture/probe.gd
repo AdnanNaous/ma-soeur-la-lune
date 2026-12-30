@@ -56,6 +56,31 @@ func diagnose_identity() -> void:
 		if bytes is PackedByteArray:
 			print("DELTA_NATIVE_DIAG active signer expected-match=", AndroidApkIdentity.certificate_sha(bytes) == AndroidApkIdentity.ACTIVE_CERT)
 	diag_value("installed_identity",AndroidApkIdentity.installed_identity())
+func diagnose_stream(path: String, lane: String) -> void:
+	print("DELTA_NATIVE_DIAG stream lane=",lane," path_matches=",ApkDelta.installed_base_path()==path)
+	var wrapper = Engine.get_singleton("JavaClassWrapper")
+	var klass = wrapper.wrap("java.io.RandomAccessFile")
+	var raf = diag_call(wrapper,klass,"RandomAccessFile",[path,"r"])
+	var channel = diag_call(wrapper,raf,"getChannel")
+	var buffers = wrapper.wrap("java.nio.ByteBuffer")
+	var buffer = diag_call(wrapper,buffers,"allocate",[16])
+	var read = diag_call(wrapper,channel,"read",[buffer,0])
+	diag_call(wrapper,buffer,"position")
+	var bytes = diag_call(wrapper,buffer,"array")
+	if bytes is PackedByteArray:
+		print("DELTA_NATIVE_DIAG NIO bytes=",bytes.slice(0,4).hex_encode()," lane=",lane)
+	# Independent public Java alternative, no raw path or unrestricted read.
+	var out_class = wrapper.wrap("java.io.ByteArrayOutputStream")
+	var out = diag_call(wrapper,out_class,"ByteArrayOutputStream",[16])
+	var channels = wrapper.wrap("java.nio.channels.Channels")
+	var dst = diag_call(wrapper,channels,"newChannel",[out])
+	var transferred = diag_call(wrapper,channel,"transferTo",[0,16,dst])
+	var transferred_bytes = diag_call(wrapper,out,"toByteArray")
+	if transferred_bytes is PackedByteArray:
+		print("DELTA_NATIVE_DIAG transferTo bytes=",transferred_bytes.slice(0,4).hex_encode()," lane=",lane)
+	diag_call(wrapper,dst,"close")
+	diag_call(wrapper,out,"close")
+	diag_call(wrapper,raf,"close")
 func _ready() -> void:
 	await get_tree().process_frame
 	var version := str(ProjectSettings.get_setting("application/config/version"))
@@ -83,8 +108,10 @@ func _ready() -> void:
 	print("DELTA_NATIVE_DIAG installed self base path=",path," size=",ApkDelta.base_size(path))
 	if not require(not path.is_empty() and path == AndroidApkIdentity.invoke(wrapper,activity,"getPackageCodePath") and ApkDelta.base_size(path)==int(pins.base_bytes), "installed self APK path and size"): return
 	if not require(ApkDelta.open_base("user://delta-fixture-save.txt")==null, "reject arbitrary Android base path"): return
+	diagnose_stream(path,"main")
 	var worker_result: Array = []
 	var task := WorkerThreadPool.add_task(func():
+		diagnose_stream(path,"worker")
 		var base_sha := ApkDelta.hash_base(path)
 		if base_sha != str(pins.base_sha256):
 			worker_result.append({"ok":false,"error":"base SHA mismatch","sha256":base_sha})

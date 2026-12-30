@@ -57,7 +57,10 @@ adb shell monkey -p "$pkg" 1
 wait_log() {
     local pat="$1"
     for i in $(seq 1 120); do
-        adb logcat -d > "$work/device.log"
+        if ! timeout -k 3s 15s adb logcat -d > "$work/device.log"; then
+            timeout -k 3s 45s adb wait-for-device || return 1
+            continue
+        fi
         if grep -q 'DELTA_NATIVE_FAIL' "$work/device.log"; then grep 'DELTA_NATIVE_FAIL' "$work/device.log"; exit 1; fi
         if grep -q "$pat" "$work/device.log"; then return; fi
         sleep 2
