@@ -6,9 +6,22 @@ class_name AndroidApkIdentity extends RefCounted
 const PACKAGE := "com.vc351.masoeurlalune"
 const ACTIVE_CERT := "ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204"
 const GET_SIGNING_CERTIFICATES := 0x08000000 # PackageManager, API28+
+# API29 getPackageArchiveInfo only collects certs when this legacy bit is also set.
+# We still inspect only modern signingInfo.getApkContentsSigners, never legacy signatures.
+const GET_SIGNATURES := 0x00000040
+const ARCHIVE_SIGNER_FLAGS := GET_SIGNING_CERTIFICATES | GET_SIGNATURES
 const MAX_VERSION_CODE := 2100000000
 static func valid_code(code: Variant) -> bool:
 	return code is int and code > 0 and code <= MAX_VERSION_CODE
+# Godot 4.6.3 JNI returns Java primitive booleans as int 0/1 on Android.
+# Accept exactly those values or a native bool, never truthiness of unknown data.
+static func java_boolean(value: Variant) -> Variant:
+	if value is bool: return value
+	if value is int and (value == 0 or value == 1): return value == 1
+	return null
+static func java_true(value: Variant) -> bool:
+	var normalized = java_boolean(value)
+	return normalized is bool and normalized
 static func deny(why: String) -> Dictionary:
 	return {"ok":false,"error":why}
 static func verify_metadata(installed: Variant, archive: Variant, version: String, code: int) -> Dictionary:
@@ -19,7 +32,7 @@ static func verify_metadata(installed: Variant, archive: Variant, version: Strin
 	for row in [installed,archive]:
 		if row.get("package") != PACKAGE:
 			return deny("Wrong package identity")
-		if row.get("multiple") != false or not row.get("signers") is Array or row.signers.size() != 1 or row.signers[0] != ACTIVE_CERT:
+		if not row.get("multiple") is bool or row.get("multiple") != false or not row.get("signers") is Array or row.signers.size() != 1 or row.signers[0] != ACTIVE_CERT:
 			return deny("Active signing certificate is not the pinned private release signer")
 	if archive.get("version") != version or archive.get("code") != code:
 		return deny("Wrong target versionName or versionCode")
@@ -53,7 +66,7 @@ static func read_info(wrapper: Variant, info: Variant) -> Variant:
 	var version := java_text(wrapper,public_field(wrapper,info,"versionName"))
 	var code = invoke(wrapper,info,"getLongVersionCode")
 	var signing = public_field(wrapper,info,"signingInfo")
-	var multiple = invoke(wrapper,signing,"hasMultipleSigners")
+	var multiple = java_boolean(invoke(wrapper,signing,"hasMultipleSigners"))
 	var signers = invoke(wrapper,signing,"getApkContentsSigners")
 	if package.is_empty() or version.is_empty() or not valid_code(code) or not multiple is bool or multiple or not signers is Array or signers.size()!=1:
 		return null
@@ -79,5 +92,5 @@ static func verify_archive(path: String, version: String, code: int) -> Dictiona
 	var pm = invoke(wrapper,activity,"getPackageManager")
 	if pm == null: return deny("Android PackageManager unavailable")
 	var installed = invoke(wrapper,pm,"getPackageInfo",[PACKAGE,GET_SIGNING_CERTIFICATES])
-	var apk = invoke(wrapper,pm,"getPackageArchiveInfo",[ProjectSettings.globalize_path(path),GET_SIGNING_CERTIFICATES])
+	var apk = invoke(wrapper,pm,"getPackageArchiveInfo",[ProjectSettings.globalize_path(path),ARCHIVE_SIGNER_FLAGS])
 	return verify_metadata(read_info(wrapper,installed),read_info(wrapper,apk),version,code)

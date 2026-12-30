@@ -269,7 +269,7 @@ func install() -> Error:
 	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
 	var wrapper = Engine.get_singleton("JavaClassWrapper")
 	var pm = AndroidApkIdentity.invoke(wrapper,activity,"getPackageManager")
-	if AndroidApkIdentity.invoke(wrapper,pm,"canRequestPackageInstalls") != true:
+	if not AndroidApkIdentity.java_true(AndroidApkIdentity.invoke(wrapper,pm,"canRequestPackageInstalls")):
 		detail = "Allow installation from this app in Android settings, then retry Install."
 		changed.emit()
 		return ERR_UNAUTHORIZED

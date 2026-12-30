@@ -88,7 +88,8 @@ func _ready() -> void:
 	if not require(archive.get("ok",false), "Android archive reflection: "+str(archive)): return
 	print("DELTA_NATIVE_RECONSTRUCT_AND_CERT_OK")
 	var pm = AndroidApkIdentity.invoke(wrapper,activity,"getPackageManager")
-	if not require(AndroidApkIdentity.invoke(wrapper,pm,"canRequestPackageInstalls") == true, "installer permission"): return
+	if not require(AndroidApkIdentity.java_true(AndroidApkIdentity.invoke(wrapper,pm,"canRequestPackageInstalls")), "installer permission"): return
+	print("DELTA_NATIVE_INSTALL_PERMISSION_OK")
 	var err := OS.shell_open(ProjectSettings.globalize_path(TARGET))
 	if not require(err==OK, "installer handoff "+str(err)): return
 	print("DELTA_NATIVE_INSTALLER_OPENED")
