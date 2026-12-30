@@ -37,31 +37,7 @@ done
 run_test "$tmp/pure" '^UPDATE_CHECK_TEST checks=[1-9][0-9]* failures=0$' updater --script res://scripts/TestUpdateCheck.gd
 run_test "$tmp/pure" '^SETTINGS_STORE_TEST checks=[1-9][0-9]* failures=0$' settings --script res://scripts/TestSettingsStore.gd
 run_test "$tmp/pure" '^TRANSITION_BUDGET_TEST checks=[1-9][0-9]* failures=0$' streaming --script res://scripts/TestTransitionBudget.gd
-run_test "$tmp/pure" '^FRAME_PACING_TEST checks=[1-9][0-9]* failures=0=[1-9][0-9]* FAILURES=0$' rules --script res://scripts/TestPuzzleRules.gd
-run_test "$tmp/pure" '^LANTERN_FX_CHECKS=[1-9][0-9]* FAILURES=0$' lantern --script res://scripts/TestLanternFxBudget.gd
-run_test "$tmp/pure" '^CAMERA_PRESENTATION_CHECKS=[1-9][0-9]* FAILURES=0$' presentation --script res://scripts/TestCameraPresentationBudget.gd
-run_test "$tmp/pure" '^GOAL_GUIDE_CHECKS=[1-9][0-9]* FAILURES=0$' goals --script res://scripts/TestGoalGuide.gd
-run_test "$tmp/pure" '^MUSIC_BLEND_CHECKS=[1-9][0-9]* FAILURES=0$' music --script res://scripts/TestMusicBlend.gd
-# These scenes exercise actual game classes with no production art or exported APK.
-cp -a "$repo/project/project.godot" "$repo/project/Main.tscn" "$repo/project/look.tscn" "$repo/project"/icon*.png "$repo/project/scripts" "$repo/project/shaders" "$repo/project/data" "$tmp/game/"
-cp "$repo/source/test/ControlSafety.tscn" "$tmp/game/ControlSafety.tscn"
-"$engine" --headless --path "$tmp/game" --editor --import --quit > "$tmp/import-game.log" 2>&1 || { cat "$tmp/import-game.log"; exit 1; }
-if grep -Eq 'SCRIPT ERROR:|Parse Error|Compile Error|Failed to load script' "$tmp/import-game.log"; then cat "$tmp/import-game.log"; exit 1; fi
-run_test "$tmp/game" '^CONTROL END: [1-9][0-9]* passed; 0 failed$' controls res://ControlSafety.tscn -- --control-safety
-run_test "$tmp/game" '^COOL_SAMPLE_TEST checks=[1-9][0-9]* failures=0$' thermal res://scripts/TestCoolFrameWindow.tscn -- --control-safety
-run_test "$tmp/game" '^MOBILE_SWIPE_CHECKS=[1-9][0-9]* FAILURES=0$' swipe res://scripts/TestMobileSwipe.tscn -- --control-safety
-run_test "$tmp/game" '^EPILOGUE_CHECKS=[1-9][0-9]* FAILURES=0$' epilogue res://scripts/TestEpilogue.tscn -- --control-safety
-run_test "$tmp/game" '^MOBILE_HARDWARE_CHECKS=[1-9][0-9]* FAILURES=0$' hardware res://scripts/TestMobileHardware.tscn -- --control-safety
-run_test "$tmp/game" '^COMBAT_READABILITY_CHECKS=[1-9][0-9]* FAILURES=0$' combat res://scripts/TestCombatReadability.tscn -- --control-safety
-python3 -B "$repo/source/test/test_release_identity.py"
-python3 -B "$repo/source/test/test_neutral_dressing.py"
-python3 -B "$repo/source/test/test_apk_size_report.py"
-python3 -B "$repo/source/test/test_check_compact_imports.py"
-python3 -B "$repo/source/test/test_audit_texture_atlases.py"
-python3 -B "$repo/source/test/test_stage_mobile_imports.py"
-echo "MOBILE SOURCE SUITE PASSED"
-
- frame-pacing --script res://scripts/TestFramePacing.gd
+run_test "$tmp/pure" '^FRAME_PACING_TEST checks=[1-9][0-9]* failures=0$' frame-pacing --script res://scripts/TestFramePacing.gd
 run_test "$tmp/pure" '^PUZZLE_RULES_CHECKS=[1-9][0-9]* FAILURES=0$' rules --script res://scripts/TestPuzzleRules.gd
 run_test "$tmp/pure" '^LANTERN_FX_CHECKS=[1-9][0-9]* FAILURES=0$' lantern --script res://scripts/TestLanternFxBudget.gd
 run_test "$tmp/pure" '^CAMERA_PRESENTATION_CHECKS=[1-9][0-9]* FAILURES=0$' presentation --script res://scripts/TestCameraPresentationBudget.gd
