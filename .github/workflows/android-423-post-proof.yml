@@ -1,0 +1,56 @@
+name: Android 4.2.3 actual post renderer review
+on:
+  push:
+    branches: [kiriko/android-423-post-budget-review-20261230]
+    paths: [.github/workflows/android-423-post-proof.yml]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      V: 4.6.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin engine and renderer
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/$V-stable
+          curl -fsSL --retry 3 --max-time 300 -o "$RUNNER_TEMP/g.zip" "$B/Godot_v$V-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP/g"
+          mv "$RUNNER_TEMP/g/Godot_v$V-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y xvfb libgl1-mesa-dri; fi
+          python3 -m pip install --quiet Pillow
+      - name: Execute existing source tests with new post policy
+        run: |
+          GODOT="$RUNNER_TEMP/godot" timeout 400 bash source/test/run-mobile-source-checks.sh 2>&1 | tee "$RUNNER_TEMP/source-checks.log"
+          grep -q 'MOBILE SOURCE SUITE PASSED' "$RUNNER_TEMP/source-checks.log"
+      - name: Stage exact 4.2.2 Lite artwork (no Android export)
+        run: |
+          python3 -B source/test/stage_mobile_imports.py --project project --compact-npcs --compact-small-npcs
+          sed -i 's#^textures/vram_compression/import_s3tc_bptc=.*#textures/vram_compression/import_s3tc_bptc=false#' project/project.godot
+          timeout 3000 "$RUNNER_TEMP/godot" --headless --path project --import > "$RUNNER_TEMP/import.log" 2>&1
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          python3 -B source/test/check_compact_imports.py --project project
+          python3 -B source/test/stage_lite_mip_tail.py --project project --proof "$RUNNER_TEMP/lite-tail-proof.json"
+          timeout 420 "$RUNNER_TEMP/godot" --headless --path project --script "$GITHUB_WORKSPACE/source/test/lite-native-proof.gd" > "$RUNNER_TEMP/lite-native.log" 2>&1
+          grep -Eq 'LITE_NATIVE_ACTUAL_CUTS=[0-9]+ FAILURES=0 FILES=117' "$RUNNER_TEMP/lite-native.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Lite actual cache missing|Lite actual mip read invalid' "$RUNNER_TEMP/lite-native.log"; then exit 1; fi
+      - name: Real paired post render scene and local cue comparisons
+        run: |
+          GODOT="$RUNNER_TEMP/godot" bash source/test/run-mobile-post-scenes.sh "$RUNNER_TEMP/post-scenes"
+      - name: Retain exact evidence (including failed captures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-423-post-render-evidence
+          path: |
+            ${{ runner.temp }}/source-checks.log
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/lite-tail-proof.json
+            ${{ runner.temp }}/lite-native.log
+            ${{ runner.temp }}/post-scenes/**/areas.log
+            ${{ runner.temp }}/post-scenes/**/at_*.png
+            ${{ runner.temp }}/post-scenes/comparison.json
+          if-no-files-found: warn
+          retention-days: 14
