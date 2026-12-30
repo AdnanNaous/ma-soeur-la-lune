@@ -8,15 +8,15 @@ A free 2.5D horror adventure. Your sister is gone, and the moon has not moved fo
 
 [**Android Lite · 642.8 MB**](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1-lite/MaSoeurLaLune-Lite.apk) &nbsp; | &nbsp; [**Android Full · 995.1 MB**](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1/MaSoeurLaLune.apk)
 
-[**Windows PC · 1.04 GB (Preview)**](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only/MaSoeurLaLune-Windows-Preview.zip)
+[**Windows PC · 1.04 GB**](https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only/MaSoeurLaLune-Windows-Preview.zip)
 
 Android 10+ · Windows · Free · Single-player · ~30 minutes · Horror 18+
 
 </div>
 
-**Android 4.2.1:** Download the APK and install it. If updating, back up your save and do not uninstall or clear the existing app. Lite has reduced texture detail; the first village and lantern strike have been adjusted; actual phone performance remains to be tested. The in-game Updates menu offers the Full APK (995.1 MB); Lite remains a direct download.
+**Android 4.2.1:** Download the APK and install it. If updating, back up your save and do not uninstall or clear the existing app. Lite has reduced texture detail; the first village and lantern strike have been adjusted; actual phone performance remains to be tested. Existing 4.2.0 clients offer the Full APK in-game. For Lite use the direct download; edition-specific incremental updates are being completed.
 
-**Windows:** Extract the ZIP and open the launcher. The current PC preview works offline.
+**Windows 4.2.1:** Extract the ZIP and open the launcher. This package works offline; automatic online updates are being completed.
 
 ---
 
