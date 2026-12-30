@@ -25,7 +25,7 @@ IGNORE = {
  'Menu': {'SFX','Pan%d'},
  'UI': {'SAY'},
  'Q': {'LQ','AndroidRuntime'},
- 'UpdateCheck': {'MaSoeurLaLune.apk','MaSoeurLaLune-from-','Accept: application/vnd.github+json','User-Agent: MaSoeurLaLune-UpdateCheck'},
+ 'UpdateCheck': {'.msld','MaSoeurLaLune-Lite-from-','MaSoeurLaLune-Lite.apk','MaSoeurLaLune.apk','MaSoeurLaLune-from-','Accept: application/vnd.github+json','User-Agent: MaSoeurLaLune-UpdateCheck'},
  'Main': {'TestWatch','Test','.remap','.uid','.gdshader','STREAM ','TRANSITION begin ',' gpu=',' quality=',' free=',' resident=',' pending=','REPAIR a place that never came: %s at %s, room %s, pictures %.4f, missing %s','TRANSITION end ',' ms=',' ready=','.bak'},
  'AndroidDeltaDownload': {'User-Agent: MaSoeurLaLune-Delta','.msld','.partial','.tmp','AndroidRuntime','JavaClassWrapper'},
  'Goals': set(), 'SwipePrompt': set(),
