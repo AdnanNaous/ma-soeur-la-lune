@@ -99,24 +99,41 @@ import sys,re,xml.etree.ElementTree as E
 try:r=E.parse(sys.argv[1])
 except Exception:sys.exit()
 nodes=list(r.iter("node"))
+def coords(n):
+    m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
+    if not m:return None
+    a,b,c,d=map(int,m.groups())
+    return ((a+c)//2,(b+d)//2) if c>a and d>b else None
+# Observed on both API29 and API35: first-launch immersive education overlays
+# the actual installer. Dismiss only this exact OS tutorial, not a warning.
+if any(n.get("package")=="android" and n.get("resource-id")=="android:id/immersive_cling_title" and n.get("text")=="Viewing full screen" for n in nodes):
+    for n in nodes:
+        if n.get("package")=="android" and n.get("resource-id")=="android:id/ok" and n.get("text")=="Got it" and n.get("enabled")=="true":
+            point=coords(n)
+            if point: print("EDUCATION",*point);sys.exit()
+    sys.exit()
 installers=("com.google.android.packageinstaller","com.android.packageinstaller","com.android.permissioncontroller","com.google.android.permissioncontroller")
 # This is a known, disposable signed test fixture; only an explicitly labeled
 # positive installer action is eligible.
 for n in nodes:
     label=(n.get("text","") or n.get("content-desc","")).strip().lower()
     if n.get("package") not in installers or n.get("enabled")!="true" or label not in ("update","install"):continue
-    m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
-    if m:
-        a,b,c,d=map(int,m.groups())
-        if c>a and d>b:
-            print((a+c)//2,(b+d)//2);break
+    point=coords(n)
+    if point:
+        print("INSTALL",*point);break
 PY
 )
         if [[ -n "$xy" ]]; then
-            echo "FIXTURE_VISIBLE_INSTALLER_CONSENT iteration=$i"
-            timeout -k 3s 10s adb shell input tap $xy
-            consented=1
-            break
+            read -r kind x y <<< "$xy"
+            if [[ "$kind" == EDUCATION ]]; then
+                echo "FIXTURE_IMMERSIVE_EDUCATION_DISMISSED iteration=$i"
+                timeout -k 3s 10s adb shell input tap "$x" "$y"
+            elif [[ "$kind" == INSTALL ]]; then
+                echo "FIXTURE_VISIBLE_INSTALLER_CONSENT iteration=$i"
+                timeout -k 3s 10s adb shell input tap "$x" "$y"
+                consented=1
+                break
+            fi
         fi
     fi
     sleep 2
