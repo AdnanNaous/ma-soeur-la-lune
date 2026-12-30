@@ -67,12 +67,14 @@ func _ready() -> void:
 	check(I18n.tr_text("That was me.")=="كنتُ أنا.","correct first-person Arabic dialogue")
 	check(I18n.tr_text("Kneel at the fire.")=="اجثي عند الموقد.","precise neutral action wording")
 	var credits := I18n.tr_text("Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.")
-	check(credits.contains("\u2066Poly Haven\u2069") and credits.contains("\u2066Quaternius\u2069") and credits.contains("\u2066SFXMint\u2069"),"credits isolate Latin source names")
+	check(credits.contains("\u2066Poly\u00a0Haven\u2069") and credits.contains("\u2066Quaternius\u2069") and credits.contains("\u2066SFXMint\u2069"),"credits isolate Latin source names")
 	var author := I18n.tr_text("A game by Adnan Naous (VC351).")
 	check(author.contains("\u2066(VC351)\u2069"),"author alias stays LTR")
 	var version := I18n.fmt("%s · v%s is available (%s).",["v4.2.2","4.2.3","51 ميغابايت"])
 	check(version.contains("\u2068v4.2.2\u2069") and version.contains("\u2066v4.2.3\u2069"),"mixed update version direction")
-	for src in [credits,author,version,I18n.tr_text("Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL).")]:
+	var font_credit := I18n.tr_text("Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL).")
+	check(font_credit.contains("\u2066SIL\u00a0OFL\u2069"),"font license remains one LTR token")
+	for src in [credits,author,version,font_credit]:
 		for width in [480.0,720.0,1100.0]:
 			var paragraph := I18n.paragraph(src,f,52,width,HORIZONTAL_ALIGNMENT_RIGHT,4)
 			check(paragraph.get_size().x<=width+.5,"mixed Arabic paragraph remains bounded")

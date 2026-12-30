@@ -102,6 +102,7 @@ func run() -> void:
 		await settle()
 		check(dialogue.tx.visible_characters==-1,"dialogue fully revealed "+lang)
 		check(dialogue.tx.text_direction==(Control.TEXT_DIRECTION_RTL if lang=="ar" else Control.TEXT_DIRECTION_LTR),"real dialogue direction "+lang)
+		check(dialogue.tx.horizontal_alignment==HORIZONTAL_ALIGNMENT_LEFT,"real logical reading-start alignment "+lang)
 		check(dialogue.tx.get_content_height()<=dialogue.tx.size.y+1.0,"real dialogue bounded "+lang)
 		await capture(lang+"-dialogue")
 		dialogue.queue_free()

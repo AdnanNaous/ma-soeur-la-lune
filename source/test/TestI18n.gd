@@ -51,7 +51,7 @@ func run() -> void:
 	node.nm = Label.new()
 	node.plain_line = ar
 	node.font_for("m")
-	check("dialogue RTL and joined reveal",node.tx.text_direction == Control.TEXT_DIRECTION_RTL and node.tx.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT and node.tx.visible_characters_behavior == TextServer.VC_CHARS_AFTER_SHAPING and node.tx.get_theme_font("normal_font") == I18n.arabic_font())
+	check("dialogue RTL start alignment and joined reveal",node.tx.text_direction == Control.TEXT_DIRECTION_RTL and node.tx.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and node.tx.visible_characters_behavior == TextServer.VC_CHARS_AFTER_SHAPING and node.tx.get_theme_font("normal_font") == I18n.arabic_font())
 	node.plain_line = "English dialog"
 	node.font_for("m")
 	check("dialogue English original font",node.tx.text_direction == Control.TEXT_DIRECTION_LTR and node.tx.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and node.tx.get_theme_font("normal_font") == UI.fb)
