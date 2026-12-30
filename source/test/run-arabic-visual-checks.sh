@@ -19,5 +19,5 @@ for size in 1280x720 1536x648; do
   LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" "$engine" --path "$tmp" --rendering-method gl_compatibility --audio-driver Dummy --resolution "$size" res://TestArabicVisual.tscn -- --control-safety --out="$dest/$size" > "$dest/$size/run.log" 2>&1
   grep -Eq 'ARABIC_VISUAL_CONTROLS_CHECKS=[0-9]+ FAILURES=0' "$dest/$size/run.log"
   if grep -Eq 'SCRIPT ERROR:|Parse Error|Compile Error' "$dest/$size/run.log"; then exit 1; fi
-  [[ "$(find "$dest/$size" -maxdepth 1 -name '*.png' | wc -l)" == 6 ]]
+  [[ "$(find "$dest/$size" -maxdepth 1 -name '*.png' | wc -l)" == 8 ]]
 done

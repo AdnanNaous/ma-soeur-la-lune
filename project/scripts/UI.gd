@@ -242,11 +242,6 @@ static func display_font(f: Font,t: String) -> Font:
 static func text_size(f: Font,t: String,z_: int) -> Vector2:
 	var value := I18n.tr_text(t)
 	return I18n.font_for(f,value).get_string_size(value,0,-1,z_,0,I18n.shaping_direction(value))
-static func paragraph_size(f: Font,t: String,w: float,z_: int) -> Vector2:
-	var value := I18n.tr_text(t)
-	if I18n.contains_arabic(value):
-		return I18n.paragraph(value,f,z_,w,HORIZONTAL_ALIGNMENT_RIGHT,4.0).get_size()
-	return f.get_multiline_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,w,z_)
 static func outline(l: Label, w: int, c := Color(0,0,0,.62)) -> void:
 	l.add_theme_constant_override("outline_size",w)
 	l.add_theme_color_override("font_outline_color",c)

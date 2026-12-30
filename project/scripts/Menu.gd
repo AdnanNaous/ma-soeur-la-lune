@@ -360,18 +360,20 @@ func settings() -> void:
 				update_page(y)
 		"about":
 			var y0 := y
-			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
-			y += UI.z(62)*1.35
+			y += credit_paragraph("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0),w,y)+10.0
 			var author_z := UI.read(42,2.8)
-			var author_h := maxf(60.0,UI.paragraph_size(UI.fb,"A game by Adnan Naous (VC351).",w,author_z).y)
-			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,author_z,Color(.88,.90,.98)),Vector2(0,y),Vector2(w,author_h))
-			y += maxf(author_h+22.0,author_z*1.9)
+			y += maxf(credit_paragraph("A game by Adnan Naous (VC351).",UI.fb,author_z,Color(.88,.90,.98),w,y)+22.0,author_z*1.9)
 			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL)."]:
 				var z := UI.read(42,2.8)
-				var paragraph_h := maxf(60.0,UI.paragraph_size(UI.fb,t,w,z).y)
-				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,paragraph_h))
-				y += paragraph_h+22.0
+				y += credit_paragraph(t,UI.fb,z,Color(.74,.79,.92),w,y)+22.0
 			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
+func credit_paragraph(t: String, f: Font, z: int, c: Color, w: float, y: float) -> float:
+	# A Label's actual wrapped minimum height includes its line spacing and fallback font metrics.
+	# Do not advance the next paragraph using separate Font/TextParagraph approximations.
+	var l := UI.para(t,f,z,c)
+	put(l,Vector2(0,y),Vector2(w,60.0))
+	l.size.y = maxf(l.size.y,l.get_combined_minimum_size().y)
+	return l.size.y
 func hd_background_row(y: float) -> float:
 	var manager: HDBackgroundDownload = G.main.hd_backgrounds.download
 	var w := body.size.x

@@ -24,6 +24,7 @@ func check(ok: bool,label: String) -> void:
 func _ready() -> void:
 	Desk.set_process(false)
 	Desk.set_process_input(false)
+	Snd.set_process(false)
 	call_deferred("run")
 func settle() -> void:
 	for i in 60:
@@ -85,6 +86,9 @@ func run() -> void:
 				count+=1
 		check(count>=6,"real credit paragraphs present "+lang)
 		await capture(lang+"-credits")
+		menu.body.y = menu.body.most
+		await settle()
+		await capture(lang+"-credits-bottom")
 		menu.go("p:text")
 		await settle()
 		await capture(lang+"-language")
