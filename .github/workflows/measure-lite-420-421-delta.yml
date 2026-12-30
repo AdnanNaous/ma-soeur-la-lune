@@ -1,0 +1,70 @@
+name: Measure exact Android Lite 4.2.0 to 4.2.1 update
+on:
+  push:
+    branches: [kiriko/lite-delta-measure-20261230]
+    paths: [LITE-DELTA-MEASURE-APPROVED]
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/lite-delta-measure-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Pin the exact two signed public Lite packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/lite-delta"; mkdir -p "$w" "$w/report"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["LITE-DELTA-MEASURE-APPROVED"]' >/dev/null
+          gh api "$repo/contents/LITE-DELTA-MEASURE-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$w/marker"
+          printf '%s\n' 'MEASURE-LITE-420-421-ONLY-NO-PUBLISH' | cmp -s - "$w/marker"
+          gh api "$repo/contents/source/release/apk_delta.py?ref=b832405abced4a6852f69604c28ba818c407ec6a" --jq .content | base64 -d > "$w/apk_delta.py"
+          expected() {
+            local id="$1" tag="$2" n="$3" h="$4" out="$5"
+            gh api "$repo/releases/$id" > "$w/$out.json"
+            jq -e --arg tag "$tag" --argjson n "$n" --arg hash "sha256:$h" '
+              .tag_name==$tag and .draft==false and .prerelease==false and
+              ([.assets[]|select(.name=="MaSoeurLaLune-Lite.apk" and .state=="uploaded" and .size==$n and .digest==$hash)]|length)==1
+            ' "$w/$out.json" >/dev/null
+            url="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/$tag/MaSoeurLaLune-Lite.apk"
+            curl -fLsS --proto '=https' --proto-redir '=https' --max-redirs 3 --max-time 600 --max-filesize "$n" "$url" -o "$w/$out.apk"
+            test "$(stat -c %s "$w/$out.apk")" = "$n"
+            echo "$h  $w/$out.apk" | sha256sum -c -
+          }
+          expected 503099219 ma-soeur-la-lune-4.2.0-lite 642779806 639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f old
+          expected 503195900 ma-soeur-la-lune-4.2.1-lite 642787998 d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc new
+      - name: Compute and independently reconstruct exact signed target bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/lite-delta"
+          python3 -B "$w/apk_delta.py" build "$w/old.apk" "$w/new.apk" "$w/MaSoeurLaLune-Lite-4.2.0-to-4.2.1.msld" > "$w/report/measurement.json"
+          cat "$w/report/measurement.json"
+          patch="$w/MaSoeurLaLune-Lite-4.2.0-to-4.2.1.msld"
+          h=$(sha256sum "$patch" | cut -d' ' -f1)
+          python3 -B "$w/apk_delta.py" apply "$w/old.apk" "$patch" "$w/rebuilt.apk" --patch-sha "$h" --target-sha d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc
+          cmp -s "$w/rebuilt.apk" "$w/new.apk"
+          signer=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$signer"
+          "$signer" verify --verbose --print-certs --min-sdk-version 29 "$w/rebuilt.apk" > "$w/report/signer.txt"
+          grep -q 'ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204' "$w/report/signer.txt"
+          echo 'Exact reconstructed APK matches official byte-for-byte; Android signature verified.' > "$w/report/proof.txt"
+          n=$(stat -c %s "$patch")
+          echo "LITE_DELTA_EXACT_BYTES $n $h"
+          if (( n*5 < 642787998*4 )); then
+            mv "$patch" "$w/report/"
+          else
+            echo 'Not useful enough to retain per 80% size gate.' >> "$w/report/proof.txt"
+          fi
+      - name: Retain measured patch and small proof privately
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-Lite-exact-delta-proof
+          path: ${{ runner.temp }}/lite-delta/report/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
