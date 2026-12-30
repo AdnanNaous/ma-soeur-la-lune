@@ -413,7 +413,7 @@ static func localized_update_summary(update: UpdateCheck) -> String:
 	match update.state:
 		"checking": return I18n.fmt("%s · Checking…",update.version_label())
 		"current": return I18n.fmt("%s · You're up to date.",update.version_label())
-		"available": return I18n.fmt("%s · v%s is available (%s).",[update.version_label(),str(update.available.version),update.size_text()])
+		"available": return I18n.fmt("%s · v%s is available (%s).",[update.version_label(),str(update.available.version),update.offered_size_text()])
 		"offline": return I18n.fmt("%s · Could not connect. Play offline.",update.version_label())
 		"unavailable": return I18n.fmt("%s · No verified update available.",update.version_label())
 		"preview": return I18n.tr_text("Test build · Public updates are disabled.")
@@ -436,9 +436,25 @@ func update_page(y: float) -> void:
 	if OS.has_feature("windows"):
 		return
 	y = head("Game updates",y)
+	# This independent metadata-only action stays available even when an
+	# update is already offered. No APK or patch transfer starts on a check.
+	var check_row := Row.new("Check for updates","Checks this edition only. No download starts.",42)
+	var check_refresh := func():
+		if not is_instance_valid(check_row): return
+		check_row.right = "Wait" if update.delta_busy() or update.state == "checking" else "Check"
+		check_row.queue_redraw()
+	check_refresh.call()
+	put(check_row,Vector2(0,y),Vector2(w,maxf(120.0,Row.high(check_row,w))))
+	update.changed.connect(check_refresh)
+	check_row.tree_exiting.connect(func():
+		if is_instance_valid(update) and update.changed.is_connected(check_refresh): update.changed.disconnect(check_refresh),CONNECT_ONE_SHOT)
+	check_row.tapped.connect(func():
+		if not update.delta_busy() and update.state != "checking": update.check())
+	y += check_row.size.y+12.0
 	var initial_summary := update.delta_summary() if not update.delta_summary().is_empty() else localized_update_summary(update)
-	var row := Row.new("Published version",initial_summary,42)
-	row.right = I18n.tr_text(update.delta_action()) if not update.delta_action().is_empty() else ("Download" if update.state == "available" else "Check")
+	var row := Row.new("Published version · Lite" if update.edition == UpdateCheck.LITE_EDITION else "Published version · Full",initial_summary,42)
+	row.arrow_when_empty = false
+	row.right = I18n.tr_text(update.delta_action()) if not update.delta_action().is_empty() else ("Download" if update.state == "available" else ("Wait" if update.state == "checking" else ""))
 	var row_height := maxf(150.0,Row.high(row,w))
 	# Reserve height for the longest localized delta status, keeping subsequent
 	# controls in place while streaming updates redraw the row.
@@ -451,7 +467,7 @@ func update_page(y: float) -> void:
 	var refresh := func():
 		if is_instance_valid(row):
 			row.sub = update.delta_summary() if not update.delta_summary().is_empty() else localized_update_summary(update)
-			row.right = I18n.tr_text(update.delta_action()) if not update.delta_action().is_empty() else ("Download" if update.state == "available" else ("Wait" if update.state == "checking" else "Check"))
+			row.right = I18n.tr_text(update.delta_action()) if not update.delta_action().is_empty() else ("Download" if update.state == "available" else ("Wait" if update.state == "checking" else ""))
 			row.queue_redraw()
 	update.changed.connect(refresh)
 	row.tree_exiting.connect(func():
@@ -463,8 +479,10 @@ func update_page(y: float) -> void:
 			update.cancel_delta()
 		elif patch_action == "Wait":
 			return
-		elif patch_action == "Patch":
+		elif patch_action in ["Patch","Retry"]:
 			confirm(I18n.fmt("Download and verify a smaller update (%s)? The installed APK must match exactly. Android will ask before installation.",update.delta_size_text()),"Download","Cancel",func(): update.start_delta())
+		elif patch_action == "Unavailable":
+			return
 		elif patch_action == "Install":
 			confirm("Install the verified update? Keep your existing app to preserve saves. Android will ask before installation.","Install","Cancel",func():
 				update.install_delta())
@@ -472,21 +490,30 @@ func update_page(y: float) -> void:
 			confirm(I18n.fmt("Download the official Android update (%s)? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.",update.size_text()),"Download","Cancel",func():
 				if update.download() != OK:
 					update.state = "offline"
-					update.changed.emit())
-		elif update.state != "checking":
-			update.check())
+					update.changed.emit()))
 	y += row.size.y+12.0
 	# Feature-enabled Android builds always retain a separate full-download
 	# consent route, including after install permission denial or patch failure.
 	if is_instance_valid(update.delta_manager):
-		var full := Row.new(I18n.tr_text("Full package"),I18n.tr_text("Optional fallback. Uses more data than a patch."),42)
-		full.right = "Download"
+		var full := Row.new(I18n.tr_text("Full package (same edition)"),I18n.tr_text("Optional fallback. Uses more data than a patch."),42)
+		full.arrow_when_empty = false
+		full.right = "Download" if update.state == "available" else ""
+		var full_refresh := func():
+			if not is_instance_valid(full): return
+			full.sub = I18n.fmt("Optional fallback. Full package size: %s.",update.size_text()) if update.state == "available" else I18n.tr_text("Optional fallback. Uses more data than a patch.")
+			full.right = "Wait" if update.delta_manager.state in ["validating","downloading","reconstructing"] or update.state == "checking" else ("Download" if update.state == "available" else "")
+			full.queue_redraw()
+		full_refresh.call()
+		update.changed.connect(full_refresh)
+		full.tree_exiting.connect(func():
+			if is_instance_valid(update) and update.changed.is_connected(full_refresh): update.changed.disconnect(full_refresh),CONNECT_ONE_SHOT)
 		put(full,Vector2(0,y),Vector2(w,maxf(120.0,Row.high(full,w))))
 		full.tapped.connect(func():
-			if update.state == "available" and update.delta_manager.state != "reconstructing":
+			if update.delta_manager.state in ["validating","downloading","reconstructing"]: return
+			if update.state == "available":
 				confirm(I18n.fmt("Download the official Android update (%s)? Android will ask before installation. Use Wi-Fi if your data is limited. Keep your existing app to preserve saves.",update.size_text()),"Download","Cancel",func(): update.download()))
 		y += full.size.y+12.0
-	y = toggle("Check automatically","Check at the title and periodically while you remain there. No APK is downloaded automatically; playing works offline.","updates_auto",y)
+	y = toggle("Check automatically","Check at the title and periodically while you remain there. Never download automatically; play offline anytime.","updates_auto",y)
 	put(UI.para("Updates are installed by Android. Do not uninstall the existing game. You can keep playing offline.",UI.fn,UI.read(37,2.6),Color(.64,.70,.85)),Vector2(0,y+14),Vector2(w,116))
 func look(c: Control, s: float) -> void:
 	## step aside for a moment: the setting is judged on the game, not on a word
@@ -841,6 +868,7 @@ static func row(c: Control, text: String, sub: String, w: float, g := 0.0) -> vo
 class Row extends UI.Btn:
 	## a whole line that is one button
 	var right := ""
+	var arrow_when_empty := true
 	func _init(t := "", s := "", z := 42) -> void:
 		super(t,"",z)
 		sub = s
@@ -863,7 +891,8 @@ class Row extends UI.Btn:
 		var z := UI.read(48,3.1)
 		var w := LocalizedDraw.measure(UI.fi,right,0,-1,z).x
 		LocalizedDraw.line(self,UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
-		UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
+		if arrow_when_empty or not right.is_empty():
+			UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
 class Tog extends Row:
 	## a moon that is full or dark
 	var m := -1.0

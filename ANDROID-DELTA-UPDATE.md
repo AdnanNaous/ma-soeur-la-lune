@@ -2,8 +2,7 @@
 
 ## Contract
 The existing browser update remains available and requires a separate user
-confirmation. A delta is offered only for the exact installed version and a uniquely named target Android versionCode;
-only when it is smaller than 80% of the full APK. The patch contains the
+confirmation. A delta is offered only for the exact installed edition and version, an exact base APK SHA-256, and a uniquely named target Android versionCode; only when it is smaller than 80% of that edition’s complete APK. The runtime verifies the installed package identity, source versionCode and active signer, then hashes the base in a worker before spending any network bytes. Wrong bases fail safely before download. The patch contains the
 previous and target APK lengths and SHA-256 hashes. The target SHA is pinned
 by the official release API independently of the patch; the patch SHA is
 also pinned by that API's immutable uploaded asset metadata.
@@ -15,6 +14,12 @@ the exact signed target, not an altered APK. Reads/writes are streamed in
 1 MiB chunks; a wrong base, malformed operation, incorrect length/hash or
 partial write fails closed and removes the temporary output. The game does
 not run the APK or bypass Android signature verification.
+
+## Edition-aware discovery and player experience
+- Stable Full release metadata at `/releases/latest` supplies the unique numeric version. Full uses its exact `MaSoeurLaLune.apk` asset. If the installed Android build has the `mobile_lite` feature, the application makes a second request to the exact `/releases/tags/ma-soeur-la-lune-X.Y.Z-lite` endpoint, only accepting `MaSoeurLaLune-Lite.apk`. Missing, draft, preview, wrong-version or malformed Lite metadata never falls back to Full.
+- The Updates menu includes a persistent metadata-only **Check for updates** action separate from downloading, including when a newer version has already been found. Only an explicit player confirmation starts any patch or complete APK download. The primary offer shows the actual patch bytes where enabled; the separate optional fallback shows the matching edition’s complete package bytes.
+- Automatic checking remains independently configurable. A newer release triggers a dismissible Update now/Later prompt only on the quiet title when automatic checking is enabled, at most once per version per app session. It opens Updates, not the downloader. The title keeps an Update available indicator with edition and bytes until the version is installed.
+- Neither an older installed APK without the feature flag nor a private prerelease build can be remotely converted into a delta-capable client. This staged feature requires an updated signed baseline and actual Android installation/Java bridge tests before official release.
 
 ## Candidate-only Android enablement
 - The included runtime is deliberately feature-gated. To test it, append
@@ -59,12 +64,11 @@ After the complete target is built, signed and independently verified:
    AAPT, APKSIGNER, PREVIOUS_VERSION, PREVIOUS_APK_SHA256, TARGET_APK_SHA256.
    It validates both APK signatures, produces a delta only if useful,
    reconstructs and byte-compares the target, and checks its signature again.
-3. Attach `MaSoeurLaLune-from-X.Y.Z-vcCODE.msld` to the draft release together with
+3. Attach `MaSoeurLaLune-from-X.Y.Z-vcCODE-base-HASH.msld` (Full) or `MaSoeurLaLune-Lite-from-X.Y.Z-vcCODE-base-HASH.msld` (Lite), where HASH is the exact prior edition’s lowercase 64-character SHA-256, to that edition’s draft release together with
    the signed full APK and optional metadata JSON; verify the server's uploaded
    asset digest, length, state and URL before publication, exactly as the
    existing full APK gate does. Do not publish an unverified patch or update
-   the "latest" release pointer without the full APK. Old versions with no
-   direct useful patch retain the explicit full download.
+   the "latest" release pointer without both matching edition releases and their verified APKs. Publish Lite first (not Latest); publish Full last and make it Latest only after an independent readback of Lite. Old versions with no direct useful patch retain the separate explicit matching-edition complete download.
 4. Do not store whole patch/target data in git; CI staging only. Never distribute
    private signing keys or debug-signed APK through production update channel.
 

@@ -1,11 +1,8 @@
 {
-  "version": "4.2.1",
+  "version": "4.2.2",
   "changes": [
-    "Mobile lantern strike trails are clearer and continuous.",
-    "The opening village adapts render resolution when severe stutter persists.",
-    "Visible textures take priority over heavy detail upgrades while moving.",
-    "Clear Back and Language labels, improved Arabic dialogue and subtle objective markers.",
-    "Windows Ultra and Extreme support higher render resolution and an optional 8x room anti-aliasing setting.",
-    "The original story, puzzles, water and protected world geometry are retained."
+    "Android checks updates for the installed Full or Lite edition.",
+    "Incremental updates verify the installed APK before download and reconstruct the exact signed package.",
+    "Checking for updates never starts a download; the complete matching APK is an optional fallback."
   ]
 }

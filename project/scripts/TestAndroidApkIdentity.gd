@@ -28,7 +28,7 @@ func _initialize() -> void:
 	check(AndroidApkIdentity.invoke(null,null,"getPackageInfo")==null,"unavailable Java rejected")
 	check(not AndroidApkIdentity.verify_archive("user://missing.apk","4.3.0",137).ok,"non-Android / inaccessible archive denied")
 	check(AndroidApkIdentity.certificate_sha("abc".to_utf8_buffer())=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","byte-array SHA256")
-	var receipt := {"target_code":137,"target_version":"4.3.0","target_bytes":1024,"target_digest":"sha256:"+"c".repeat(64)}
+	var receipt := {"edition":"lite","base_digest":"e".repeat(64),"target_code":137,"target_version":"4.3.0","target_bytes":1024,"target_digest":"sha256:"+"c".repeat(64)}
 	check(AndroidDeltaDownload.receipt_matches_installed(receipt,record("4.3.0",137)),"cleanup only exact updated version/pin")
 	check(not AndroidDeltaDownload.receipt_matches_installed(receipt,installed),"pending installer retained")
 	var old_target := record("4.3.0",137); old_target.signers = old.signers

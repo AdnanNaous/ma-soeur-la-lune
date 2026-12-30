@@ -46,6 +46,7 @@ var stream: Stream
 var updates: UpdateCheck
 var hd_backgrounds: HDBackgroundRuntime
 var title_update_poll := false
+var update_notice_version := ""
 ## the loading scene between two places. Main asks it to open("crypt",progress) and close(); without one the dark does the work
 func _ready() -> void:
 	G.main = self
@@ -1027,6 +1028,8 @@ func _process(dt: float) -> void:
 		return
 	if title_update_poll and not playing and not busy and is_instance_valid(tscreen) and tscreen.visible:
 		updates.auto_check(bool(G.cfg.updates_auto))
+		if OS.has_feature("android") and tscreen.has_method("maybe_offer_update"):
+			tscreen.maybe_offer_update()
 	var rd := dt/maxf(.05,Engine.time_scale)
 	var g := Input.get_accelerometer() if G.cfg.tilt and OS.has_feature("mobile") else Vector3.ZERO
 	tilt = tilt.lerp(Vector2(clampf(g.x/6.0,-1,1),clampf((g.y+5.0)/7.0,-1,1)) if g != Vector3.ZERO else Vector2(sin(FX.t*.23),cos(FX.t*.31))*.25,1.0-exp(-rd*3.0))
@@ -1249,16 +1252,29 @@ class TitleUI extends Control:
 			var f: Callable = q[1]
 			c.tapped.connect(func(): if not gone and not reading: f.call())
 			if q[0] == "Updates":
-				c.text = "Update available" if m.updates.state == "available" else "Updates"
+				refresh_update_word(c)
 				m.updates.changed.connect(func():
 					if is_instance_valid(c):
-						c.text = "Update available" if m.updates.state == "available" else "Updates"
+						refresh_update_word(c)
 						lay())
 		b[0].base = Color(1,1,1,1)
 		resized.connect(lay)
 		lay()
 		if UI.keys:
 			b[0].grab_focus.call_deferred()
+	func refresh_update_word(c: Menu.Word) -> void:
+		c.text = "Update available" if m.updates.state == "available" else "Updates"
+		c.sub = m.updates.title_offer_summary() if OS.has_feature("android") else ""
+	func maybe_offer_update() -> void:
+		# Only the quiet title screen can display this once per version per
+		# session. Never interrupt play, a letter, notes, or another modal.
+		if gone or reading or not visible or (sub and is_instance_valid(sub)) or (ask and is_instance_valid(ask)):
+			return
+		var version: String = m.updates.pending_notice_version(m.update_notice_version,bool(G.cfg.updates_auto),true)
+		if version.is_empty(): return
+		m.update_notice_version = version
+		ask = Menu.Ask.new(m.updates.notice_text(),"Update now","Later",func(): page("updates"))
+		add_child(ask)
 	func kept() -> String:
 		## where she kneeled last, and how much of the night has passed
 		var d := G.read_save(G.SAVE)
@@ -1282,6 +1298,9 @@ class TitleUI extends Control:
 	func page(k: String) -> void:
 		if sub and is_instance_valid(sub):
 			return
+		# A direct visit to the update page has already exposed the offer.
+		if OS.has_feature("android") and k == "updates" and m.updates.state == "available":
+			m.update_notice_version = str(m.updates.available.version)
 		sub = Menu.new()
 		sub.title = true
 		sub.tab = "set"
