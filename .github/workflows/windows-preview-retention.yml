@@ -4,7 +4,7 @@ name: Preserve exact Windows preview (private draft only)
 # A separately reviewed, marker-only commit must intentionally activate it.
 on:
   push:
-    branches: [kiriko/windows-preview-retention-20261229]
+    branches: [kiriko/windows-preview-retention-20261230]
     paths: [WINDOWS-PREVIEW-RETENTION-APPROVED]
 
 permissions:
@@ -12,41 +12,41 @@ permissions:
   contents: write
 
 concurrency:
-  group: preserve-msll-windows-preview-52554212166
+  group: preserve-msll-windows-preview-52643021913
   cancel-in-progress: false
 
 jobs:
   retain:
-    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-preview-retention-20261229'
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-preview-retention-20261230'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
-      RUN_ID: "52554212166"
-      ART_ID: "18161111384"
-      SOURCE_SHA: e8375ae2e163439344719edf1360c6b1ed3d7089
-      SOURCE_BRANCH: kiriko/unified-4.2-review-20261229
-      OUTER_BYTES: "1044228737"
-      OUTER_SHA256: c792f08c579b507d2547c328fc9ffd1abb237099926559005dffbfc309dc3152
-      INNER_BYTES: "1044228557"
-      INNER_SHA256: 5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2
+      RUN_ID: "52643021913"
+      ART_ID: "18199197390"
+      SOURCE_SHA: 0fe6a5dcc8633960eb04a43184c8f2d2451435fb
+      SOURCE_BRANCH: kiriko/windows-candidate-4.2.1-polish-20261230
+      OUTER_BYTES: "1044223622"
+      OUTER_SHA256: bb51b8ef850b9f2904aba76aa930970b31ba407375a2c960d75a9ac34fd8a51d
+      INNER_BYTES: "1044223442"
+      INNER_SHA256: a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd
       PACKAGE: MaSoeurLaLune-Windows-Preview.zip
-      TAG: ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only
+      TAG: ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only
     steps:
       - name: Check explicit marker and exact completed source run
         shell: bash
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = "AdnanNaous/ma-soeur-la-lune"
-          test "$GITHUB_REF" = "refs/heads/kiriko/windows-preview-retention-20261229"
+          test "$GITHUB_REF" = "refs/heads/kiriko/windows-preview-retention-20261230"
           repo="repos/$GITHUB_REPOSITORY"
           w="$RUNNER_TEMP/windows-retention"
           install -d -m 700 "$w"
           gh api "$repo/commits/$GITHUB_SHA" > "$w/marker-commit.json"
           jq -e '[.files[].filename] == ["WINDOWS-PREVIEW-RETENTION-APPROVED"]' "$w/marker-commit.json" >/dev/null
           gh api "$repo/contents/WINDOWS-PREVIEW-RETENTION-APPROVED?ref=$GITHUB_SHA" --jq '.content' | base64 -d > "$w/approved-marker"
-          printf '%s\n' "RETAIN-ONLY-52554212166-18161111384" | cmp -s - "$w/approved-marker"
+          printf '%s\n' "RETAIN-ONLY-52643021913-18199197390" | cmp -s - "$w/approved-marker"
           [ "$(df -PB1 "$w" | awk 'NR==2 {print $4}')" -gt 5368709120 ]
           gh api "$repo/actions/runs/$RUN_ID" > "$w/original-run.json"
           jq -e --arg sha "$SOURCE_SHA" --arg branch "$SOURCE_BRANCH" --arg id "$RUN_ID" '
@@ -100,7 +100,7 @@ jobs:
           jq -e '.tag_name == "ma-soeur-la-lune-4.1.2" and .draft == false' "$w/latest-before.json" >/dev/null
           jq -n --arg tag "$TAG" --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" --arg id "$ART_ID" \
             --arg hash "$INNER_SHA256" --arg n "$INNER_BYTES" \
-            '{tag_name:$tag,target_commitish:$sha,name:"RETENTION ONLY — Windows 4.2.0 preview (not stable or public)",draft:true,prerelease:true,make_latest:"false",generate_release_notes:false,body:("Private preservation of the exact offline-only CI-tested preview. Do NOT publish or change Latest. Not a stable installer, physical-device acceptance or production update service. Run "+$run+", artifact "+$id+", original source "+$sha+". Inner ZIP: "+$n+" bytes; SHA-256 "+$hash+".")}' > "$w/new-draft-input.json"
+            '{tag_name:$tag,target_commitish:$sha,name:"RETENTION ONLY — Windows 4.2.1 preview (not stable or public)",draft:true,prerelease:true,make_latest:"false",generate_release_notes:false,body:("Private preservation of the exact offline-only CI-tested preview. Do NOT publish or change Latest. Not a stable installer, physical-device acceptance or production update service. Run "+$run+", artifact "+$id+", original source "+$sha+". Inner ZIP: "+$n+" bytes; SHA-256 "+$hash+".")}' > "$w/new-draft-input.json"
           gh api --method POST "$repo/releases" --input "$w/new-draft-input.json" > "$w/new-draft.json"
           jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" '
             .draft == true and .prerelease == true and .published_at == null and
@@ -124,5 +124,6 @@ jobs:
           snap > "$w/latest-after.json"
           cmp -s "$w/latest-before.json" "$w/latest-after.json"
           echo "Verified retained private draft ID $rid and exact original ZIP digest; Latest unchanged." >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"WINDOWS_DRAFT_VERIFIED " + (.id|tostring) + " " + .html_url + " " + (.assets[0].size|tostring) + " " + .assets[0].digest' "$w/final-draft.json"
           echo "No publication or device-acceptance claim. Draft is restricted to repository users with write access." >> "$GITHUB_STEP_SUMMARY"
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fail-closed verification of the immutable candidate, without executing it.
 
-Production pins come from completed workflow 52554212166 and byte-verified
-evidence artifact 18160332704. Only the exact preview package is retained.
+Production pins come from completed workflow 52643021913 and byte-verified
+evidence artifact 18199790222. Only the exact preview package is retained.
 The helper reads one outer ZIP and writes its sole inner ZIP; it never
 extracts executable contents, starts the game, signs, deploys, or publishes.
 """
@@ -16,20 +16,20 @@ import subprocess
 import sys
 import zipfile
 
-ARTIFACT_BYTES = 1044228737
-ARTIFACT_HASH = "c792f08c579b507d2547c328fc9ffd1abb237099926559005dffbfc309dc3152"
+ARTIFACT_BYTES = 1044223622
+ARTIFACT_HASH = "bb51b8ef850b9f2904aba76aa930970b31ba407375a2c960d75a9ac34fd8a51d"
 PACKAGE = "MaSoeurLaLune-Windows-Preview.zip"
-PACKAGE_BYTES = 1044228557
-PACKAGE_HASH = "5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2"
-MANIFEST_BYTES = 30456
-MANIFEST_HASH = "8b70768c23aaf75da5362a1a15926e60ab6930d9bd449236f1ebd9d6ad137bca"
+PACKAGE_BYTES = 1044223442
+PACKAGE_HASH = "a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd"
+MANIFEST_BYTES = 30517
+MANIFEST_HASH = "37ae8fa76ce207073af2759595142480a4d5e31bb795ff3e3b83a504c0717891"
 SIGNATURE_BYTES = 64
-SIGNATURE_HASH = "8f53efd6dfead970ab5cb24c349bd463c4b8d7441a5a72696faaf508f4f0dc4b"
+SIGNATURE_HASH = "6c9b513805a420dd4e9d78c75d5e392047540f3497c0a5b44ba69a62cca40394"
 PUBLISHER_SPKI_SHA256 = "4ed6525661aa2b8f037c9eca4f3c8afacb27705c617f61de902e9c23097c6312"
 GAME = {
-    "MaSoeurLaLune.console.exe": (172032, "3ea1ea01c66ccf38f10e56d2d7ea1db5f988e456b470870b52b04c512d799c75"),
-    "MaSoeurLaLune.exe": (104640512, "c3a4ffc0638a325dc73f745ea9f3c9159555543a0cdc9ae4a7677ccca9c39808"),
-    "MaSoeurLaLune.pck": (1971834848, "101403579595d5e8e41e76b7f7599f209fc047a4f02be32fe28c7420ffbec130"),
+    "MaSoeurLaLune.console.exe": (172032, "9d937f182dc3a5f2bebff549a9c63186c59fbcf17bc11b4010b6c8750ca2a2d8"),
+    "MaSoeurLaLune.exe": (104640512, "48a506e9b2db310d1dbe076792e437bb28dee54d653874b925f6e2850e4c5084"),
+    "MaSoeurLaLune.pck": (1971844132, "e19ec4b80ff525da4b52aae9529d7d77270536bdd6feff887f89dc8b7d9d35a4"),
 }
 
 def require(condition, message):
@@ -101,7 +101,7 @@ def extract_package(outer, output, artifact_pin, package_pin):
 
 def verify_inner(output, work, key, manifest_pin, signature_pin, game, expected_spki):
     prefix = "MaSoeurLaLune/"
-    version = "4.2.0"
+    version = "4.2.1"
     m = prefix + "manifests/" + version + ".json"
     sig = prefix + "manifests/" + version + ".sig"
     launcher = prefix + "MaSoeurLaLuneLauncher.exe"
