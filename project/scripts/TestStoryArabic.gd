@@ -61,6 +61,29 @@ func _ready() -> void:
 	# Verify actual menu labels and the authored column width at large settings.
 	check(Menu.PARTS[3]==["text","Language"],"Language label retains text action ID")
 	check(I18n.tr_text("Back")=="رجوع","Back label has Arabic equivalent")
+	check(I18n.tr_text("Language")=="اللغة","Arabic language label")
+	check(I18n.tr_text("Left thumb: walk. Push further to run.")=="حرّكي إبهامكِ الأيسر للمشي، وأبعديه للركض.","natural mobile tutorial")
+	check(I18n.tr_text("Go right. Speak to the man in the tall hat.")=="اتّجهي يمينًا. تحدّثي إلى الرجل ذي القبّعة الطويلة.","natural objective and unchanged direction")
+	check(I18n.tr_text("That was me.")=="كنتُ أنا.","correct first-person Arabic dialogue")
+	check(I18n.tr_text("Kneel at the fire.")=="اجثي عند الموقد.","precise neutral action wording")
+	var credits := I18n.tr_text("Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.")
+	check(credits.contains("\u2066Poly\u00a0Haven\u2069") and credits.contains("\u2066Quaternius\u2069") and credits.contains("\u2066SFXMint\u2069"),"credits isolate Latin source names")
+	var author := I18n.tr_text("A game by Adnan Naous (VC351).")
+	check(author.contains("\u2066(VC351)\u2069"),"author alias stays LTR")
+	var version := I18n.fmt("%s · v%s is available (%s).",["v4.2.2","4.2.3","51 ميغابايت"])
+	check(version.contains("\u2068v4.2.2\u2069") and version.contains("\u2066v4.2.3\u2069"),"mixed update version direction")
+	var font_credit := I18n.tr_text("Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL).")
+	check(font_credit.contains("\u2066SIL\u00a0OFL\u2069"),"font license remains one LTR token")
+	for src in [credits,author,version,font_credit]:
+		for width in [480.0,720.0,1100.0]:
+			var paragraph := I18n.paragraph(src,f,52,width,HORIZONTAL_ALIGNMENT_RIGHT,4)
+			check(paragraph.get_size().x<=width+.5,"mixed Arabic paragraph remains bounded")
+			for i in paragraph.get_line_count():
+				check(paragraph.get_line_width(i)<=width+.5,"mixed Arabic line remains bounded")
+	for action in ["Retry","Download","Patch","Full download","Install","Check for updates"]:
+		for z in [48,60,72]:
+			var measured := Menu.Row.action_metrics(f,action,z,234.0)
+			check(measured.x>=22 and measured.y<=234.5,"Arabic action stays within separate lane: "+action)
 	for lexical in ["Back","Language","Picture","Sound","Buttons","How to play","Credits","Updates"]:
 		for width in [310.0,350.0,400.0]:
 			var z := LocalizedDraw.fit_size(f,lexical,72,width-50)
@@ -84,6 +107,7 @@ func _ready() -> void:
 	var title_w := LocalizedDraw.measure(f,title,0,-1,42).x
 	check(absf(LocalizedDraw.lane_x(title,980.0,title_w,true)+title_w*.5-490.0)<.1,"Arabic title centered in logo lane")
 	I18n.set_language("en")
+	check(I18n.tr_text("Back")=="Back" and I18n.tr_text("Language")=="Language","English navigation labels unchanged")
 	check(LocalizedDraw.lane_x("Language",400.0,150.0,false,26.0)==26.0,"English lane unchanged")
 	check(I18n.dialogue_display("The last word.")=="The last word.","English dialogue unchanged")
 	check(I18n.tr_text(LetterPz.TXT)==LetterPz.TXT,"English original unchanged")

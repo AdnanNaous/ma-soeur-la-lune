@@ -108,6 +108,9 @@ func curve(pts: Array) -> Curve:
 	return c
 func parts(kind: String, amount := 0) -> CPUParticles2D:
 	var p := CPUParticles2D.new()
+	if OS.has_feature("editor") and "--frame-pacing-visual-proof" in OS.get_cmdline_user_args():
+		p.use_fixed_seed = true
+		p.seed = hash(kind)
 	var U := CanvasItemMaterial.new()
 	U.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	p.material = U
@@ -445,6 +448,9 @@ func gparts(kind: String, amount := 0) -> GPUParticles2D:
 	var c := parts(kind,amount)
 	windy.erase(c)
 	var p := GPUParticles2D.new()
+	if OS.has_feature("editor") and "--frame-pacing-visual-proof" in OS.get_cmdline_user_args():
+		p.use_fixed_seed = true
+		p.seed = hash(kind)
 	var m := ParticleProcessMaterial.new()
 	p.texture = c.texture
 	p.material = c.material

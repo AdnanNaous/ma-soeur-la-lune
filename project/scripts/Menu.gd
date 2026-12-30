@@ -360,15 +360,20 @@ func settings() -> void:
 				update_page(y)
 		"about":
 			var y0 := y
-			put(UI.para("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0)),Vector2(0,y),Vector2(w,80))
-			y += UI.z(62)*1.35
-			put(UI.para("A game by Adnan Naous (VC351).",UI.fb,UI.read(42,2.8),Color(.88,.90,.98)),Vector2(0,y),Vector2(w,60))
-			y += UI.read(42,2.8)*1.9
+			y += credit_paragraph("Ma Sœur, la Lune",UI.fi,UI.z(62),Color(.95,.96,1.0),w,y)+10.0
+			var author_z := UI.read(42,2.8)
+			y += maxf(credit_paragraph("A game by Adnan Naous (VC351).",UI.fb,author_z,Color(.88,.90,.98),w,y)+22.0,author_z*1.9)
 			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL)."]:
 				var z := UI.read(42,2.8)
-				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
-				y += LocalizedDraw.block_size(UI.fb,t,0,w,z).y+22.0
+				y += credit_paragraph(t,UI.fb,z,Color(.74,.79,.92),w,y)+22.0
 			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
+func credit_paragraph(t: String, f: Font, z: int, c: Color, w: float, y: float) -> float:
+	# A Label's actual wrapped minimum height includes its line spacing and fallback font metrics.
+	# Do not advance the next paragraph using separate Font/TextParagraph approximations.
+	var l := UI.para(t,f,z,c)
+	put(l,Vector2(0,y),Vector2(w,60.0))
+	l.size.y = maxf(l.size.y,l.get_combined_minimum_size().y)
+	return l.size.y
 func hd_background_row(y: float) -> float:
 	var manager: HDBackgroundDownload = G.main.hd_backgrounds.download
 	var w := body.size.x
@@ -875,6 +880,14 @@ class Row extends UI.Btn:
 		flat = true
 	static func high(r: Row, w: float) -> float:
 		return maxf(122.0,UI.read(48,3.1)*1.02+LocalizedDraw.block_size(UI.fn,r.sub,0,w-300.0,UI.read(37,2.5)).y+30.0)
+	## Arabic action labels stay in their own 300 px lane at large text scale.
+	## One bounded proportional adjustment; no iterative shaping every frame.
+	static func action_metrics(f: Font, t: String, z: int, limit: float) -> Vector2:
+		var w := LocalizedDraw.measure(f,t,0,-1,z).x
+		if w > limit and I18n.contains_arabic(I18n.tr_text(t)):
+			z = maxi(22,int(floor(z*limit/maxf(1.0,w))))
+			w = LocalizedDraw.measure(f,t,0,-1,z).x
+		return Vector2(z,w)
 	func _ready() -> void:
 		aura_n = UI.Aura.new(48.0,.0)
 		add_child(aura_n)
@@ -888,8 +901,9 @@ class Row extends UI.Btn:
 		aura_n.step(0.0,(.65 if down else 0.0)+fo*.50)
 	func _draw() -> void:
 		Menu.row(self,text,sub,size.x-300.0,maxf(h,fo))
-		var z := UI.read(48,3.1)
-		var w := LocalizedDraw.measure(UI.fi,right,0,-1,z).x
+		var action := action_metrics(UI.fi,right,UI.read(48,3.1),234.0)
+		var z := int(action.x)
+		var w := action.y
 		LocalizedDraw.line(self,UI.fi,Vector2(size.x-46.0-w,size.y*.5+z*.30),right,0,-1,z,Color(.80,.87,1.0).lerp(Color(1,1,1),maxf(h,fo)))
 		if arrow_when_empty or not right.is_empty():
 			UI.icon(self,"right",Vector2(size.x-16.0,size.y*.5+2.0),13.0,Color(.80,.87,1.0,.8))
@@ -1174,7 +1188,10 @@ class Sample extends Control:
 		var o := Vector2(size.x*.5,0)
 		UI.dot(self,size*.5,size.x*.60,Color(.004,.006,.014,.60),size.y*.70)
 		var z := UI.z(50)
-		LocalizedDraw.line(self,UI.fi,Vector2(20,z),"Monsieur Vautrin",0,-1,z,Color(.68,.82,1.0))
+		var speaker := "Monsieur Vautrin"
+		var speaker_w := LocalizedDraw.measure(UI.fi,speaker,0,-1,z).x
+		var speaker_x := 20.0+LocalizedDraw.lane_x(speaker,size.x-40.0,speaker_w)
+		LocalizedDraw.line(self,UI.fi,Vector2(speaker_x,z),speaker,0,-1,z,Color(.68,.82,1.0))
 		LocalizedDraw.block(self,UI.fb,Vector2(20,z*1.2+UI.z(44)),"The tall house, back up the street. You know the way.",0,size.x-40.0,UI.z(44),2,UI.SIL)
 		UI.txtc(self,UI.fi,Vector2(o.x,size.y-24.0),"Nine nights ago, the moon stopped moving.",UI.z(44),Color(.96,.96,1.0),0)
 class Thumb extends Control:

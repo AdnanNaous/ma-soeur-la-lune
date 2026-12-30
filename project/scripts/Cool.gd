@@ -23,6 +23,7 @@ var heat := {"state":-1,"headroom":-1.0}
 var heat_t := 0.0
 var med := 0.0
 var p95 := 0.0
+var p99 := 0.0
 var late := 0.0
 var trial_t := 0.0                   # > 0 while a hundred and twenty are being tried
 var trial_done := false
@@ -34,9 +35,9 @@ var said := false
 var village_rung := 0
 var village_good := 0.0
 func village_scale() -> float:
-	return TransitionBudget.village_scale(village_rung) if OS.has_feature("mobile") and not G.cfg.cool and m.world != null and m.world.zone == "village" else 1.0
+	return TransitionBudget.village_scale(village_rung) if OS.has_feature("mobile") and not G.cfg.cool and m.world != null else 1.0
 func village_guard(sec: float,b: float) -> void:
-	var active: bool = OS.has_feature("mobile") and not G.cfg.cool and m.world != null and m.world.zone == "village"
+	var active := FramePacing.adaptive_active(OS.has_feature("mobile"),G.cfg.cool,m.world != null,m.world != null and m.world.zone == "village",village_rung)
 	var prior := village_rung
 	if active:
 		var next := TransitionBudget.village_step(village_rung,village_good,sec,med,p95,late,b)
@@ -46,7 +47,7 @@ func village_guard(sec: float,b: float) -> void:
 		village_rung = 0
 		village_good = 0.0
 	if prior != village_rung:
-		print("VILLAGE render scale ",TransitionBudget.village_scale(village_rung)," median ",med," p95 ",p95)
+		print("VILLAGE render scale ",TransitionBudget.village_scale(village_rung)," median ",med," p95 ",p95," p99 ",p99)
 		m.resize()
 		skip = 40
 
@@ -116,8 +117,10 @@ func beat() -> float:
 	## how long one picture may take, in ms
 	return 1000.0/minf(float(fps()),screen())
 func look(sec: float) -> void:
-	med = share(F,.5)
-	p95 = share(F,.95)
+	var measured := FramePacing.percentiles(F)
+	med = measured.median
+	p95 = measured.p95
+	p99 = measured.p99
 	var n := 0
 	var b := beat()
 	for x in F:
@@ -176,7 +179,7 @@ func step(n: int) -> void:
 	var was := rung
 	rung = n
 	on_rung = 0.0
-	print("COOL step %d -> %d  middle %.1f ms, 95 of 100 under %.1f, late %.0f%%, heat %s" % [was,n,med,p95,late*100.0,heat])
+	print("COOL step %d -> %d  middle %.1f ms, p95 %.1f ms, p99 %.1f ms, late %.0f%%, heat %s" % [was,n,med,p95,p99,late*100.0,heat])
 	due = int(STEPS[was][1]) != int(STEPS[n][1]) or due
 	apply()
 func apply() -> void:
@@ -243,8 +246,10 @@ static func trial_passed(middle: float, late_share: float, samples: int, display
 	return samples >= 120 and middle > 0.0 and middle < 9.3 and late_share < .08 and (not mobile or display_hz >= 100.0)
 func judge() -> void:
 	trial_t = 0.0
-	med = share(F,.5)
-	p95 = share(F,.95)
+	var measured := FramePacing.percentiles(F)
+	med = measured.median
+	p95 = measured.p95
+	p99 = measured.p99
 	var n := 0
 	for x in F:
 		n += 1 if x > 12.5 else 0

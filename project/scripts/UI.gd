@@ -233,6 +233,8 @@ static func set_label_text(l: Label, t: String, f: Font) -> void:
 	l.text_direction = I18n.control_direction(l.text)
 	l.language = "ar" if I18n.contains_arabic(l.text) else "en"
 	l.add_theme_font_override("font",I18n.font_for(f,l.text))
+	if l.has_meta("localized_paragraph"):
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if I18n.contains_arabic(l.text) else HORIZONTAL_ALIGNMENT_LEFT
 static func display_text(t: String) -> String:
 	return I18n.tr_text(t)
 static func display_font(f: Font,t: String) -> Font:
@@ -240,11 +242,6 @@ static func display_font(f: Font,t: String) -> Font:
 static func text_size(f: Font,t: String,z_: int) -> Vector2:
 	var value := I18n.tr_text(t)
 	return I18n.font_for(f,value).get_string_size(value,0,-1,z_,0,I18n.shaping_direction(value))
-static func paragraph_size(f: Font,t: String,w: float,z_: int) -> Vector2:
-	var value := I18n.tr_text(t)
-	if I18n.contains_arabic(value):
-		return I18n.paragraph(value,f,z_,w,HORIZONTAL_ALIGNMENT_RIGHT,4.0).get_size()
-	return f.get_multiline_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,w,z_)
 static func outline(l: Label, w: int, c := Color(0,0,0,.62)) -> void:
 	l.add_theme_constant_override("outline_size",w)
 	l.add_theme_color_override("font_outline_color",c)
@@ -260,6 +257,7 @@ static func txtc(ci: CanvasItem, f: Font, p: Vector2, t: String, z: int, c: Colo
 static func para(t: String, f: Font, s: int, c := SIL) -> Label:
 	var l := label(t,f,s,c)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.set_meta("localized_paragraph",true)
 	if I18n.contains_arabic(l.text):
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.add_theme_constant_override("line_spacing",4)

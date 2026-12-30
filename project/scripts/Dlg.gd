@@ -83,7 +83,9 @@ func font_for(s: String) -> void:
 	tx.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	tx.text_direction = I18n.control_direction(plain_line)
 	tx.language = "ar" if rtl else "en"
-	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT
+	## RichTextLabel uses logical alignment relative to paragraph direction.
+	## LEFT is the reading start (physical right for Arabic, left for English).
+	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tx.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING if rtl else TextServer.VC_CHARS_BEFORE_SHAPING
 	tx.add_theme_font_override("normal_font",I18n.font_for(UI.fn if s in ["s","?"] else (UI.fr if s == "k" else UI.fb),plain_line))
 	tx.add_theme_font_size_override("normal_font_size",UI.read(60 if s == "k" else 52,3.9 if s == "k" else 3.5))

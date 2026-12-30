@@ -69,6 +69,9 @@ const TRIES := 3                     # readings of one size before a smaller one
 const MAX_LATE_SAMPLES := 2048       # bounded diagnostic history, not game state
 const REST := [120,480,1500]         # msec between them
 var gone := 0
+var upload_budget_yields := 0
+var eviction_budget_yields := 0
+var max_batch_upload_ms := 0.0
 static var samplers := {}            # shader -> names of its pictures
 func _init() -> void:
 	I = self
@@ -764,7 +767,7 @@ var spike_n := ""
 func room_ms() -> float:
 	return 14.0 if wide else 1000.0/float(G.main.cool.fps())*.12
 func room_mb() -> float:
-	return clampf(room_ms()/maxf(up_ms,.01),1.0,TransitionBudget.upload_cap_mb(OS.has_feature("mobile"),wide,low,squeeze))
+	return clampf(room_ms()/maxf(up_ms,.01),1.0,TransitionBudget.upload_cap_mb(FramePacing.mobile_policy(),wide,low,squeeze))
 func calm() -> bool:
 	## nobody would notice a longer frame now
 	var m = G.main
@@ -784,7 +787,13 @@ func _process(dt: float) -> void:
 		weigh()
 	var room := room_mb()
 	var i := 0
+	var mobile := FramePacing.mobile_policy()
+	var batch_start := Time.get_ticks_usec() if mobile and not wide else 0
+	var batch_reads := reads
 	while room > 0.0:
+		if mobile and FramePacing.new_policy_enabled() and not wide and FramePacing.upload_yield(true,false,reads-batch_reads,Time.get_ticks_usec()-batch_start,room_ms()):
+			upload_budget_yields += 1
+			break
 		mx.lock()
 		var z = done_[i] if done_.size() > i else null
 		mx.unlock()
@@ -798,7 +807,7 @@ func _process(dt: float) -> void:
 		var age_ms := Time.get_ticks_msec()-q.asked
 		var resident_upgrade: bool = z[1] != null and q.cut >= 0 and int(z[2]) < q.cut
 		var defer_upload := q.heavy and mb > cap and not calm() and age_ms < 6000
-		if not defer_upload and OS.has_feature("mobile") and resident_upgrade:
+		if not defer_upload and FramePacing.mobile_policy() and resident_upgrade:
 			defer_upload = TransitionBudget.defer_resident_upgrade(true,wide,true,mb,cap,calm(),age_ms)
 		if defer_upload:
 			i += 1                                    # its small copy is here; the frame for the large one can wait until she stands still
@@ -837,8 +846,9 @@ func _process(dt: float) -> void:
 			ask(q,2.0)
 		else:
 			ask(q,pr)
+	if mobile and not wide and reads > batch_reads:
+		max_batch_upload_ms = maxf(max_batch_upload_ms,(Time.get_ticks_usec()-batch_start)/1000.0)
 	var now := Time.get_ticks_msec()
-	var mobile := OS.has_feature("mobile")
 	var most := TransitionBudget.worker_limit(mobile,wide,low,squeeze)
 	if not line.is_empty() and flying < most:
 		line.sort_custom(func(a,b): return a.pr > b.pr)
@@ -876,6 +886,9 @@ func _process(dt: float) -> void:
 		look()
 func look() -> void:
 	var now := Time.get_ticks_msec()
+	var mobile := FramePacing.mobile_policy()
+	var dropped := 0
+	var eviction_start := Time.get_ticks_usec() if mobile and not wide else 0
 	for n in hot:
 		var q = P.get(n)
 		if q:
@@ -899,7 +912,13 @@ func look() -> void:
 		for n in P:
 			var q: Pic = P[n]
 			if q and q.lone and q.cut >= 0 and q.st == 0 and not need.has(q) and not held.has(q):
+				if mobile and FramePacing.new_policy_enabled() and (extra.has(q) or kept.has(q)):
+					continue # do not retract art already requested for a door/room
+				if mobile and FramePacing.new_policy_enabled() and not wide and FramePacing.eviction_yield(true,false,dropped,Time.get_ticks_usec()-eviction_start,low,squeeze,have,limit()):
+					eviction_budget_yields += 1
+					break
 				drop(q)
+				dropped += 1
 	if have <= limit():
 		return
 	# too full: the ones nobody has used for the longest time go first. What can be seen, or soon will be, stays
@@ -919,7 +938,11 @@ func look() -> void:
 	for q in L:
 		if have <= limit():
 			return
+		if mobile and FramePacing.new_policy_enabled() and not wide and FramePacing.eviction_yield(true,false,dropped,Time.get_ticks_usec()-eviction_start,low,squeeze,have,limit()):
+			eviction_budget_yields += 1
+			return
 		drop(q)
+		dropped += 1
 # ------------------------------------------------------------------ sounds: one after the other, while nobody waits for them
 var tunes: Array = []
 var tune := ""
@@ -953,4 +976,7 @@ func again() -> void:
 func report() -> String:
 	var L := late_ms.duplicate()
 	L.sort()
-	return "stream %d of %d MB (peak %d), graphics chip %d MB in all, %d pictures, %d reads, %d given back; in time %d, late %d (middle %d ms); storage %.0f MB/s, %.2f ms for a MB, longest single one %.1f ms %s; trouble %s" % [have/1048576,limit()/1048576,peak/1048576,real()/1048576,P.values().filter(func(q): return q and q.cut >= 0).size(),reads,gone,hits,misses,L[L.size()/2] if not L.is_empty() else 0,disk,up_ms,spike,spike_n,trouble]
+	var report_ := "stream %d of %d MB (peak %d), graphics chip %d MB in all, %d pictures, %d reads, %d given back; in time %d, late %d (middle %d ms); storage %.0f MB/s, %.2f ms for a MB, longest single one %.1f ms %s; trouble %s" % [have/1048576,limit()/1048576,peak/1048576,real()/1048576,P.values().filter(func(q): return q and q.cut >= 0).size(),reads,gone,hits,misses,L[L.size()/2] if not L.is_empty() else 0,disk,up_ms,spike,spike_n,trouble]
+	if FramePacing.mobile_policy():
+		report_ += "; mobile pacing: upload yields %d, eviction yields %d, max upload batch %.2f ms" % [upload_budget_yields,eviction_budget_yields,max_batch_upload_ms]
+	return report_

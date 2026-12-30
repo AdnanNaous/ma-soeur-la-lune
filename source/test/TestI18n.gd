@@ -32,6 +32,12 @@ func run() -> void:
 	label.free()
 	var para := UI.para("Settings",UI.fb,50)
 	check("Arabic paragraphs right aligned",para.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT and para.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART)
+	I18n.set_language("en")
+	UI.set_label_text(para,"Settings",UI.fb)
+	check("existing paragraph switches back to English alignment",para.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and para.text_direction == Control.TEXT_DIRECTION_LTR)
+	I18n.set_language("ar")
+	UI.set_label_text(para,"Settings",UI.fb)
+	check("existing paragraph restores Arabic alignment",para.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT and para.text_direction == Control.TEXT_DIRECTION_RTL)
 	para.free()
 	var line := I18n.paragraph("هذه جملة عربية طويلة، فيها 60 FPS وأرقام لاختبار التفاف السطر بدون قص الأحرف.",UI.fb,44,330,HORIZONTAL_ALIGNMENT_RIGHT,4.0)
 	check("paragraph shaped RTL",line.direction == TextServer.DIRECTION_RTL and line.alignment == HORIZONTAL_ALIGNMENT_RIGHT)
@@ -45,7 +51,7 @@ func run() -> void:
 	node.nm = Label.new()
 	node.plain_line = ar
 	node.font_for("m")
-	check("dialogue RTL and joined reveal",node.tx.text_direction == Control.TEXT_DIRECTION_RTL and node.tx.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT and node.tx.visible_characters_behavior == TextServer.VC_CHARS_AFTER_SHAPING and node.tx.get_theme_font("normal_font") == I18n.arabic_font())
+	check("dialogue RTL start alignment and joined reveal",node.tx.text_direction == Control.TEXT_DIRECTION_RTL and node.tx.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and node.tx.visible_characters_behavior == TextServer.VC_CHARS_AFTER_SHAPING and node.tx.get_theme_font("normal_font") == I18n.arabic_font())
 	node.plain_line = "English dialog"
 	node.font_for("m")
 	check("dialogue English original font",node.tx.text_direction == Control.TEXT_DIRECTION_LTR and node.tx.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and node.tx.get_theme_font("normal_font") == UI.fb)

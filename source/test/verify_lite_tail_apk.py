@@ -2,14 +2,20 @@
 """Verify actual signed Android Lite asset inventory and exact staged mip tails."""
 import argparse,hashlib,json,pathlib,zipfile
 from stage_lite_mip_tail import ALLOW,fields,sha,HERE
+from audit_lite_unused_1k import exclusions
 
-def check(apk,proof):
+def check(apk,proof,unused=None):
     rows=proof['entries'];required=set(json.loads((HERE/'full-critical-inventory.json').read_text()))
+    omitted=exclusions(unused) if unused is not None else set()
+    if omitted:
+        assert len(required & omitted)==25, 'only exact 25 audited cache paths may be absent'
+        required-=omitted
     assert set(rows)==set(ALLOW) and len(rows)==117
     b=a=0
     with zipfile.ZipFile(apk) as z:
         names=z.namelist()
         assert len(names)==len(set(names)), 'duplicate archive path'
+        assert not (omitted & set(names)), 'unused alternates still in signed archive'
         assert required<=set(names), 'missing original gameplay/render/audio assets: '+str(sorted(required-set(names))[:15])
         manifest=json.loads(z.read('assets/data/mobile_lite_tail.json'))
         assert manifest['format']==1 and set(manifest['entries'])==set(rows)
@@ -38,7 +44,7 @@ def check(apk,proof):
                 assert sha(z.read(name))==protected[name], 'protected texture changed '+name
                 count+=1
     assert b==proof['before_bytes'] and a==proof['after_bytes'] and b-a==proof['saving_bytes'] and b-a>=250_000_000
-    return {'selected_files':len(rows),'protected_files':count,'exact_retained_mip_bytes':a,'saving_bytes':b-a,'original_critical_assets':len(required)}
+    return {'selected_files':len(rows),'protected_files':count,'exact_retained_mip_bytes':a,'saving_bytes':b-a,'original_critical_assets':len(required)+(25 if omitted else 0),'required_critical_assets_verified':len(required),'explicit_unused_cache_count':25 if omitted else 0}
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('apk',type=pathlib.Path);p.add_argument('proof',type=pathlib.Path)
-    a=p.parse_args();print('LITE_SIGNED_APK_PROOF',json.dumps(check(a.apk,json.loads(a.proof.read_text()))))
+    p=argparse.ArgumentParser();p.add_argument('apk',type=pathlib.Path);p.add_argument('proof',type=pathlib.Path);p.add_argument('--unused-proof',type=pathlib.Path)
+    a=p.parse_args();unused=json.loads(a.unused_proof.read_text()) if a.unused_proof else None;print('LITE_SIGNED_APK_PROOF',json.dumps(check(a.apk,json.loads(a.proof.read_text()),unused)))
