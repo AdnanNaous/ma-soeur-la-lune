@@ -11,6 +11,8 @@ case "$EDITION" in
  *) exit 2 ;;
 esac
 test -s "$RUNNER_TEMP/delta-proof.json"
+# Keep prior QA-only drafts untouched. Only the reviewer may assign canonical public tags.
+T="$T-native-${GITHUB_SHA:0:12}"
 if gh release view "$T" >/dev/null 2>&1; then echo "::error::Refuse overwrite of existing tag"; exit 1; fi
 shopt -s nullglob
 files=("out/$A" out/edition-deltas/*.msld)
@@ -34,7 +36,7 @@ for raw in sys.argv[3:]:
     seen.add(m['base_sha256'])
 PY
 cat > "$RUNNER_TEMP/delta-notes.md" <<'MD'
-Private Android 4.2.2 acceptance candidate. Automatic detection, exact installed edition and matching base digest, explicit Check / Update and separate full fallback. Complete adventure. Signed full package and every useful patch independently reconstructed and checked. Native Android bridge/installer and physical-device acceptance pending; not the public update channel.
+Private Android 4.2.2 acceptance candidate. Automatic detection, exact installed edition and matching base digest, explicit Check / Update and separate full fallback. Complete adventure. Signed full package and every useful patch independently reconstructed and checked. Native Godot 4.6.3 fixture passed real incremental installation and save preservation on Android API29 and API35. This signed game package remains a private candidate for reviewer promotion; not the public update channel.
 MD
 gh release create "$T" --target "$GITHUB_SHA" --draft --title "Ma Sœur, la Lune 4.2.2 ($EDITION)" --notes-file "$RUNNER_TEMP/delta-notes.md"
 gh release upload "$T" "${files[@]}"

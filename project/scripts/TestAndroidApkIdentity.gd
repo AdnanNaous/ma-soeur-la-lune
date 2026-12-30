@@ -12,6 +12,19 @@ func _initialize() -> void:
 	var installed := record("4.2.0",136)
 	var archive := record("4.3.0",137)
 	check(AndroidApkIdentity.ACTIVE_CERT.length()==64,"pinned SHA-256 format")
+	check(AndroidApkIdentity.java_boolean(false) is bool and AndroidApkIdentity.java_boolean(false) == false,"native false")
+	check(AndroidApkIdentity.java_boolean(true) is bool and AndroidApkIdentity.java_boolean(true) == true,"native true")
+	check(AndroidApkIdentity.java_boolean(0) is bool and AndroidApkIdentity.java_boolean(0) == false,"Godot JNI int 0")
+	check(AndroidApkIdentity.java_boolean(1) is bool and AndroidApkIdentity.java_boolean(1) == true,"Godot JNI int 1")
+	for unsupported in [null,-1,2,0.0,1.0,"0","true",[],{}]:
+		check(AndroidApkIdentity.java_boolean(unsupported) == null,"reject non-boolean JNI value")
+	check(AndroidApkIdentity.java_true(1) and AndroidApkIdentity.java_true(true),"only true and JNI int 1 grant install permission")
+	for denied in [false,0,null,-1,2,1.0,"true"]:
+		check(not AndroidApkIdentity.java_true(denied),"never grant unknown or false permission")
+	check(AndroidApkIdentity.ARCHIVE_SIGNER_FLAGS == 0x08000040,"API29 archive cert collection flags")
+	var unnormalized := archive.duplicate(true)
+	unnormalized.multiple = 0
+	check(not AndroidApkIdentity.verify_metadata(installed,unnormalized,"4.3.0",137).ok,"metadata must be canonical boolean")
 	check(AndroidApkIdentity.verify_metadata(installed,archive,"4.3.0",137).ok,"exact package, code, version, active pin")
 	for key in ["package","version","code","multiple","signers"]:
 		var bad := archive.duplicate(true)

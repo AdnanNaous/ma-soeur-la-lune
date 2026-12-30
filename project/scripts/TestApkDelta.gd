@@ -13,6 +13,10 @@ func _initialize() -> void:
 	var result_path := "user://rebuilt.apk"
 	for n in ["rebuilt.apk","rebuilt.apk.partial","corrupt.msld","bad.apk","bad.apk.partial"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://"+n))
+	check(ApkDelta.hash_base(fixture)==str(meta.base_sha256),"streaming base digest matches exact fixture")
+	check(ApkDelta.base_size(fixture)==int(meta.base_bytes),"streaming base size")
+	check(ApkDelta.hash_base("user://no-such-base.apk").is_empty(),"missing base hash rejected")
+	check(ApkDelta.base_size("user://no-such-base.apk")==-1,"missing base size rejected")
 	var r := ApkDelta.reconstruct(fixture,patch,result_path,str(meta.patch_sha256),str(meta.target_sha256),int(meta.target_bytes))
 	check(r.ok,"cross-language exact reconstruction")
 	check(FileAccess.get_sha256(result_path) == str(meta.target_sha256),"new APK SHA exact")
