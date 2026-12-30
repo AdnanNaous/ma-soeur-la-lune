@@ -48,7 +48,12 @@ jobs:
           : "${ANDROID_HOME:?}"
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
+          sdk="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print 2>/dev/null | sort -V | tail -1)"
+          test -x "$sdk"
+          cmdline=$(dirname "$sdk")
+          export PATH="$cmdline:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          printf '%s\n' "$cmdline" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          "$sdk" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
           key="$RUNNER_TEMP/helper-ci-only.p12"
           pass="$(openssl rand -hex 20)"
           echo "::add-mask::$pass"
