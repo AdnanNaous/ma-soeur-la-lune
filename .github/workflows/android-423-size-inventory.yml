@@ -1,0 +1,79 @@
+name: Android 4.2.3 readonly size inventory
+on:
+  push:
+    branches: [kiriko/android-423-size-inventory-20261230]
+    paths: [.github/workflows/android-423-size-inventory.yml]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact immutable official Lite package
+        run: |
+          curl --fail --location --retry 2 --max-time 600 -o "$RUNNER_TEMP/lite.apk" 'https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.2-lite/MaSoeurLaLune-Lite.apk'
+          test "$(stat -c %s "$RUNNER_TEMP/lite.apk")" = 642796190
+          echo 'a84fdd6072d1a778737f0bd0c4980d3dcf17fe894749737be5602311c282f115  '\"$RUNNER_TEMP/lite.apk\" | sha256sum -c -
+          python -m pip install --quiet zstandard
+      - name: Read-only exact archive and native resource compression study
+        run: |
+          python - "$RUNNER_TEMP/lite.apk" "$RUNNER_TEMP/size-inventory.json" <<'PY'
+          import sys, pathlib, zipfile, json, struct, hashlib, zstandard as zs, zlib
+          apk,output=map(pathlib.Path,sys.argv[1:])
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          def decode_rscc(a):
+              if a[:4]!=b'RSCC' or a[-4:]!=b'RSCC':raise ValueError('RSCC magic')
+              mode,block,total=struct.unpack_from('<III',a,4)
+              if mode!=2 or not 0<block<=1048576 or not 0<total<=150000000:raise ValueError(f'unsupported native mode/block/size {mode}/{block}/{total}')
+              count=total//block+1
+              sizes=struct.unpack_from('<'+'I'*count,a,16)
+              off=16+4*count
+              if off+sum(sizes)+4!=len(a):raise ValueError('RSCC index mismatch')
+              out=bytearray();dec=zs.ZstdDecompressor()
+              for i,n in enumerate(sizes):
+                  expected=min(block,total-len(out))
+                  if n<=0 or n>block*2+4096:raise ValueError('RSCC block bound')
+                  part=dec.decompress(a[off:off+n],max_output_size=max(expected,1))
+                  if len(part)!=expected:raise ValueError('RSCC decoded block mismatch')
+                  out.extend(part);off+=n
+              if len(out)!=total:raise ValueError('RSCC total mismatch')
+              return bytes(out),block
+          def reblock(raw,block=262144):
+              encoder=zs.ZstdCompressor(level=9,write_content_size=True)
+              chunks=[encoder.compress(raw[i*block:(i+1)*block]) for i in range(len(raw)//block+1)]
+              return b'RSCC'+struct.pack('<III',2,block,len(raw))+struct.pack('<'+'I'*len(chunks),*(len(x) for x in chunks))+b''.join(chunks)+b'RSCC'
+          rows=[]; all_entries=[]; save=0; codecs={}
+          with zipfile.ZipFile(apk) as z:
+              for i in z.infolist():
+                  if i.is_dir():continue
+                  all_entries.append({'name':i.filename,'stored':i.compress_size,'raw':i.file_size,'method':i.compress_type,'crc':i.CRC})
+                  if not i.filename.startswith('assets/set/') or not i.filename.endswith('.res'):continue
+                  a=z.read(i);magic=a[:4].decode('ascii','replace');row={'path':i.filename,'raw_bytes':len(a),'apk_bytes':i.compress_size,'magic':magic,'source_sha256':digest(a)}
+                  if magic=='RSCC':
+                      try:
+                          raw,oldblock=decode_rscc(a);candidate=reblock(raw)
+                          equivalent,newblock=decode_rscc(candidate)
+                          assert equivalent==raw and newblock==262144
+                          row.update(old_block=oldblock,new_block=newblock,decoded_bytes=len(raw),decoded_sha256=digest(raw),candidate_raw_bytes=len(candidate),candidate_sha256=digest(candidate),exact_reconstruction=True,stored_zip_saving=i.compress_size-len(candidate))
+                          save+=max(0,row['stored_zip_saving'])
+                      except (ValueError,zs.ZstdError,struct.error) as ex:row['blocked']=str(ex)
+                  elif magic=='RSRC':
+                      row['blocked']='raw resource internal offsets include RSRC header: requires true native ResourceSaver reserialize; direct wrap is unsafe'
+                      row['deflate_estimate']=len(zlib.compress(a,9))
+                  else:row['blocked']='unknown resource format'
+                  rows.append(row)
+          report={'baseline_bytes':apk.stat().st_size,'candidates':rows,'potential_native_resource_savings':save,'archive_entries':all_entries,'note':'Measurement only. No APK repacking, signing, resource changes or runtime claim. RSCC candidate exact decompressed bytes, native renderer still requires proof.'}
+          output.write_text(json.dumps(report,indent=2))
+          for row in rows:print(json.dumps(row))
+          print('EXACT_NATIVE_REBLOCK_POTENTIAL_BYTES',save,'examined all archive entries',len(all_entries))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-423-size-inventory
+          path: ${{ runner.temp }}/size-inventory.json
+          retention-days: 14
