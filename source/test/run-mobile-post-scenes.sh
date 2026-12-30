@@ -17,7 +17,7 @@ for pass in native capped; do
     printf '%s\n' '{"cv":3,"quality":2,"fps":60,"auto":false,"cool":false,"language":"en"}' > "$data/settings.json"
     flags=();[[ "$pass" == native ]] && flags+=(--mobile-native-post-reference)
     status=0
-    XDG_DATA_HOME="$dir" LIBGL_ALWAYS_SOFTWARE=1 timeout --kill-after=15 "$budget" xvfb-run -a "$GODOT" --path project --rendering-method gl_compatibility --audio-driver Dummy --windowed --resolution "${sizes[$i]}" --fixed-fps 60 -- --compact-atlas-preview-test --second-stage-scene-proof --mobile-perf-test --bot --seed=7 --frames=8 --at="${points[$i]}" "${flags[@]}" > "$dir/areas.log" 2>&1 || status=$?
+    XDG_DATA_HOME="$dir" LIBGL_ALWAYS_SOFTWARE=1 timeout --kill-after=15 "$budget" xvfb-run -a "$GODOT" --path project --rendering-method gl_compatibility --audio-driver Dummy --windowed --resolution "${sizes[$i]}" --fixed-fps 60 -- --compact-atlas-preview-test --lite-tail-preview-test --second-stage-scene-proof --mobile-perf-test --bot --seed=7 --frames=8 --at="${points[$i]}" "${flags[@]}" > "$dir/areas.log" 2>&1 || status=$?
     cat "$dir/areas.log" >> "$root/areas.log"
     test "$status" -eq 0
     if grep -E 'SCRIPT ERROR|Parse Error|missing art|compact atlas coordinate recovery|SCENE_PROOF_FAIL|REPAIR a place that never came|REPAIR loading scene' "$dir/areas.log"; then exit 1; fi
