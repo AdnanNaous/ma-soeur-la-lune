@@ -1,0 +1,36 @@
+name: Publish verified official Windows 4.2.1 full package
+on:
+  push:
+    branches: [kiriko/windows-421-official-20261230]
+    paths: [WINDOWS-421-OFFICIAL-APPROVED]
+permissions:
+  contents: write
+jobs:
+  official:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-421-official-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish exact full Windows ZIP without changing Android update channel
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"; w="$RUNNER_TEMP/windows"; mkdir -p "$w"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["WINDOWS-421-OFFICIAL-APPROVED"]' >/dev/null
+          gh api "$repo/contents/WINDOWS-421-OFFICIAL-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$w/marker"
+          printf '%s\n' 'WINDOWS-421-OFFICIAL-503257117-OWNER-APPROVED' | cmp -s - "$w/marker"
+          snap() { gh api "$repo/releases/$1" | jq -Sc '{id,tag_name,prerelease,draft,assets:[.assets[]|{id,name,size,digest}]|sort_by(.id)}'; }
+          snap latest > "$w/latest-before"; jq -e '.id==503186306' "$w/latest-before" >/dev/null
+          snap 503195900 > "$w/lite-before"; snap 502837963 > "$w/older-pc-before"
+          gh api "$repo/releases/503257117" > "$w/before.json"
+          jq -e '.draft==true and .prerelease==true and .tag_name=="ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only" and .target_commitish=="0fe6a5dcc8633960eb04a43184c8f2d2451435fb" and (.assets|length)==1 and .assets[0].name=="MaSoeurLaLune-Windows-Preview.zip" and .assets[0].state=="uploaded" and .assets[0].size==1044223442 and .assets[0].digest=="sha256:a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd"' "$w/before.json" >/dev/null
+          # Keep the immutable uploaded bytes, asset name and tag. Correct the release display name only.
+          body='Official full Windows 4.2.1 portable distribution. Extract and open the launcher, then play offline. Higher desktop quality settings, restored lantern visuals and UI fixes. Native controls, save migration and portable launcher were verified in Windows CI. Automatic online updates are not yet enabled in this package; keep your saves. The desktop updater is being completed separately.'
+          jq -n --arg body "$body" '{name:"Ma Sœur, la Lune 4.2.1 — Windows",body:$body,draft:false,prerelease:false,make_latest:"false"}' > "$w/patch.json"
+          gh api --method PATCH "$repo/releases/503257117" --input "$w/patch.json" > "$w/after.json"
+          jq -e --slurpfile old "$w/before.json" '.id==$old[0].id and .tag_name==$old[0].tag_name and .target_commitish==$old[0].target_commitish and .draft==false and .prerelease==false and (.assets|length)==1 and .assets[0].id==$old[0].assets[0].id and .assets[0].size==$old[0].assets[0].size and .assets[0].digest==$old[0].assets[0].digest' "$w/after.json" >/dev/null
+          snap latest > "$w/latest-after"; snap 503195900 > "$w/lite-after"; snap 502837963 > "$w/older-pc-after"
+          for pair in latest lite older-pc; do cmp -s "$w/$pair-before" "$w/$pair-after"; done
+          jq -r '["WINDOWS_421_OFFICIAL_VERIFIED",.id,.assets[0].browser_download_url,.assets[0].size,.assets[0].digest]|@tsv' "$w/after.json"
