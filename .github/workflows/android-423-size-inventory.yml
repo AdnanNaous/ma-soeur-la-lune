@@ -18,7 +18,7 @@ jobs:
         run: |
           curl --fail --location --retry 2 --max-time 600 -o "$RUNNER_TEMP/lite.apk" 'https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.2-lite/MaSoeurLaLune-Lite.apk'
           test "$(stat -c %s "$RUNNER_TEMP/lite.apk")" = 642796190
-          echo 'a84fdd6072d1a778737f0bd0c4980d3dcf17fe894749737be5602311c282f115  '\"$RUNNER_TEMP/lite.apk\" | sha256sum -c -
+          printf '%s  %s\n' 'a84fdd6072d1a778737f0bd0c4980d3dcf17fe894749737be5602311c282f115' "$RUNNER_TEMP/lite.apk" | sha256sum -c -
           python -m pip install --quiet zstandard
       - name: Read-only exact archive and native resource compression study
         run: |
