@@ -1,0 +1,61 @@
+name: Windows exact metadata-only public promotion
+on:
+  push:
+    branches: [kiriko/windows-public-metadata-20261230]
+    paths: [WINDOWS-PUBLIC-METADATA-APPROVED]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: windows-public-421-metadata-only
+  cancel-in-progress: false
+jobs:
+  verified-promotion:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-public-metadata-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: windows-release-signing
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            source/windows
+            WINDOWS-PUBLIC-METADATA-APPROVED
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gate exact marker, verified prior run and small artifact pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(cat WINDOWS-PUBLIC-METADATA-APPROVED)" == "PUBLISH-EXACT-WINDOWS-DRAFTS-503621179-503621214-503621239-KEEP-ANDROID-LATEST" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.files[].filename')" == WINDOWS-PUBLIC-METADATA-APPROVED ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52712853362" > "$RUNNER_TEMP/stage-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18225981547" > "$RUNNER_TEMP/stage-artifact.json"
+          python - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"]);r=json.loads((p/"stage-run.json").read_text());a=json.loads((p/"stage-artifact.json").read_text())
+          assert r["conclusion"]=="success" and r["status"]=="completed" and r["head_sha"]=="714b1b5e5570633974532c303949b56d31be5dde"
+          assert a["id"]==18225981547 and a["size_in_bytes"]==58355 and a["digest"]=="sha256:1d6833e3062fad8ae40763dab0dd744314aee4b47c0e214b4caaa0ea8ad4497f" and a["expired"] is False and a["workflow_run"]["id"]==52712853362
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18225981547/zip" > "$RUNNER_TEMP/stage-evidence.zip"
+          python -m pip install --disable-pip-version-check cryptography==50.0.0
+      - name: Verify exact 452 private assets and promote dependencies then stable
+        env:
+          WINDOWS_METADATA_PROMOTION_APPROVED: "yes"
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B source/windows/promote_exact_windows_metadata.py --evidence "$RUNNER_TEMP/stage-evidence.zip" --out "$RUNNER_TEMP/public-proof" | tee "$RUNNER_TEMP/promotion.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-public-exact-metadata-proof
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/promotion.log
+            ${{ runner.temp }}/public-proof/
