@@ -2,7 +2,9 @@
 # CI fixture only. No production secrets, no user device.
 set -euo pipefail
 : "${GODOT:?}" "${ANDROID_HOME:?}" "${RUNNER_TEMP:?}" "${JAVA_HOME:?}"
-test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+test "$(timeout -k 3s 10s adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+expected_api="$(timeout -k 3s 10s adb shell getprop ro.build.version.sdk | tr -d '\r')"
+[[ "$expected_api" == 29 || "$expected_api" == 35 ]]
 s="$ANDROID_HOME/build-tools/35.0.0"
 pkg=com.vc351.msll.updatefixture
 base="$RUNNER_TEMP/native-fixture"
@@ -37,7 +39,15 @@ build 4.2.2 138 base
 build 4.2.3 139 target
 python3 -B source/release/apk_delta.py build "$work/base.apk" "$work/target.apk" "$work/delta-fixture.msld" > "$work/delta-fixture-pins.json"
 cat "$work/delta-fixture-pins.json"
-adb install "$work/base.apk"
+# Godot editor shuts down its ADB daemon on exit. Restart it and wait for the same disposable VM.
+timeout -k 3s 15s adb start-server
+timeout -k 3s 45s adb wait-for-device
+test "$(timeout -k 3s 8s adb get-state)" = device
+test "$(timeout -k 3s 10s adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+test "$(timeout -k 3s 10s adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+test "$(timeout -k 3s 10s adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$expected_api"
+echo "FIXTURE_ADB_RECONNECTED API=$expected_api"
+timeout -k 5s 90s adb install "$work/base.apk"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 wait_log() {
