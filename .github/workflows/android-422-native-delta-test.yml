@@ -2,7 +2,7 @@ name: Verify Godot native Android incremental installation
 on:
   push:
     branches: [kiriko/android-native-boot-bounded-20261230]
-    paths: [.github/workflows/android-422-native-delta-test.yml, source/test/android-delta-native-fixture/project.godot, source/test/android-delta-native-fixture/run.sh]
+    paths: [.github/workflows/android-422-native-delta-test.yml, source/test/android-delta-native-fixture/project.godot, source/test/android-delta-native-fixture/run.sh, source/test/android-delta-native-fixture/probe.gd]
 permissions:
   contents: read
 jobs:
@@ -95,6 +95,7 @@ jobs:
         timeout-minutes: 1
         run: |
           timeout -k 3s 15s adb logcat -d -t 600 > "$RUNNER_TEMP/logcat-tail.log" || true
+          grep "DELTA_NATIVE_DIAG" "$RUNNER_TEMP/native-proof/device.log" || true
           for log in "$RUNNER_TEMP"/native-proof/import-*.log "$RUNNER_TEMP"/native-proof/export-*.log; do [[ -f "$log" ]] && tail -n 45 "$log" || true; done
           tail -n 150 "$RUNNER_TEMP/emulator.log" || true
           timeout -k 3s 10s adb emu kill || true

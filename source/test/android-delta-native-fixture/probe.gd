@@ -9,9 +9,57 @@ func require(ok: bool, why: String) -> bool:
 		get_tree().quit(1)
 		return false
 	return true
+# Diagnostic only; the original require below independently enforces the production path.
+func diag_value(label: String, value: Variant) -> void:
+	var detail := type_string(typeof(value))
+	if value is String or value is int or value is bool:
+		detail += " " + str(value)
+	elif value is Array or value is PackedByteArray:
+		detail += " size=" + str(value.size())
+	elif value is Object:
+		detail += " " + value.get_class()
+	print("DELTA_NATIVE_DIAG ", label, " = ", detail)
+func diag_call(wrapper: Variant, obj: Variant, method: String, args: Array = []) -> Variant:
+	var valid: bool = obj is Object and obj.has_method("has_java_method") and obj.has_java_method(method)
+	print("DELTA_NATIVE_DIAG method ", method, " available=", valid)
+	if not valid:
+		return null
+	var value = obj.callv(method, args)
+	var exc = wrapper.get_exception()
+	diag_value(method, value)
+	diag_value(method + " exception", exc)
+	return null if exc != null else value
+func diag_field(wrapper: Variant, info: Variant, field_name: String) -> Variant:
+	var klass = diag_call(wrapper,info,"getClass")
+	var field = diag_call(wrapper,klass,"getField",[field_name])
+	var value = diag_call(wrapper,field,"get",[info])
+	diag_value(field_name,value)
+	return value
+func diagnose_identity() -> void:
+	print("DELTA_NATIVE_DIAG android=", OS.has_feature("android"), " runtime=", Engine.has_singleton("AndroidRuntime"), " wrapper=", Engine.has_singleton("JavaClassWrapper"))
+	if not Engine.has_singleton("AndroidRuntime") or not Engine.has_singleton("JavaClassWrapper"):
+		return
+	var wrapper = Engine.get_singleton("JavaClassWrapper")
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var activity = runtime.getActivity()
+	diag_value("activity",activity)
+	var pm = diag_call(wrapper,activity,"getPackageManager")
+	var info = diag_call(wrapper,pm,"getPackageInfo",[AndroidApkIdentity.PACKAGE,AndroidApkIdentity.GET_SIGNING_CERTIFICATES])
+	var package = diag_field(wrapper,info,"packageName")
+	var version_ = diag_field(wrapper,info,"versionName")
+	var code = diag_call(wrapper,info,"getLongVersionCode")
+	var signing = diag_field(wrapper,info,"signingInfo")
+	var multiple = diag_call(wrapper,signing,"hasMultipleSigners")
+	var signers = diag_call(wrapper,signing,"getApkContentsSigners")
+	if signers is Array and signers.size() == 1:
+		var bytes = diag_call(wrapper,signers[0],"toByteArray")
+		if bytes is PackedByteArray:
+			print("DELTA_NATIVE_DIAG active signer expected-match=", AndroidApkIdentity.certificate_sha(bytes) == AndroidApkIdentity.ACTIVE_CERT)
+	diag_value("installed_identity",AndroidApkIdentity.installed_identity())
 func _ready() -> void:
 	await get_tree().process_frame
 	var version := str(ProjectSettings.get_setting("application/config/version"))
+	diagnose_identity()
 	var identity = AndroidApkIdentity.installed_identity()
 	if not require(identity is Dictionary and identity.get("package") == AndroidApkIdentity.PACKAGE and identity.get("version") == version and identity.get("signers") == [AndroidApkIdentity.ACTIVE_CERT], "installed public reflection"): return
 	print("DELTA_NATIVE_IDENTITY ",identity)
