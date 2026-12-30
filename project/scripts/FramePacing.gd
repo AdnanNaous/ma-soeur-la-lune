@@ -21,3 +21,10 @@ static func percentiles(samples: PackedFloat32Array) -> Dictionary:
 	if n == 0:
 		return {"median":0.0,"p95":0.0,"p99":0.0}
 	return {"median":sorted[clampi(int(n*.5),0,n-1)],"p95":sorted[clampi(int(n*.95),0,n-1)],"p99":sorted[clampi(int(n*.99),0,n-1)]}
+
+# Editor-only fixture switch. Exported games never accept a user override.
+static func mobile_policy() -> bool:
+	return OS.has_feature("mobile") or (OS.has_feature("editor") and "--mobile-frame-pacing-test" in OS.get_cmdline_user_args())
+
+static func new_policy_enabled() -> bool:
+	return not (OS.has_feature("editor") and "--mobile-frame-pacing-test" in OS.get_cmdline_user_args() and "--mobile-pacing-reference" in OS.get_cmdline_user_args())

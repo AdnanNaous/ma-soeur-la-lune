@@ -308,6 +308,11 @@ func go(m) -> void:
 		m.world.set_zone(m.world.zone_at(x),true)
 		m.world.snap_cam()
 		await m.arrive()          # the 3D room and its pictures
+		if ex == "frame-pacing":
+			if not await frame_pacing_walk(m,q,N):
+				get_tree().quit(1)
+				return
+			continue
 		if proof:
 			var zone: String = m.world.zone_at(x)
 			if not proof_ready(m,zone,x):
@@ -546,6 +551,9 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 			print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
 			if "--mobile-perf-test" in OS.get_cmdline_user_args():
 				print("MOBILE_VILLAGE_RENDER ",name," world_height=",m.vp.size.y," world_width=",m.vp.size.x)
+				var intermediate: bool = m.post.material == m.blit
+				var post_dims: Vector2i = m.post_v.size if intermediate else image.get_size()
+				print("MOBILE_POST_RENDER ",name," intermediate=",intermediate," post_width=",post_dims.x," post_height=",post_dims.y," output_width=",image.get_width()," output_height=",image.get_height())
 			ok = true
 			break
 		if not proof_texture_only(issues):
@@ -827,3 +835,65 @@ func cost(m, lv: String) -> void:
 				c.visible = true
 			if all-ms > all*.02:
 				print("COST   without ",k," x",groups[k].size()," saves ",roundi(all-ms)," ms")
+
+## Editor-only paired real-input traversal. Every measured sample is a real
+## completed render, not the simulated fixed-FPS dt or a skipped render.
+func frame_pacing_walk(m, q: String, count: int) -> bool:
+	if not OS.has_feature("editor") or not FramePacing.mobile_policy() or count < 100 or count > 300 or DisplayServer.get_name() == "headless":
+		push_error("frame pacing fixture requires 100..300 real editor renders")
+		return false
+	var W: World = m.world
+	var zone: String = W.zone_at(W.pl.position.x)
+	if zone != "village" or not W.rooms.ready(zone) or not m.stream.ready_now() or m.stream.wide or Q.n()!=2:
+		push_error("frame pacing initial scene/readiness failed")
+		return false
+	G.bot = false
+	m.busy = false
+	W.pl.ctl = true
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	var start_x := W.pl.position.x
+	var start_draws := Engine.get_frames_drawn()
+	var start_reads: int = m.stream.reads
+	var start_hits: int = m.stream.hits
+	var start_misses: int = m.stream.misses
+	var start_sync: int = m.stream.sync_
+	var start_upload_yields: int = m.stream.upload_budget_yields
+	var start_eviction_yields: int = m.stream.eviction_budget_yields
+	var start_sent_ms: float = m.stream.sent_ms
+	m.stream.max_batch_upload_ms = 0.0
+	var samples: Array[Dictionary] = []
+	var last := Time.get_ticks_usec()
+	Input.action_press("right")
+	for i in count:
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		var readiness := -1.0
+		if i % 10 == 0 or i == count-1:
+			readiness = m.stream.share()
+		samples.append({"ms":float(now-last)/1000.0,"x":W.pl.position.x,"draw_calls":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),"texture_share":readiness,"resident_bytes":m.stream.have,"pending_bytes":m.stream.pending_read_bytes})
+		last = now
+		if W.zone != zone or not W.visible or m.arriving or m.loader.live or m.paused or m.busy or not RenderingServer.render_loop_enabled:
+			Input.action_release("right")
+			push_error("frame pacing interrupted by scene/load/menu state")
+			return false
+	Input.action_release("right")
+	var advance := W.pl.position.x-start_x
+	var actual_draws := Engine.get_frames_drawn()-start_draws
+	if advance < 80.0 or actual_draws < count-1:
+		push_error("frame pacing requires movement and actual draws")
+		return false
+	var values := PackedFloat32Array()
+	for row in samples:
+		values.append(row.ms)
+	var summary := FramePacing.percentiles(values)
+	var report := {"point":q,"frame_count":count,"actual_draws":actual_draws,"quality":Q.n(),"world_size":[m.vp.size.x,m.vp.size.y],"post_size":[m.post_v.size.x,m.post_v.size.y],"start_x":start_x,"end_x":W.pl.position.x,"advance":advance,"zone":zone,"reference":not FramePacing.new_policy_enabled(),"metrics":summary,"reads":m.stream.reads-start_reads,"sync_reads":m.stream.sync_-start_sync,"hits":m.stream.hits-start_hits,"misses":m.stream.misses-start_misses,"upload_yields":m.stream.upload_budget_yields-start_upload_yields,"eviction_yields":m.stream.eviction_budget_yields-start_eviction_yields,"upload_ms":m.stream.sent_ms-start_sent_ms,"max_upload_batch_ms":m.stream.max_batch_upload_ms,"samples":samples}
+	var file := FileAccess.open(out+"frame-pacing.json",FileAccess.WRITE)
+	if not file:
+		push_error("frame pacing evidence could not be written")
+		return false
+	file.store_string(JSON.stringify(report,"  "))
+	file.close()
+	print("FRAME_PACING_WALK ",q," ","draws=",actual_draws," moved=",advance," median=",summary.median," p95=",summary.p95," p99=",summary.p99)
+	RenderingServer.render_loop_enabled = false
+	return true
