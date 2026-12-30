@@ -135,7 +135,7 @@ func title_navigation(extended: bool) -> void:
 	say("unseen patch note modal is reachable",is_instance_valid(notes) and notes.part == "updates")
 	if not is_instance_valid(notes):
 		return
-	say("notes modal Close reachable by keyboard",await seek("×",KEY_UP,14),lit())
+	say("notes modal Back reachable by keyboard",await seek("Back",KEY_UP,14),lit())
 	await tap(KEY_DOWN)
 	say("modal arrow stays within settings",lit() == "Picture" and Desk.menu_open() == notes,lit())
 	await tap(KEY_ESCAPE)
