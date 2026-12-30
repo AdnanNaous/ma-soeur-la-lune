@@ -1,0 +1,67 @@
+name: Publish official Android 4.2.1 and activate in-game full update
+on:
+  push:
+    branches: [kiriko/android-421-official-20261230]
+    paths: [ANDROID-421-OFFICIAL-APPROVED]
+permissions:
+  contents: write
+concurrency:
+  group: msll-android-421-official-only
+  cancel-in-progress: false
+jobs:
+  official:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/android-421-official-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify public assets then make Full the official in-game update
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/official"
+          mkdir -p "$w"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["ANDROID-421-OFFICIAL-APPROVED"]' >/dev/null
+          gh api "$repo/contents/ANDROID-421-OFFICIAL-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$w/marker"
+          printf '%s\n' 'ANDROID-421-OFFICIAL-FULL-LATEST-LITE-OFFICIAL-OWNER-APPROVED' | cmp -s - "$w/marker"
+          snap() {
+            gh api "$repo/releases/$1" | jq -Sc '{id,tag_name,target_commitish,draft,prerelease,published_at,assets:[.assets[]|{id,name,state,size,digest}]|sort_by(.id)}'
+          }
+          snap latest > "$w/previous-latest"
+          jq -e '.tag_name=="ma-soeur-la-lune-4.1.2" and .draft==false' "$w/previous-latest" >/dev/null
+          for old in 499376294 502895817 503099219 502837963 503257117; do snap "$old" > "$w/$old-before"; done
+          check() {
+            local id="$1" tag="$2" file="$3" bytes="$4" dig="$5"
+            gh api "$repo/releases/$id" > "$w/$id-before.json"
+            jq -e --arg tag "$tag" --arg file "$file" --argjson bytes "$bytes" --arg dig "sha256:$dig" '
+              .draft==false and .prerelease==true and .tag_name==$tag and .target_commitish=="b832405abced4a6852f69604c28ba818c407ec6a" and
+              (.assets|length)==1 and .assets[0].name==$file and .assets[0].state=="uploaded" and .assets[0].size==$bytes and .assets[0].digest==$dig
+            ' "$w/$id-before.json" >/dev/null
+          }
+          check 503186306 ma-soeur-la-lune-4.2.1 MaSoeurLaLune.apk 995146319 fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53
+          check 503195900 ma-soeur-la-lune-4.2.1-lite MaSoeurLaLune-Lite.apk 642787998 d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc
+          body=$(cat <<'NOTES'
+          Official Android 4.2.1. Restored lantern strike effects, adaptive first-village rendering, Arabic dialogue and objective cues, clearer Back and Language labels. Complete adventure. Android 10+. Automated package, scene and framebuffer checks passed. Physical-device frame pacing and save migration still need direct verification. Back up saves; install over the existing app without uninstalling or clearing data. Existing in-game update checks download the Full APK after confirmation; incremental updates are not enabled.
+          NOTES
+          )
+          for edition in lite full; do
+            if [ "$edition" = lite ]; then id=503195900; latest=false; else id=503186306; latest=true; fi
+            name="Ma Sœur, la Lune 4.2.1 — Android ${edition^}"
+            jq -n --arg name "$name" --arg body "$body" --arg latest "$latest" '{name:$name,body:$body,draft:false,prerelease:false,make_latest:$latest}' > "$w/$id-patch.json"
+            gh api --method PATCH "$repo/releases/$id" --input "$w/$id-patch.json" > "$w/$id-after.json"
+            jq -e --slurpfile old "$w/$id-before.json" '
+              .draft==false and .prerelease==false and .id==$old[0].id and .tag_name==$old[0].tag_name and .target_commitish==$old[0].target_commitish and
+              (.assets|length)==1 and .assets[0].id==$old[0].assets[0].id and .assets[0].state=="uploaded" and .assets[0].size==$old[0].assets[0].size and .assets[0].digest==$old[0].assets[0].digest
+            ' "$w/$id-after.json" >/dev/null
+          done
+          gh api "$repo/releases/latest" > "$w/latest.json"
+          jq -e '.id==503186306 and .tag_name=="ma-soeur-la-lune-4.2.1" and .draft==false and .prerelease==false and (.assets|length)==1 and
+            .assets[0].name=="MaSoeurLaLune.apk" and .assets[0].state=="uploaded" and .assets[0].size==995146319 and
+            .assets[0].digest=="sha256:fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53" and
+            .assets[0].browser_download_url=="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.1/MaSoeurLaLune.apk"' "$w/latest.json" >/dev/null
+          test "$(wc -c < "$w/latest.json")" -lt 262144
+          for old in 499376294 502895817 503099219 502837963 503257117; do snap "$old" > "$w/$old-after"; cmp -s "$w/$old-before" "$w/$old-after"; done
+          echo "ANDROID_421_OFFICIAL_LATEST_VERIFIED $(wc -c < "$w/latest.json") bytes release JSON"
+          jq -r '[.id,.tag_name,.assets[0].browser_download_url,.assets[0].size,.assets[0].digest]|@tsv' "$w/latest.json"
