@@ -1,0 +1,65 @@
+name: Android 4.2.3 actual signed package upgrade and save fixture
+on:
+  push:
+    branches: [kiriko/android-423-native-acceptance-20261230]
+    paths: [ANDROID-423-NATIVE-CHECK]
+# Draft releases are visible only to push-capable credentials. The script calls
+# only authenticated GET endpoints; it never creates, changes, or publishes a release.
+permissions:
+  contents: write
+jobs:
+  exact_update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 29
+            arch: x86
+          - api: 35
+            arch: x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            source/release/
+            ANDROID-423-NATIVE-CHECK
+          sparse-checkout-cone-mode: false
+      - name: Verify exact native acceptance marker and tools
+        run: |
+          set -euo pipefail
+          test "$(cat ANDROID-423-NATIVE-CHECK)" = "4.2.3 de54753583683f000e9fbc91ad51872d777cdad5"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
+          python3 -m py_compile source/release/prove_423_native_update.py
+          command -v gh
+      - name: Enable hosted emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actual signed package-manager installation, update and retained game save fixture
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: ${{ matrix.api }}
+          arch: ${{ matrix.arch }}
+          target: google_apis
+          profile: pixel_2
+          disk-size: 8192M
+          ram-size: 2048M
+          cores: 2
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: timeout 1800 python3 -B source/release/prove_423_native_update.py --api ${{ matrix.api }} --output "$RUNNER_TEMP/exact-native-evidence" --work "$RUNNER_TEMP/exact-native-work"
+      - name: Retain exact small native evidence (including incompatibility)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-423-exact-native-api-${{ matrix.api }}
+          path: ${{ runner.temp }}/exact-native-evidence/
+          if-no-files-found: warn
+          retention-days: 14
