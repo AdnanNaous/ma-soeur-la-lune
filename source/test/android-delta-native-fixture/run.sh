@@ -48,6 +48,10 @@ test "$(timeout -k 3s 10s adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 test "$(timeout -k 3s 10s adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$expected_api"
 echo "FIXTURE_ADB_RECONNECTED API=$expected_api"
 timeout -k 5s 90s adb install "$work/base.apk"
+base_device_path="$(timeout -k 3s 10s adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p')"
+[[ "$base_device_path" == /data/app/*/base.apk ]]
+echo "FIXTURE_ACTUAL_INSTALLED_BASE $base_device_path"
+timeout -k 3s 20s adb shell sha256sum "$base_device_path" | tee "$work/base-device-sha.log" || true
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 wait_log() {

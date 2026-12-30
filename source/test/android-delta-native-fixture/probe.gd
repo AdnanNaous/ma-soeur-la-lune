@@ -80,7 +80,21 @@ func _ready() -> void:
 	var wrapper = Engine.get_singleton("JavaClassWrapper")
 	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
 	var path = AndroidApkIdentity.invoke(wrapper,activity,"getPackageCodePath")
-	if not require(path is String and FileAccess.file_exists(path) and FileAccess.get_sha256(path).to_lower() == pins.base_sha256, "real installed APK readable and exact"): return
+	diag_value("base path raw",path)
+	var path_text := AndroidApkIdentity.java_text(wrapper,path)
+	print("DELTA_NATIVE_DIAG base path normalized=",path_text)
+	print("DELTA_NATIVE_DIAG Godot base exists=",FileAccess.file_exists(path_text))
+	var f := FileAccess.open(path_text,FileAccess.READ)
+	print("DELTA_NATIVE_DIAG Godot base open=",f != null," error=",FileAccess.get_open_error()," length=",f.get_length() if f != null else -1)
+	if f != null: f.close()
+	var godot_sha := FileAccess.get_sha256(path_text).to_lower()
+	print("DELTA_NATIVE_DIAG Godot base sha=",godot_sha," expected=",pins.base_sha256," target_bytes=",pins.target_bytes," base_bytes=",pins.base_bytes)
+	var java_file_class = wrapper.wrap("java.io.File")
+	var java_file = java_file_class.File(path_text)
+	diag_call(wrapper,java_file,"exists")
+	diag_call(wrapper,java_file,"canRead")
+	diag_call(wrapper,java_file,"length")
+	if not require(path is String and FileAccess.file_exists(path) and godot_sha == pins.base_sha256, "real installed APK readable and exact"): return
 	print("DELTA_NATIVE_BASE_HASH_OK")
 	var result := ApkDelta.reconstruct(path,PATCH,TARGET,pins.patch_sha256,pins.target_sha256,int(pins.target_bytes))
 	if not require(result.get("ok",false), "Godot reconstruct: "+str(result)): return
