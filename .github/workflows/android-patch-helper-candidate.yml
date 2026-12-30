@@ -93,11 +93,18 @@ jobs:
           emulator="$ANDROID_HOME/emulator/emulator"
           adb="$ANDROID_HOME/platform-tools/adb"
           avd="$(command -v avdmanager)"
+          # Same explicit AVD directory as the successful independent native fixture.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/helper-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           timeout 25s "$emulator" -version | tee emulator-preflight.log
           timeout 25s "$emulator" -accel-check | tee -a emulator-preflight.log
-          timeout 90s bash -c 'printf "no\n" | "$1" create avd --force -n MoonPatch422 -k "$2" -d pixel' bash "$avd" "$image" | tee -a emulator-preflight.log
-          timeout 20s "$emulator" -list-avds | tee -a emulator-preflight.log
           timeout 25s "$adb" start-server | tee -a emulator-preflight.log
+          printf 'no\n' | timeout 90s "$avd" create avd --force -n MoonPatch422 -k "$image" -d pixel 2>&1 | tee -a emulator-preflight.log
+          test -s "$ANDROID_AVD_HOME/MoonPatch422.ini"
+          test -s "$ANDROID_AVD_HOME/MoonPatch422.avd/config.ini"
+          timeout 20s "$emulator" -list-avds | tee emulator-avds.log
+          grep -Fx 'MoonPatch422' emulator-avds.log
+          cat emulator-avds.log >> emulator-preflight.log
           nohup "$emulator" -avd MoonPatch422 -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 -partition-size 4096 </dev/null > emulator.log 2>&1 &
           pid=$!
           echo "EMULATOR_PID=$pid" | tee -a emulator-preflight.log
