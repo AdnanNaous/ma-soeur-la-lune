@@ -1,0 +1,126 @@
+{
+  "version": "4.2.2",
+  "version_code": 138,
+  "active_signer_sha256": "ffc8e9a9dce33fe1e95224a4111f8779f26cca06d69bf59c6e7debb957755204",
+  "source_sha": "9c55cf88ddf8ee31b7430954cc223ad51b8cde7a",
+  "matrix_run": 52718335828,
+  "native_run": 52717297191,
+  "native_sha": "54eee6be6b9a443fba189a4bb95c0deabdd30233",
+  "prior_full_tag": "ma-soeur-la-lune-4.2.1",
+  "windows_tag": "ma-soeur-la-lune-windows-4.2.1",
+  "prior_public": {
+    "ma-soeur-la-lune-4.2.1": {
+      "id": 503186306,
+      "assets": {
+        "MaSoeurLaLune.apk": [
+          995146319,
+          "sha256:fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53"
+        ]
+      }
+    },
+    "ma-soeur-la-lune-4.2.1-lite": {
+      "id": 503195900,
+      "assets": {
+        "MaSoeurLaLune-Lite-4.2.0-to-4.2.1.msld": [
+          51423609,
+          "sha256:32d1aa85d9ccbe13ee1be3489059c81ff052f1b136b9c0fa735a70cdaade6825"
+        ],
+        "MaSoeurLaLune-Lite.apk": [
+          642787998,
+          "sha256:d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc"
+        ]
+      }
+    },
+    "ma-soeur-la-lune-windows-4.2.1": {
+      "id": 503621239,
+      "assets": {
+        "MaSoeurLaLune-Launcher-Setup.exe": [
+          15772766,
+          "sha256:f31ec758834c391dc3ff24a98fc017cf1d3b8da4f1611ff3d005054807d3f62c"
+        ],
+        "MaSoeurLaLune-Windows-update.json": [
+          30517,
+          "sha256:37ae8fa76ce207073af2759595142480a4d5e31bb795ff3e3b83a504c0717891"
+        ],
+        "MaSoeurLaLune-Windows-update.sig": [
+          64,
+          "sha256:6c9b513805a420dd4e9d78c75d5e392047540f3497c0a5b44ba69a62cca40394"
+        ],
+        "MaSoeurLaLune-Windows.zip": [
+          1047273135,
+          "sha256:17b91003a6f8a3c13e2507244cefe5b69952f9a157dd0718761eef37f51b91b9"
+        ]
+      }
+    }
+  },
+  "old": {
+    "full": {
+      "id": 503591398,
+      "source_sha": "791b599b946100c76abc4a2ebba21cbc2a8a65d2",
+      "assets": {
+        "MaSoeurLaLune-from-4.2.1-vc138-base-fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53.msld": [
+          51158766,
+          "sha256:aea545a2a0a5e3892a16a3850951f54c4afb3867cb9d9aaf5ffc7c894c552f00"
+        ],
+        "MaSoeurLaLune.apk": [
+          995154511,
+          "sha256:548feb142b56d8e68ba4b225f69549663babd8c3ec347f9a422631c5427d86de"
+        ]
+      }
+    },
+    "lite": {
+      "id": 503596905,
+      "source_sha": "791b599b946100c76abc4a2ebba21cbc2a8a65d2",
+      "assets": {
+        "MaSoeurLaLune-Lite-from-4.2.0-vc138-base-639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f.msld": [
+          51444920,
+          "sha256:03e8b9bed7a4b3534cda4d9929d134aaf6a3e0cc68b9c59676f3c512cc1dd3c2"
+        ],
+        "MaSoeurLaLune-Lite-from-4.2.1-vc138-base-d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc.msld": [
+          51155919,
+          "sha256:e5dcf8853454413da272acffe27c72e3d057b0a558a053f76395cf86e49c9969"
+        ],
+        "MaSoeurLaLune-Lite.apk": [
+          642792094,
+          "sha256:3b89e5d77ea1dbb390996701b61e0f513d165db4a9fe02cf46f003a517fa3bbf"
+        ]
+      }
+    }
+  },
+  "new": {
+    "full": {
+      "id": 503703336,
+      "assets": {
+        "MaSoeurLaLune-from-4.2.1-vc138-base-fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53.msld": [
+          51170075,
+          "sha256:dcf4eb30877c251d482e9c2317b918a2ad95ddcf2f552808ec3a2a9c7305971e"
+        ],
+        "MaSoeurLaLune.apk": [
+          995158607,
+          "sha256:abcad641a27db2ff63aade514c52960fe9361c7c6f0afb80dc35e3a1f98fef21"
+        ]
+      },
+      "title": "Ma Sœur, la Lune 4.2.2 (Android Full)",
+      "notes": "Official Android Full release, version 4.2.2 (versionCode 138).\n\n- Automatic update detection with a visible notice, manual Check for updates, and separate download consent.\n- Matching signed incremental patches: download only the changed exact bytes when your installed edition and base match.\n- Full installation remains available; older editions may need this one-time APK installation to activate the new updater.\n- Includes the complete game, mobile performance and UI/localization fixes. Windows is unchanged.\n\nThe Android native update path passed real installer and save-preservation checks on Android API 29 and 35 emulators. Physical phone performance remains device-dependent."
+    },
+    "lite": {
+      "id": 503709002,
+      "assets": {
+        "MaSoeurLaLune-Lite-from-4.2.0-vc138-base-639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f.msld": [
+          51456229,
+          "sha256:aaa223c2e19de2680ff4e21dfce9443325758e875f40d0b6049800225ed7119f"
+        ],
+        "MaSoeurLaLune-Lite-from-4.2.1-vc138-base-d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc.msld": [
+          51167228,
+          "sha256:b4db86be62cba74af7ce83f3081be041bfab1a32e0b97e5908393b5156a2ec02"
+        ],
+        "MaSoeurLaLune-Lite.apk": [
+          642796190,
+          "sha256:a84fdd6072d1a778737f0bd0c4980d3dcf17fe894749737be5602311c282f115"
+        ]
+      },
+      "title": "Ma Sœur, la Lune 4.2.2 (Android Lite)",
+      "notes": "Official Android Lite release, version 4.2.2 (versionCode 138).\n\n- Complete adventure in the smaller official Android package; preserve gameplay-critical visuals, shadows, light puzzles and water.\n- Automatic update detection, visible notice, manual Check for updates, and separate download consent.\n- Exact edition-matched signed incremental patches. Older builds may need this one-time APK installation to activate the new updater.\n\nThe Android native update path passed real installer and save-preservation checks on Android API 29 and 35 emulators. Physical phone performance remains device-dependent. Windows is unchanged."
+    }
+  }
+}

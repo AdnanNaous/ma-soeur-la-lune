@@ -1,0 +1,38 @@
+name: Promote exact verified Android 4.2.2 metadata
+on:
+  push:
+    branches: [kiriko/android-422-metadata-promote-20261230]
+    paths: [ANDROID-422-PROMOTION-APPROVED]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: msll-android-422-metadata-promotion
+  cancel-in-progress: false
+jobs:
+  metadata:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            source/release/promote_android_422.py
+            source/release/test_promote_android_422.py
+            source/release/android-422-promotion-pins.json
+            ANDROID-422-PROMOTION-APPROVED
+          sparse-checkout-cone-mode: false
+      - name: Verify explicit exact marker and offline transaction tests
+        run: |
+          set -euo pipefail
+          test "$(cat ANDROID-422-PROMOTION-APPROVED)" = "9c55cf88ddf8ee31b7430954cc223ad51b8cde7a 503709002 503703336"
+          python3 -B source/release/test_promote_android_422.py
+      - name: Read-only live preflight (no metadata mutation)
+        run: python3 -B source/release/promote_android_422.py
+      - name: Metadata-only promotion, Lite stable nonlatest then Full stable Latest
+        run: python3 -B source/release/promote_android_422.py --apply
