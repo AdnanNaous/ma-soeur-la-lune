@@ -21,6 +21,7 @@ class ResourceLauncher(unittest.TestCase):
             self.routes[url]=raw
             return {"name":name,"state":"uploaded","browser_download_url":url,"size":len(raw),"digest":"sha256:"+U.digest(raw)}
         self.stable={"tag_name":self.tag,"draft":False,"prerelease":False,"assets":[asset(self.tag,n,self.f.tm/n) for n in (U.MANIFEST_NAME,U.SIGNATURE_NAME)]}
+        self.stable["assets"].append({"name":L.FULL_ZIP_NAME,"state":"uploaded","browser_download_url":L.BASE+self.tag+"/"+L.FULL_ZIP_NAME,"size":2000000,"digest":"sha256:"+"a"*64})
         self.patch={"tag_name":self.patch_tag,"draft":False,"prerelease":True,"assets":[asset(self.patch_tag,p.name,p) for p in sorted(self.f.rm.iterdir())]}
         for p in self.f.tm.glob("winchunk-*.bin"):asset(U.CHUNK_NAMESPACE+self.target,p.name,p)
         self.patch_api=L.patch_release_api(self.active,self.target)
@@ -74,6 +75,23 @@ class ResourceLauncher(unittest.TestCase):
         self.assertTrue(any("/winchunk-" in x for x in self.payload_calls()))
         self.assertGreater(result["downloaded"],100000)
         self.assertEqual(L.verified_game_path(self.f.install,self.f.pub)[0],"1.1.0")
+    def test_fixed_payload_larger_than_full_zip_never_downloads(self):
+        self.stable["assets"][-1]["size"]=100
+        self.set_metadata()
+        del self.routes[self.patch_api]
+        result,consent=self.update(True)
+        self.assertIsNone(result)
+        consent.assert_not_called()
+        self.assertEqual(self.payload_calls(),[])
+        self.assert_old()
+    def test_resource_payload_larger_than_full_zip_never_downloads(self):
+        self.stable["assets"][-1]["size"]=1
+        self.set_metadata()
+        result,consent=self.update(True)
+        self.assertIsNone(result)
+        consent.assert_not_called()
+        self.assertEqual(self.payload_calls(),[])
+        self.assert_old()
     def test_resource_gate_inactive_does_not_discover(self):
         result,consent=self.update(False,resource_enabled=False)
         self.assertIsNone(result);self.assertNotIn(self.patch_api,self.calls);self.assertEqual(self.payload_calls(),[])

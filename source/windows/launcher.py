@@ -39,6 +39,7 @@ TAG_PREFIX = "ma-soeur-la-lune-"
 WINDOWS_TAG_PREFIX = "ma-soeur-la-lune-windows-"
 LAUNCHER_NAME = "MaSoeurLaLuneLauncher.exe"
 SETUP_NAME = "MaSoeurLaLune-Launcher-Setup.exe"
+FULL_ZIP_NAME = "MaSoeurLaLune-Windows.zip"
 CDN = "release-assets.githubusercontent.com"
 MAX_RELEASE_JSON = 4 * 1024**2
 LARGE_UPDATE = 100_000_000 # fresh affirmative consent for 100 MB or more
@@ -226,6 +227,17 @@ def stable_release(payload: dict, installed: str) -> tuple[str, dict] | None:
         if a.get("state")!="uploaded" or a.get("browser_download_url")!=url or type(size) is not int or not 0<size<=limit or name==SIGNATURE_NAME and size!=64 or not isinstance(sha,str) or len(sha)!=71 or not sha.startswith("sha256:") or any(c not in "0123456789abcdef" for c in sha[7:].lower()):
             return None
         result[name]=(url,size,sha[7:].lower())
+    # The complete compressed installer is an upper transfer ceiling.
+    # Older shared releases might omit this asset. Its exact canonical
+    # dedicated URL and GitHub size/digest are mandatory when it exists.
+    zips=[a for a in assets if isinstance(a,dict) and a.get("name")==FULL_ZIP_NAME]
+    if zips:
+        if len(zips)!=1:
+            raise UpdateError("Duplicate full Windows installer metadata")
+        a=zips[0]; url=BASE+tag+"/"+FULL_ZIP_NAME
+        if a.get("state")!="uploaded" or a.get("browser_download_url")!=url or type(a.get("size")) is not int or not 0<a["size"]<2147483648 or not isinstance(a.get("digest"),str) or re.fullmatch(r"sha256:[0-9a-f]{64}",a["digest"]) is None:
+            raise UpdateError("Invalid full Windows installer metadata")
+        result[FULL_ZIP_NAME]=(url,a["size"],a["digest"][7:])
     return latest,result
 
 def pick_windows_release(best,found):
@@ -426,6 +438,36 @@ def patch_metadata(base_version:str,target_version:str,key:bytes,target_raw:byte
             raise UpdateError("Resource literal remote size/digest differs from authenticated recipe")
     return recipe_raw,recipe_sig,expected
 
+def efficient_transfer_allowed(plan,assets):
+    # The installed game remains playable when a patch is larger than a
+    # complete compressed download. Never silently download it anyway.
+    full=assets.get(FULL_ZIP_NAME)
+    if full is None:
+        # Legacy numeric shared releases did not always carry Windows ZIP.
+        # Fail closed for payloads without a verified full-download ceiling.
+        if plan["missing_bytes"]>0:
+            print("Cannot verify a complete-download size. Current version kept.")
+            return False
+        return True
+    url,size,_=full
+    missing=plan["missing_bytes"]
+    if missing<size:
+        return True
+    message=(f"This update needs {missing:,} bytes ({missing/1_000_000:.1f} MB), "
+             f"but the complete compressed game is smaller: {size:,} bytes "
+             f"({size/1_000_000:.1f} MB). The current game and saved progress "
+             "are unchanged. Downloading a complete game is optional; no update transfer has begun.")
+    print(message)
+    if os.name=="nt" and getattr(sys,"frozen",False):
+        try:
+            if desktop_decision("Ma Sœur, la Lune - Complete download is smaller",message,"Open full download"):
+                # URL originates from the strict dedicated release metadata.
+                import webbrowser
+                webbrowser.open(url)
+        except Exception:
+            pass
+    return False
+
 def check_and_update(root: pathlib.Path,key:bytes,settings:dict,*,resource_enabled:bool=False,launcher_lock_held:bool=False,force_fixed:bool=False) -> dict | None:
     if not key:
         return None
@@ -460,6 +502,8 @@ def check_and_update(root: pathlib.Path,key:bytes,settings:dict,*,resource_enabl
             recipe_raw,recipe_sig,expected=selected
             plan=D.plan_update(root,recipe_raw,recipe_sig,raw,sig,key)
             plan["target_version"]=latest
+            if not efficient_transfer_allowed(plan,assets):
+                return None
             if not approve_download(plan,settings,force_fresh=True,resource=True):
                 return None
             tag=D.release_tag(active,latest)
@@ -479,6 +523,8 @@ def check_and_update(root: pathlib.Path,key:bytes,settings:dict,*,resource_enabl
         print("Explicit fixed-block update requested; fresh approval required.")
     plan=plan_update(root,raw,sig,key)
     plan["target_version"]=latest
+    if not efficient_transfer_allowed(plan,assets):
+        return None
     if not approve_download(plan,settings,force_fresh=resource_enabled or force_fixed):
         return None
     return apply_update(root,raw,sig,key,fetch,approved_download_bytes=plan["missing_bytes"],local_index=plan["index"],progress=lambda done,total:print(f"Downloaded {done:,} / {total:,} bytes"))

@@ -1,0 +1,116 @@
+name: Windows final signed resource and private release staging
+on:
+  push:
+    branches: [kiriko/windows-final-signed-stage-20261230]
+    paths: [WINDOWS-FINAL-SIGNED-STAGE-APPROVED]
+permissions:
+  contents: write
+concurrency:
+  group: windows-final-signed-420-421-private
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-final-signed-stage-20261230'
+    runs-on: windows-latest
+    timeout-minutes: 100
+    environment: windows-release-signing
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            source/windows
+            source/test
+            project/data
+            WINDOWS-FINAL-SIGNED-STAGE-APPROVED
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify explicit marker, tests and exact existing signed offline package
+        run: |
+          $ErrorActionPreference="Stop"
+          $marker=(Get-Content WINDOWS-FINAL-SIGNED-STAGE-APPROVED -Raw).Trim()
+          if ($marker -cne "STAGE-SIGNED-WINDOWS-420-421-PRIVATE-DRAFTS-ONLY") { throw "Unexpected stage marker" }
+          $changed=gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename'
+          if ($LASTEXITCODE -ne 0 -or ($changed -join ',') -cne "WINDOWS-FINAL-SIGNED-STAGE-APPROVED") { throw "Marker commit must change only marker" }
+          python -m pip install --disable-pip-version-check cryptography==50.0.0 PyInstaller==6.16.0
+          if ($LASTEXITCODE -ne 0) { throw "Updater tool install failed" }
+          foreach ($test in @("test_windows_update.py","test_windows_pck_delta.py","test_windows_resource_launcher.py")) {
+            python -B "source/test/$test" *> "$env:RUNNER_TEMP/$test.log"
+            if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP/$test.log" -Tail 60; throw "Updater test failed" }
+          }
+          $r=gh api "repos/$env:GITHUB_REPOSITORY/releases/503257117" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.draft -ne $false -or $r.tag_name -cne "ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only") { throw "Expected exact public offline distribution" }
+          $asset=@($r.assets | Where-Object {$_.name -ceq "MaSoeurLaLune-Windows-Preview.zip"})
+          if ($asset.Count -ne 1 -or $asset[0].size -ne 1044223442 -or $asset[0].digest -cne "sha256:a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd" -or $asset[0].state -cne "uploaded") { throw "Offline package mismatch" }
+          $url="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only/MaSoeurLaLune-Windows-Preview.zip"
+          if ($asset[0].browser_download_url -cne $url) { throw "Unexpected download URL" }
+          curl.exe -fLsS --proto "=https" --proto-redir "=https" --max-redirs 2 --max-time 600 --max-filesize 1044223442 "$url" -o "$env:RUNNER_TEMP/offline.zip"
+          if ($LASTEXITCODE -ne 0) { throw "Offline source download failed" }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/publisher-public.pem",[Convert]::FromBase64String($env:WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64))
+          python -B source/windows/recover_signed_offline.py --offline-zip "$env:RUNNER_TEMP/offline.zip" --game "$env:RUNNER_TEMP/game" --chunks "$env:RUNNER_TEMP/chunks" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --version 4.2.1 --expected-size 1044223442 --expected-sha256 a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd > "$env:RUNNER_TEMP/recovery.json"
+          if ($LASTEXITCODE -ne 0) { throw "Signed offline recovery failed" }
+          $rec=Get-Content "$env:RUNNER_TEMP/recovery.json" -Raw | ConvertFrom-Json
+          if ($rec.unique_chunks -ne 250 -or $rec.game_bytes -ne 2076656676 -or $rec.manifest_sha256 -cne "37ae8fa76ce207073af2759595142480a4d5e31bb795ff3e3b83a504c0717891" -or $rec.signature_sha256 -cne "6c9b513805a420dd4e9d78c75d5e392047540f3497c0a5b44ba69a62cca40394") { throw "Recovered bytes differ from prior verification" }
+      - name: Build only online launcher candidate and package exact existing game
+        run: |
+          $ErrorActionPreference="Stop"
+          New-Item -ItemType Directory "$env:RUNNER_TEMP/portable" | Out-Null
+          python -B source/windows/build_launcher.py --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --out "$env:RUNNER_TEMP/launcher" --enable-resource-delta
+          if ($LASTEXITCODE -ne 0) { throw "Online launcher candidate build failed" }
+          Copy-Item "$env:RUNNER_TEMP/launcher/MaSoeurLaLuneLauncher.exe" "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Launcher-Setup.exe"
+          python -B source/windows/package_install.py --game "$env:RUNNER_TEMP/game" --launcher "$env:RUNNER_TEMP/launcher/MaSoeurLaLuneLauncher.exe" --out "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Windows.zip" --version 4.2.1 --notes project/data/patch_notes.json --signed-manifest-dir "$env:RUNNER_TEMP/chunks" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --report "$env:RUNNER_TEMP/portable-size.json"
+          if ($LASTEXITCODE -ne 0) { throw "Signed portable candidate packaging failed" }
+          python -B -c "import pathlib,sys;sys.path.insert(0,'source/windows');from publish_verified_windows import preflight;w=pathlib.Path(sys.argv[1]);m,a,c,r=preflight(w/'chunks',w/'portable/MaSoeurLaLune-Windows.zip',(w/'publisher-public.pem').read_bytes(),w/'portable/MaSoeurLaLune-Launcher-Setup.exe');assert len(c)==250 and not r;print('Verified exact online portable + setup bytes')" "$env:RUNNER_TEMP" > "$env:RUNNER_TEMP/preflight.log"
+          if ($LASTEXITCODE -ne 0) { throw "Online candidate preflight failed" }
+      - name: Independently retrieve and authenticate exact 4.2.0 base, no recook
+        run: |
+          $ErrorActionPreference="Stop"
+          $r=gh api "repos/$env:GITHUB_REPOSITORY/releases/502837963" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.draft -ne $false -or $r.tag_name -cne "ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only") { throw "Exact signed base unavailable" }
+          $asset=@($r.assets| Where-Object {$_.name -ceq "MaSoeurLaLune-Windows-Preview.zip"})
+          $url="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only/MaSoeurLaLune-Windows-Preview.zip"
+          if ($asset.Count -ne 1 -or $asset[0].size -ne 1044228557 -or $asset[0].digest -cne "sha256:5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2" -or $asset[0].state -cne "uploaded" -or $asset[0].browser_download_url -cne $url) { throw "Base metadata mismatch" }
+          curl.exe -fLsS --proto "=https" --proto-redir "=https" --max-redirs 2 --max-time 900 --max-filesize 1044228557 "$url" -o "$env:RUNNER_TEMP/base.zip"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$env:RUNNER_TEMP/base.zip" -Algorithm SHA256).Hash.ToLowerInvariant() -cne "5d91d99ae976b657252b2d784002d587a86baf55a83b8d6156ac0791727620a2") { throw "Base archive pin failed" }
+          python -B source/windows/prepare_pck_recipe_inputs.py --zip "$env:RUNNER_TEMP/base.zip" --version 4.2.0 --out "$env:RUNNER_TEMP/base-verified"
+          if ($LASTEXITCODE -ne 0) { throw "Signed base PCK verification failed" }
+      - name: Sign actual resource recipe with existing authorized publisher, no key output
+        env:
+          WINDOWS_UPDATE_SIGNING_KEY_PEM_B64: ${{ secrets.WINDOWS_UPDATE_SIGNING_KEY_PEM_B64 }}
+        run: |
+          $ErrorActionPreference="Stop"
+          python -B source/windows/build_pck_delta.py --base-game "$env:RUNNER_TEMP/base-verified" --base-meta "$env:RUNNER_TEMP/base-verified" --target-game "$env:RUNNER_TEMP/game" --target-meta "$env:RUNNER_TEMP/chunks" --out "$env:RUNNER_TEMP/signed-resource" *> "$env:RUNNER_TEMP/resource-sign.log"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP/resource-sign.log" -Tail 20; throw "Publisher resource signature failed" }
+      - name: Native exact signed resource patch acceptance including migration, consent, interruption, save, rollback
+        run: |
+          $ErrorActionPreference="Stop"
+          python -B source/test/windows_native_signed_resource_acceptance.py --base "$env:RUNNER_TEMP/base.zip" --target "$env:RUNNER_TEMP/offline.zip" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --setup "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Launcher-Setup.exe" --recipe "$env:RUNNER_TEMP/signed-resource" --portable "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Windows.zip" --work "$env:RUNNER_TEMP/native-resource" *> "$env:RUNNER_TEMP/native-resource.log"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP/native-resource.log" -Tail 80; throw "Signed native resource update gate failed" }
+      - name: Stage exact assets in PRIVATE drafts only, never publish or change main
+        env:
+          WINDOWS_PRIVATE_DRAFT_APPROVED: "yes"
+        run: |
+          $ErrorActionPreference="Stop"
+          python -B source/windows/stage_private_windows_drafts.py --chunks "$env:RUNNER_TEMP/chunks" --zip "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Windows.zip" --setup "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Launcher-Setup.exe" --base-meta "$env:RUNNER_TEMP/base-verified" --recipe "$env:RUNNER_TEMP/signed-resource" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --evidence "$env:RUNNER_TEMP/native-resource/evidence/acceptance.json" --out "$env:RUNNER_TEMP/private-drafts" --commit "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw "Private draft preparation failed; do not promote any incomplete draft" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-final-signed-private-evidence
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/test_windows*.py.log
+            ${{ runner.temp }}/recovery.json
+            ${{ runner.temp }}/portable-size.json
+            ${{ runner.temp }}/preflight.log
+            ${{ runner.temp }}/resource-sign.log
+            ${{ runner.temp }}/native-resource.log
+            ${{ runner.temp }}/native-resource/evidence/
+            ${{ runner.temp }}/private-drafts/
