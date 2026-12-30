@@ -1,0 +1,152 @@
+[
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_01_arm_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_01_arm_1k.jpg-4e51cbae31c38ce635b59d1502cce1ae.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_01_arm_1k.jpg.import",
+    "baseline_bytes": 699326
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_01_diff_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_01_diff_1k.jpg-a31c1338e6311203279346acbbac4a2f.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_01_diff_1k.jpg.import",
+    "baseline_bytes": 699327
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_01_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_01_nor_gl_1k.jpg-e9ed887bf823e4d8edf7fa9ab5a8e086.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_01_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398393
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_02_arm_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_02_arm_1k.jpg-0146c4bac6a5e4d1eb842584236de106.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_02_arm_1k.jpg.import",
+    "baseline_bytes": 699328
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_02_diff_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_02_diff_1k.jpg-a06fe0aaaad95d7aafb67e27f7d5a3d8.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_02_diff_1k.jpg.import",
+    "baseline_bytes": 699328
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_02_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_02_nor_gl_1k.jpg-111153033c3b8aa202d14a24e06d6dd8.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_02_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398395
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_03_arm_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_03_arm_1k.jpg-8b07bd06ef84cd3de95ff12a518687ce.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_03_arm_1k.jpg.import",
+    "baseline_bytes": 699327
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_03_diff_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_03_diff_1k.jpg-14b5b303dab1c46ef8522807e25592a5.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_03_diff_1k.jpg.import",
+    "baseline_bytes": 699329
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_03_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_03_nor_gl_1k.jpg-13a24fccd57f1c1ad841813d157b4596.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_03_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398394
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_candles_arm_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_candles_arm_1k.jpg-ff3c3ef528d3ab1df2ed8cc27811bc72.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_candles_arm_1k.jpg.import",
+    "baseline_bytes": 699326
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_candles_diff_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_candles_diff_1k.jpg-68a4c1dbb15f3071c211609a3de4a7b9.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_candles_diff_1k.jpg.import",
+    "baseline_bytes": 699328
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_candles_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_candles_nor_gl_1k.jpg-4a279bea6fbc0cf616594c680ac151c1.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_candles_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398393
+  },
+  {
+    "source": "m3/brass_candleholders/textures/brass_candleholders_flame_diff_1k.jpg",
+    "cache": "assets/.godot/imported/brass_candleholders_flame_diff_1k.jpg-064e1c8eeddb7759b8d4f3633b9f7c9f.etc2.ctex",
+    "remap": "assets/m3/brass_candleholders/textures/brass_candleholders_flame_diff_1k.jpg.import",
+    "baseline_bytes": 699330
+  },
+  {
+    "source": "m3/Chandelier_01/textures/Chandelier_01_arm_1k.jpg",
+    "cache": "assets/.godot/imported/Chandelier_01_arm_1k.jpg-9587953f7ddeb47d7cb2f95a5c928ce8.etc2.ctex",
+    "remap": "assets/m3/Chandelier_01/textures/Chandelier_01_arm_1k.jpg.import",
+    "baseline_bytes": 699323
+  },
+  {
+    "source": "m3/Chandelier_01/textures/Chandelier_01_diff_1k.jpg",
+    "cache": "assets/.godot/imported/Chandelier_01_diff_1k.jpg-00d8a882972ed56ad6dd8c823047ec4c.etc2.ctex",
+    "remap": "assets/m3/Chandelier_01/textures/Chandelier_01_diff_1k.jpg.import",
+    "baseline_bytes": 699324
+  },
+  {
+    "source": "m3/Chandelier_01/textures/Chandelier_01_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/Chandelier_01_nor_gl_1k.jpg-ed62bdfef66b73099898a00999528653.etc2.ctex",
+    "remap": "assets/m3/Chandelier_01/textures/Chandelier_01_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398389
+  },
+  {
+    "source": "m3/large_castle_door/textures/large_castle_door_arm_1k.jpg",
+    "cache": "assets/.godot/imported/large_castle_door_arm_1k.jpg-3e187be0e7171e4c91622c7261bc31f0.etc2.ctex",
+    "remap": "assets/m3/large_castle_door/textures/large_castle_door_arm_1k.jpg.import",
+    "baseline_bytes": 699323
+  },
+  {
+    "source": "m3/large_castle_door/textures/large_castle_door_diff_1k.jpg",
+    "cache": "assets/.godot/imported/large_castle_door_diff_1k.jpg-17a89e2e2503e91edc5baa406aae6bbe.etc2.ctex",
+    "remap": "assets/m3/large_castle_door/textures/large_castle_door_diff_1k.jpg.import",
+    "baseline_bytes": 699324
+  },
+  {
+    "source": "m3/large_castle_door/textures/large_castle_door_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/large_castle_door_nor_gl_1k.jpg-e4c2c58a363c2c6aaec32c1f23a06445.etc2.ctex",
+    "remap": "assets/m3/large_castle_door/textures/large_castle_door_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398389
+  },
+  {
+    "source": "m3/vintage_grandfather_clock_01/textures/vintage_grandfather_clock_01_arm_1k.jpg",
+    "cache": "assets/.godot/imported/vintage_grandfather_clock_01_arm_1k.jpg-93b56f9ea932eb77e07852a7a69c2758.etc2.ctex",
+    "remap": "assets/m3/vintage_grandfather_clock_01/textures/vintage_grandfather_clock_01_arm_1k.jpg.import",
+    "baseline_bytes": 699333
+  },
+  {
+    "source": "m3/vintage_grandfather_clock_01/textures/vintage_grandfather_clock_01_diff_1k.jpg",
+    "cache": "assets/.godot/imported/vintage_grandfather_clock_01_diff_1k.jpg-f5b9f4880271a18a1d42738ded7d21a7.etc2.ctex",
+    "remap": "assets/m3/vintage_grandfather_clock_01/textures/vintage_grandfather_clock_01_diff_1k.jpg.import",
+    "baseline_bytes": 699332
+  },
+  {
+    "source": "m3/vintage_grandfather_clock_01/textures/vintage_grandfather_clock_01_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/vintage_grandfather_clock_01_nor_gl_1k.jpg-c8eed9ff4957d28c69390699bb8ac998.etc2.ctex",
+    "remap": "assets/m3/vintage_grandfather_clock_01/textures/vintage_grandfather_clock_01_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398400
+  },
+  {
+    "source": "m3/wooden_bookshelf_worn/textures/wooden_bookshelf_worn_arm_1k.jpg",
+    "cache": "assets/.godot/imported/wooden_bookshelf_worn_arm_1k.jpg-a07beecddc47f6f698ef0fead712e8b8.etc2.ctex",
+    "remap": "assets/m3/wooden_bookshelf_worn/textures/wooden_bookshelf_worn_arm_1k.jpg.import",
+    "baseline_bytes": 699326
+  },
+  {
+    "source": "m3/wooden_bookshelf_worn/textures/wooden_bookshelf_worn_diff_1k.jpg",
+    "cache": "assets/.godot/imported/wooden_bookshelf_worn_diff_1k.jpg-eecd220c6e0471f72cf8c3fd6de09a7e.etc2.ctex",
+    "remap": "assets/m3/wooden_bookshelf_worn/textures/wooden_bookshelf_worn_diff_1k.jpg.import",
+    "baseline_bytes": 699327
+  },
+  {
+    "source": "m3/wooden_bookshelf_worn/textures/wooden_bookshelf_worn_nor_gl_1k.jpg",
+    "cache": "assets/.godot/imported/wooden_bookshelf_worn_nor_gl_1k.jpg-d72b80c7e0b7cb150489d8712112bd3d.etc2.ctex",
+    "remap": "assets/m3/wooden_bookshelf_worn/textures/wooden_bookshelf_worn_nor_gl_1k.jpg.import",
+    "baseline_bytes": 1398394
+  }
+]
