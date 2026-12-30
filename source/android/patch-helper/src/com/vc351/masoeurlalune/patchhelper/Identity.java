@@ -33,7 +33,10 @@ final class Identity {
         return f;
     }
     static void target(PackageManager pm,File f) throws IOException {
-        PackageInfo p=pm.getPackageArchiveInfo(f.getAbsolutePath(),PackageManager.GET_SIGNING_CERTIFICATES);
+        // Android 10 archive parser only collects certificates when GET_SIGNATURES is present.
+        // This bit triggers verified collection; never consume deprecated signatures/history.
+        // Require the actual active signingInfo certificate exactly as before.
+        PackageInfo p=pm.getPackageArchiveInfo(f.getAbsolutePath(),PackageManager.GET_SIGNING_CERTIFICATES|PackageManager.GET_SIGNATURES);
         validate(p,TARGET_CODE,TARGET_NAME);
     }
 }

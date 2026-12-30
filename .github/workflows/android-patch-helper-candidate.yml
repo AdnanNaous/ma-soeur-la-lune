@@ -4,7 +4,9 @@ on:
     branches: [kiriko/android-lite-4.2.1-patch-helper-20261230]
     paths: [ANDROID-PATCH-HELPER-CANDIDATE]
 permissions:
-  contents: read
+  # Private draft asset metadata requires write-scoped repository integration token.
+  # Only GET is used; workflow never publishes, uploads a release asset or modifies refs.
+  contents: write
 concurrency:
   group: android-one-time-helper-422
   cancel-in-progress: false

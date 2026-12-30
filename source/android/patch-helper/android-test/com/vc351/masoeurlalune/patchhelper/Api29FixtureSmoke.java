@@ -38,7 +38,7 @@ public final class Api29FixtureSmoke extends Instrumentation {
             ok(payload.length==p.patchBytes,"exact patch length");
             Files.write(patch.toPath(),payload);
             Delta.apply(source,patch,target,p,Delta.NEVER,Delta.QUIET);checks++;
-            PackageInfo newer=pm.getPackageArchiveInfo(target.getAbsolutePath(),PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo newer=pm.getPackageArchiveInfo(target.getAbsolutePath(),PackageManager.GET_SIGNING_CERTIFICATES|PackageManager.GET_SIGNATURES);
             ok(newer!=null && FIXTURE.equals(newer.packageName) && newer.getLongVersionCode()==2,"target identity");
             ok(newer.signingInfo!=null&&!newer.signingInfo.hasMultipleSigners() &&
                 old.signingInfo.getApkContentsSigners().length==1 && newer.signingInfo.getApkContentsSigners().length==1 &&
