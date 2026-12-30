@@ -1,0 +1,63 @@
+name: Arabic localization and actual bilingual UI review
+on:
+  push:
+    branches: [kiriko/arabic-localization-review-20261230]
+    paths: [ARABIC-REVIEW-CHECK]
+permissions:
+  contents: read
+jobs:
+  bilingual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      V: 4.6.3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            project/scripts/
+            project/shaders/
+            project/data/
+            project/fonts/
+            project/project.godot
+            project/Main.tscn
+            project/look.tscn
+            project/icon*.png
+            project/tex/po_watchman*.png
+            project/tex/noise.png
+            project/tex/gobo.png
+            source/test/
+            source/release/apk_delta.py
+            ARABIC-REVIEW-CHECK
+          sparse-checkout-cone-mode: false
+      - name: Exact Godot 4.6.3 Linux renderer
+        run: |
+          set -euo pipefail
+          test "$(cat ARABIC-REVIEW-CHECK)" = "ARABIC-LOCALIZATION-REVIEW-1"
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/g.zip" "https://github.com/godotengine/godot/releases/download/$V-stable/Godot_v$V-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP/g"
+          mv "$RUNNER_TEMP/g/Godot_v$V-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          rm "$RUNNER_TEMP/g.zip"
+          command -v xvfb-run || (sudo apt-get update -qq && sudo apt-get install -y xvfb libgl1-mesa-dri)
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Arabic catalog and actual source checks
+        run: |
+          set -euo pipefail
+          python3 -B source/test/test_ar_ui_catalog.py .
+          python3 -B source/test/test_ar_story_catalog.py
+          timeout 240 bash source/test/run-i18n-checks.sh
+          timeout 240 bash source/test/run-story-arabic-checks.sh
+          timeout 240 bash source/test/run-apk-delta-checks.sh
+      - name: Actual Menu and dialogue controls rendered at desktop and wide-phone aspect ratios
+        run: |
+          set -euo pipefail
+          bash source/test/run-arabic-visual-checks.sh "$RUNNER_TEMP/arabic-visual"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Arabic-bilingual-controls-framebuffers
+          retention-days: 14
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/arabic-visual/

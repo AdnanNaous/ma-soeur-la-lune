@@ -17,6 +17,7 @@ for key, value in catalog.items():
     check(isinstance(key, str) and isinstance(value,str) and bool(key.strip()) and bool(value.strip()), f'nonempty: {key}')
     check(FMT.findall(key)==FMT.findall(value), f'placeholder sequence: {key}')
     check('\ufffd' not in value, f'UTF-8 integrity: {key}')
+    check(value.count('\u2066')+value.count('\u2068')==value.count('\u2069'),f'balanced bidi isolates: {key}')
 # Carefully scoped strings starting with capitals or prose punctuation in these
 # scripts; ignore only non-display IDs/diagnostics. Lower-case dynamic templates
 # and composed objective variants are separately required below.
