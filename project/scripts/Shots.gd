@@ -546,6 +546,9 @@ func proof_snap(m, q: String, zone: String, x: float) -> bool:
 			print("SCENE_PROOF ",name," zone=",zone," quality=",Q.n()," room=ready stream=ready width=",image.get_width()," height=",image.get_height()," draws=",draws)
 			if "--mobile-perf-test" in OS.get_cmdline_user_args():
 				print("MOBILE_VILLAGE_RENDER ",name," world_height=",m.vp.size.y," world_width=",m.vp.size.x)
+				var intermediate: bool = m.post.material == m.blit
+				var post_dims: Vector2i = m.post_v.size if intermediate else image.get_size()
+				print("MOBILE_POST_RENDER ",name," intermediate=",intermediate," post_width=",post_dims.x," post_height=",post_dims.y," output_width=",image.get_width()," output_height=",image.get_height())
 			ok = true
 			break
 		if not proof_texture_only(issues):

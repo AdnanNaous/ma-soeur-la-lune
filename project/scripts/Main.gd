@@ -182,8 +182,14 @@ func resize() -> void:
 		c.r.size = Vector2(c.v.size)
 		var step = 1.0 if c.m.get_shader_parameter("dir") == null or c.m.get_shader_parameter("dir") == Vector2.ZERO else c.v.size.y/(270.0*4.0/c.d)
 		c.m.set_shader_parameter("px",Vector2.ONE/Vector2(c.s.size)*step)
-	var small: bool = win.y > float(Q.v("lens"))*1.05
-	post_v.size = Vector2i((Vector2(lsize.x/lsize.y,1.0)*float(Q.v("lens"))).max(Vector2(32,32))) if small else Vector2i(16,16)
+	# Existing render-to-texture path for the final grade, not a new shader.
+	# The test-only editor switch reproduces the original direct native pass.
+	var post_height := float(Q.v("lens"))
+	var native_reference := OS.has_feature("editor") and "--mobile-native-post-reference" in OS.get_cmdline_user_args()
+	if not native_reference:
+		post_height = TransitionBudget.mobile_post_height(mobile_render,Q.n(),post_height)
+	var small: bool = win.y > post_height*1.05
+	post_v.size = Vector2i((Vector2(lsize.x/lsize.y,1.0)*post_height).max(Vector2(32,32))) if small else Vector2i(16,16)
 	post_r.size = Vector2(post_v.size)
 	post_r.material = pm if small else null
 	post.material = blit if small else pm

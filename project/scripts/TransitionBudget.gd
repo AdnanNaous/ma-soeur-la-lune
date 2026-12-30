@@ -72,3 +72,11 @@ static func village_step(rung: int, good_seconds: float, observed_seconds: float
 	else:
 		good = 0.0
 	return {"rung":n,"good":minf(good,30.0)}
+
+## The final grade/paint/ripple shader is more expensive than a simple blit.
+## Reuse the existing intermediate only on mobile Low/Medium when display
+## height warrants it. No quality rung, water shader, light or map changes.
+static func mobile_post_height(mobile: bool, quality: int, preset_height: float) -> float:
+	if mobile and quality in [1,2]:
+		return minf(preset_height,720.0)
+	return preset_height
