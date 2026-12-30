@@ -1,0 +1,123 @@
+name: Windows online launcher bootstrap stage (no publication)
+on:
+  push:
+    branches: [kiriko/windows-update-system-20261230]
+    paths: [WINDOWS-ONLINE-STAGE-APPROVED]
+permissions:
+  contents: read
+concurrency:
+  group: windows-online-bootstrap-421
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/windows-update-system-20261230'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64: ${{ vars.WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            source/windows
+            source/test
+            project/data
+            WINDOWS-ONLINE-STAGE-APPROVED
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify explicit marker, tests and exact existing signed offline package
+        run: |
+          $ErrorActionPreference="Stop"
+          $marker=(Get-Content WINDOWS-ONLINE-STAGE-APPROVED -Raw).Trim()
+          if ($marker -cne "STAGE-ONLY-WINDOWS-421-503257117-NO-PUBLICATION") { throw "Unexpected stage marker" }
+          $changed=gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename'
+          if ($LASTEXITCODE -ne 0 -or ($changed -join ',') -cne "WINDOWS-ONLINE-STAGE-APPROVED") { throw "Marker commit must change only marker" }
+          python -m pip install --disable-pip-version-check cryptography==50.0.0 PyInstaller==6.16.0
+          if ($LASTEXITCODE -ne 0) { throw "Updater tool install failed" }
+          foreach ($test in @("test_windows_update.py","test_windows_pck_delta.py","test_windows_resource_launcher.py")) {
+            python -B "source/test/$test" *> "$env:RUNNER_TEMP/$test.log"
+            if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP/$test.log" -Tail 60; throw "Updater test failed" }
+          }
+          $r=gh api "repos/$env:GITHUB_REPOSITORY/releases/503257117" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.draft -ne $false -or $r.tag_name -cne "ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only") { throw "Expected exact public offline distribution" }
+          $asset=@($r.assets | Where-Object {$_.name -ceq "MaSoeurLaLune-Windows-Preview.zip"})
+          if ($asset.Count -ne 1 -or $asset[0].size -ne 1044223442 -or $asset[0].digest -cne "sha256:a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd" -or $asset[0].state -cne "uploaded") { throw "Offline package mismatch" }
+          $url="https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-windows-4.2.1-preview-52643021913-retention-only/MaSoeurLaLune-Windows-Preview.zip"
+          if ($asset[0].browser_download_url -cne $url) { throw "Unexpected download URL" }
+          curl.exe -fLsS --proto "=https" --proto-redir "=https" --max-redirs 2 --max-time 600 --max-filesize 1044223442 "$url" -o "$env:RUNNER_TEMP/offline.zip"
+          if ($LASTEXITCODE -ne 0) { throw "Offline source download failed" }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/publisher-public.pem",[Convert]::FromBase64String($env:WINDOWS_UPDATE_PUBLIC_KEY_PEM_B64))
+          python -B source/windows/recover_signed_offline.py --offline-zip "$env:RUNNER_TEMP/offline.zip" --game "$env:RUNNER_TEMP/game" --chunks "$env:RUNNER_TEMP/chunks" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --version 4.2.1 --expected-size 1044223442 --expected-sha256 a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd > "$env:RUNNER_TEMP/recovery.json"
+          if ($LASTEXITCODE -ne 0) { throw "Signed offline recovery failed" }
+          $rec=Get-Content "$env:RUNNER_TEMP/recovery.json" -Raw | ConvertFrom-Json
+          if ($rec.unique_chunks -ne 250 -or $rec.game_bytes -ne 2076656676 -or $rec.manifest_sha256 -cne "37ae8fa76ce207073af2759595142480a4d5e31bb795ff3e3b83a504c0717891" -or $rec.signature_sha256 -cne "6c9b513805a420dd4e9d78c75d5e392047540f3497c0a5b44ba69a62cca40394") { throw "Recovered bytes differ from prior verification" }
+      - name: Build only online launcher candidate and package exact existing game
+        run: |
+          $ErrorActionPreference="Stop"
+          New-Item -ItemType Directory "$env:RUNNER_TEMP/portable" | Out-Null
+          python -B source/windows/build_launcher.py --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --out "$env:RUNNER_TEMP/launcher" --enable-resource-delta
+          if ($LASTEXITCODE -ne 0) { throw "Online launcher candidate build failed" }
+          Copy-Item "$env:RUNNER_TEMP/launcher/MaSoeurLaLuneLauncher.exe" "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Launcher-Setup.exe"
+          python -B source/windows/package_install.py --game "$env:RUNNER_TEMP/game" --launcher "$env:RUNNER_TEMP/launcher/MaSoeurLaLuneLauncher.exe" --out "$env:RUNNER_TEMP/portable/MaSoeurLaLune-Windows.zip" --version 4.2.1 --notes project/data/patch_notes.json --signed-manifest-dir "$env:RUNNER_TEMP/chunks" --publisher-public-key "$env:RUNNER_TEMP/publisher-public.pem" --report "$env:RUNNER_TEMP/portable-size.json"
+          if ($LASTEXITCODE -ne 0) { throw "Signed portable candidate packaging failed" }
+          python -B -c "import pathlib,sys;sys.path.insert(0,'source/windows');from publish_verified_windows import preflight;w=pathlib.Path(sys.argv[1]);m,a,c,r=preflight(w/'chunks',w/'portable/MaSoeurLaLune-Windows.zip',(w/'publisher-public.pem').read_bytes(),w/'portable/MaSoeurLaLune-Launcher-Setup.exe');assert len(c)==250 and not r;print('Verified exact online portable + setup bytes')" "$env:RUNNER_TEMP" > "$env:RUNNER_TEMP/preflight.log"
+          if ($LASTEXITCODE -ne 0) { throw "Online candidate preflight failed" }
+      - name: Native actual launcher-only migration and verification
+        run: |
+          $ErrorActionPreference="Stop"
+          $w="$env:RUNNER_TEMP"
+          # Move already recovered game to a disposable install; no full extraction
+          # again, no user AppData, no private signing key.
+          $root="$w/migration-install"
+          New-Item -ItemType Directory "$root/versions","$root/manifests" -Force | Out-Null
+          Move-Item "$w/game" "$root/versions/4.2.1"
+          Copy-Item "$w/chunks/MaSoeurLaLune-Windows-update.json" "$root/manifests/4.2.1.json"
+          Copy-Item "$w/chunks/MaSoeurLaLune-Windows-update.sig" "$root/manifests/4.2.1.sig"
+          '{"active":"4.2.1","previous":null}' | Set-Content "$root/current.json" -Encoding utf8NoBOM
+          python -B -c "import pathlib,sys,shutil,zipfile;w=pathlib.Path(sys.argv[1]);r=w/'migration-install';z=zipfile.ZipFile(w/'offline.zip');src=z.open('MaSoeurLaLune/MaSoeurLaLuneLauncher.exe');dst=(r/'MaSoeurLaLuneLauncher.exe').open('xb');shutil.copyfileobj(src,dst);src.close();dst.close();z.close()" "$w"
+          if ($LASTEXITCODE -ne 0) { throw "Exact offline launcher recovery failed" }
+          $env:APPDATA="$w/migration-save"
+          New-Item -ItemType Directory $env:APPDATA -Force | Out-Null
+          $exe="$root/versions/4.2.1/MaSoeurLaLune.console.exe"
+          $p=Start-Process $exe -ArgumentList "--headless","--fixed-fps","60","--quit-after","12000","--","--bot","--fast" -PassThru -RedirectStandardOutput "$w/exported.log" -RedirectStandardError "$w/exported.err"
+          if (!$p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force; throw "Native game smoke timed out" }
+          if ($p.ExitCode -ne 0 -or (Select-String -Path "$w/exported.log","$w/exported.err" -Pattern "SCRIPT ERROR|Parse Error|missing art")) { throw "Native game smoke failed" }
+          $save=Get-ChildItem "$env:APPDATA" -Recurse -Filter save.json | Select-Object -First 1
+          if (!$save) { throw "Native game failed to save" }
+          $before=(Get-FileHash $save.FullName -Algorithm SHA256).Hash
+          $pointer=(Get-FileHash "$root/current.json" -Algorithm SHA256).Hash
+          $old=(Get-FileHash "$root/MaSoeurLaLuneLauncher.exe" -Algorithm SHA256).Hash
+          python -B -c "import pathlib,sys;sys.path.insert(0,'source/windows');import launcher as L;w=pathlib.Path(sys.argv[1]);r=w/'migration-install';key=(w/'publisher-public.pem').read_bytes();lock=L.acquire_launcher_lock(r);assert not L.game_running();assert L.migrate_launcher(w/'portable/MaSoeurLaLune-Launcher-Setup.exe',r,key,launcher_lock_held=True)=='4.2.1';lock.close();print('Windows native launcher-only migration passed')" "$w" > "$w/migration.log"
+          if ($LASTEXITCODE -ne 0) { throw "Native migration failed" }
+          if ((Get-FileHash "$root/MaSoeurLaLuneLauncher.offline.exe" -Algorithm SHA256).Hash -cne $old -or (Get-FileHash "$root/current.json" -Algorithm SHA256).Hash -cne $pointer -or (Get-FileHash $save.FullName -Algorithm SHA256).Hash -cne $before) { throw "Migration changed backup, pointer or save" }
+          & "$root/MaSoeurLaLuneLauncher.exe" --offline --verify-only *> "$w/launcher-verify.log"
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path "$w/launcher-verify.log" -Pattern "Authentic installed Windows version 4.2.1")) { throw "Migrated frozen launcher verification failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-online-staging-evidence
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/test_windows*.py.log
+            ${{ runner.temp }}/recovery.json
+            ${{ runner.temp }}/portable-size.json
+            ${{ runner.temp }}/preflight.log
+            ${{ runner.temp }}/migration.log
+            ${{ runner.temp }}/launcher-verify.log
+            ${{ runner.temp }}/exported.log
+            ${{ runner.temp }}/exported.err
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Windows-online-candidate-421
+          retention-days: 2
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/portable/*
+            ${{ runner.temp }}/chunks/*

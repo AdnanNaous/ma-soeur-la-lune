@@ -1,4 +1,4 @@
-"""Protected, manually approved publication to an existing stable release only.
+"""Protected, manually approved publication to a dedicated Windows stable draft only.
 
 Default is read-only verification. Only protected explicit publication creates a dedicated prerelease chunk namespace; never edits latest or
 clobbers a mismatching asset. Upload manifest last so clients ignore partial
@@ -15,6 +15,8 @@ import zipfile
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_public_key
 from publisher_trust import EXPECTED_SPKI_SHA256
+from validate_package import pe_machine
+from launcher import windows_stable_tag, SETUP_NAME
 from update_core import (CHUNK, MAX_MANIFEST, MANIFEST_NAME, SIGNATURE_NAME,
     authenticate_manifest, chunk_name, chunk_origin, version, UpdateError, CHUNK_NAMESPACE)
 
@@ -65,7 +67,20 @@ def validate_zip(path, manifest, raw, sig):
             if h.hexdigest()!=f["sha256"]:
                 raise UpdateError("Portable file digest mismatch")
 
-def preflight(folder, full_zip, key):
+def validate_bootstrap_launcher(full_zip,setup):
+    # The easy offline-install migration asset must be exactly the same
+    # launcher packaged in the verified initial install; no arbitrary exe.
+    if setup.name!=SETUP_NAME or not 0<setup.stat().st_size<128*1024*1024 or pe_machine(setup)!=0x8664:
+        raise UpdateError("Invalid launcher-only setup")
+    with zipfile.ZipFile(full_zip) as z:
+        path="MaSoeurLaLune/MaSoeurLaLuneLauncher.exe"
+        if z.getinfo(path).file_size!=setup.stat().st_size:
+            raise UpdateError("Setup size differs from portable launcher")
+        with z.open(path) as f:
+            if hashlib.file_digest(f,"sha256").hexdigest()!=hash_file(setup):
+                raise UpdateError("Setup differs from portable launcher bytes")
+
+def preflight(folder, full_zip, key, setup=None):
     pub=load_pem_public_key(key)
     if not isinstance(pub,Ed25519PublicKey) or hashlib.sha256(pub.public_bytes(Encoding.DER,PublicFormat.SubjectPublicKeyInfo)).hexdigest()!=EXPECTED_SPKI_SHA256:
         raise UpdateError("Publisher fingerprint mismatch")
@@ -77,6 +92,8 @@ def preflight(folder, full_zip, key):
     if full_zip.name!=ZIP_NAME or not 0<full_zip.stat().st_size<2147483648:
         raise UpdateError("Invalid full installer ZIP")
     validate_zip(full_zip,manifest,raw,sig)
+    if setup is not None:
+        validate_bootstrap_launcher(full_zip,setup)
     expected={}
     reused={}
     for f in manifest["files"]:
@@ -97,6 +114,8 @@ def preflight(folder, full_zip, key):
         raise UpdateError("GitHub single release asset count exceeded")
     expected={}
     expected[ZIP_NAME]=(full_zip,full_zip.stat().st_size,hash_file(full_zip))
+    if setup is not None:
+        expected[SETUP_NAME]=(setup,setup.stat().st_size,hash_file(setup))
     for name in (SIGNATURE_NAME,MANIFEST_NAME):
         p=folder/name
         expected[name]=(p,p.stat().st_size,hash_file(p))
@@ -146,6 +165,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--chunks",type=pathlib.Path,required=True)
     p.add_argument("--zip",type=pathlib.Path,required=True)
+    p.add_argument("--launcher-setup",type=pathlib.Path,help="Exact small launcher-only migration executable")
     p.add_argument("--publisher-public-key",type=pathlib.Path,required=True)
     p.add_argument("--version",required=True)
     p.add_argument("--commit-sha")
@@ -153,10 +173,10 @@ def main():
     p.add_argument("--confirm-version")
     a=p.parse_args()
     version(a.version)
-    manifest,expected,new_chunks,reused=preflight(a.chunks,a.zip,a.publisher_public_key.read_bytes())
+    manifest,expected,new_chunks,reused=preflight(a.chunks,a.zip,a.publisher_public_key.read_bytes(),a.launcher_setup)
     if manifest["version"]!=a.version:
         raise UpdateError("Explicit approved version differs from signed manifest")
-    tag="ma-soeur-la-lune-"+a.version
+    tag=windows_stable_tag(a.version)
     rel=get_release(tag)
     # Existing stable draft required for new publication; an existing public
     # release may only be checked, never amended with a partial asset set.
@@ -173,7 +193,7 @@ def main():
             raise UpdateError("Reused remote chunk missing or wrong digest")
     remote=assets_of(rel["id"])
     android_metadata_gate(rel,remote,expected)
-    missing=verify_assets(remote,expected)
+    missing=verify_assets(remote,expected,True)
     if MANIFEST_NAME in remote and missing:
         raise UpdateError("Existing manifest before all signed assets")
     chunk_tag=CHUNK_NAMESPACE+a.version
@@ -185,7 +205,7 @@ def main():
     if not a.publish:
         return
     import re
-    if a.confirm_version!=a.version or os.environ.get("WINDOWS_RELEASE_PUBLICATION_APPROVED")!="yes" or not re.fullmatch("[0-9a-f]{40}",a.commit_sha or ""):
+    if a.launcher_setup is None or a.confirm_version!=a.version or os.environ.get("WINDOWS_RELEASE_PUBLICATION_APPROVED")!="yes" or not re.fullmatch("[0-9a-f]{40}",a.commit_sha or ""):
         raise UpdateError("Publication requires exact explicit approval and commit SHA")
     if rel.get("draft") is not True or rel.get("target_commitish")!=a.commit_sha:
         raise UpdateError("Stable draft must target exact approved commit; never amend public releases")
@@ -204,7 +224,7 @@ def main():
         published,chunk_remote=chunk_release_assets(chunk_tag)
         if published is None or verify_assets(chunk_remote,new_chunks,True):
             raise UpdateError("Public immutable chunk verification failed")
-    order=[ZIP_NAME,SIGNATURE_NAME,MANIFEST_NAME]
+    order=[ZIP_NAME,SETUP_NAME,SIGNATURE_NAME,MANIFEST_NAME]
     for name in order:
         if name in remote:
             continue
@@ -214,10 +234,10 @@ def main():
                 raise UpdateError("Refusing metadata before verified dependencies")
         subprocess.run(["gh","release","upload",tag,str(expected[name][0]),"--repo",REPO],check=True)
     remote=assets_of(rel["id"])
-    if verify_assets(remote,expected):
+    if verify_assets(remote,expected,True):
         raise UpdateError("Stable draft incomplete")
     refreshed=get_release(tag)
     android_metadata_gate(refreshed,remote,expected)
-    print("Verified immutable chunks and stable draft; owner must review Android APK and promote stable draft last",tag)
+    print("Verified immutable chunks and stable draft; owner must separately promote Windows-only stable draft with Latest disabled",tag)
 if __name__=="__main__":
     main()

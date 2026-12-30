@@ -145,8 +145,9 @@ jobs:
         run: |
           python -B source/windows/validate_package.py out/MaSoeurLaLune --report "$env:RUNNER_TEMP/windows-size.json"
           if ($LASTEXITCODE -ne 0) { throw "Windows binary structure failed" }
-          python -B source/windows/build_launcher.py --publisher-public-key "$env:RUNNER_TEMP/windows-publisher-public.pem" --out out/launcher
+          python -B source/windows/build_launcher.py --publisher-public-key "$env:RUNNER_TEMP/windows-publisher-public.pem" --out out/launcher --enable-resource-delta
           if ($LASTEXITCODE -ne 0) { throw "Launcher build failed" }
+          Copy-Item out/launcher/MaSoeurLaLuneLauncher.exe out/MaSoeurLaLune-Launcher-Setup.exe
           python -B source/windows/package_install.py --game out/MaSoeurLaLune --launcher out/launcher/MaSoeurLaLuneLauncher.exe --out out/MaSoeurLaLune-Windows.zip --version $env:VER --notes project/data/patch_notes.json --signed-manifest-dir "$env:RUNNER_TEMP/windows-chunks" --publisher-public-key "$env:RUNNER_TEMP/windows-publisher-public.pem" --report "$env:RUNNER_TEMP/portable-size.json"
           if ($LASTEXITCODE -ne 0) { throw "Portable initial install failed" }
       - name: Verify signed portable initial install offline and smoke exported game
@@ -190,6 +191,7 @@ jobs:
           name: Windows-signed-stable-package
           path: |
             out/MaSoeurLaLune-Windows.zip
+            out/MaSoeurLaLune-Launcher-Setup.exe
             ${{ runner.temp }}/windows-chunks/*
           retention-days: 2
           compression-level: 0

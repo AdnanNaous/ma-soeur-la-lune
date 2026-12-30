@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat,load_pem_public_key
 from publisher_trust import EXPECTED_SPKI_SHA256
 from update_core import MANIFEST_NAME,SIGNATURE_NAME,authenticate_manifest,version,digest,UpdateError,CHUNK_NAMESPACE
-from launcher import LIST_API,MAX_RELEASE_PAGES,MAX_RELEASE_JSON,bounded_get,stable_release
+from launcher import LIST_API,MAX_RELEASE_PAGES,MAX_RELEASE_JSON,bounded_get,stable_release,pick_windows_release
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -29,8 +29,8 @@ def main():
             raise UpdateError("Invalid release list")
         for value in values:
             result=stable_release(value,"0.0.0")
-            if result and version(result[0])<target and (found is None or version(result[0])>version(found[0])):
-                found=result
+            if result and version(result[0])<target:
+                found=pick_windows_release(found,result)
         if len(values)<5:
             break
     a.out.mkdir(parents=True,exist_ok=False)

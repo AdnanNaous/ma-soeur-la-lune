@@ -27,13 +27,14 @@ class ResourceLauncher(unittest.TestCase):
         self.set_metadata()
     def set_metadata(self):
         self.routes[L.API]=json.dumps(self.stable).encode()
+        self.routes[L.LIST_API+"1"]=json.dumps([self.stable]).encode()
         self.routes[self.patch_api]=json.dumps(self.patch).encode()
     def tearDown(self):self.f.tearDown()
     def transport(self,url,max_size,*,asset=False,exact=None):
         self.calls.append(url)
         if url==self.patch_api and url not in self.routes:
             raise L.ReleaseNotFound("fixture absent")
-        self.assertTrue(L.approved_asset_url(url) if asset else url==L.API or L.approved_patch_api(url))
+        self.assertTrue(L.approved_asset_url(url) if asset else url==L.API or url==L.LIST_API+"1" or L.approved_patch_api(url))
         raw=self.routes[url]
         self.assertLessEqual(len(raw),max_size)
         if exact is not None:self.assertEqual(len(raw),exact)
@@ -185,5 +186,18 @@ class ResourceLauncher(unittest.TestCase):
         self.transport=fail
         with self.assertRaises(OSError):self.update()
         self.assertFalse(any("/winchunk-" in x for x in self.calls));self.assert_old()
+
+    def test_resource_publication_preflight_exact_signed_asset_set(self):
+        import hashlib
+        from cryptography.hazmat.primitives.serialization import load_pem_public_key,Encoding,PublicFormat
+        from publish_verified_windows_resource import preflight_resource
+        fp=hashlib.sha256(load_pem_public_key(self.f.pub).public_bytes(Encoding.DER,PublicFormat.SubjectPublicKeyInfo)).hexdigest()
+        result=preflight_resource(self.f.rm,self.f.bm,self.f.tm,self.f.pub,expected_fingerprint=fp)
+        self.assertEqual(result[1]["version"],"1.0.0")
+        self.assertEqual(result[2]["version"],"1.1.0")
+        self.assertEqual(set(result[3]),{p.name for p in self.f.rm.iterdir()})
+        extra=self.f.rm/"unrelated.bin"; extra.write_bytes(b"x")
+        with self.assertRaises(U.UpdateError):
+            preflight_resource(self.f.rm,self.f.bm,self.f.tm,self.f.pub,expected_fingerprint=fp)
 
 if __name__=="__main__":unittest.main()

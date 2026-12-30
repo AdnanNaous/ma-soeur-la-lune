@@ -66,7 +66,7 @@ jobs:
           set -euo pipefail
           repo=AdnanNaous/ma-soeur-la-lune
           gh api "repos/$repo/actions/runs/$TARGET_RUN" > "$RUNNER_TEMP/target-run.json"
-          gh api "repos/$repo/releases/tags/ma-soeur-la-lune-$BASE_VERSION" > "$RUNNER_TEMP/base-release.json"
+          gh api "repos/$repo/releases/tags/ma-soeur-la-lune-windows-$BASE_VERSION" > "$RUNNER_TEMP/base-release.json"
           python - <<'PY'
           import json,os,pathlib,re
           t=pathlib.Path(os.environ["RUNNER_TEMP"])
@@ -74,7 +74,7 @@ jobs:
           assert run["head_sha"]==os.environ["TARGET_COMMIT"] and run["conclusion"]=="success" and run["status"]=="completed"
           assert run["event"]=="workflow_dispatch" and run["path"]==".github/workflows/windows-stable-stage.yml"
           assert run["head_repository"]["full_name"]=="AdnanNaous/ma-soeur-la-lune"
-          assert not base["draft"] and not base["prerelease"] and base["tag_name"]=="ma-soeur-la-lune-"+os.environ["BASE_VERSION"]
+          assert not base["draft"] and not base["prerelease"] and base["tag_name"]=="ma-soeur-la-lune-windows-"+os.environ["BASE_VERSION"]
           assets=[a for a in base["assets"] if a["name"]=="MaSoeurLaLune-Windows.zip"]
           assert len(assets)==1 and assets[0]["state"]=="uploaded" and 0<assets[0]["size"]<2147483648
           assert re.fullmatch(r"sha256:[0-9a-f]{64}",assets[0]["digest"])
@@ -87,7 +87,7 @@ jobs:
           repo=AdnanNaous/ma-soeur-la-lune
           mkdir "$RUNNER_TEMP/target-stage" "$RUNNER_TEMP/base-package"
           gh run download "$TARGET_RUN" --repo "$repo" --name Windows-signed-stable-package --dir "$RUNNER_TEMP/target-stage"
-          gh release download "ma-soeur-la-lune-$BASE_VERSION" --repo "$repo" --pattern MaSoeurLaLune-Windows.zip --dir "$RUNNER_TEMP/base-package"
+          gh release download "ma-soeur-la-lune-windows-$BASE_VERSION" --repo "$repo" --pattern MaSoeurLaLune-Windows.zip --dir "$RUNNER_TEMP/base-package"
           python - <<'PY'
           import pathlib,os,hashlib,json
           t=pathlib.Path(os.environ["RUNNER_TEMP"])

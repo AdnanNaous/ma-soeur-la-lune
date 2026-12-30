@@ -1,5 +1,6 @@
 # Protected Windows production staging and legacy migration
 
+**Latest desktop channel and launcher migration:** see [WINDOWS-UPDATE-SYSTEM.md](WINDOWS-UPDATE-SYSTEM.md). Its dedicated desktop tag and explicit Update/Later policy supersede the historical shared-tag and automatic-download design below. The native stage is not yet run.
 This is a draft follow-up to the exact signed preview run 52528879016.
 Do not push it over the running preview or enable stable publication prematurely.
 

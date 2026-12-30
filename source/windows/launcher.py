@@ -8,6 +8,8 @@ import csv
 import json
 import os
 import pathlib
+import shutil
+import tempfile
 import re
 import pck_delta as D
 import subprocess
@@ -19,7 +21,7 @@ import urllib.request
 
 from update_core import (MAX_MANIFEST, CHUNK, CHUNK_NAMESPACE, MANIFEST_NAME, SIGNATURE_NAME,
     UpdateError, apply_update, authenticate_manifest, authenticated_installed_manifest,
-    digest, read_pointer, require_plain, rollback, verified_folder, version, plan_update)
+    digest, file_hash, read_pointer, require_plain, rollback, verified_folder, version, plan_update)
 
 # Build-time provisioned immutable publisher public key. Never accept a
 # public key from a server, downloaded file, command line or settings.
@@ -31,6 +33,9 @@ LIST_API = "https://api.github.com/repos/AdnanNaous/ma-soeur-la-lune/releases?pe
 MAX_RELEASE_PAGES = 6
 BASE = "https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/"
 TAG_PREFIX = "ma-soeur-la-lune-"
+WINDOWS_TAG_PREFIX = "ma-soeur-la-lune-windows-"
+LAUNCHER_NAME = "MaSoeurLaLuneLauncher.exe"
+SETUP_NAME = "MaSoeurLaLune-Launcher-Setup.exe"
 CDN = "release-assets.githubusercontent.com"
 MAX_RELEASE_JSON = 4 * 1024**2
 LARGE_UPDATE = 100_000_000 # fresh affirmative consent for 100 MB or more
@@ -60,6 +65,26 @@ def literal_asset_url(base_version:str,target_version:str,name:str) -> str:
         raise UpdateError("Invalid signed PCK literal basename")
     return BASE+D.release_tag(base_version,target_version)+"/"+name
 
+def windows_stable_tag(release: str) -> str:
+    version(release)
+    return WINDOWS_TAG_PREFIX+release
+
+def stable_tag_version(tag: object) -> str | None:
+    # Dedicated desktop releases must not take Android's global Latest.
+    # Legacy shared numeric releases remain readable; every other suffix
+    # (Lite, chunk, patch, or old offline/retention title) is ignored.
+    if not isinstance(tag,str):
+        return None
+    for prefix in (WINDOWS_TAG_PREFIX,TAG_PREFIX):
+        if tag.startswith(prefix):
+            release=tag[len(prefix):]
+            try:
+                version(release)
+                return release
+            except (UpdateError,TypeError,ValueError):
+                return None
+    return None
+
 def approved_asset_url(url:str) -> bool:
     if not isinstance(url,str) or not url.startswith(BASE):
         return False
@@ -79,8 +104,7 @@ def approved_asset_url(url:str) -> bool:
             if len(pair)!=2 or tag!=D.release_tag(*pair):
                 return False
             return name in (D.RECIPE_NAME,D.SIGNATURE_NAME) or url==literal_asset_url(*pair,name)
-        if tag.startswith(TAG_PREFIX):
-            version(tag[len(TAG_PREFIX):])
+        if stable_tag_version(tag) is not None:
             return name in (MANIFEST_NAME,SIGNATURE_NAME)
     except (UpdateError,TypeError,ValueError):
         return False
@@ -146,9 +170,9 @@ def stable_release(payload: dict, installed: str) -> tuple[str, dict] | None:
     if not isinstance(payload, dict) or payload.get("draft") is not False or payload.get("prerelease") is not False:
         return None
     tag = payload.get("tag_name")
-    if not isinstance(tag,str) or not tag.startswith(TAG_PREFIX):
+    latest=stable_tag_version(tag)
+    if latest is None:
         return None
-    latest = tag[len(TAG_PREFIX):]
     if version(latest) <= version(installed):
         return None
     assets = payload.get("assets")
@@ -168,24 +192,30 @@ def stable_release(payload: dict, installed: str) -> tuple[str, dict] | None:
         result[name]=(url,size,sha[7:].lower())
     return latest,result
 
+def pick_windows_release(best,found):
+    if found is None:
+        return best
+    if best is None or version(found[0])>version(best[0]):
+        return found
+    if version(found[0])==version(best[0]):
+        # Shared historical tags and new dedicated tags may contain the same
+        # signed manifest. Do not silently choose conflicting equal versions.
+        if any(found[1][k][1:]!=best[1][k][1:] for k in (MANIFEST_NAME,SIGNATURE_NAME)):
+            raise UpdateError("Conflicting stable metadata for the same Windows version")
+        if found[1][MANIFEST_NAME][0].startswith(BASE+windows_stable_tag(found[0])+"/"):
+            return found
+    return best
+
 def latest_windows_release(installed: str) -> tuple[str,dict] | None:
-    # /latest can be Android-only. Check bounded stable release history
-    # when necessary, choosing the newest complete Windows asset pair.
-    first=stable_release(json.loads(bounded_get(API,MAX_RELEASE_JSON)),installed)
-    if first:
-        return first
-    best=None
+    # Android Latest remains independent. Always inspect bounded stable history,
+    # even when Latest is an old shared Windows release.
+    best=stable_release(json.loads(bounded_get(API,MAX_RELEASE_JSON)),installed)
     for page in range(1,MAX_RELEASE_PAGES+1):
         values=json.loads(bounded_get(LIST_API+str(page),MAX_RELEASE_JSON))
         if not isinstance(values,list):
             raise UpdateError("Invalid release history")
         for item in values:
-            try:
-                found=stable_release(item,installed)
-            except UpdateError:
-                continue
-            if found is not None and (best is None or version(found[0])>version(best[0])):
-                best=found
+            best=pick_windows_release(best,stable_release(item,installed))
         if len(values)<5:
             break
     return best
@@ -198,7 +228,7 @@ def load_launcher_settings(root:pathlib.Path) -> dict:
     try:
         payload=json.loads(path.read_bytes())
         if isinstance(payload,dict):
-            return {k:payload.get(k,v) if type(payload.get(k,v)) is bool else v for k,v in DEFAULT_SETTINGS.items()}
+            return dict(DEFAULT_SETTINGS,automatic_checks=payload["automatic_checks"] if type(payload.get("automatic_checks")) is bool else True)
     except (ValueError,OSError):
         pass
     return dict(DEFAULT_SETTINGS)
@@ -206,11 +236,12 @@ def load_launcher_settings(root:pathlib.Path) -> dict:
 def configure_launcher(root:pathlib.Path) -> None:
     import tempfile
     values=load_launcher_settings(root)
-    labels={"automatic_checks":"Automatically check for new versions","automatic_downloads":"Automatically download small incremental patches","allow_metered_or_unknown":"Permit automatic downloads on metered or unknown networks"}
-    for k in values:
-        answer=input(labels[k]+"? [y/n, Enter keeps "+("yes" if values[k] else "no")+"] ").strip().lower()
-        if answer in ("y","yes","n","no"):
-            values[k]=answer.startswith("y")
+    answer=input("Automatically check for new versions? [y/n, Enter keeps "+("yes" if values["automatic_checks"] else "no")+"] ").strip().lower()
+    if answer in ("y","yes","n","no"):
+        values["automatic_checks"]=answer.startswith("y")
+    # Every game-data download requires an explicit decision. Old opt-ins
+    # cannot force downloads after this launcher migration.
+    values["automatic_downloads"]=values["allow_metered_or_unknown"]=False
     target=root/"launcher-settings.json"
     require_plain(target)
     with tempfile.NamedTemporaryFile(dir=root,prefix=".settings-",delete=False) as f:
@@ -224,28 +255,66 @@ def configure_launcher(root:pathlib.Path) -> None:
         tmp.unlink(missing_ok=True)
 
 def needs_consent(plan:dict, settings:dict, unmetered:bool=False) -> bool:
-    missing=plan["missing_bytes"]
-    if missing==0:
-        return False
-    return (missing>=LARGE_UPDATE or missing==plan["unique_payload_bytes"] or not settings["automatic_downloads"] or not unmetered and not settings["allow_metered_or_unknown"])
+    return plan["missing_bytes"]>0
+
+def desktop_decision(title:str,message:str,action:str)->bool:
+    # Local Tk window with explicit action and safe default Later.
+    # Frozen Windows launchers include Tk; if UI fails, download nothing.
+    import tkinter as tk
+    from tkinter import ttk
+    window=tk.Tk()
+    answer=False
+    try:
+        window.title(title)
+        window.resizable(False,False)
+        panel=ttk.Frame(window,padding=18)
+        panel.grid()
+        ttk.Label(panel,text=message,justify="left",wraplength=460).grid(row=0,column=0,columnspan=2,sticky="w",pady=(0,16))
+        def close(approved=False):
+            nonlocal answer
+            answer=approved
+            window.destroy()
+        ttk.Button(panel,text=action,command=lambda:close(True)).grid(row=1,column=0,padx=(0,8),sticky="e")
+        later=ttk.Button(panel,text="Later",command=close)
+        later.grid(row=1,column=1,sticky="w")
+        later.focus_set()
+        window.bind("<Escape>",lambda _:close())
+        window.protocol("WM_DELETE_WINDOW",close)
+        window.mainloop()
+        return answer
+    finally:
+        try:
+            if window.winfo_exists(): window.destroy()
+        except tk.TclError:
+            pass
 
 def approve_download(plan:dict, settings:dict, unmetered:bool=False, *, force_fresh:bool=False, resource:bool=False) -> bool:
     missing=plan["missing_bytes"]
     total=plan["payload_bytes"]
-    print("Resource-level compressed patch:" if resource else "Fixed-block update:")
-    print(f"Update size: {missing:,} bytes ({missing/1_000_000:.1f} MB) to download; {total:,} bytes new installed files.")
-    print(f"Free space: {plan['free_space']:,} bytes; required for rollback-safe staging: {plan['required_space']:,} bytes.")
+    lines=["Resource-level compressed patch:" if resource else "Fixed-block update:",
+        f"Actual download: {missing:,} bytes ({missing/1_000_000:.1f} MB).",
+        f"Free storage: {plan['free_space']/1_000_000:.1f} MB; required: {plan['required_space']/1_000_000:.1f} MB."]
+    if not resource and missing==plan["unique_payload_bytes"] and missing>0:
+        lines.append("There are no reusable blocks. This downloads the full game data.")
+    elif total>0:
+        lines.append("Current game and your saved progress will be kept.")
+    target=plan.get("target_version","")
+    if target:
+        version(target)
+        lines.insert(0,"Version "+target+" is available.")
+    message="\n".join(lines)
+    print(message)
     if plan["free_space"]<plan["required_space"]:
         print("Not enough space. Current game kept.")
         return False
-    if not resource and missing==plan["unique_payload_bytes"] and missing>0:
-        print("No reusable local blocks; this is a full game-data download.")
-    if not force_fresh and not needs_consent(plan,settings,unmetered):
-        return True
+    if os.name=="nt" and getattr(sys,"frozen",False):
+        try:
+            return desktop_decision("Ma Sœur, la Lune - Update available",message,"Update")
+        except Exception:
+            print("Update window unavailable. No download started.")
+            return False
     if not sys.stdin.isatty():
         return False
-    # Unknown network cost is metered by default; users must explicitly
-    # permit it now or configure a standing small-update preference.
     return input("Download and install this update now? [y/N] ").strip().lower() in ("y","yes")
 
 def chunk_asset_url(origin:str,name:str) -> str:
@@ -331,6 +400,7 @@ def check_and_update(root: pathlib.Path,key:bytes,settings:dict,*,resource_enabl
         if selected is not None:
             recipe_raw,recipe_sig,expected=selected
             plan=D.plan_update(root,recipe_raw,recipe_sig,raw,sig,key)
+            plan["target_version"]=latest
             if not approve_download(plan,settings,force_fresh=True,resource=True):
                 return None
             tag=D.release_tag(active,latest)
@@ -349,6 +419,7 @@ def check_and_update(root: pathlib.Path,key:bytes,settings:dict,*,resource_enabl
     elif force_fixed:
         print("Explicit fixed-block update requested; fresh approval required.")
     plan=plan_update(root,raw,sig,key)
+    plan["target_version"]=latest
     if not approve_download(plan,settings,force_fresh=resource_enabled or force_fixed):
         return None
     return apply_update(root,raw,sig,key,fetch,approved_download_bytes=plan["missing_bytes"],local_index=plan["index"],progress=lambda done,total:print(f"Downloaded {done:,} / {total:,} bytes"))
@@ -375,28 +446,141 @@ def verified_game_path(root:pathlib.Path,key:bytes) -> tuple[str,pathlib.Path]:
         raise UpdateError("Installed game executable missing")
     return current,exe
 
+def verify_migration_base(root:pathlib.Path,key:bytes)->str:
+    if not key:
+        raise UpdateError("Publisher trust not provisioned")
+    D.plain_chain(root)
+    if not root.is_dir():
+        raise UpdateError("Select the extracted game folder")
+    pointer=read_pointer(root)
+    active=pointer["active"]
+    require_plain(root/"versions")
+    manifest=authenticated_installed_manifest(root,active,key)
+    if manifest["schema"]!=2 or manifest["chunk_namespace"]!=CHUNK_NAMESPACE or not verified_folder(root/"versions"/active,manifest):
+        raise UpdateError("Unsigned, altered, or unsupported installation; use official initial package")
+    return active
+
+def migrate_launcher(source:pathlib.Path,root:pathlib.Path,key:bytes,*,launcher_lock_held:bool=False)->str:
+    # Caller holds the Windows launcher mutex and has checked game_running()
+    # after explicit consent. Only the launcher executable may be changed.
+    if not launcher_lock_held:
+        raise UpdateError("Launcher migration lock required")
+    active=verify_migration_base(root,key)
+    D.plain_chain(source)
+    target=root/LAUNCHER_NAME
+    backup=root/"MaSoeurLaLuneLauncher.offline.exe"
+    require_plain(target)
+    require_plain(backup)
+    if not source.is_file() or not 0<source.stat().st_size<128*1024*1024 or not target.is_file():
+        raise UpdateError("Missing existing launcher or setup executable")
+    source_digest=file_hash(source)
+    original_digest=file_hash(target)
+    if source_digest==original_digest:
+        return active
+    if backup.exists() and (not backup.is_file() or file_hash(backup)!=original_digest):
+        raise UpdateError("An unrelated launcher backup exists; no file changed")
+    # Copy both streams into same-directory exclusive temporary files. A
+    # failed backup or replacement leaves current game, saves, and pointer.
+    def staged_copy(origin:pathlib.Path,expected:str)->pathlib.Path:
+        tmp=None
+        try:
+            with tempfile.NamedTemporaryFile(dir=root,prefix=".launcher-",delete=False) as out, origin.open("rb") as inp:
+                tmp=pathlib.Path(out.name)
+                shutil.copyfileobj(inp,out,1024*1024)
+                out.flush()
+                os.fsync(out.fileno())
+            if file_hash(tmp)!=expected:
+                raise UpdateError("Launcher copy verification failed")
+            return tmp
+        except BaseException:
+            if tmp is not None: tmp.unlink(missing_ok=True)
+            raise
+    new=staged_copy(source,source_digest)
+    old=None
+    try:
+        if not backup.exists():
+            old=staged_copy(target,original_digest)
+            # Same-folder exclusive hard link: fail rather than overwrite a
+            # backup that appeared during the copy (Windows and test hosts).
+            os.link(old,backup)
+        require_plain(target)
+        if file_hash(target)!=original_digest:
+            raise UpdateError("Current launcher changed during setup")
+        os.replace(new,target)
+    finally:
+        new.unlink(missing_ok=True)
+        if old is not None: old.unlink(missing_ok=True)
+    return active
+
+def select_install_root()->pathlib.Path|None:
+    import tkinter as tk
+    from tkinter import filedialog
+    window=tk.Tk()
+    window.withdraw()
+    try:
+        picked=filedialog.askdirectory(parent=window,title="Choose the extracted Ma Sœur, la Lune game folder",mustexist=True)
+        return pathlib.Path(picked) if picked else None
+    finally:
+        window.destroy()
+
+def acquire_launcher_lock(root:pathlib.Path):
+    import msvcrt
+    path=root/".launcher.lock"
+    require_plain(path)
+    lock=path.open("a+b")
+    try:
+        lock.seek(0)
+        if path.stat().st_size==0:
+            lock.write(b"0")
+            lock.flush()
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+        return lock
+    except BaseException:
+        lock.close()
+        raise
+
+def setup_online_launcher(source:pathlib.Path,key:bytes)->int:
+    # Existing offline binaries cannot receive this feature through a server
+    # flag. This one-time small standalone bootstrap is the only migration.
+    try:
+        root=source.parent if (source.parent/"current.json").is_file() else select_install_root()
+        if root is None: return 0
+        active=verify_migration_base(root,key)
+        if not desktop_decision("Enable game updates","Verified installed version "+active+". Install the new update launcher only? No game files or saves will be changed.","Install launcher"):
+            return 0
+        with acquire_launcher_lock(root):
+            if game_running():
+                raise UpdateError("Close the game before installing the launcher")
+            migrate_launcher(source,root,key,launcher_lock_held=True)
+        return subprocess.run([str(root/LAUNCHER_NAME)],cwd=root,check=False).returncode
+    except Exception as exc:
+        print("Launcher setup unavailable:",str(exc))
+        try:
+            desktop_decision("Launcher setup unavailable",str(exc),"Close")
+        except Exception:
+            pass
+        return 1
+
 def main() -> int:
     if os.name != "nt":
         print("This launcher is for Windows.")
         return 1
     # The launcher is shipped in the user's extracted portable install root.
     # No path to the game's separate AppData saves is involved.
-    import msvcrt
-    root=pathlib.Path(sys.executable).parent if getattr(sys,"frozen",False) else pathlib.Path(__file__).resolve().parent
+    source=pathlib.Path(sys.executable) if getattr(sys,"frozen",False) else pathlib.Path(__file__).resolve()
+    root=source.parent
     require_plain(root)
-    lock_path=root/".launcher.lock"
-    require_plain(lock_path)
-    with lock_path.open("a+b") as lock:
-        lock.seek(0)
-        if lock_path.stat().st_size==0:
-            lock.write(b"0")
-            lock.flush()
-        lock.seek(0)
-        try:
-            msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-        except OSError:
-            print("Game launcher already running.")
-            return 1
+    key=PINNED_PUBLISHER_PUBLIC_KEY_PEM
+    if getattr(sys,"frozen",False) and key and not PREVIEW_BUILD and (
+        source.name.casefold()==SETUP_NAME.casefold() or "--setup" in sys.argv or not (root/"current.json").is_file()):
+        return setup_online_launcher(source,key)
+    try:
+        lock=acquire_launcher_lock(root)
+    except OSError:
+        print("Game launcher already running or inaccessible.")
+        return 1
+    with lock:
         try:
             if game_running():
                 print("Game already running. Updates are postponed.")
@@ -404,7 +588,6 @@ def main() -> int:
         except (OSError,subprocess.SubprocessError):
             print("Could not verify that the game is closed.")
             return 1
-        key=PINNED_PUBLISHER_PUBLIC_KEY_PEM
         if "--configure-updates" in sys.argv and not PREVIEW_BUILD:
             configure_launcher(root)
         settings=load_launcher_settings(root)

@@ -91,9 +91,9 @@ class WindowsUpdate(unittest.TestCase):
         self.assertTrue(L.needs_consent(plan,L.DEFAULT_SETTINGS))
         settings=dict(L.DEFAULT_SETTINGS,automatic_downloads=True)
         self.assertTrue(L.needs_consent(plan,settings))
-        self.assertFalse(L.needs_consent(plan,settings,True))
+        self.assertTrue(L.needs_consent(plan,settings,True))
         settings["allow_metered_or_unknown"]=True
-        self.assertFalse(L.needs_consent(plan,settings))
+        self.assertTrue(L.needs_consent(plan,settings))
         self.assertTrue(L.needs_consent(dict(plan,unique_payload_bytes=plan["missing_bytes"]),settings,True))
         self.assertTrue(L.needs_consent(dict(plan,missing_bytes=L.LARGE_UPDATE),settings,True))
         self.assertFalse(L.approve_download(dict(plan,free_space=0),settings,True))
@@ -304,6 +304,109 @@ class WindowsUpdate(unittest.TestCase):
         self.assertIsNone(L.stable_release(payload,"1.1.0"))
         assets[0]["browser_download_url"]="https://example.com/file"
         self.assertIsNone(L.stable_release(payload,"1.0.0"))
+
+    def test_dedicated_windows_newer_than_android_latest(self):
+        def release(tag,n=1):
+            assets=[{"name":name,"state":"uploaded","browser_download_url":L.BASE+tag+"/"+name,
+                    "size":size,"digest":"sha256:"+hash_} for name,size,hash_ in
+                    [(U.MANIFEST_NAME,len(self.raw),U.digest(self.raw)),(U.SIGNATURE_NAME,64,U.digest(self.sig))]]
+            return {"draft":False,"prerelease":False,"tag_name":tag,"assets":assets}
+        latest=release(L.TAG_PREFIX+"1.1.0")
+        win=release(L.windows_stable_tag("1.2.0"))
+        lite=release(L.TAG_PREFIX+"1.3.0-lite")
+        preview=release(L.WINDOWS_TAG_PREFIX+"1.4.0-preview")
+        with patch.object(L,"bounded_get",side_effect=[json.dumps(latest).encode(),json.dumps([preview,lite,win,latest]).encode()]):
+            self.assertEqual(L.latest_windows_release("1.0.0")[0],"1.2.0")
+        self.assertTrue(L.approved_asset_url(win["assets"][0]["browser_download_url"]))
+        self.assertIsNone(L.stable_release(preview,"1.0.0"))
+        self.assertIsNone(L.stable_release(lite,"1.0.0"))
+        self.assertFalse(L.approved_asset_url(L.BASE+L.WINDOWS_TAG_PREFIX+"1.2.0-lite/"+U.MANIFEST_NAME))
+
+    def test_same_numeric_tag_conflicting_metadata_denied(self):
+        tag=L.TAG_PREFIX+"1.1.0"
+        def make(tag,digest_):
+            return L.stable_release({"draft":False,"prerelease":False,"tag_name":tag,"assets":[
+                {"name":n,"state":"uploaded","browser_download_url":L.BASE+tag+"/"+n,
+                 "size":64 if n==U.SIGNATURE_NAME else 100,"digest":"sha256:"+digest_}
+                for n in (U.MANIFEST_NAME,U.SIGNATURE_NAME)]},"1.0.0")
+        old=make(tag,"a"*64); same=make(L.windows_stable_tag("1.1.0"),"a"*64)
+        self.assertEqual(L.pick_windows_release(old,same),same)
+        with self.assertRaises(U.UpdateError):
+            L.pick_windows_release(old,make(L.windows_stable_tag("1.1.0"),"b"*64))
+
+    def test_migrate_launcher_only_and_keep_save(self):
+        setup=self.root/"MaSoeurLaLune-Launcher-Setup.exe"
+        setup.write_bytes(b"new signed-channel launcher candidate")
+        oldlauncher=self.install/L.LAUNCHER_NAME
+        oldlauncher.write_bytes(b"old launcher")
+        pointer=(self.install/"current.json").read_bytes()
+        with self.assertRaises(U.UpdateError):
+            L.migrate_launcher(setup,self.install,self.pub)
+        self.assertEqual(oldlauncher.read_bytes(),b"old launcher")
+        self.assertEqual(L.migrate_launcher(setup,self.install,self.pub,launcher_lock_held=True),"1.0.0")
+        self.assertEqual(oldlauncher.read_bytes(),setup.read_bytes())
+        self.assertEqual((self.install/"MaSoeurLaLuneLauncher.offline.exe").read_bytes(),b"old launcher")
+        self.assertEqual((self.install/"current.json").read_bytes(),pointer)
+        self.assertEqual(self.save.read_text(),"progress remains")
+        self.assertEqual(L.migrate_launcher(setup,self.install,self.pub,launcher_lock_held=True),"1.0.0")
+        self.assertEqual((self.install/"MaSoeurLaLuneLauncher.offline.exe").read_bytes(),b"old launcher")
+
+    def test_migration_refuses_tampered_install_and_unrelated_backup(self):
+        setup=self.root/"launcher.exe"; setup.write_bytes(b"new")
+        old=self.install/L.LAUNCHER_NAME; old.write_bytes(b"old")
+        backup=self.install/"MaSoeurLaLuneLauncher.offline.exe"; backup.write_bytes(b"unrelated")
+        with self.assertRaises(U.UpdateError):
+            L.migrate_launcher(setup,self.install,self.pub,launcher_lock_held=True)
+        self.assertEqual(backup.read_bytes(),b"unrelated"); self.assertEqual(old.read_bytes(),b"old")
+        backup.unlink()
+        (self.old/"MaSoeurLaLune.pck").write_bytes(b"tampered")
+        with self.assertRaises(U.UpdateError):
+            L.migrate_launcher(setup,self.install,self.pub,launcher_lock_held=True)
+        self.assertEqual(old.read_bytes(),b"old"); self.assertFalse(backup.exists())
+
+    def test_no_forced_download_despite_legacy_settings(self):
+        (self.install/"launcher-settings.json").write_text(json.dumps({"automatic_checks":True,"automatic_downloads":True,"allow_metered_or_unknown":True}))
+        settings=L.load_launcher_settings(self.install)
+        self.assertTrue(settings["automatic_checks"])
+        self.assertFalse(settings["automatic_downloads"])
+        self.assertFalse(settings["allow_metered_or_unknown"])
+        plan=U.plan_update(self.install,self.raw,self.sig,self.pub)
+        with patch.object(L.sys.stdin,"isatty",return_value=True), patch("builtins.input",return_value=""):
+            self.assertFalse(L.approve_download(plan,settings,True))
+        with patch.object(L.sys.stdin,"isatty",return_value=True), patch("builtins.input",return_value="y"):
+            self.assertTrue(L.approve_download(plan,settings,True))
+
+    def test_recover_signed_offline_package_and_bootstrap_exact(self):
+        import struct, hashlib, zipfile
+        from cryptography.hazmat.primitives.serialization import load_pem_public_key,Encoding,PublicFormat
+        from package_install import package
+        from recover_signed_offline import recover
+        from publish_verified_windows import validate_bootstrap_launcher
+        pe=bytearray(1024); pe[:2]=b"MZ"
+        struct.pack_into("<I",pe,60,64);pe[64:68]=b"PE\0\0";struct.pack_into("<H",pe,68,0x8664)
+        launcher=self.root/L.SETUP_NAME; launcher.write_bytes(pe)
+        (self.new/"MaSoeurLaLune.exe").write_bytes(pe)
+        signed=self.root/"recover-meta"
+        manifest=U.build_manifest(self.new,signed,"1.1.0",["Update"],self.pem)
+        target=self.root/"recover.zip"
+        package(self.new,launcher,target,"1.1.0",{"version":"1.1.0","changes":["Update"]},True,signed,self.pub)
+        fingerprint=hashlib.sha256(load_pem_public_key(self.pub).public_bytes(Encoding.DER,PublicFormat.SubjectPublicKeyInfo)).hexdigest()
+        recovered=self.root/"recovered-game"; chunks=self.root/"recovered-chunks"
+        result=recover(target,recovered,chunks,self.pub,"1.1.0",target.stat().st_size,U.file_hash(target),expected_fingerprint=fingerprint)
+        self.assertTrue(U.verified_folder(recovered,manifest))
+        for p in signed.iterdir():
+            self.assertEqual(p.read_bytes(),(chunks/p.name).read_bytes())
+        self.assertGreater(result["unique_chunks"],0)
+        validate_bootstrap_launcher(target,launcher)
+        launcher.write_bytes(pe+b"altered")
+        with self.assertRaises(U.UpdateError):
+            validate_bootstrap_launcher(target,launcher)
+        with self.assertRaises(U.UpdateError):
+            recover(target,self.root/"badgame",self.root/"badchunks",self.pub,"1.1.0",target.stat().st_size,"a"*64,expected_fingerprint=fingerprint)
+        with zipfile.ZipFile(target,"a") as pack:
+            pack.writestr("../unowned.txt","reject")
+        with self.assertRaises(U.UpdateError):
+            recover(target,self.root/"badgame2",self.root/"badchunks2",self.pub,"1.1.0",target.stat().st_size,U.file_hash(target),expected_fingerprint=fingerprint)
 
 if __name__=="__main__":
     unittest.main()

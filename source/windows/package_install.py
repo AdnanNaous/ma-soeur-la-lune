@@ -45,7 +45,7 @@ def package(game, launcher, target, release, notes, preview, metadata=None, key=
             pack.writestr(prefix+"manifests/"+release+".json",raw)
             pack.writestr(prefix+"manifests/"+release+".sig",sig)
         text="Ma Soeur, la Lune - Windows x64 "+release+"\r\nExtract all files together to your own writable folder. Open MaSoeurLaLuneLauncher.exe.\r\n"
-        text+=("This preview is offline-only and cannot install public updates.\r\n" if preview else "The launcher verifies publisher-signed patches before each start. Use --offline to skip an update check; use --rollback to return to the previous verified build.\r\n")
+        text+=("This preview is offline-only and cannot install public updates.\r\n" if preview else "The launcher automatically checks for a new Windows version before launch. If one is available, it shows the exact download size and waits for Update or Later. No game-data download is automatic. Use --offline to skip checking; use --rollback to return to the previous verified build.\r\n")
         text+="The launcher preserves game data in the separate AppData save directory. Keep the full folder. Start with Potato/Low on older graphics. Actual device FPS is not guaranteed.\r\n"
         pack.writestr(prefix+"READ ME.txt",text)
     with zipfile.ZipFile(target) as pack:
