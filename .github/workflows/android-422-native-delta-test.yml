@@ -110,4 +110,5 @@ jobs:
             ${{ runner.temp }}/logcat-tail.log
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/native-proof/*.log
+            ${{ runner.temp }}/native-proof/ui/
             ${{ runner.temp }}/native-proof/delta-fixture-pins.json

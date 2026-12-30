@@ -82,30 +82,64 @@ adb shell monkey -p "$pkg" 1
 wait_log DELTA_NATIVE_INSTALLER_OPENED
 grep 'DELTA_NATIVE_BASE_HASH_OK' "$work/device.log"
 grep 'DELTA_NATIVE_RECONSTRUCT_AND_CERT_OK' "$work/device.log"
-# Require positive OS installer consent on this disposable emulator, no blind input.
-for i in $(seq 1 40); do
-    adb shell uiautomator dump /data/local/tmp/delta-fixture.xml >/dev/null 2>&1 || true
-    adb pull /data/local/tmp/delta-fixture.xml "$work/ui.xml" >/dev/null 2>&1 || true
-    xy=$(python3 - "$work/ui.xml" <<'PY'
+# Require a visible positive OS installer button for this exact disposable fixture.
+# Preserve each observed UI tree for evidence; never tap stale or blind coordinates.
+timeout -k 3s 10s adb shell settings put global window_animation_scale 0
+timeout -k 3s 10s adb shell settings put global transition_animation_scale 0
+timeout -k 3s 10s adb shell settings put global animator_duration_scale 0
+timeout -k 3s 10s adb shell svc power stayon true
+consented=0
+mkdir -p "$work/ui"
+for i in $(seq 1 35); do
+    timeout -k 3s 8s adb shell rm -f /data/local/tmp/delta-fixture.xml || true
+    if timeout -k 3s 15s adb shell uiautomator dump /data/local/tmp/delta-fixture.xml >> "$work/ui-dump.log" 2>&1 && timeout -k 3s 8s adb pull /data/local/tmp/delta-fixture.xml "$work/ui/$i.xml" >> "$work/ui-dump.log" 2>&1; then
+        timeout -k 3s 10s adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' >> "$work/ui-focus.log" || true
+        xy=$(python3 - "$work/ui/$i.xml" <<'PY'
 import sys,re,xml.etree.ElementTree as E
 try:r=E.parse(sys.argv[1])
 except Exception:sys.exit()
-for n in r.iter("node"):
-    if n.get("package") not in ("com.google.android.packageinstaller","com.android.packageinstaller") or n.get("enabled")!="true" or n.get("text","").lower() not in ("update","install"):continue
+nodes=list(r.iter("node"))
+installers=("com.google.android.packageinstaller","com.android.packageinstaller","com.android.permissioncontroller","com.google.android.permissioncontroller")
+# This is a known, disposable signed test fixture; only an explicitly labeled
+# positive installer action is eligible.
+for n in nodes:
+    label=(n.get("text","") or n.get("content-desc","")).strip().lower()
+    if n.get("package") not in installers or n.get("enabled")!="true" or label not in ("update","install"):continue
     m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
     if m:
-        a,b,c,d=map(int,m.groups());print((a+c)//2,(b+d)//2);break
+        a,b,c,d=map(int,m.groups())
+        if c>a and d>b:
+            print((a+c)//2,(b+d)//2);break
 PY
 )
-    if [[ -n "$xy" ]]; then adb shell input tap $xy; break; fi
+        if [[ -n "$xy" ]]; then
+            echo "FIXTURE_VISIBLE_INSTALLER_CONSENT iteration=$i"
+            timeout -k 3s 10s adb shell input tap $xy
+            consented=1
+            break
+        fi
+    fi
     sleep 2
 done
+if [[ "$consented" != 1 ]]; then
+    timeout -k 3s 15s adb exec-out screencap -p > "$work/ui/blocked.png" || true
+    echo "No explicitly labeled positive installer action was observed"
+    tail -n 20 "$work/ui-dump.log" || true
+    tail -n 20 "$work/ui-focus.log" || true
+    exit 1
+fi
 for i in $(seq 1 90); do
-    adb shell dumpsys package "$pkg" > "$work/installed.log"
+    timeout -k 3s 10s adb shell dumpsys package "$pkg" > "$work/installed.log"
     if grep -q 'versionCode=139 ' "$work/installed.log";then break;fi
     sleep 2
 done
-grep 'versionCode=139 ' "$work/installed.log"
+if ! grep 'versionCode=139 ' "$work/installed.log"; then
+    timeout -k 3s 15s adb shell uiautomator dump /data/local/tmp/delta-fixture-final.xml >> "$work/ui-dump.log" 2>&1 || true
+    timeout -k 3s 8s adb pull /data/local/tmp/delta-fixture-final.xml "$work/ui/final.xml" >> "$work/ui-dump.log" 2>&1 || true
+    timeout -k 3s 15s adb exec-out screencap -p > "$work/ui/final.png" || true
+    timeout -k 3s 10s adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' >> "$work/ui-focus.log" || true
+    exit 1
+fi
 adb shell am force-stop "$pkg"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
