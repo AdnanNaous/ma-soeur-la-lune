@@ -1,0 +1,73 @@
+name: Publish verified Android 4.2.1 test update
+on:
+  push:
+    branches: [kiriko/android-4.2.1-public-test-20261230]
+    paths: [ANDROID-POLISH-PUBLIC-APPROVED]
+permissions:
+  contents: write
+concurrency:
+  group: publish-msll-android-421-test-only
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/android-4.2.1-public-test-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify both exact drafts and publish metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          w="$RUNNER_TEMP/promotion"
+          mkdir -p "$w"
+          gh api "$repo/commits/$GITHUB_SHA" | jq -e '[.files[].filename]==["ANDROID-POLISH-PUBLIC-APPROVED"]' >/dev/null
+          gh api "$repo/contents/ANDROID-POLISH-PUBLIC-APPROVED?ref=$GITHUB_SHA" --jq .content | base64 -d > "$w/marker"
+          printf '%s\n' 'PUBLIC-TEST-ANDROID-FULL-LITE-4.2.1-OWNER-APPROVED' | cmp -s - "$w/marker"
+          snap() {
+            gh api "$repo/releases/$1" | jq -Sc '{id,tag_name,target_commitish,draft,prerelease,published_at,assets:[.assets[]|{id,name,state,size,digest}]|sort_by(.id)}'
+          }
+          snap latest > "$w/stable-before"
+          jq -e '.tag_name=="ma-soeur-la-lune-4.1.2" and .draft==false and .assets[0].size==2021819656' "$w/stable-before" >/dev/null
+          snap tags/ma-soeur-la-lune-4.2.0 > "$w/old-full-before"
+          snap tags/ma-soeur-la-lune-4.2.0-lite > "$w/old-lite-before"
+          snap tags/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only > "$w/old-win-before"
+          snap 503257117 > "$w/new-win-before"
+          jq -e '.draft==true and .assets[0].size==1044223442 and .assets[0].digest=="sha256:a21a2564fc00e9424cd2c7bc823ede912caa1bb85c1fb7d255e25150b49210cd"' "$w/new-win-before" >/dev/null
+          gh api --paginate "$repo/releases?per_page=100" --slurp > "$w/all.json"
+          check_draft() {
+            local edition="$1" tag="$2" file="$3" bytes="$4" hash="$5"
+            jq -e --arg tag "$tag" '[.[][]|select(.tag_name==$tag)]|length==1' "$w/all.json" >/dev/null
+            jq -e --arg tag "$tag" '.[][]|select(.tag_name==$tag)' "$w/all.json" > "$w/$edition-before.json"
+            jq -e --arg file "$file" --argjson bytes "$bytes" --arg digest "sha256:$hash" '
+              .draft==true and .target_commitish=="b832405abced4a6852f69604c28ba818c407ec6a" and
+              (.assets|length)==1 and .assets[0].state=="uploaded" and
+              .assets[0].name==$file and .assets[0].size==$bytes and .assets[0].digest==$digest
+            ' "$w/$edition-before.json" >/dev/null
+          }
+          check_draft full ma-soeur-la-lune-4.2.1 MaSoeurLaLune.apk 995146319 fc943dbd1a78007e8d071b299d817f90ce4d362d88398aa45e6e2ef702067b53
+          check_draft lite ma-soeur-la-lune-4.2.1-lite MaSoeurLaLune-Lite.apk 642787998 d9b0ade63fc0addcf0dec3fd83dca3d741f33e5c167e4548d8eee26aa6e212cc
+          body=$(cat <<'NOTES'
+          Public Android 4.2.1 test update. Restored the continuous lantern strike effect, adaptive rendering in the opening village, clearer English Back/Language, improved Arabic dialogue and objective cues. Complete adventure. Android 10+. The exact signed builds passed automated scene and framebuffer checks; physical-device performance and save migration still require testing. Back up important saves before updating. Do not uninstall or clear existing app data.
+          NOTES
+          )
+          for edition in full lite; do
+            id=$(jq -er .id "$w/$edition-before.json")
+            name="Ma Sœur, la Lune 4.2.1 — Android ${edition^} (Test update)"
+            jq -n --arg name "$name" --arg body "$body" '{name:$name,body:$body,draft:false,prerelease:true,make_latest:"false"}' > "$w/$edition-publish.json"
+            gh api --method PATCH "$repo/releases/$id" --input "$w/$edition-publish.json" > "$w/$edition-after.json"
+            jq -e --slurpfile old "$w/$edition-before.json" '
+              .draft==false and .prerelease==true and .id==$old[0].id and .tag_name==$old[0].tag_name and .target_commitish==$old[0].target_commitish and
+              (.assets|length)==1 and .assets[0].id==$old[0].assets[0].id and .assets[0].state=="uploaded" and .assets[0].size==$old[0].assets[0].size and .assets[0].digest==$old[0].assets[0].digest
+            ' "$w/$edition-after.json" >/dev/null
+            jq -r '[.id,.tag_name,.assets[0].browser_download_url,.assets[0].size,.assets[0].digest]|@tsv' "$w/$edition-after.json"
+          done
+          snap latest > "$w/stable-after"
+          snap tags/ma-soeur-la-lune-4.2.0 > "$w/old-full-after"
+          snap tags/ma-soeur-la-lune-4.2.0-lite > "$w/old-lite-after"
+          snap tags/ma-soeur-la-lune-windows-4.2.0-preview-52554212166-retention-only > "$w/old-win-after"
+          snap 503257117 > "$w/new-win-after"
+          for name in stable old-full old-lite old-win new-win; do cmp -s "$w/$name-before" "$w/$name-after"; done
+          echo "PUBLIC_ANDROID_421_VERIFIED; old packages, Windows and stable Latest unchanged."
