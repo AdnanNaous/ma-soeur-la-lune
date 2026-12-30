@@ -1,0 +1,128 @@
+name: Exact Lite one-time patch helper candidate (private test only)
+on:
+  push:
+    branches: [kiriko/android-lite-4.2.1-patch-helper-20261230]
+    paths: [ANDROID-PATCH-HELPER-CANDIDATE]
+permissions:
+  contents: read
+concurrency:
+  group: android-one-time-helper-421
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.repository == 'AdnanNaous/ma-soeur-la-lune' && github.ref == 'refs/heads/kiriko/android-lite-4.2.1-patch-helper-20261230'
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 30]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HELPER: source/android/patch-helper
+      BUILD_TOOLS_VERSION: 36.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            source/android/patch-helper/
+            source/release/apk_delta.py
+            ANDROID-PATCH-HELPER-CANDIDATE
+          sparse-checkout-cone-mode: false
+      - name: Exact review marker
+        run: |
+          set -euo pipefail
+          test "$(cat ANDROID-PATCH-HELPER-CANDIDATE)" = 'LITE-420-421-HELPER-PRIVATE-TEST-ONLY'
+          test "${{ github.repository }}" = AdnanNaous/ma-soeur-la-lune
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Pure Java independent reconstruction and failure checks
+        run: bash "$HELPER/run-jvm-tests.sh" | tee jvm-checks.log
+      - name: Prepare official Android SDK, host KVM and separate test key
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?}"
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
+          key="$RUNNER_TEMP/helper-ci-only.p12"
+          pass="$(openssl rand -hex 20)"
+          echo "::add-mask::$pass"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass "$pass" -keypass "$pass" \
+            -alias moon-helper-ci -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Moon Helper Candidate Test Only'
+          {
+            echo "HELPER_KEYSTORE=$key"
+            echo 'HELPER_KEY_ALIAS=moon-helper-ci'
+            echo "HELPER_STOREPASS=$pass"
+            echo "HELPER_KEYPASS=$pass"
+          } >> "$GITHUB_ENV"
+      - name: Compile and sign helper and separate instrumentation APKs (no game signing key)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash "$HELPER/build.sh" out | tee helper-build.log
+          bash "$HELPER/build-device-test.sh" out
+          test "$(stat -c %s out/MoonPatchHelper.apk)" -lt 1048576
+      - name: Boot disposable emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='system-images;android-${{ matrix.api }};google_apis;x86_64'
+          printf 'no\n' | avdmanager create avd --force -n MoonPatch -k "$image" -d pixel
+          emulator -avd MoonPatch -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -partition-size 4096 > emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 180); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = '${{ matrix.api }}'
+          adb shell input keyevent 82
+          adb install out/MoonPatchHelper.apk
+          adb install -t out/MoonPatchHelper-device-test.apk
+      - name: Actual API29 cross-app APK read and reconstruction (small signed fixture)
+        if: matrix.api == 29
+        run: bash "$HELPER/run-api29-fixture-test.sh" | tee android-checks.log
+      - name: Actual signed game APK 4.2.0 Lite, 51.4 MB patch, verification and native user-consented installer
+        if: matrix.api == 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Google's API30 x86_64 translation supports the game's ARM ABI.
+          adb shell getprop ro.product.cpu.abilist
+          old="$RUNNER_TEMP/old-lite.apk"
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-filesize 642779806 --max-time 600 \
+            https://github.com/AdnanNaous/ma-soeur-la-lune/releases/download/ma-soeur-la-lune-4.2.0-lite/MaSoeurLaLune-Lite.apk -o "$old"
+          test "$(stat -c %s "$old")" -eq 642779806
+          echo "639ef7b52883498565b413534c206bad4aa8a5084979110217c33f45d496e22f  $old" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$old"
+          adb install "$old"
+          rm -- "$old"
+          bash "$HELPER/run-device-test.sh" | tee android-checks.log
+      - name: Test logs
+        if: always()
+        run: adb logcat -d -t 500 > emulator-tail.log || true
+      - name: Retain test evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoonPatchHelper-evidence-api${{ matrix.api }}
+          path: |
+            jvm-checks.log
+            helper-build.log
+            android-checks.log
+            emulator-tail.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Retain exact helper candidate privately (do not publish)
+        if: success() && matrix.api == 30
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoonPatchHelper-private-test-candidate
+          path: out/MoonPatchHelper.apk
+          if-no-files-found: error
+          retention-days: 7

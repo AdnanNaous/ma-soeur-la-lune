@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.vc351.masoeurlalune.patchhelper.test"
+    android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+    <application android:label="Moon Update Helper Tests" android:hasCode="true"/>
+    <instrumentation android:name="com.vc351.masoeurlalune.patchhelper.DeviceSmoke"
+        android:targetPackage="com.vc351.masoeurlalune.patchhelper" android:functionalTest="true"/>
+    <instrumentation android:name="com.vc351.masoeurlalune.patchhelper.Api29FixtureSmoke"
+        android:targetPackage="com.vc351.masoeurlalune.patchhelper" android:functionalTest="true"/>
+</manifest>
