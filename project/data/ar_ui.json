@@ -803,7 +803,7 @@
   "Lite": "الخفيفة",
   "Full": "الكاملة",
   "%s · %s": "%s · %s",
-  "Update v%s available for %s (%s). Open Updates now? Download starts only after confirmation.": "يتوفّر تحديث ⁦v%s⁩ للنسخة %s (%s). هل تريدين فتح صفحة التحديثات الآن؟ لن يبدأ التنزيل إلا بعد التأكيد.",
+  "Update v%s available for %s (%s). Open Updates now? Download starts only after confirmation.": "يتوفّر تحديث ⁦v%s⁩ للنسخة %s (%s). هل تريدين فتح صفحة التحديثات الآن؟ لن يبدأ التنزيل إلا بعد موافقتكِ.",
   "Update now": "التحديث الآن",
   "Later": "لاحقًا",
   "Check at the title and periodically while you remain there. Never download automatically; play offline anytime.": "يتحقق من التحديثات عند شاشة البداية ودوريًا أثناء بقائك فيها. لا يبدأ أي تنزيل تلقائيًا، ويمكنك اللعب دون اتصال في أي وقت."
