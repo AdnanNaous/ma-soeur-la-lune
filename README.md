@@ -14,7 +14,7 @@ Android 10+ · Windows · Free · Single-player · ~30 minutes · Horror 18+
 
 </div>
 
-**Android 4.2.1 (test update):** Download the APK and install it. If updating, back up your save and do not uninstall or clear the existing app. Lite has reduced texture detail; the first village and lantern strike have been adjusted; actual phone performance remains to be tested.
+**Android 4.2.1:** Download the APK and install it. If updating, back up your save and do not uninstall or clear the existing app. Lite has reduced texture detail; the first village and lantern strike have been adjusted; actual phone performance remains to be tested. The in-game Updates menu offers the Full APK (995.1 MB); Lite remains a direct download.
 
 **Windows:** Extract the ZIP and open the launcher. The current PC preview works offline.
 
