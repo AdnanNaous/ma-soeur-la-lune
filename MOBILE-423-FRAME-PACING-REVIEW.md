@@ -1,0 +1,9 @@
+# Android 4.2.3 frame pacing review
+
+Base: exact 4.2.2 source 9c55cf88ddf8ee31b7430954cc223ad51b8cde7a.
+
+The streamer previously limited upload bytes but could issue multiple synchronous GPU uploads after the first call already exhausted the estimated frame budget. Ordinary periodic eviction could also reset an unbounded number of eligible ImageTextures during one tick. Mobile normal play now yields between completed uploads based on elapsed time, allowing one operation every frame, and bounds ordinary eviction by two operations or 2 ms. Wide/loading-curtain mode and emergency memory reclamation remain unrestricted. Initial art, worker queue, dependency ordering, pressure policy, collision, shadows, puzzle logic, authored textures, water, and PC policy remain unchanged. Previously requested door/room art is not discarded in the low-quality lone-texture branch.
+
+Manual village render-scale guard retains its last rung through another active gameplay zone, instead of immediately allocating new viewport sizes on crossing the boundary. Existing sustained 30-second stable window recovery remains. The existing measured frame sample window exposes median, p95, and p99 from one sort. No per-frame disk logging is introduced. Stream summary includes normal mobile elapsed-batch counters. A single non-preemptible GPU upload can still spike; these are scheduling limits, not guaranteed physical-device FPS.
+
+Native policy fixture: copy FramePacing.gd, TransitionBudget.gd and TestFramePacing.gd into an isolated minimal Godot 4.6.3 project with scripts directory, and run `godot --headless --path <fixture> --script res://scripts/TestFramePacing.gd`. Also run existing streaming/native scene suites on the integrated candidate. Real moving village traversal with per-frame wall-time median/p95/p99, texture readiness and all protected cue/puzzle checks remains a release gate. Software renderer evidence is not a Samsung/older-phone benchmark.
