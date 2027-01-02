@@ -21,6 +21,7 @@ var keepc: Control              # the one control that stays while it does
 var ask: Ask
 signal closed
 const PARTS := [["pic","Picture"],["sound","Sound"],["touch","Buttons"],["text","Language"],["help","How to play"],["about","Credits"]]
+const SupportLink := preload("res://scripts/SupportLink.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -368,7 +369,18 @@ func settings() -> void:
 				var z := UI.read(42,2.8)
 				put(UI.para(t,UI.fb,z,Color(.74,.79,.92)),Vector2(0,y),Vector2(w,60))
 				y += LocalizedDraw.block_size(UI.fb,t,0,w,z).y+22.0
+			y = support_row(y,w)
 			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
+func support_row(y: float, w: float) -> float:
+	# A single optional link, placed after the existing Credits text.
+	var row := Row.new("Support Me","",42)
+	row.right = "Ko-fi"
+	put(row,Vector2(0,y),Vector2(w,Row.high(row,w)))
+	row.tapped.connect(func():
+		row.right = "Ko-fi" if SupportLink.open() == OK else "Unavailable"
+		row.queue_redraw())
+	return y + row.size.y + 6.0
+
 func hd_background_row(y: float) -> float:
 	var manager: HDBackgroundDownload = G.main.hd_backgrounds.download
 	var w := body.size.x
