@@ -21,6 +21,7 @@ var keepc: Control              # the one control that stays while it does
 var ask: Ask
 signal closed
 const PARTS := [["pic","Picture"],["sound","Sound"],["touch","Buttons"],["text","Language"],["help","How to play"],["about","Credits"]]
+const SupportLink := preload("res://scripts/SupportLink.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -366,7 +367,18 @@ func settings() -> void:
 			for t in ["Figures, painted scenes, music and most sounds were made for this game.","Scenery uses free models and photographed materials from Poly Haven. The movements come from the free library of Quaternius. Some basic sounds are from the free SFXMint set.","The map of the moon is by NASA. It was grey when they made it.","Letters: Cormorant Garamond, EB Garamond and Amiri (SIL OFL)."]:
 				var z := UI.read(42,2.8)
 				y += credit_paragraph(t,UI.fb,z,Color(.74,.79,.92),w,y)+22.0
+			y = support_row(y,w)
 			y = Gauge.page(self,w,y0,y)      # hidden: seven taps on the name
+func support_row(y: float, w: float) -> float:
+	# A single optional link, placed after the existing Credits text.
+	var row := Row.new("Support Me","",42)
+	row.right = "Ko-fi"
+	put(row,Vector2(0,y),Vector2(w,Row.high(row,w)))
+	row.tapped.connect(func():
+		row.right = "Ko-fi" if SupportLink.open() == OK else "Unavailable"
+		row.queue_redraw())
+	return y + row.size.y + 6.0
+
 func credit_paragraph(t: String, f: Font, z: int, c: Color, w: float, y: float) -> float:
 	# A Label's actual wrapped minimum height includes its line spacing and fallback font metrics.
 	# Do not advance the next paragraph using separate Font/TextParagraph approximations.
