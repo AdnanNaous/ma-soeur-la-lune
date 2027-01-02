@@ -2,6 +2,7 @@ class_name Epilogue extends Control
 ## Everything after the last blow: the long credits, the television going dark, Élodie's last page, the white moon over black ice. Then the game closes itself.
 signal done
 const LINK := "https://linktr.ee/VC351"
+const SupportLink := preload("res://scripts/SupportLink.gd")
 const ROLL := [["t","Ma Sœur, la Lune"],["i","The End"],["",""],["h","A game by"],["n","VC351"],["n","Adnan Naous"],["",""],["h","With"],["n","Margaux Aubert"],["n","Élodie Aubert"],["n","Monsieur Vautrin, who kept the key"],["n","Bastien, who lit the lamps"],["n","Madame Corbeau, who knew"],["n","The Keeper of the Lake"],["",""],["i","The village did not sleep for nine nights."],["i","On the tenth, everybody did."],["i","The moon is white again. In the morning it goes down, as it should."],["",""],["h","Pictures and portraits"],["n","Drawn for this game"],["h","Scenery, models and textures"],["n","Poly Haven, CC0"],["h","Bodies and motion"],["n","Quaternius, CC0"],["h","Moon map"],["n","NASA Scientific Visualization Studio"],["",""],["h","Music"],["n","Written for this game, on one lullaby in A minor"],["h","Sound library"],["n","GAME STUDIO DEV KIT, SFXMint, CC0"],["h","Letters"],["n","Cormorant Garamond, EB Garamond, OFL"],["h","Engine"],["n","Godot"],["",""],["i","A lantern was found on the ice in the morning."],["i","It was still warm."],["",""],["i","The four lamps of Saint-Lune are lit every evening."],["i","Nobody says who does it."],["",""],["h","Thank you"],["n","For walking with her to the end"],["",""],["n","linktr.ee/VC351"],["",""],["n","If it is dark where you are, tell one person."],["n","findahelpline.com knows a number in your country."],["",""],["i","If someone you love is afraid of the dark,"],["i","hold their hand until it is over."]]
 const PAGE := [["d","Saint-Lune, the ninth night"],["p","My name is Élodie Aubert. I had a sister."],["p","We had a fight at the lake. I wanted to go to Paris. I ran out on the ice so she would not see me cry."],["p","The ice broke. I fell in. Margaux jumped after me."],["p","She pushed me up. I held on to the edge and I put my arm in the water, all the way, and I could not find her hand."],["p","The moon turned red that minute, and it has not moved since. I paint it white, so that I do not forget."],["p","That same night a light fell out of the sky. It was small. It went in at our window."],["p","They buried a box with her white dress in it. There was nothing else to put in. Everyone hides their face now. They say the moon learns it, and keeps the ones who are loved too much."],["p","The floor creaks in her room. In the morning her bed is wet. They nailed the door shut. I climb in by the window and light our lantern on her desk."],["p","She does not know. She walks down the street and asks everyone where I am, and lake water runs out of her sleeves. I walk behind her. She never turns around."],["p","The thing in the lake is not a monster. It is all of them. Every one the water ever took, standing up together. It keeps the door closed so that nobody else will fall in. It thinks that is love."],["p","Tonight I will break the ice and give her my hand."],["p","If I am strong enough, we will both come home."],["p","If I am not, do not be sad. Leave a lamp in the window. We will be together, and it will not be dark."],["p","I was always the one who was afraid. She held my hand until it was over."],["p","Now it is my turn."],["s","Élodie"]]
 var ph := ""
@@ -47,6 +48,23 @@ static func automatic_letter_close(manual_read: bool, bot: bool, preview: bool, 
 	return (not manual_read or bot) and not preview and elapsed > total_time + 4.0
 func hgt(k: String) -> float:
 	return {"t":150.0,"h":58.0,"i":78.0,"n":66.0,"":70.0}.get(k,66.0)
+func credits_support() -> UI.Btn:
+	# A quiet link in the rolling credits; never opens automatically.
+	var support := UI.Btn.new("Support Me","",34)
+	support.f = UI.fi
+	support.flat = true
+	support.sub = "Ko-fi"
+	add_child(support)
+	support.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	var sf: Vector4 = G.main.hud.sf
+	support.offset_left = sf.x+28.0
+	support.offset_top = sf.y+28.0
+	support.offset_right = sf.x+348.0
+	support.offset_bottom = sf.y+116.0
+	support.tapped.connect(func():
+		support.sub = "Ko-fi" if SupportLink.open() == OK else "Unavailable"
+		support.queue_redraw())
+	return support
 func credits() -> void:
 	shade.color.a = .66
 	ph = "roll"
@@ -68,6 +86,7 @@ func credits() -> void:
 		next.offset_top = 28
 		next.offset_right = -28
 		next.offset_bottom = 116
+	var support := credits_support()
 	Snd.music("outro",1.0)
 	pics.open(BACK[0],{"dur":16.0,"z0":1.04,"z1":1.12,"fade":2.5})
 	var n := 0
@@ -81,6 +100,8 @@ func credits() -> void:
 			pics.open(BACK[k],{"dur":16.0,"z0":1.04,"z1":1.12,"fade":3.0,"p0":Vector2(-24 if k%2 else 24,0),"p1":Vector2(24 if k%2 else -24,0)})
 	if is_instance_valid(next):
 		next.queue_free()
+	if is_instance_valid(support):
+		support.queue_free()
 	await tick(.1 if quick else 1.6)
 # ------------------------------------------------------------------ 2. an old television is switched off
 func crt() -> void:
